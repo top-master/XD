@@ -18,7 +18,7 @@ HEADERS = forwarddeclared.h \
 
 TESTDATA += forwarddeclared.cpp forwarddeclared.h
 
-include(externaltests.pri)
+include($$PWD/../../../shared/externaltests/externaltests.pri)
 DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0
 
 # Used by `QExternalTest`.

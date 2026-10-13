@@ -42,7 +42,7 @@
 #include <QtCore/QVector>
 #include <QtCore/QRegularExpression>
 
-#include "externaltests.h"
+#include "../../../shared/externaltests/externaltests.h"
 #include "forwarddeclared.h"
 #include "nontracked.h"
 #include "wrapper.h"

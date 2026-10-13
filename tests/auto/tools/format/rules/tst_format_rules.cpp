@@ -1,6 +1,7 @@
 // Copyright (C) 2015 The XD Company Ltd.
 // SPDX-License-Identifier: Apache-2.0
 
+#include "../../../shared/find-qmake.h"
 #include "config-condition.h"
 #include "config-object.h"
 #include "config-scanner.h"
@@ -31,6 +32,7 @@
 #include <QtCore/QLockFile>
 #include <QtCore/QScopedPointer>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QProcess>
 #include <QtCore/QThread>
 #include <QtTest/QtTest>
 
@@ -172,6 +174,7 @@ private slots:
     void testTemplateClosers_shouldFollowSetting();
     void testMacroBlocks_shouldRecognizeConfiguredNames();
     void testMacroBlocks_shouldRefreshInlineScopes();
+    void testProjectPaths_shouldFindHeadersWithExpansionOff();
     void testPreprocessor_shouldScanIncludesAndClassifyBlocks();
     void testLineText_shouldNotChangeDocumentWhenTrimmed();
     void testDeclarationParen_shouldDistinguishCalls();
@@ -534,6 +537,43 @@ void tst_FormatRules::testMacroBlocks_shouldRefreshInlineScopes()
     document.setConfig(FormatFileConfig());
     qExpect(int(document.braceScope(braces.at(1))))
         ->toEqual(int(FormatDocument::FunctionScope));
+}
+
+void tst_FormatRules::testProjectPaths_shouldFindHeadersWithExpansionOff()
+{
+    QTemporaryDir directory;
+    qExpect(directory.isValid())->toBeTruthy();
+    QFile project(directory.path() + QLL("/project.pro"));
+    qExpect(project.open(QIODevice::WriteOnly))->toBeTruthy();
+    project.write("TEMPLATE = aux\nINCLUDEPATH += $$PWD\n");
+    project.close();
+    QFile header(directory.path() + QLL("/project-header.h"));
+    qExpect(header.open(QIODevice::WriteOnly))->toBeTruthy();
+    header.close();
+    const QString qmake = QExternalBuild::findQMake();
+    QProcess query;
+    query.start(qmake, QStringList() << QLL("-query") << QLL("QMAKE_XSPEC"));
+    const bool started = query.waitForStarted();
+    qExpect(started)->toBeTruthy()
+        ->withContext([&] {
+            return qmake + QLL(": ") + query.errorString();
+        });
+    qExpect(query.waitForFinished())->toBeTruthy();
+    qExpect(query.exitCode())->toEqual(0);
+    const QString spec = QString::fromLocal8Bit(
+        query.readAllStandardOutput()
+    ).trimmed();
+    qExpect(spec.isEmpty())->toBeFalsy();
+    FormatConfig config;
+    config.qmake = qmake;
+    FormatFileConfig settings;
+    settings.root = project.fileName();
+    settings.compilers << spec;
+    FormatDocument document(QByteArray(), directory.path() + QLL("/src/a.cpp"));
+    document.setFormatConfig(config);
+    document.setConfig(settings);
+    qExpect(document.findInclude(QLL("project-header.h")))
+        ->toEqual(header.fileName());
 }
 
 void tst_FormatRules::testPreprocessor_shouldScanIncludesAndClassifyBlocks()

@@ -7,6 +7,7 @@ QT = core-private testlib
 TARGET = tst_format_rules
 DEFINES += QT_NO_CAST_FROM_ASCII
 
+include($$PWD/../../../shared/externaltests/externaltests.pri)
 include($$PWD/../../../../../src/tools/format/format.pri)
 
 SOURCES += tst_format_rules.cpp
