@@ -22,7 +22,7 @@
 **
 ****************************************************************************/
 
-#include "qtestexpectation.h"
+#include "./qtestexpectation.h"
 
 
 QT_BEGIN_NAMESPACE
@@ -54,6 +54,43 @@ void QTestFailure::log()
 }
 
 
+/*!
+    \class QTestSkip
+    \inmodule QtTest
+
+    Ends the current test function with a skip instead of a failure. Unlike
+    QSKIP(), which only returns from the function it is written in, it may be
+    thrown from a helper at any depth, such as TestEnv::assertInternet(); QtTest
+    catches it like any QTestFailure, and log() records the skip.
+*/
+
+QTestSkip::~QTestSkip() Q_DECL_NOTHROW
+{
+}
+
+void QTestSkip::raise() const
+{
+    QTestSkip e = *this;
+    throw e;
+}
+
+QTestSkip *QTestSkip::clone() const
+{
+    return new QTestSkip(*this);
+}
+
+/*!
+    Records the skip, with its message and the place it was thrown from.
+*/
+void QTestSkip::log()
+{
+    const bool hasPath = qNot(m_file.isEmpty());
+    QTest::qSkip(what(),
+                 hasPath ? qPrintable(m_file) : (const char *)__FILE__,
+                 hasPath ? m_line : ((int)__LINE__) - 2);
+}
+
+
 namespace QTest {
 
 ExpectationBase::~ExpectationBase() Q_DECL_NOEXCEPT_EXPR(false)
@@ -77,7 +114,9 @@ void QTest::ExpectationBase::throwIfPending()
 
     if ( ! customMessage.isNull()) {
         QLL twoLineFades(QT_NEW_LINE QT_NEW_LINE);
-        msg.reserve(customMessage.size() + twoLineFades.size() + message.size());
+        msg.reserve(
+            customMessage.size() + twoLineFades.size() + message.size()
+        );
         msg += customMessage;
         msg += twoLineFades;
         msg += message;
@@ -113,11 +152,24 @@ void QTest::ExpectationBase::throwIfPending()
     }
 }
 
-void MessagesBase::fail(const QString &briefMessage,
-                        const QString &expectedLabel, const QString &expectedInfo,
-                        const QString &actualLabel, const QString &actualInfo,
-                        const QString &expectationDetails)
+QStringLiteralStatic(MSG_SEARCH, " to contain")
+
+void MessagesBase::fail(
+        const QString &briefMessage,
+        const QString &expectedLabelArg, const QString &expectedInfoArg,
+        const QString &actualLabel, const QString &actualInfoArg,
+        const QString &expectationDetails)
 {
+    // Allows input override without spamming QString construction in each call-site.
+    QString expectedLabel = expectedLabelArg;
+    QString expectedInfo = expectedInfoArg;
+    QString actualInfo = actualInfoArg;
+
+    // Removes lines that already match from both expected and actual value.
+    if ( ! expectedLabel.contains(MSG_SEARCH)) {
+        skipMatchingLines(&expectedInfo, &actualInfo, &expectedLabel);
+    }
+
     QString message;
     message.reserve(expectedInfo.count() + actualInfo.count() + 2 * (
         briefMessage.count() + expectedLabel.count() + actualLabel.count()
@@ -160,11 +212,102 @@ void QTest::MessagesBase::fail(const QString &message)
 
     QLL lineFade(QT_NEW_LINE);
     m_context->pendingMessage.reserve(
-            m_context->pendingMessage.size()
-                + message.size()
-                + lineFade.size());
+        m_context->pendingMessage.size()
+            + message.size()
+            + lineFade.size()
+    );
     m_context->pendingMessage += message;
     m_context->pendingMessage += lineFade;
+}
+
+
+QStringLiteralStatic(MSG_SKIPPED_LINES, "%1 (after %2 lines)")
+QStringLiteralStatic(MSG_ELLIPSIS, "...")
+
+/// Removes already matching leading/trailing lines from both expected and
+/// actual value, replacing each removed run with a placeholder message.
+/// Does nothing when both skip flags are off, when no match is found, or
+/// when the shorter side is entirely matched (nothing left to compare).
+void QTest::MessagesBase::skipMatchingLines(
+        QString *expectedInfo,
+        QString *actualInfo,
+        QString *expectedLabel
+    ) const
+{
+    Q_ASSERT(expectedInfo && actualInfo);
+
+    if ( ! m_context->skipMatchingPrefix
+        && ! m_context->skipMatchingSuffix
+    ) {
+        return;
+    }
+
+    QStringList expectedLines = expectedInfo->split(QChar::LineFeed);
+    QStringList actualLines   = actualInfo->split(QChar::LineFeed);
+
+    const int expectedCount = expectedLines.size();
+    const int actualCount   = actualLines.size();
+    const int shorterCount  = qMin(expectedCount, actualCount);
+
+    // Common prefix: leading lines that match on both sides.
+    int prefixCount = 0;
+    if (m_context->skipMatchingPrefix) {
+        while (prefixCount < shorterCount
+            && expectedLines[prefixCount] == actualLines[prefixCount]
+        ) {
+            ++prefixCount;
+        }
+    }
+
+    // Common suffix: trailing lines that match on both sides, starting from
+    // the last element of each list. Bounded so it cannot overlap a prefix
+    // that will actually be skipped.
+    const int maxSuffixCount = shorterCount - prefixCount;
+    int suffixCount = 0;
+    if (m_context->skipMatchingSuffix) {
+        while (suffixCount < maxSuffixCount
+            && expectedLines[expectedCount - 1 - suffixCount]
+                == actualLines[actualCount - 1 - suffixCount]
+        ) {
+            ++suffixCount;
+        }
+    }
+
+    // Skip only when a real middle remains; otherwise the shorter list would
+    // collapse to just the placeholder message.
+    const bool hasMiddle = prefixCount + suffixCount < shorterCount;
+    if ( ! hasMiddle || (prefixCount == 0 && suffixCount == 0)) {
+        return;
+    }
+
+    if (m_context->skipMatchingPrefix && prefixCount >= m_context->skipMatchingPrefix) {
+        expectedLines.erase(expectedLines.begin(),
+                            expectedLines.begin() + prefixCount);
+        actualLines.erase(actualLines.begin(),
+                          actualLines.begin() + prefixCount);
+
+        // Mention lines.
+        if (expectedLabel) {
+            *expectedLabel = MSG_SKIPPED_LINES
+                .arg(*expectedLabel).arg(prefixCount);
+        }
+        expectedLines.prepend(MSG_ELLIPSIS);
+        actualLines.prepend(MSG_ELLIPSIS);
+    }
+    if (m_context->skipMatchingSuffix && suffixCount >= m_context->skipMatchingSuffix) {
+        expectedLines.erase(expectedLines.end() - suffixCount,
+                            expectedLines.end());
+        actualLines.erase(actualLines.end() - suffixCount,
+                          actualLines.end());
+
+        // Mention lines.
+        expectedLines.append(MSG_ELLIPSIS);
+        actualLines.append(MSG_ELLIPSIS);
+    }
+
+    // Overrides input.
+    *expectedInfo = expectedLines.join(QChar::LineFeed);
+    *actualInfo   = actualLines.join(QChar::LineFeed);
 }
 
 } // namespace QTest
