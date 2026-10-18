@@ -83,7 +83,14 @@ bh_build_in_order() {
             && { [ -z "${BH_REBUILD:-}" ] || [ "$BH_REBUILD" = '^.*$' ]; }; then
         _bio_unrecorded=0
     fi
+    _bio_total=${BH_STEPS_TOTAL:-}
+    if [ -n "${BH_BUILD_ORDER_PREVIOUS:-}" ]; then
+        _step=$BH_BUILD_ORDER_PREVIOUS
+        unset BH_BUILD_ORDER_PREVIOUS
+    fi
+    BH_STEPS_TOTAL=$((${_step:-0} + 1))
     bh_run --whole build-order bh_prepare_build_order "$1" "$_bio_unrecorded"
+    BH_STEPS_TOTAL=$_bio_total
     bh_build_walk prepare
     _bw_count=$_bw_total
     # Counts those projects too, hence the counter of each line covers both.
@@ -356,8 +363,9 @@ bh_build_candidate() {
         fi
         echo
         echo "$BH_BUILD_LABEL [$_bw_total/$_bw_count]: $_bc_rel"
-        ( cd "$_bc_bd" && BH_MAKEFILE=$_bc_makefile bh_make "$JOBS" ) \
-            || bh_error "--filter: build failed for $_bc_rel"
+        ( cd "$_bc_bd" && bh_project_progress 0 0 "$_bc_rel" "$_bc_makefile" \
+            && BH_MAKEFILE=$_bc_makefile bh_make "$JOBS" ) \
+            || bh_error_unless_canceled "--filter: build failed for $_bc_rel"
         return 0
     fi
     if [ "$BH_CANDIDATE" = rebuild ]; then
@@ -370,8 +378,9 @@ bh_build_candidate() {
     # builds it again.
     bh_save_space_unfinish "$_bc_pro"
     echo "--save-space build [$_bw_total/$_bw_count]: $_bc_rel"
-    ( cd "$_bc_bd" && BH_MAKEFILE=$_bc_makefile bh_make "$JOBS" ) \
-        || bh_error "--save-space: build failed for $_bc_rel"
+    ( cd "$_bc_bd" && bh_project_progress 0 0 "$_bc_rel" "$_bc_makefile" \
+        && BH_MAKEFILE=$_bc_makefile bh_make "$JOBS" ) \
+        || bh_error_unless_canceled "--save-space: build failed for $_bc_rel"
     bh_save_space_mark_finished "$_bc_pro" "$_bc_bd/$_bc_makefile"
 }
 
@@ -381,6 +390,14 @@ bh_build_candidate() {
 # own, only subprojects.
 bh_pro_is_subdirs() {
     grep -Eq '^[[:space:]]*TEMPLATE[[:space:]]*=[[:space:]]*subdirs[[:space:]]*$' "$1" 2>/dev/null
+}
+
+# bh_pro_is_aux <pro>
+#
+# Tells whether <pro> sets `TEMPLATE = aux`: its qmake run does its work
+# (such as writing a descriptor), and it links nothing to mark finished.
+bh_pro_is_aux() {
+    grep -Eq '^[[:space:]]*TEMPLATE[[:space:]]*=[[:space:]]*aux[[:space:]]*$' "$1" 2>/dev/null
 }
 
 # bh_build_alone <pro> <path> [<counter>]
@@ -414,11 +431,11 @@ bh_build_alone() {
         _ba_order=CONFIG+=save_order
     fi
     # shellcheck disable=SC2086  # intentional word-split of forwarded args.
-    ( mkdir -p "$_ba_bd" && cd "$_ba_bd" \
+    ( mkdir -p "$_ba_bd" && cd "$_ba_bd" && bh_project_progress 1 0 "$2" "$_ba_mf" \
         && BH_MAKEFILE=$_ba_mf BH_FORCE_QMAKE=$_ba_force BH_QMAKE_CLEAN=$_ba_clean \
             bh_run_qmake qmake "$1" $_ba_order $BH_REMAINING_ARGS \
         && BH_MAKEFILE=$_ba_mf bh_make "$JOBS" ) \
-        || bh_error "--filter: build failed for $2"
+        || bh_error_unless_canceled "--filter: build failed for $2"
     if [ "${BH_SAVE_SPACE:-0}" -eq 1 ]; then
         bh_save_space_mark_finished "$1" "$_ba_bd/$_ba_mf"
     fi
@@ -736,6 +753,12 @@ bh_save_space_unfinish() {
 # finished lines of <pro> (see bh_save_space_drop_unfinished). Fails when a
 # target recorded for <pro> is missing, as the build then failed.
 bh_save_space_mark_finished() {
+    # Leaves an aux project unmarked: it has no target, and each build runs its
+    # qmake again, which redoes its work.
+    if bh_pro_is_aux "$1"; then
+        return 0
+    fi
+
     # A make that failed without saying so leaves a target missing; that is a
     # failed build, never a finished one.
     _smf_missing=$(bh_save_space_order_targets "$1" | cut -f2 \

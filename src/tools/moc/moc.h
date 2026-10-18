@@ -409,6 +409,7 @@ public:
 
     static QByteArray filename;
     static QByteArray outputFileName;
+    static QByteArray includeBaseFileName;
     QVector<MocFile> createdFiles;
 
     typedef QList<QByteArray> IncludeList;

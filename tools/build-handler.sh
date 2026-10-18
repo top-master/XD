@@ -286,9 +286,11 @@ bh_strict_mode() {
 _bh_on_exit() {
     BH_EXIT_STATUS=$?
     set +e
+    _bh_hook_stop_stream
     bh_hook_run pre-exit
     bh_hook_run on-exit
     bh_hook_run post-exit
+    bh_hooks_cleanup
     exit "$BH_EXIT_STATUS"
 }
 
@@ -853,82 +855,6 @@ bh_take_test_pro() {
     BH_TEST_PATTERN=$_bhtp_arg   # for the "Searching for test-pattern" spinner
 }
 
-# bh_hook <stage> <<'}'
-#     <code>
-# }
-#
-# Runs <code>, read from the here-document, at <stage> of the build, after
-# the code that earlier hooks added for that stage; a build.sh adds its hooks
-# before it calls a template. The here-document ends at a line holding only
-# `}`, hence a hook reads like a block, and its quoted `'}'` keeps <code> as
-# written. <code> becomes the body of a function of its own right away (hence
-# a mistake in it stops the build here), which runs in the build's own shell
-# (the variables it sets stay set); the stage keeps only the function's name
-# (see bh_hook_add). build-handler.md lists the stages.
-bh_hook() {
-    if [ -t 0 ]; then
-        bh_error "bh_hook $1: give the hook's code as a here-document"
-    fi
-    _bhh_code=$(cat)
-    [ -n "$_bhh_code" ] || return 0
-    _bh_hook_count=$((${_bh_hook_count:-0} + 1))
-    _bhh_function=_bh_hook_$_bh_hook_count
-    # A syntax error in <code> stops the shell right here.
-    eval "$_bhh_function() {
-$_bhh_code
-}"
-    bh_hook_add "$1" "$_bhh_function"
-}
-
-# bh_hook_add <stage> <function>
-#
-# Adds <function>, which the build.sh defined beforehand, to the hooks of
-# <stage>: its name goes on a line of its own in the stage's variable (see
-# bh_hook_variable); it runs just like the code that bh_hook adds.
-bh_hook_add() {
-    _bha_variable=$(bh_hook_variable "$1")
-    eval "_bha_hooks=\${$_bha_variable:-}"
-    _bha_hooks="${_bha_hooks:+$_bha_hooks
-}$2"
-    eval "$_bha_variable=\$_bha_hooks"
-}
-
-# bh_hook_run <stage>
-#
-# Runs the functions of the hooks of <stage>, in the order they were added, in
-# the build's own shell (the variables they set stay set). What each one
-# prints is its result: it shows as it comes, and BH_HOOK_RESULT holds it
-# afterwards, hence the next hook can build on it (BH_HOOK_RESULT is empty for
-# the first). A caller that wants the result alone sends this output to
-# /dev/null (see bh_build_dir_gate).
-bh_hook_run() {
-    BH_HOOK_RESULT=
-    _bhr_variable=$(bh_hook_variable "$1")
-    eval "_bhr_hooks=\${$_bhr_variable:-}"
-    [ -n "$_bhr_hooks" ] || return 0
-    # A hook writes into a FIFO, which `tee` shows and keeps; a pipe would run
-    # the hook in a subshell instead, and lose the variables it sets.
-    _bhr_dir=$(mktemp -d)
-    mkfifo "$_bhr_dir/output"
-    for _bhr_function in $_bhr_hooks; do
-        tee "$_bhr_dir/result" < "$_bhr_dir/output" &
-        _bhr_tee=$!
-        "$_bhr_function" > "$_bhr_dir/output"
-        wait "$_bhr_tee"
-        BH_HOOK_RESULT=$(cat "$_bhr_dir/result")
-    done
-    rm -rf "$_bhr_dir"
-}
-
-# bh_hook_variable <stage>
-#
-# Prints the name of the variable that lists the hook functions of <stage>:
-# `BH_HOOKS_` plus <stage>, each character a name cannot hold turned into `_`
-# (`args-parsed` -> `BH_HOOKS_args_parsed`).
-bh_hook_variable() {
-    printf 'BH_HOOKS_%s' "$(printf '%s' "$1" | tr -c 'A-Za-z0-9' '_')"
-}
-
 # Template-sensitive: when `$BH_TEMPLATE` is set to "subdirs", the
 # `--run` flag also consumes the next positional argument as the
 # relative subdir path to launch -- subdirs trees don't have a
@@ -962,6 +888,7 @@ bh_parse_args() {
     : "${BH_SAVE_SPACE:=0}"
     : "${BH_PREFER_PATH:=0}"
     : "${BH_NO_XD_BUILD:=0}"
+    : "${BH_FORMAT:=0}"
 
     # --test-review is a review shortcut that pre-sets headless + verbose
     # + no-build. We apply those defaults *before* the parse loop so that
@@ -1149,6 +1076,9 @@ bh_parse_args() {
             --no-static)      BH_STATIC=; shift;;
             --no-xd-* | --no-qt-*) bh_xd_arg_add "--no-${1#--no-??-}"; shift;;
             --xd-* | --qt-*)  bh_xd_arg_add "--${1#--??-}"; shift;;
+            # --format: format the projects' files before the build (see
+            # bh_format).
+            --format)         BH_FORMAT=1; shift;;
             # --get=<what>: print a single resolved path and exit without
             # building, so a caller can capture and forward it (e.g. bind-mount
             # XD's already-built dirs into a cross-build container instead of
@@ -1363,6 +1293,49 @@ bh_forward_add() {
 }$1"
 }
 
+
+# bh_format [<pro>]
+#
+# Formats, under --format, the sources and headers of the build's own project
+# <pro>, or with --filter of each `.pro` the filter picks, with XD's
+# `bin/format`, which reads each project with XD's qmake. A cross-compiling
+# build reads them for the host spec and the target spec (`--specs`); any
+# other build leaves the spec to the tool, which takes its own platform's. A
+# format that changed files goes on to the build; one that failed stops the
+# run.
+bh_format() {
+    [ "${BH_FORMAT:-0}" -gt 0 ] || return 0
+    _bf_tool=$XD_DIR/bin/format
+    [ -f "$_bf_tool" ] || [ -f "$_bf_tool.exe" ] \
+        || bh_error "--format: $_bf_tool is not built yet -- build it with --filter 'src/tools/format/'"
+    _bf_own=${1:-}
+    set --
+    if [ -n "${BH_FILTER:-}" ]; then
+        while IFS= read -r _bf_pro; do
+            if bh_regexp_matches "${_bf_pro#"$BH_ROOT"/}" "$BH_FILTER"; then
+                set -- "$@" --project="$_bf_pro"
+            fi
+        done <<EOF
+$(bh_pro_files)
+EOF
+        [ $# -gt 0 ] || bh_error "--format: no .pro under '$BH_ROOT' matches $(bh_regexp_text "$BH_FILTER")"
+    else
+        [ -n "$_bf_own" ] || bh_error "--format: no project to format -- pass --filter=<regexp>"
+        set -- --project="$_bf_own"
+    fi
+    _bf_count=$#
+    if [ -n "${BH_CROSS_SPEC:-}" ]; then
+        set -- "$@" --specs="$QMAKESPEC,$BH_CROSS_SPEC"
+    fi
+    if [ "${BH_HEADLESS:-0}" -gt 0 ]; then
+        set -- --headless "$@"
+    fi
+    echo "Formatting the files of $_bf_count project(s)"
+    _bf_code=0
+    "$_bf_tool" --qmake="$XD_DIR/bin/qmake" "$@" || _bf_code=$?
+    [ "$_bf_code" -le 1 ] || bh_error "--format: formatting failed"
+    echo
+}
 
 # bh_handle_get
 #
@@ -1829,14 +1802,7 @@ bh_run_silent_fg() {
     _bhsf_status=$?
     set -e
     bh_ticker_stop
-    # Ctrl+C is handled by the global INT trap (renders `[C]` and exits);
-    # here we only distinguish clean success (√) from runner-reported
-    # failure (X) so a scrollback of completed steps reads at a glance.
-    if [ "$_bhsf_status" -eq 0 ]; then
-        bh_progress_hide
-    else
-        bh_progress_hide X
-    fi
+    bh_progress_hide_status "$_bhsf_status"
     return "$_bhsf_status"
 }
 
@@ -1979,10 +1945,8 @@ bh_run() {
             fi
             bh_ticker_stop
         fi
-        if [ "$_status" -eq 0 ]; then
-            bh_progress_hide
-        else
-            bh_progress_hide X
+        bh_progress_hide_status "$_status"
+        if [ "$_status" -ne 0 ]; then
             bh_dump_fail "$_log" "$_status"
         fi
     else
@@ -2170,13 +2134,11 @@ pass --qmake to force rerun it)."
         bh_progress_render                    # initial frame
         bh_spin_until "$_bh_held_pid"
         bh_held_finish || _status=$?
-        if [ "$_status" -eq 0 ]; then
-            if [ "$_bhq_clean" -eq 1 ]; then
-                bh_qmake_clean "$_bhq_makefile" "$_label"
-            fi
-            bh_progress_hide
-        else
-            bh_progress_hide X
+        if [ "$_status" -eq 0 ] && [ "$_bhq_clean" -eq 1 ]; then
+            bh_qmake_clean "$_bhq_makefile" "$_label"
+        fi
+        bh_progress_hide_status "$_status"
+        if [ "$_status" -ne 0 ]; then
             bh_dump_fail "$_log" "$_status"
         fi
     else
@@ -2357,17 +2319,13 @@ bh_clean_candidates() {
         # Ends the step: an empty line between the lines and the row.
         if [ "$_bcc_spin" -eq 1 ]; then
             bh_progress_note ''
-            if [ "$_bcc_status" -eq 0 ]; then
-                bh_progress_hide
-            else
-                bh_progress_hide X
-            fi
+            bh_progress_hide_status "$_bcc_status"
         fi
         if [ "$_bcc_status" -ne 0 ]; then
             bh_dump_fail "$_bcc_log" "$_bcc_status"
         fi
         exit "$_bcc_status"
-    } || bh_error "--clean: cleaning a named project failed"
+    } || bh_error_unless_canceled "--clean: cleaning a named project failed"
     if [ ! -f "$_bcc_log" ]; then
         _step=$((_step - 1))
     fi
@@ -2557,9 +2515,13 @@ ${BH_FORWARD_ARGS:-}
         [ -z "${BH_BUILD_DIR_SHOWN:-}" ] || export BH_BUILD_DIR_SHOWN
         if [ "$_db_script" = "$XD_DIR/build.sh" ]; then
             export BH_XD_BUILD_FILTER
+            [ -z "${BH_BUILD_ORDER_PREVIOUS:-}" ] || export BH_BUILD_ORDER_PREVIOUS
         fi
         sh "$_db_script" "$@"
-    ) || bh_error "building through \"$_db_script\" failed (see the output above)"
+    ) || bh_error_unless_canceled "building through \"$_db_script\" failed (see the output above)"
+    if [ "$_db_script" = "$XD_DIR/build.sh" ]; then
+        unset BH_BUILD_ORDER_PREVIOUS
+    fi
 }
 
 # bh_xd_missing <shared|static>
@@ -3400,10 +3362,8 @@ bh_make_step() {
     if [ "$_bh_status" -eq 0 ] && [ "$BH_PROGRESS_TYPE" = bar ]; then
         BH_PROGRESS_VALUE=$BH_PROGRESS_MAX
     fi
-    if [ "$_bh_status" -eq 0 ]; then
-        bh_progress_hide              # replaces row with [√] + (V/M) + \n
-    else
-        bh_progress_hide X            # [X] on make failure
+    bh_progress_hide_status "$_bh_status"
+    if [ "$_bh_status" -ne 0 ]; then
         bh_dump_fail "$_bh_log" "$_bh_status"
     fi
 }
@@ -3934,9 +3894,6 @@ bh_template_app() {
     BH_TEMPLATE=app
     bh_parse_args "$@"
     bh_strict_mode
-    bh_default_jobs
-    bh_default_qmakespec
-    bh_macos_developer_dir
 
     # Pre-compute phase total for the "(N/M)" tail of the progress
     # line. Each user-visible step (qmake, make, test-qmake,
@@ -3989,6 +3946,10 @@ bh_template_app() {
     # Show + gate. Same license-accept dance XD's build.sh runs, so
     # both templates share one user-facing flow.
     bh_build_dir_gate
+    bh_default_jobs
+    bh_default_qmakespec
+    bh_macos_developer_dir
+    bh_format "$_pro"
 
     # --wipe first, then bail early on `--wipe --no-build` so we
     # don't immediately recreate the empty dir via the mkdir below.
@@ -4250,7 +4211,7 @@ bh_make_clean() {
     fi
     ( cd "$(dirname "$1")" && shift \
         && bh_run clean bh_make_run "$@" -f "$_bmc_file" clean ) \
-        || bh_error "clean failed in $(dirname "$1")"
+        || bh_error_unless_canceled "clean failed in $(dirname "$1")"
 }
 
 # bh_make_clean_lenient <makefile> [<log>]
@@ -4436,9 +4397,6 @@ bh_template_subdirs() {
     BH_TEMPLATE=subdirs
     bh_parse_args "$@"
     bh_strict_mode
-    bh_default_jobs
-    bh_default_qmakespec
-    bh_macos_developer_dir
 
     # Phase total for the "(N/M)" tail of the progress line. Each
     # bh_make_step contributes two visible phases (computing +
@@ -4476,6 +4434,10 @@ bh_template_subdirs() {
     bh_handle_get   # --get=<what>: print a path and exit (no build)
 
     bh_build_dir_gate
+    bh_default_jobs
+    bh_default_qmakespec
+    bh_macos_developer_dir
+    bh_format "$_pro"
 
     if [ "${BH_WIPE:-0}" -gt 0 ]; then
         bh_wipe
@@ -4743,6 +4705,7 @@ bh_template_makefile() {
     bh_handle_get   # --get=<what>: print a path and exit (no build)
 
     bh_build_dir_gate
+    bh_format
 
     if [ "${BH_WIPE:-0}" -gt 0 ]; then
         bh_wipe
@@ -4815,7 +4778,9 @@ unset BH_XD_BUILD_FILTER BH_BUILD_DIR_SHOWN
 
 # Loads build-handler's own shell dependencies.
 BH_TOOLS_DIR=$(bh_tools_dir)
+. "$BH_TOOLS_DIR/shell-libs/bh-hooks.sh"
 . "$BH_TOOLS_DIR/shell-libs/build-handler-progress.sh"
+. "$BH_TOOLS_DIR/shell-libs/bh-waiter.sh"
 . "$BH_TOOLS_DIR/shell-libs/build-handler-debug.sh"
 . "$BH_TOOLS_DIR/shell-libs/bh-compile-checks.sh"
 . "$BH_TOOLS_DIR/shell-libs/bh-filtering.sh"

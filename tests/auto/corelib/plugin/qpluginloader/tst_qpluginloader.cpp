@@ -34,6 +34,8 @@
 #include <QtTest/QtTest>
 #include <qdir.h>
 #include <qpluginloader.h>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/qendian.h>
 #include "theplugin/plugininterface.h"
 
 #if defined(QT_BUILD_INTERNAL) && defined(Q_OF_MACH_O)
@@ -114,6 +116,7 @@ private slots:
     void deleteinstanceOnUnload();
     void loadDebugObj();
     void loadCorruptElf();
+    void loadElfWithInvalidStringTable();
     void loadMachO_data();
     void loadMachO();
 #if defined (Q_OS_UNIX)
@@ -307,6 +310,61 @@ void tst_QPluginLoader::loadCorruptElf()
     } else {
         QFAIL("Please port QElfParser to this platform or blacklist this test.");
     }
+#endif
+}
+
+void tst_QPluginLoader::loadElfWithInvalidStringTable()
+{
+#if defined(__ELF__) && Q_BYTE_ORDER == Q_LITTLE_ENDIAN
+    if (sizeof(void *) != 8) {
+        QSKIP("The ELF fixture is 64-bit");
+    }
+    QFile fixture(QFINDTESTDATA("elftest/debugobj.so"));
+    QVERIFY(fixture.open(QIODevice::ReadOnly));
+    const QByteArray original = fixture.readAll();
+    QVERIFY(original.size() >= 64);
+    const uchar *header = reinterpret_cast<const uchar *>(original.constData());
+    const quint64 sectionOffset = qFromLittleEndian<quint64>(header + 40);
+    const quint16 entrySize = qFromLittleEndian<quint16>(header + 58);
+    const quint16 sectionCount = qFromLittleEndian<quint16>(header + 60);
+    const quint16 stringsIndex = qFromLittleEndian<quint16>(header + 62);
+    QVERIFY(sectionCount > 1);
+    QVERIFY(stringsIndex < sectionCount);
+    const quint64 stringsHeader = sectionOffset + quint64(stringsIndex) * entrySize;
+    QVERIFY(stringsHeader + 40 <= quint64(original.size()));
+    const quint64 stringsSize = qFromLittleEndian<quint64>(
+        header + stringsHeader + 32);
+    QVERIFY(stringsSize <= 0xffffffffu);
+
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    for (int test = 0; test < 3; ++test) {
+        QByteArray corrupt = original;
+        uchar *bytes = reinterpret_cast<uchar *>(corrupt.data());
+        if (test == 0) {
+            qToLittleEndian<quint16>(sectionCount, bytes + 62);
+        } else if (test == 1) {
+            qToLittleEndian<quint64>(~quint64(0), bytes + stringsHeader + 32);
+        } else {
+            qToLittleEndian<quint32>(quint32(stringsSize),
+                                     bytes + sectionOffset + entrySize);
+        }
+        const QString path = directory.path() + QLatin1Char('/')
+            + QString::number(test) + QLatin1String(".so");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(corrupt), qint64(corrupt.size()));
+        file.close();
+        QPluginLoader loader(path);
+        QVERIFY(!loader.load());
+        const char *reason = test == 0 ? "announced"
+            : test == 1 ? "string table seems"
+            : "section name outside string table";
+        QVERIFY2(loader.errorString().contains(QLatin1String(reason)),
+                 qPrintable(loader.errorString()));
+    }
+#else
+    QSKIP("The ELF fixture requires a little-endian ELF host");
 #endif
 }
 

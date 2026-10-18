@@ -11,6 +11,7 @@
 
 # QtCreator IDE.
 #
+/.qtcreator/
 *.pro.user*
 *.qmlproject.user*
 *~*.TMP
@@ -95,6 +96,7 @@ bin/linguist*
 bin/lrelease*
 bin/lupdate*
 bin/lconvert*
+bin/format*
 bin/moc*
 bin/makeqpf*
 bin/pixeltool*
@@ -104,6 +106,10 @@ bin/*.rar
 !bin/qmake.exe
 # The cross-platform dispatch script (forwards to qmake-macos/.exe/-linux by host).
 !bin/qmake
+# The format tool's dispatch script (forwards to format-macos/.exe/-linux by
+# host), and the lock and log of the build it starts.
+!bin/format
+bin/.format-build.*
 bin/qdoc*
 bin/qt3to4*
 bin/qttracereplay*
@@ -359,3 +365,7 @@ tests/auto/widgets/kernel/qapplication/modal/modal
 
 # Generated static plugin import sources
 *_plugin_import.cpp
+
+# Static plugin descriptors, written when src/plugins/static builds.
+/mkspecs/static-plugins/*
+!/mkspecs/static-plugins/README.md

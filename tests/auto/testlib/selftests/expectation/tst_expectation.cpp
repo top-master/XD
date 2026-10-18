@@ -102,11 +102,36 @@ inline int RValueInt(int value)
     return value;
 }
 
+class LineSkipContext : public QTest::ExpectationBase
+{
+public:
+    LineSkipContext() : QTest::ExpectationBase(__FILE__, __LINE__) {}
+    void setLimits(int prefix, int suffix)
+    {
+        skipMatchingPrefix = prefix;
+        skipMatchingSuffix = suffix;
+    }
+};
+
 class tst_Expectation: public QObject
 {
     Q_OBJECT
 
 private slots:
+    void skipMatchingLines_shouldReportCountAndRespectDisabledSuffix()
+    {
+        LineSkipContext context;
+        context.setLimits(1, 0);
+        QTest::MessagesBase messages(&context);
+        QString expected = QString(QLL("same\nexpected\ntail"));
+        QString actual = QString(QLL("same\nactual\ntail"));
+        QString label = QString(QLL("expected"));
+        messages.skipMatchingLines(&expected, &actual, &label);
+        qExpect(label)->toEqual(QString(QLL("expected (after 1 lines)")));
+        qExpect(expected)->toEqual(QString(QLL("...\nexpected\ntail")));
+        qExpect(actual)->toEqual(QString(QLL("...\nactual\ntail")));
+    }
+
 #ifndef QT_NO_EXCEPTIONS
     inline void init() {
         QTest::setFailureHandled(true);

@@ -30,6 +30,35 @@ bh_windows_host() {
 # `/mingw64/bin`, keep their order. Does nothing elsewhere.
 bh_posix_path() {
     bh_windows_host || return 0
+    case ":$PATH:" in
+        *:/usr/bin:*)
+            _bpp_seen_usr=0
+            _bpp_ok=1
+            _bpp_oldifs=$IFS
+            IFS=:
+            for _bpp_entry in $PATH; do
+                case "$_bpp_entry" in
+                    *\\*) _bpp_ok=0; break ;;
+                    /usr/bin|/usr/bin/)
+                        if [ "$_bpp_seen_usr" -eq 1 ]; then
+                            _bpp_ok=0
+                            break
+                        fi
+                        _bpp_seen_usr=1
+                        ;;
+                    *[Ww][Ii][Nn][Dd][Oo][Ww][Ss]*)
+                        case "$_bpp_entry" in
+                            [Ww][Ii][Nn][Dd][Oo][Ww][Ss]|[Ww][Ii][Nn][Dd][Oo][Ww][Ss]/*|*/[Ww][Ii][Nn][Dd][Oo][Ww][Ss]|*/[Ww][Ii][Nn][Dd][Oo][Ww][Ss]/*)
+                                [ "$_bpp_seen_usr" -eq 1 ] || { _bpp_ok=0; break; }
+                                ;;
+                        esac
+                        ;;
+                esac
+            done
+            IFS=$_bpp_oldifs
+            [ "$_bpp_ok" -eq 1 ] && return 0
+            ;;
+    esac
     PATH=$(bh_path_before_windows /usr/bin); export PATH
 }
 
@@ -118,7 +147,7 @@ $_btc_tool: runs $_btc_path, which shadows the POSIX $_btc_posix/$_btc_tool."
 # Runs `bh_tool_check` once at the end of a failed run, as an `on-exit` hook
 # (see `bh_hook`); a Ctrl+C stop (exit 130) is no failure.
 bh_tool_check_on_failure() {
-    if [ "$BH_EXIT_STATUS" -ne 0 ] && [ "$BH_EXIT_STATUS" -ne 130 ]; then
+    if [ "${BH_EXIT_STATUS:-0}" -ne 0 ] && [ "${BH_EXIT_STATUS:-0}" -ne 130 ]; then
         bh_tool_check
     fi
 }

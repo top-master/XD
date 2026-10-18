@@ -198,6 +198,17 @@ bh_progress_settle() {
     printf '\n' 1>&2
 }
 
+# Usage: bh_progress_hide_status <status>
+#
+# Finishes the armed progress row with √ (0), C (130), or X (other failure).
+bh_progress_hide_status() {
+    case "${1:-1}" in
+        0)   bh_progress_hide ;;
+        130) bh_progress_hide C ;;
+        *)   bh_progress_hide X ;;
+    esac
+}
+
 # Usage: bh_progress_echo_off
 #
 # Stops the terminal from showing the keys typed while a step draws its rows
