@@ -25,12 +25,17 @@ QString Config::Scanner::findRoot(const QString & path)
 {
     const QFileInfo info(path);
     const QString start = QDir::cleanPath(info.isDir() ? info.absoluteFilePath()
-                                                      : info.absolutePath());
+                                                       : info.absolutePath());
     QDir dir(start);
+    // Ascend ancestor directories until a `.git`
+    // root marker or filesystem root appears.
     for (;;) {
+        // Stop at the first ancestor holding a `.git` file or directory.
         if (QFileInfo(dir.filePath(QString(QLL(".git")))).exists()) {
             return QDir::cleanPath(dir.absolutePath());
         }
+        // Fall back to the starting directory
+        // if no repository root exists above.
         if ( ! dir.cdUp()) {
             return start;
         }
@@ -47,24 +52,26 @@ QStringList Config::Scanner::levelFolders(
 {
     QStringList folders;
     folders << root;
-    const QString absolute = QDir::cleanPath(
-        QFileInfo(path).absoluteFilePath()
-    );
+    const QString absolute = QDir::cleanPath(QFileInfo(path)
+        .absoluteFilePath());
 
     // Takes a root that already ends in `/`, such as `/` or `C:/`, as it is.
     const QString base = root.endsWith(QLatin1Char('/'))
         ? root : root + QLatin1Char('/');
+    // Return only the root directory when target lies outside the project tree.
     if ( ! absolute.startsWith(base)) {
         return folders;
     }
-    const QStringList parts = absolute
-        .mid(base.size())
-        .split(QLatin1Char('/'), QString::SkipEmptyParts);
+    const QStringList parts = absolute.mid(base.size()).split(
+        QLatin1Char('/'),
+        QString::SkipEmptyParts
+    );
 
     // Ends at a folder path itself, and at the folder that holds a file.
     const int count = QFileInfo(absolute).isDir() ? parts.size()
                                                   : parts.size() - 1;
     QString current = base;
+    // Append each nested folder segment from root down to the target directory.
     for (int i = 0; i < count; ++i) {
         current += parts.at(i);
         folders << current;
@@ -84,8 +91,11 @@ QStringList Config::Scanner::levelFiles(
     QStringList files;
     const QString root = Config::Scanner::findRoot(path);
     const QStringList folders = Config::Scanner::levelFolders(root, path);
+    // Collect existing config files along the
+    // hierarchy from root to deepest level.
     for (int i = 0; i < folders.size(); ++i) {
         const QString file = folders.at(i) + QLatin1Char('/') + fileName;
+        // Skip directory levels that have no matching config file on disk.
         if (QFileInfo(file).isFile()) {
             files << file;
         }

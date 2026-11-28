@@ -10,6 +10,7 @@
 class Console
 {
 public:
+
     Console(QIODevice *input, QIODevice *output);
 
     bool confirm(const QString & message);
@@ -19,6 +20,7 @@ public:
     void page(const QString & text);
 
 private:
+
     QString readLine(bool *atEnd);
     void drawPagerLine(const QString & typed);
     bool pageOnTerminal();

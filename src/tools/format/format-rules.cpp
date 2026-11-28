@@ -262,14 +262,18 @@ QList<FormatRule * > formatCreateRules()
 */
 bool formatIsInXdTree(const QString & path)
 {
+    // Treats files without a resolved path as outside the XD source tree.
     if (path.isEmpty()) {
         return false;
     }
     QDir dir = QFileInfo(path).absoluteDir();
+    // Walks parent directories upward looking for `XD-mini.pro`.
     for (;;) {
+        // Recognizes the XD repository root once `XD-mini.pro` is found.
         if (QFileInfo(dir.filePath(QString(QLL("XD-mini.pro")))).isFile()) {
             return true;
         }
+        // Returns false upon reaching filesystem root without a match.
         if ( ! dir.cdUp()) {
             return false;
         }

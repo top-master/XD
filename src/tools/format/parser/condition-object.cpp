@@ -55,6 +55,7 @@ QVariant FormatConditionObject::spaceRemaining() const
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     qreal percent = 0;
+    // Returns invalid `QVariant` when context cannot measure remaining width.
     if ( ! format || ! format->spaceRemaining(&percent)) {
         return QVariant();
     }
@@ -69,6 +70,7 @@ QVariant FormatConditionObject::spaceRemaining() const
 QVariant FormatConditionObject::spaceUsed() const
 {
     const QVariant remaining = this->spaceRemaining();
+    // Propagates invalid `QVariant` when remaining width is unavailable.
     if ( ! remaining.isValid()) {
         return QVariant();
     }
@@ -85,6 +87,7 @@ QVariant FormatConditionObject::hasMoreArgs() const
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     bool value = false;
+    // Returns invalid `QVariant` outside call or list argument positions.
     if ( ! format || ! format->hasMoreArgs(&value)) {
         return QVariant();
     }
@@ -101,6 +104,7 @@ QVariant FormatConditionObject::isWrapping() const
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     bool value = false;
+    // Returns invalid `QVariant` when not evaluating inside an argument list.
     if ( ! format || ! format->isWrapping(&value)) {
         return QVariant();
     }
@@ -118,6 +122,7 @@ QVariant FormatConditionObject::argCount(int depth, int argument)
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     qreal count = 0;
+    // Returns invalid `QVariant` when no argument list matches `depth`.
     if ( ! format || ! format->argumentCount(depth, argument, &count)) {
         return QVariant();
     }
@@ -134,6 +139,7 @@ QVariant FormatConditionObject::count(const QString & per)
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     qreal operands = 0;
+    // Returns invalid `QVariant` when condition count is unknown for `per`.
     if ( ! format || ! format->conditionCount(per, &operands)) {
         return QVariant();
     }
@@ -182,6 +188,7 @@ QVariant FormatConditionObject::ask(
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     bool value = false;
+    // Returns invalid `QVariant` if context is absent or declines to answer.
     if ( ! format || ! (format->*question)(name, &value)) {
         return QVariant();
     }

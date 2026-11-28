@@ -38,6 +38,7 @@ QStringList Config::Word::enumKeys() const
 */
 bool Config::Word::match(const QString & value, QString *matched) const
 {
+    // Compare case-insensitively against the fixed schema word.
     if (value.compare(this->m_word, Qt::CaseInsensitive) != 0) {
         *matched = QString();
         return false;

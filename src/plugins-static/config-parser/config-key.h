@@ -13,7 +13,9 @@
 
 namespace Config {
 
-namespace Scopes { class Scope; }
+namespace Scopes {
+class Scope;
+} // Namespace `Scopes`.
 
 /*!
     @internal
@@ -34,13 +36,16 @@ namespace Scopes { class Scope; }
 class Key
 {
 public:
+
     typedef void (*Setup)(Scopes::Scope *scope);
     inline Key() : setup(Q_NULLPTR), referenceThreshold(false), open(false) {}
 
     inline bool isNull() const { return name.isEmpty(); }
     inline bool allowsCode() const
     {
+        // Require every value matcher to permit evaluated expressions.
         for (int i = 0; i < matchers.size(); ++i) {
+            // Disallow code if any matcher rejects expression evaluation.
             if ( ! matchers.at(i)->allowsCode()) {
                 return false;
             }

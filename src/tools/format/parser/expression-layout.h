@@ -45,6 +45,11 @@ public:
             int limit,
             bool *fits);
     QByteArray oneLine(int first, int last) const;
+    QByteArray layoutTernaryChain(
+            int first,
+            int last,
+            int column,
+            int trailing);
     bool hasChain(int first, int last) const;
     bool hasOuterChain(int first, int last) const;
     inline bool brokeUngrouped() const { return m_brokeUngrouped; }

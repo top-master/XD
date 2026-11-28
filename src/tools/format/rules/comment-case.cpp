@@ -17,6 +17,11 @@
 
     Starts each comment with an upper-case letter; a comment that starts with
     a code name is reported instead, since the name keeps its spelling.
+
+    ```cpp
+    // Before: // builds the cache.
+    // After:  // Builds the cache.
+    ```
 */
 
 /*!
@@ -27,22 +32,27 @@ void FormatCommentCaseRule::runGroup(
         FormatDocument *document, const QList<int > & group) const
 {
     const QList<FormatCommentLine > lines = groupLines(document, group);
+    // Ignore commented-out code blocks and single-word marker labels.
     if (looksLikeCode(lines) || isSingleWord(lines)) {
         return;
     }
     int first = 0;
+    // Skip leading blank lines inside the comment block.
     while (first < lines.size() && lines.at(first).text.isEmpty()) {
         ++first;
     }
+    // Exit when the comment group contains no non-empty text lines.
     if (first >= lines.size()) {
         return;
     }
     const QByteArray & text = lines.at(first).text;
     const char lead = text.at(0);
+    // Do nothing if the opening character is not a lowercase ASCII letter.
     if (lead < 'a' || lead > 'z') {
         return;
     }
     int end = 0;
+    // Scan the leading identifier-like word to inspect casing and punctuation.
     while (end < text.size()
         && (QChar::isLetterOrNumber(uchar(text.at(end)))
             || text.at(end) == '_')
@@ -63,10 +73,12 @@ void FormatCommentCaseRule::runGroup(
         || next == '<'
         || next == '#'
         || word.contains('_');
+    // Treat mixed-case or digit-bearing tokens as code names rather than prose.
     for (int i = 1; i < word.size() && ! isCode; ++i) {
         isCode = QChar::isUpper(uchar(word.at(i)))
             || QChar::isDigit(uchar(word.at(i)));
     }
+    // Report leading code identifiers instead of altering their exact spelling.
     if (isCode) {
         document->report(
             lines.at(first).offset,

@@ -18,6 +18,7 @@ class Object : public QObject
     Q_OBJECT
     typedef QObject super;
 public:
+
     explicit Object(QObject *parent = Q_NULLPTR);
     ~Object();
 
@@ -25,20 +26,20 @@ public:
     virtual QVariant dynamicValue(const QByteArray & name) const;
     virtual bool hasDynamicValue(const QByteArray & name) const;
     static const Evaluator::Context *setContext(
-        const Evaluator::Context *context
-    );
+            const Evaluator::Context *context);
 
 };
 
 class CfgObject : public Object
 {
 public:
-    explicit CfgObject(const QRef<const Schema> & schema);
+
+    explicit CfgObject(const QRef<const Schema > & schema);
     QVariant dynamicValue(const QByteArray & name) const Q_DECL_OVERRIDE;
     bool hasDynamicValue(const QByteArray & name) const Q_DECL_OVERRIDE;
 
 private:
-    QRef<const Schema> m_schema;
+    QRef<const Schema > m_schema;
     QString m_section;
 };
 
@@ -47,7 +48,8 @@ class GlobalObject : public Object
     Q_OBJECT
     Q_PROPERTY(QObject *cfg READ cfg)
 public:
-    explicit GlobalObject(const QRef<const Schema> & schema);
+
+    explicit GlobalObject(const QRef<const Schema > & schema);
     QObject *cfg() const;
 
 private:

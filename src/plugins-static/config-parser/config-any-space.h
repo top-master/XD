@@ -12,6 +12,7 @@ class AnySpace : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
+
     static QSharedPointer<const ValueMatcher > create();
 
     bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;

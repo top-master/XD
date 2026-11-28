@@ -38,22 +38,29 @@ static const uint pastLastCodePoint = uint(QChar::LastValidCodePoint) + 1;
     past it, however many digits follow, rather than wrap (see isCodePoint()).
 */
 bool Config::Escape::readDigits(
-        const QString & text, int from, int base,
-        int count, uint *value, int *read)
+        const QString & text,
+        int from,
+        int base,
+        int count,
+        uint *value,
+        int *read)
 {
     *value = 0;
     *read = 0;
+    // Read up to `count` octal or hexadecimal digits until non-digit or end.
     while (from + *read < text.size() && (count == 0 || *read < count)) {
         const int digit = Config::Escape::digitOf(
             text.at(from + *read),
             base
         );
+        // Stop reading once an invalid digit interrupts the numeric escape.
         if (digit < 0) {
             break;
         }
         *value = qMin(*value * uint(base) + uint(digit), pastLastCodePoint);
         ++*read;
     }
+    // Fail when no digit matched or a fixed-width escape ended short.
     if (*read == 0 || (count != 0 && *read != count)) {
         *value = 0;
         return false;
@@ -76,10 +83,13 @@ bool Config::Escape::isCodePoint(uint value)
 */
 bool Config::Escape::isQuoted(const QString & text)
 {
+    // Require opening quote plus at least two
+    // characters to form a quoted literal.
     if (text.size() < 2 || ! text.startsWith(QLatin1Char('"'))) {
         return false;
     }
     int i = 1;
+    // Scan forward until the first unescaped double-quote character.
     while (i < text.size() && text.at(i) != QLatin1Char('"')) {
         i += text.at(i) == QLatin1Char('\\') ? 2 : 1;
     }
@@ -92,9 +102,9 @@ bool Config::Escape::isQuoted(const QString & text)
     text (see isQuoted()); returns false, with @a error, for a bad escape.
 */
 bool Config::Escape::unquote(
-        const QString & text, QString *value,
-        QString *error)
+        const QString & text, QString *value, QString *error)
 {
+    // Return unquoted strings unchanged without scanning for backslash escapes.
     if ( ! Config::Escape::isQuoted(text)) {
         *value = text;
         return true;
@@ -118,6 +128,7 @@ bool Config::Escape::simple(char name, char *value)
     static const char values[] = "'\"?\\\a\b\f\n\r\t\v";
     const int place = name != 0
         ? QByteArray::fromRawData(names, sizeof(names) - 1).indexOf(name) : -1;
+    // Reject escape characters not in the single-letter C++ escape table.
     if (place < 0) {
         *value = 0;
         return false;
@@ -132,6 +143,8 @@ bool Config::Escape::simple(char name, char *value)
 */
 void Config::Escape::appendCodePoint(QString *text, uint codePoint)
 {
+    // Encode supplementary code points as UTF-16
+    // surrogate pairs, else single `QChar`.
     if (QChar::requiresSurrogates(codePoint)) {
         *text += QChar(QChar::highSurrogate(codePoint));
         *text += QChar(QChar::lowSurrogate(codePoint));
@@ -144,17 +157,21 @@ void Config::Escape::appendCodePoint(QString *text, uint codePoint)
     Decodes the escapes of @a text into @a decoded; returns false, with
     @a error naming the escape, for one a C++ string literal does not take.
 */
-bool Config::Escape::decode(const QString & text, QString *decoded,
+bool Config::Escape::decode(const QString & text,
+                            QString *decoded,
                             QString *error)
 {
     decoded->clear();
     QString out;
+    // Decode literal characters and backslash escape sequences left to right.
     for (int i = 0; i < text.size(); ++i) {
         const QChar c = text.at(i);
+        // Copy ordinary non-escape characters straight into the decoded buffer.
         if (c != QLatin1Char('\\')) {
             out += c;
             continue;
         }
+        // Fail when a backslash trails at the very end without an escaped char.
         if (i + 1 >= text.size()) {
             *error = QString(QLL("%1: a lone \\ ends it")).arg(text);
             return false;
@@ -164,6 +181,7 @@ bool Config::Escape::decode(const QString & text, QString *decoded,
 
         // Decodes a one-character escape.
         char simple = 0;
+        // Append mapped single-letter escape characters like `\n` or `\"`.
         if (Config::Escape::simple(name, &simple)) {
             out += QLatin1Char(simple);
             continue;
@@ -187,7 +205,11 @@ bool Config::Escape::decode(const QString & text, QString *decoded,
         }
 
         // Decodes a hexadecimal escape, or a code point.
-        const int count = name == 'x' ? 0 : name == 'u' ? 4 : name == 'U' ? 8 : -1;
+        const int count = name == 'x' ? 0 : name == 'u'
+            ? 4 : name == 'U'
+                ? 8 : -1;
+        // Reject unrecognized backslash escape letters outside
+        // octal and Unicode.
         if (count < 0) {
             *error = QString(QLL("%1: \\%2 is not a C++ escape")).arg(
                 text,
@@ -197,6 +219,7 @@ bool Config::Escape::decode(const QString & text, QString *decoded,
         }
         uint value = 0;
         int read = 0;
+        // Read variable (`\x`) or fixed-width (`\u`/`\U`) hexadecimal digits.
         if ( ! Config::Escape::readDigits(
             text,
             i + 1,
@@ -207,10 +230,14 @@ bool Config::Escape::decode(const QString & text, QString *decoded,
         )) {
             *error = count == 0
                 ? QString(QLL("%1: \\x needs hexadecimal digits")).arg(text)
-                : QString(QLL("%1: \\%2 needs %3 hexadecimal digits"))
-                    .arg(text, QString(next), QString::number(count));
+                : QString(QLL("%1: \\%2 needs %3 hexadecimal digits")).arg(
+                    text,
+                    QString(next),
+                    QString::number(count)
+                );
             return false;
         }
+        // Reject decoded values outside valid Unicode scalar bounds.
         if ( ! Config::Escape::isCodePoint(value)) {
             *error = QString(QLL("%1: \\%2%3 is past U+10FFFF")).arg(
                 text,

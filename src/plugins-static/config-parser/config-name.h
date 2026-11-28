@@ -12,6 +12,7 @@ class Name : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
+
     inline explicit Name(bool takesCall = false)
         : m_takesCall(takesCall)
     {

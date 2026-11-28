@@ -262,6 +262,7 @@ struct FormatSymbol
 
     inline QByteArray lexem() const
     {
+        // Returns empty when span offsets or length are out of bounds.
         if (this->len <= 0
             || this->from < 0
             || this->from >= this->source.size()
@@ -273,6 +274,7 @@ struct FormatSymbol
 
     inline QByteArray unquotedLexem() const
     {
+        // Drops surrounding quotes or angle delimiters when bounds fit.
         if (this->len >= 2
             && this->source.size() >= this->from + this->len
         ) {

@@ -17,24 +17,32 @@ namespace Config {
 class Section
 {
 public:
+
     inline Section() {}
     explicit Section(const QString & name);
 
     inline bool isNull() const { return m_name.isEmpty(); }
     inline const QString &name() const { return m_name; }
     inline const QList<Key > &keys() const { return m_keys; }
-    void addKey(const QString & name, const Matchers & matchers,
-                const QString & defaultValue,
-                const QHash<QString, QString > & aliases = QHash<QString, QString >(),
-                Key::Setup setup = Q_NULLPTR, bool referenceThreshold = false);
-    void addKey(const QString & name, const Matchers & matchers,
-                const Code & defaultValue,
-                const QHash<QString, QString > & aliases = QHash<QString, QString >(),
-                Key::Setup setup = Q_NULLPTR, bool referenceThreshold = false);
-    void addKey(const QString & name,
-                const QStringList & words,
-                const QString & defaultValue,
-                const QHash<QString, QString > & aliases = QHash<QString, QString >());
+    void addKey(
+            const QString & name,
+            const Matchers & matchers,
+            const QString & defaultValue,
+            const QHash<QString, QString > & aliases = QHash<QString, QString >(),
+            Key::Setup setup = Q_NULLPTR,
+            bool referenceThreshold = false);
+    void addKey(
+            const QString & name,
+            const Matchers & matchers,
+            const Code & defaultValue,
+            const QHash<QString, QString > & aliases = QHash<QString, QString >(),
+            Key::Setup setup = Q_NULLPTR,
+            bool referenceThreshold = false);
+    void addKey(
+            const QString & name,
+            const QStringList & words,
+            const QString & defaultValue,
+            const QHash<QString, QString > & aliases = QHash<QString, QString >());
     void extend(const Section & base, const QStringList & names);
     void extendPrefixed(const Section & base, const QString & prefix);
     void addFollower(const QString & name, const QString & baseName);

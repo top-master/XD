@@ -23,6 +23,7 @@ public:
     inline explicit FormatThreadQueue(const QStringList & files)
         : files(files), next(0), told(0)
     {
+        // Preallocates ordered result slots and completion flags for threads.
         for (int i = 0; i < files.size(); ++i) {
             results.append(FormatFileResult());
             done.append(false);
@@ -79,10 +80,12 @@ private:
 */
 void FormatThread::run()
 {
+    // Pulls files one by one from the shared queue until none remain.
     for (;;) {
         int index = 0;
         {
             QMutexLocker locker(&this->m_queue->mutex);
+            // Exits the worker loop once all queued file indices are claimed.
             if (this->m_queue->next >= this->m_queue->files.size()) {
                 return;
             }
@@ -93,6 +96,7 @@ void FormatThread::run()
         QMutexLocker locker(&this->m_queue->mutex);
         this->m_queue->results[index] = result;
         this->m_queue->done[index] = true;
+        // Notifies listeners for every contiguous finished prefix in order.
         while (this->m_queue->told < this->m_queue->files.size()
             && this->m_queue->done.at(this->m_queue->told)
         ) {
@@ -127,21 +131,25 @@ FormatThreadRunner::FormatThreadRunner(
 QList<FormatFileResult > FormatThreadRunner::run(const QStringList & files)
 {
     const int jobs = this->jobCount(files.size());
+    // Uses single-thread serial execution when job concurrency is at most 1.
     if (jobs <= 1) {
         return super::run(files);
     }
     QString error;
+    // Aborts cleanly if snapshot preparation fails before starting threads.
     if ( ! this->prepareRun(files, &error)) {
         return this->runFailure(files, error);
     }
 
     FormatThreadQueue queue(files);
     QList<FormatThread * > threads;
+    // Spawns `jobs` worker threads consuming from the shared file queue.
     for (int i = 0; i < jobs; ++i) {
         FormatThread *thread = new FormatThread(this, &queue);
         threads.append(thread);
         thread->start();
     }
+    // Joins all worker threads before returning collected file results.
     for (int i = 0; i < threads.size(); ++i) {
         threads.at(i)->wait();
     }

@@ -62,6 +62,7 @@ DocNode *DocArena::allocNode(DocNode::Kind kind)
 */
 const DocNode *DocArena::text(const QByteArray & bytes)
 {
+    // Reuses the empty-text singleton rather than allocating empty leaves.
     if (bytes.isEmpty()) {
         return m_emptyText;
     }
@@ -75,6 +76,7 @@ const DocNode *DocArena::text(const QByteArray & bytes)
 */
 const DocNode *DocArena::verbatim(const QByteArray & bytes)
 {
+    // Reuses empty-text singleton for empty verbatim slices.
     if (bytes.isEmpty()) {
         return m_emptyText;
     }
@@ -90,20 +92,26 @@ const DocNode *DocArena::concat(const QVector<const DocNode * > & parts)
 {
     QVector<const DocNode * > filtered;
     filtered.reserve(parts.size());
+    // Flattens nested `Concat` children and strips null or empty nodes.
     for (int i = 0; i < parts.size(); ++i) {
         const DocNode *part = parts.at(i);
+        // Drops null or empty-text nodes from the concatenated sequence.
         if ( ! part || part == m_emptyText) {
             continue;
         }
+        // Inlines nested `Concat` node arrays directly or appends leaf.
         if (part->kind == DocNode::Concat) {
             filtered += part->parts;
         } else {
+            // Appends non-concat child node directly to flattened array.
             filtered.append(part);
         }
     }
+    // Collapses empty sequences to the shared empty-text singleton.
     if (filtered.isEmpty()) {
         return m_emptyText;
     }
+    // Returns single non-empty child directly without a wrapper node.
     if (filtered.size() == 1) {
         return filtered.at(0);
     }
@@ -188,6 +196,7 @@ const DocNode *DocArena::concat(
 */
 const DocNode *DocArena::indent(const DocNode *contents)
 {
+    // Avoids wrapping null or empty content in redundant `Indent` nodes.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
@@ -201,9 +210,11 @@ const DocNode *DocArena::indent(const DocNode *contents)
 */
 const DocNode *DocArena::alignWidth(int spaces, const DocNode *contents)
 {
+    // Returns empty singleton rather than aligning empty content.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
+    // Omits zero-width alignment wrappers without altering indentation.
     if (spaces == 0) {
         return contents;
     }
@@ -221,9 +232,11 @@ const DocNode *DocArena::alignWidth(int spaces, const DocNode *contents)
 const DocNode *DocArena::alignString(
         const QByteArray & str, const DocNode *contents)
 {
+    // Skips alignment wrapping when `contents` is empty.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
+    // Omits empty alignment strings without adding no-op nodes.
     if (str.isEmpty()) {
         return contents;
     }
@@ -247,6 +260,7 @@ const DocNode *DocArena::dedent(const DocNode *contents)
 */
 const DocNode *DocArena::dedentToRoot(const DocNode *contents)
 {
+    // Skips root reset wrappers around empty content.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
@@ -261,6 +275,7 @@ const DocNode *DocArena::dedentToRoot(const DocNode *contents)
 */
 const DocNode *DocArena::markAsRoot(const DocNode *contents)
 {
+    // Skips marking an alignment root around empty content.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
@@ -272,6 +287,11 @@ const DocNode *DocArena::markAsRoot(const DocNode *contents)
 
 /*!
     Tries @a contents flat on one line unless broken or forced via @a shouldBreak.
+
+    ```cpp
+    // Flat:   fn(a, b)
+    // Broken: fn(\n    a,\n    b\n)
+    ```
 */
 const DocNode *DocArena::group(
         const DocNode *contents, bool shouldBreak, const QByteArray & id)
@@ -291,6 +311,7 @@ const DocNode *DocArena::group(
 const DocNode *DocArena::conditionalGroup(
         const QVector<const DocNode * > & states, const QByteArray & id)
 {
+    // Returns empty singleton when no candidate states exist.
     if (states.isEmpty()) {
         return m_emptyText;
     }
@@ -306,6 +327,7 @@ const DocNode *DocArena::conditionalGroup(
 */
 const DocNode *DocArena::fill(const QVector<const DocNode * > & parts)
 {
+    // Returns empty singleton when fill part list is empty.
     if (parts.isEmpty()) {
         return m_emptyText;
     }
@@ -337,6 +359,7 @@ const DocNode *DocArena::ifBreak(
 const DocNode *DocArena::indentIfBreak(
         const DocNode *contents, const QByteArray & groupId, bool negate)
 {
+    // Omits conditional indent nodes wrapping empty content.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
@@ -382,6 +405,7 @@ const DocNode *DocArena::literallineWithoutBreakParent()
 */
 const DocNode *DocArena::lineSuffix(const DocNode *contents)
 {
+    // Skips empty line suffixes cleanly.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
@@ -407,6 +431,7 @@ const DocNode *DocArena::trim()
 
 const DocNode *DocArena::label(const QByteArray & name, const DocNode *contents)
 {
+    // Returns empty singleton rather than labeling empty content.
     if ( ! contents || contents == m_emptyText) {
         return m_emptyText;
     }
@@ -424,7 +449,9 @@ const DocNode *DocArena::join(
 {
     QVector<const DocNode * > parts;
     parts.reserve(qMax(0, items.size() * 2 - 1));
+    // Interleaves non-empty separators between successive elements of `items`.
     for (int i = 0; i < items.size(); ++i) {
+        // Prepends `separator` before every item except the first.
         if (i > 0 && separator && separator != m_emptyText) {
             parts.append(separator);
         }

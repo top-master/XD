@@ -99,15 +99,18 @@ FormatRunner *FormatRunner::create(
         const FormatOptions & options)
 {
     const QString name = kind.isEmpty() ? FormatRunner::defaultKind() : kind;
+    // Selects the single-threaded serial runner when requested.
     if (name == QLL("serial")) {
         return new FormatRunner(formatter, options);
     }
 #ifndef QT_NO_THREAD
+    // Selects the worker-thread runner when thread support is compiled in.
     if (name == QLL("thread")) {
         return new FormatThreadRunner(formatter, options);
     }
 #endif
 #ifndef QT_NO_PROCESS
+    // Selects the child-process runner when process support is available.
     if (name == QLL("process")) {
         return new FormatProcessRunner(formatter, options);
     }
@@ -122,10 +125,12 @@ FormatRunner *FormatRunner::create(
 QList<FormatFileResult > FormatRunner::run(const QStringList & files)
 {
     QString error;
+    // Aborts cleanly if snapshot preparation fails before running files.
     if ( ! this->prepareRun(files, &error)) {
         return this->runFailure(files, error);
     }
     QList<FormatFileResult > results;
+    // Formats each file sequentially and notifies listeners in input order.
     for (int i = 0; i < files.size(); ++i) {
         results.append(this->formatFile(files.at(i)));
         this->tellFinished(results.last());
@@ -140,17 +145,24 @@ QList<FormatFileResult > FormatRunner::run(const QStringList & files)
 */
 static bool snapshotFile(const QString &original, const QString &copy)
 {
+    // Tries creating an OS hard link first when source is a regular file.
     if ( ! QFileInfo(original).isSymLink()) {
 #if defined(Q_OS_UNIX)
         const QByteArray sourceName = QFile::encodeName(original);
         const QByteArray copyName = QFile::encodeName(copy);
+        // Uses POSIX `link` for zero-copy snapshots on Unix filesystems.
         if (::link(sourceName.constData(), copyName.constData()) == 0) {
             return true;
         }
 #elif defined(Q_OS_WIN) && !defined(Q_OS_WINRT)
         const QString sourceName = QDir::toNativeSeparators(original);
         const QString copyName = QDir::toNativeSeparators(copy);
-        if (CreateHardLinkW(reinterpret_cast<LPCWSTR >(copyName.utf16()), reinterpret_cast<LPCWSTR >(sourceName.utf16()), Q_NULLPTR)) {
+        // Uses NTFS hard links via `CreateHardLinkW` when supported.
+        if (CreateHardLinkW(
+            reinterpret_cast<LPCWSTR >(copyName.utf16()),
+            reinterpret_cast<LPCWSTR >(sourceName.utf16()),
+            Q_NULLPTR
+        )) {
             return true;
         }
 #endif
@@ -161,20 +173,24 @@ static bool snapshotFile(const QString &original, const QString &copy)
 bool FormatRunner::prepareRun(const QStringList &files, QString *error)
 {
     FormatConfig &config = this->m_options.config;
+    // Resets stale snapshot state from prior runs on the same runner.
     if (this->m_snapshotDirectory) {
         this->m_snapshotDirectory.reset();
         config.snapshots.clear();
         config.snapshotManifest.clear();
         config.scheduledFiles.clear();
     } else if (this->m_prepared && config.snapshotManifest.isEmpty()) {
+        // Clears transient file list on subsequent calls without a manifest.
         config.scheduledFiles.clear();
     }
     this->m_prepared = true;
+    // Skips snapshot creation when snapshots or manifest are already loaded.
     if ( ! config.snapshots.isEmpty()
         || ! config.snapshotManifest.isEmpty()
     ) {
         return true;
     }
+    // Defaults scheduled file list to the explicit `files` batch.
     if (config.scheduledFiles.isEmpty()) {
         config.scheduledFiles = files;
     }
@@ -183,21 +199,26 @@ bool FormatRunner::prepareRun(const QStringList &files, QString *error)
     bool readsOtherFiles = false;
     const QList<const FormatRule * > rules = config.checks.isEmpty()
         ? this->m_formatter->selectedRules() : this->m_formatter->rules();
+    // Checks whether any active rule reads companion files across the run.
     for (int i = 0; i < rules.size(); ++i) {
+        // Considers rules active under default selection or explicit checks.
         if (config.checks.isEmpty()
             || config.checks.contains(QString::fromLatin1(rules.at(i)->name()))
         ) {
             readsOtherFiles = readsOtherFiles || rules.at(i)->readsOtherFiles();
         }
     }
+    // Skips snapshotting when rules stay local or fewer than 2 files run.
     if ( ! readsOtherFiles || config.scheduledFiles.size() < 2) {
         return true;
     }
     this->m_snapshotDirectory.reset(new QTemporaryDir);
+    // Reports error if temporary snapshot directory creation fails.
     if ( ! this->m_snapshotDirectory->isValid()) {
         *error = QString(QLL("cannot create a temporary directory for formatting snapshots"));
         return false;
     }
+    // Snapshots each readable scheduled file so parallel writes do not race.
     for (int i = 0; i < config.scheduledFiles.size(); ++i) {
         const QString original = QDir::cleanPath(QFileInfo(
                 config.scheduledFiles.at(i)
@@ -207,10 +228,12 @@ bool FormatRunner::prepareRun(const QStringList &files, QString *error)
             + QLatin1Char('/')
             + QString::number(i);
         QFile input(original);
+        // Skips missing or unreadable files cleanly during snapshotting.
         if ( ! input.open(QIODevice::ReadOnly)) {
             continue;
         }
         input.close();
+        // Fails the batch if snapshotting any input file fails.
         if ( ! snapshotFile(original, copy)) {
             *error = QString(QLL("cannot snapshot %1")).arg(original);
             return false;
@@ -220,6 +243,7 @@ bool FormatRunner::prepareRun(const QStringList &files, QString *error)
     config.snapshotManifest = this->m_snapshotDirectory->path()
         + QLL("/manifest");
     QFile manifest(config.snapshotManifest);
+    // Aborts when the worker snapshot manifest cannot be created.
     if ( ! manifest.open(QIODevice::WriteOnly)) {
         *error = QString(QLL("cannot write the formatting snapshot manifest"));
         return false;
@@ -229,6 +253,7 @@ bool FormatRunner::prepareRun(const QStringList &files, QString *error)
         << config.snapshots
         << config.fileLineSpecs
         << config.lineSpecs;
+    // Validates that streaming snapshot metadata succeeded without error.
     if (output.status() != QDataStream::Ok) {
         *error = QString(QLL("cannot write the formatting snapshot manifest"));
         return false;
@@ -240,6 +265,7 @@ QList<FormatFileResult > FormatRunner::runFailure(
         const QStringList &files, const QString &error) const
 {
     QList<FormatFileResult > results;
+    // Emits failure result records for every file in the aborted batch.
     for (int i = 0; i < files.size(); ++i) {
         FormatFileResult result;
         result.path = files.at(i);
@@ -258,6 +284,7 @@ QList<FormatFileResult > FormatRunner::runFailure(
 */
 void FormatRunner::tellFinished(const FormatFileResult & result) const
 {
+    // Invokes registered progress listener when present.
     if (this->m_listener) {
         this->m_listener->fileFinished(result);
     }
@@ -290,6 +317,7 @@ FormatFileResult FormatRunner::formatFile(const QString & path) const
 
     // Reads the file.
     QFile file(path);
+    // Reports read error immediately if the file cannot be opened.
     if ( ! file.open(QIODevice::ReadOnly)) {
         result.error = QString(QLL("cannot read: %1")).arg(file.errorString());
         return result;
@@ -311,6 +339,7 @@ FormatFileResult FormatRunner::formatFile(const QString & path) const
     result.requests = formatted.requests;
     result.warnings = formatted.warnings;
     result.error = formatted.error;
+    // Skips disk write on error, unchanged content, or `--check` dry runs.
     if ( ! result.error.isEmpty()
         || ! formatted.changed
         || this->m_options.check
@@ -321,8 +350,10 @@ FormatFileResult FormatRunner::formatFile(const QString & path) const
     // Writes it back.
     bool written = false;
     QString writeError;
+    // Retries atomic save up to 3 times against transient antivirus locks.
     for (int attempt = 0; attempt < 3; ++attempt) {
         QSaveFile output(path);
+        // Commits formatted bytes atomically via temporary rename on success.
         if (output.open(QIODevice::WriteOnly)
             && output.write(formatted.text) == formatted.text.size()
             && output.commit()
@@ -333,6 +364,7 @@ FormatFileResult FormatRunner::formatFile(const QString & path) const
         writeError = output.errorString();
         QThread::msleep(500);
     }
+    // Records final write failure message if all atomic save retries failed.
     if ( ! written) {
         result.error = QString(QLL("cannot write: %1")).arg(writeError);
     }
@@ -347,6 +379,7 @@ int FormatRunner::jobCount(int fileCount) const
 {
     int jobs = this->m_options.jobs;
 #ifndef QT_NO_THREAD
+    // Defaults worker concurrency to hardware core count when unspecified.
     if (jobs <= 0) {
         jobs = QThread::idealThreadCount();
     }

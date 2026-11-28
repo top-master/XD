@@ -27,6 +27,11 @@
 
     A sign inside backticks stays as it is, and so does one before a word
     that names no command.
+
+    ```cpp
+    // Before: Uses @a path and @return count.
+    // After:  Uses @a path and @return count.
+    ```
 */
 
 /*!
@@ -120,7 +125,9 @@ static const char *const commandNames[] = {
 */
 static bool isCommand(const QByteArray & word)
 {
+    // Match against the table of supported QDoc and Doxygen tag names.
     for (size_t i = 0; i < sizeof(commandNames) / sizeof(commandNames[0]); ++i) {
+        // Return true on an exact ASCII tag name hit.
         if (word == commandNames[i]) {
             return true;
         }
@@ -140,16 +147,22 @@ void FormatDocTagSignRule::runGroup(
     bool isNew = true;
     bool isRanged = false;
     const QList<FormatComment > & comments = document->comments();
+    // Verify all comments in the group are doc
+    // comments and check line selection.
     for (int k = 0; k < group.size(); ++k) {
+        // Bail out immediately if any entry in the group is a plain comment.
         if ( ! comments.at(group.at(k)).isDoc()) {
             return;
         }
         const int from = document->commentLine(group.at(k));
         const int to = document->commentEndLine(group.at(k));
+        // Track whether every line spanning this
+        // doc comment lies inside the selection.
         for (int line = from; line <= to; ++line) {
             isNew = isNew && document->isLineSelected(line);
         }
     }
+    // Check whether formatting targets only a selected line range of the file.
     for (int line = 1; line <= document->lineCount() && ! isRanged; ++line) {
         isRanged = ! document->isLineSelected(line);
     }
@@ -170,7 +183,10 @@ void FormatDocTagSignRule::runGroup(
     // earlier offsets stay valid.
     for (int k = group.size() - 1; k >= 0; --k) {
         const QList<int > offsets = this->tags(document, group.at(k));
+        // Replace tag sigils in reverse offset order inside each comment block.
         for (int t = offsets.size() - 1; t >= 0; --t) {
+            // Rewrite only tags whose current prefix
+            // sign differs from the chosen sign.
             if (document->text().at(offsets.at(t)) != sign) {
                 document->rewriteCommentSpan(
                     offsets.at(t),
@@ -195,20 +211,27 @@ QList<int > FormatDocTagSignRule::tags(
     const FormatComment & entry = document->comments().at(comment);
     const QByteArray & text = document->text();
     bool inTicks = false;
+    // Scan character by character through the doc-comment body for tag sigils.
     for (int i = entry.offset; i < entry.offset + entry.length; ++i) {
         const char c = text.at(i);
+        // Reset inline code-span state at line breaks.
         if (c == '\n') {
             inTicks = false;
             continue;
         }
+        // Toggle backtick span state when encountering inline code delimiters.
         if (c == '`') {
             inTicks = ! inTicks;
             continue;
         }
+        // Ignore characters inside backticks and
+        // anything other than `@` or `\`.
         if (inTicks || (c != '@' && c != '\\')) {
             continue;
         }
         const char before = i > entry.offset ? text.at(i - 1) : ' ';
+        // Require a word boundary or comment delimiter
+        // immediately before the sigil.
         if (before != ' '
             && before != '\t'
             && before != '('
@@ -219,6 +242,7 @@ QList<int > FormatDocTagSignRule::tags(
             continue;
         }
         int end = i + 1;
+        // Consume lowercase command characters and digits after the sigil.
         while (end < entry.offset + entry.length
             && ((text.at(end) >= 'a'
                 && text.at(end) <= 'z')
@@ -228,6 +252,7 @@ QList<int > FormatDocTagSignRule::tags(
         ) {
             ++end;
         }
+        // Record the sigil offset when the trailing word is a known doc tag.
         if (isCommand(text.mid(i + 1, end - i - 1))) {
             offsets << i;
         }
@@ -245,12 +270,17 @@ char FormatDocTagSignRule::fileSign(
     int ats = 0;
     int backslashes = 0;
     const QList<FormatComment > & comments = document->comments();
+    // Tally existing `@` vs backslash doc tags across the entire file.
     for (int i = 0; i < comments.size(); ++i) {
+        // Skip non-doc comments when computing the dominant file tag style.
         if ( ! comments.at(i).isDoc()) {
             continue;
         }
         const QList<int > offsets = this->tags(document, i);
+        // Count each recognized tag sigil in the current doc comment.
         for (int t = 0; t < offsets.size(); ++t) {
+            // Increment `@` count on at-sign tags,
+            // else increment backslash count.
             if (document->text().at(offsets.at(t)) == '@') {
                 ++ats;
             } else {
@@ -258,6 +288,7 @@ char FormatDocTagSignRule::fileSign(
             }
         }
     }
+    // Use the configured default when counts tie or no tags appear yet.
     if (ats == backslashes) {
         return fallback;
     }

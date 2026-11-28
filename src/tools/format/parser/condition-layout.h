@@ -17,6 +17,11 @@ bool isConditionSplitTooLong(
         const FormatConditionLayout &layout,
         int open,
         int close);
+void unwrapConditionGroup(
+        const FormatDocument *document,
+        const FormatConditionLayout &layout,
+        int *open,
+        int *close);
 
 class FormatConditionLayout
 {
@@ -49,7 +54,8 @@ private:
             int column,
             bool isCondition,
             const QSet<int > & forced,
-            int trailing) const;
+            int trailing,
+            bool inlineClose = false) const;
     QByteArray atom(
             int first,
             int last,

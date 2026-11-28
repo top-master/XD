@@ -19,6 +19,7 @@
 class IgnoreRule
 {
 public:
+
     inline IgnoreRule()
         : line(0), negated(false), directoryOnly(false)
     {

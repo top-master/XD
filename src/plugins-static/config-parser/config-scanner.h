@@ -12,6 +12,7 @@ namespace Config {
 class Scanner
 {
 public:
+
     static QString findRoot(const QString & path);
     static QStringList levelFolders(const QString & root, const QString & path);
     static QStringList levelFiles(

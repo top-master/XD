@@ -11,7 +11,7 @@ namespace Config {
 
 namespace Evaluator {
 class CompileContext;
-}
+} // Namespace `Evaluator`.
 
 /*!
     @internal
@@ -27,6 +27,7 @@ class CompileContext;
 class Code : public QString
 {
 public:
+
     inline Code() {}
     inline explicit Code(const QString & text) : QString(text) {}
 

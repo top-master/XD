@@ -53,6 +53,7 @@ Q_GLOBAL_STATIC(LiveObjects, liveObjects)
 */
 Config::Object *Config::Types::object(const QVariant & value)
 {
+    // Ignore invalid variants and values that do not wrap a `QObject` pointer.
     if ( ! value.isValid()
         || ! (QMetaType::typeFlags(value.userType()) & QMetaType::PointerToQObject)
     ) {
@@ -69,10 +70,13 @@ Config::Object *Config::Types::object(const QVariant & value)
 Config::Object *Config::Types::liveObject(const void *address)
 {
     QRef<LiveObjects > live = liveObjects();
+    // Fail safely during teardown or when callers pass a null pointer.
     if ( ! live || ! address) {
         return Q_NULLPTR;
     }
     QMutexLocker locker(&live->mutex);
+    // Reject dangling or unrelated addresses
+    // absent from the live-object registry.
     if ( ! live->addresses.contains(address)) {
         return Q_NULLPTR;
     }
@@ -86,6 +90,7 @@ Config::Object *Config::Types::liveObject(const void *address)
 void Config::Types::track(Config::Object *object)
 {
     QRef<LiveObjects > live = liveObjects();
+    // Skip registration if global static storage has already been destroyed.
     if ( ! live) {
         return;
     }
@@ -100,6 +105,8 @@ void Config::Types::track(Config::Object *object)
 void Config::Types::untrack(Config::Object *object)
 {
     QRef<LiveObjects > live = liveObjects();
+    // Guard against late destructor calls after
+    // static cleanup tore down `live`.
     if ( ! live) {
         return;
     }

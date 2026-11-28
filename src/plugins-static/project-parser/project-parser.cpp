@@ -39,6 +39,11 @@
     folder that exists. The arguments a caller passes to qmake (such as
     `-spec <name>`) pick the platform; the files of a scope that this
     evaluation leaves off are not listed.
+
+    ```ini
+    # Lists SOURCES, HEADERS, OBJECTIVE_SOURCES, PLUGIN_*, and INCLUDEPATH
+    # from evaluated `qmake -E <project>` output, recursing into SUBDIRS.
+    ```
 */
 
 /*!
@@ -46,8 +51,11 @@
     @a projectFile and on each project it holds (see Parser). Returns false,
     with @a error, when qmake cannot run, fails, or names a missing project.
 */
-bool Project::Parser::run(const QString & projectFile, const QString & qmake,
-                          const QStringList & qmakeArguments, QString *error)
+bool Project::Parser::run(
+        const QString & projectFile,
+        const QString & qmake,
+        const QStringList & qmakeArguments,
+        QString *error)
 {
     return this->runOne(projectFile, qmake, qmakeArguments, error, 0);
 }
@@ -56,19 +64,23 @@ bool Project::Parser::run(const QString & projectFile, const QString & qmake,
     Runs qmake on @a projectFile, and on the projects of its `SUBDIRS`, up to
     the nesting @a depth of 32 (see run()).
 */
-bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
-                             const QStringList & qmakeArguments,
-                             QString *error,
-                             int depth)
+bool Project::Parser::runOne(
+        const QString & projectFile,
+        const QString & qmake,
+        const QStringList & qmakeArguments,
+        QString *error,
+        int depth)
 {
-    const QString project = QDir::cleanPath(
-        QFileInfo(projectFile).absoluteFilePath()
-    );
+    const QString project = QDir::cleanPath(QFileInfo(projectFile)
+        .absoluteFilePath());
+    // Report missing or non-file project paths
+    // immediately before running qmake.
     if ( ! QFileInfo(project).isFile()) {
         *error = QString(QLL("%1: no such project file"))
             .arg(QDir::fromNativeSeparators(project));
         return false;
     }
+    // Skip duplicate project visits and break cyclic `SUBDIRS` past depth 32.
     if (this->m_projects.contains(project) || depth > 32) {
         return true;
     }
@@ -79,11 +91,11 @@ bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
     QProcess process;
     process.setWorkingDirectory(scratch.path());
     process.setProcessChannelMode(QProcess::SeparateChannels);
-    process.start(qmake, QStringList()
-        << qmakeArguments
-        << QString(QLL("-E"))
-        << project
+    process.start(
+        qmake,
+        QStringList() << qmakeArguments << QString(QLL("-E")) << project
     );
+    // Fail cleanly when the qmake binary fails to spawn or finish execution.
     if ( ! process.waitForStarted() || ! process.waitForFinished(-1)) {
         *error = QString(QLL("%1: cannot run %2")).arg(
             QDir::fromNativeSeparators(project),
@@ -92,6 +104,7 @@ bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
         return false;
     }
     const QByteArray output = process.readAllStandardOutput();
+    // Surface qmake stderr diagnostics when evaluation exits unsuccessfully.
     if (process.exitStatus() != QProcess::NormalExit
         || process.exitCode() != 0
     ) {
@@ -104,6 +117,7 @@ bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
     }
     const QHash<QString, QStringList > values = this->parse(output);
     QString folder = values.value(QString(QLL("_PRO_FILE_PWD_"))).value(0);
+    // Fall back to the `.pro` file directory if `_PRO_FILE_PWD_` was omitted.
     if (folder.isEmpty()) {
         folder = QFileInfo(project).absolutePath();
     }
@@ -111,24 +125,31 @@ bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
     // Reads the projects a subdirs project holds.
     if (values.value(QString(QLL("TEMPLATE"))).value(0) == QLL("subdirs")) {
         const QStringList entries = values.value(QString(QLL("SUBDIRS")));
+        // Resolve each `SUBDIRS` entry to its target `.pro` path and recurse.
         for (int i = 0; i < entries.size(); ++i) {
             const QString & entry = entries.at(i);
             QString file = values.value(entry + QLL(".file")).value(0);
+            // Derive `<subdir>/<name>.pro` when `<entry>.file`
+            // is not explicitly set.
             if (file.isEmpty()) {
                 QString sub = values.value(entry + QLL(".subdir")).value(0);
+                // Default `<entry>.subdir` to the raw
+                // entry name itself when unset.
                 if (sub.isEmpty()) {
                     sub = entry;
                 }
                 file = sub.endsWith(QLL(".pro"))
-                    ? sub : sub + QLatin1Char('/') + QFileInfo(sub).fileName() + QLL(".pro");
+                    ? sub
+                    : sub + QLatin1Char('/') + QFileInfo(sub).fileName() + QLL(".pro");
             }
+            // Propagate errors if any nested subproject fails qmake evaluation.
             if ( ! this->runOne(
-                    Project::Parser::absolute(folder, file),
-                    qmake,
-                    qmakeArguments,
-                    error, depth + 1
-                )
-            ) {
+                Project::Parser::absolute(folder, file),
+                qmake,
+                qmakeArguments,
+                error,
+                depth + 1
+            )) {
                 return false;
             }
         }
@@ -140,11 +161,14 @@ bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
     const QRegularExpression pluginFiles(
             QString(QLL("^STATIC_PLUGINS\\.[^.]+\\.(sources|headers)$")));
     QStringList borrowed;
+    // Collect absolute paths contributed by embedded static plugin variables.
     for (QHash<QString, QStringList >::const_iterator it = values.constBegin();
          it != values.constEnd();
          ++it
     ) {
+        // Record files under `STATIC_PLUGINS.<id>.sources` or `.headers`.
         if (pluginFiles.match(it.key()).hasMatch()) {
+            // Normalize each borrowed plugin source path relative to `folder`.
             for (int i = 0; i < it.value().size(); ++i) {
                 borrowed << Project::Parser::absolute(
                     folder,
@@ -157,18 +181,28 @@ bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
     // Reads the files and include folders of any other project, and the
     // `PLUGIN_SOURCES` and `PLUGIN_HEADERS` a static plugin's project lists.
     const char *const fileVariables[] = {
-        "SOURCES", "HEADERS", "OBJECTIVE_SOURCES",
-        "PLUGIN_SOURCES", "PLUGIN_HEADERS"
+        "SOURCES",
+        "HEADERS",
+        "OBJECTIVE_SOURCES",
+        "PLUGIN_SOURCES",
+        "PLUGIN_HEADERS"
     };
+    // Gather existing unique file paths from
+    // each recognized source-list variable.
     for (size_t v = 0; v < sizeof(fileVariables) / sizeof(fileVariables[0]); ++v) {
-        const QStringList names =
-            values.value(QString::fromLatin1(fileVariables[v]));
+        const QStringList names = values.value(
+            QString::fromLatin1(fileVariables[v])
+        );
+        // Resolve every listed file relative to the project folder.
         for (int i = 0; i < names.size(); ++i) {
             const QString path = Project::Parser::absolute(
                 folder,
                 names.at(i)
             );
-            if (QFileInfo(path).isFile() && ! borrowed.contains(path)
+            // Add files that exist on disk, were not
+            // borrowed, and are not duplicates.
+            if (QFileInfo(path).isFile()
+                && ! borrowed.contains(path)
                 && ! this->m_files.contains(path)
             ) {
                 this->m_files << path;
@@ -176,12 +210,16 @@ bool Project::Parser::runOne(const QString & projectFile, const QString & qmake,
         }
     }
     const QStringList includes = values.value(QString(QLL("INCLUDEPATH")));
+    // Collect unique existing include directories outside the temp scratch dir.
     for (int i = 0; i < includes.size(); ++i) {
         const QString path = Project::Parser::absolute(
             folder,
             includes.at(i)
         );
-        if (QFileInfo(path).isDir() && ! path.startsWith(scratch.path())
+        // Ignore non-existent folders, scratch
+        // artifacts, and duplicate entries.
+        if (QFileInfo(path).isDir()
+            && ! path.startsWith(scratch.path())
             && ! this->m_includePaths.contains(path)
         ) {
             this->m_includePaths << path;
@@ -202,12 +240,15 @@ QHash<QString, QStringList > Project::Parser::parse(
             QString(QLL("^([A-Za-z_][A-Za-z0-9_.]*) = ?(.*)$")));
     const QStringList lines = QString::fromLocal8Bit(output)
         .split(QLatin1Char('\n'));
+    // Parse each `<var> = <values>` assignment line from `qmake -E` stdout.
     for (int i = 0; i < lines.size(); ++i) {
         QString text = lines.at(i);
+        // Drop a trailing CR on Windows CRLF output before regex matching.
         if (text.endsWith(QLatin1Char('\r'))) {
             text.chop(1);
         }
         const QRegularExpressionMatch found = line.match(text);
+        // Store parsed word tokens under matching qmake variable names.
         if (found.hasMatch()) {
             values.insert(
                 found.captured(1),
@@ -228,12 +269,16 @@ QStringList Project::Parser::words(const QString & line)
     QString word;
     bool hasWord = false;
     bool quoted = false;
+    // Split qmake list entries at unquoted whitespace while stripping quotes.
     for (int i = 0; i < line.size(); ++i) {
         const QChar c = line.at(i);
+        // Toggle quoted-word mode, end unquoted
+        // words on space, else append char.
         if (c == QLatin1Char('"')) {
             quoted = ! quoted;
             hasWord = true;
         } else if (c.isSpace() && ! quoted) {
+            // Flush any accumulated token characters on unquoted whitespace.
             if (hasWord) {
                 result << word;
             }
@@ -244,6 +289,7 @@ QStringList Project::Parser::words(const QString & line)
             hasWord = true;
         }
     }
+    // Emit the trailing word if the line ended without trailing whitespace.
     if (hasWord) {
         result << word;
     }
@@ -256,5 +302,6 @@ QStringList Project::Parser::words(const QString & line)
 */
 QString Project::Parser::absolute(const QString & folder, const QString & path)
 {
-    return QDir::cleanPath(QDir(folder).absoluteFilePath(QDir::fromNativeSeparators(path)));
+    return QDir::cleanPath(QDir(folder)
+        .absoluteFilePath(QDir::fromNativeSeparators(path)));
 }

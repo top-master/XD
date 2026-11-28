@@ -10,11 +10,14 @@ int lineOfOffset(const QVector<int > & lineStarts, int offset)
 {
     int low = 0;
     int high = lineStarts.size();
+    // Binary-searches `lineStarts` for the first line starting past `offset`.
     while (low < high) {
         const int mid = low + (high - low) / 2;
+        // Advances `low` when line `mid` starts at or before `offset`.
         if (lineStarts.at(mid) <= offset) {
             low = mid + 1;
         } else {
+            // Shrinks `high` when line `mid` starts strictly past `offset`.
             high = mid;
         }
     }
@@ -47,6 +50,7 @@ bool isCastKeyword(Token tok)
 
 int binaryPrecedence(Token tok)
 {
+    // Maps assignment, logical, bitwise, relational, and arithmetic ops.
     switch (tok) {
     case EQ:
     case PLUS_EQ:
@@ -119,66 +123,83 @@ public:
             int firstTok, int lastTok, AstNode::Kind containerKind)
     {
         AstNode *unit = m_arena->createNode(containerKind);
+        // Sets span from valid token bounds, else covers the full file text.
         if (firstTok <= lastTok
             && firstTok >= 0
             && lastTok < m_symbols.size()
         ) {
             this->setTokenSpan(unit, firstTok, lastTok);
         } else {
+            // Covers empty or whole-file containers
+            // across `[0, m_text.size())`.
             unit->setSpan(0, m_text.size(), -1, -1);
         }
 
         int i = firstTok;
+        // Dispatches each top-level construct within `[firstTok, lastTok]`.
         while (i <= lastTok) {
+            // Parses contiguous preprocessor directive tokens as a single node.
             if (this->isDirectiveToken(i)) {
                 unit->addChild(this->parseDirective(i, lastTok, &i));
                 continue;
             }
             const Token tok = this->tokenAt(i);
+            // Skips stray empty top-level semicolons between declarations.
             if (tok == SEMIC) {
                 ++i;
                 continue;
             }
+            // Parses standalone `{ ... }` compound blocks at the current level.
             if (tok == LBRACE) {
                 const int close = this->matchToken(i, lastTok);
+                // Attaches balanced compound blocks and skips past closing `}`.
                 if (close > i) {
                     unit->addChild(this->parseCompound(i, close));
                     i = close + 1;
                     continue;
                 }
             }
+            // Parses `namespace ... { ... }` blocks, excluding `using`.
             if (tok == NAMESPACE && this->tokenAt(i - 1) != USING) {
                 unit->addChild(this->parseNamespace(i, lastTok, &i));
                 continue;
             }
+            // Parses linkage blocks such as `extern "C" { ... }`.
             if (tok == EXTERN && this->tokenAt(i + 1) == STRING_LITERAL) {
                 unit->addChild(this->parseLinkageSpec(i, lastTok, &i));
                 continue;
             }
+            // Parses `template <...> ...` parameterized declarations.
             if (tok == TEMPLATE && this->tokenAt(i + 1) == LANGLE) {
                 unit->addChild(this->parseTemplateDecl(i, lastTok, &i));
                 continue;
             }
+            // Attempts parsing class, struct, union, or enum declarations.
             if (tok == CLASS
                 || tok == STRUCT
                 || tok == UNION
                 || tok == ENUM
             ) {
                 AstNode *cls = this->tryParseClassOrEnum(i, lastTok, &i);
+                // Uses the class or enum AST when not an
+                // elaborated return type.
                 if (cls) {
                     unit->addChild(cls);
                     continue;
                 }
             }
+            // Attempts parsing `public:`, `private:`, or slot access labels.
             if (containerKind == AstNode::ClassDecl
                 && isAccessKeyword(tok)
             ) {
                 AstNode *acc = this->tryParseAccessSpec(i, lastTok, &i);
+                // Emits the access specifier node when followed by `:`.
                 if (acc) {
                     unit->addChild(acc);
                     continue;
                 }
             }
+            // Parses Qt class meta-object macros such as `Q_OBJECT`.
             if (isQtMacroToken(tok)
                 && tok != Q_SIGNALS_TOKEN
                 && tok != Q_SLOTS_TOKEN
@@ -191,6 +212,7 @@ public:
                 unit->addChild(this->parseQtMacro(i, lastTok, &i));
                 continue;
             }
+            // Parses `typedef` or `using` type aliases and declarations.
             if (tok == TYPEDEF || tok == USING) {
                 unit->addChild(this->parseTypedefOrUsing(i, lastTok, &i));
                 continue;
@@ -242,6 +264,7 @@ private:
 
     inline void setTokenSpan(AstNode *node, int firstTok, int lastTok) const
     {
+        // Skips span assignment when the token bounds are empty or invalid.
         if (firstTok < 0
             || lastTok < firstTok
             || lastTok >= m_symbols.size()
@@ -258,29 +281,38 @@ private:
 
     inline int matchToken(int openTok, int limitTok) const
     {
+        // Reuses precomputed bracket matches when within `limitTok`.
         if (openTok >= 0 && openTok < m_matches.size()) {
             const int paired = m_matches.at(openTok);
+            // Accepts the cached closing delimiter when strictly inside limit.
             if (paired > openTok && paired <= limitTok) {
                 return paired;
             }
         }
         const Token open = this->tokenAt(openTok);
         Token close = RPAREN;
+        // Picks the closing token paired with `open`.
         if (open == LBRACE) {
             close = RBRACE;
         } else if (open == LBRACK) {
+            // Pairs square brackets `[` with `]`.
             close = RBRACK;
         }
         int depth = 1;
+        // Scans forward counting matching openers and closers up to `limitTok`.
         for (int k = openTok + 1; k <= limitTok; ++k) {
+            // Skips tokens belonging to preprocessor directives.
             if (this->isDirectiveToken(k)) {
                 continue;
             }
             const Token t = this->tokenAt(k);
+            // Tracks nested opener depth until returning to depth 0.
             if (t == open) {
                 ++depth;
             } else if (t == close) {
+                // Pops one level on matching closer and returns when balanced.
                 --depth;
+                // Returns the closing token index once nesting balances at 0.
                 if (depth == 0) {
                     return k;
                 }
@@ -291,31 +323,42 @@ private:
 
     inline int skipTemplateArgs(int langleTok, int limitTok) const
     {
+        // Requires `langleTok` to start on `<`.
         if (this->tokenAt(langleTok) != LANGLE) {
             return -1;
         }
         int depth = 0;
         int parenDepth = 0;
+        // Balances nested `<...>` outside `(...)` and `[...]` up to `limit`.
         for (int k = langleTok; k <= limitTok; ++k) {
             const Token t = this->tokenAt(k);
+            // Counts parens and brackets so `<` inside them is ignored.
             if (t == LPAREN || t == LBRACK) {
                 ++parenDepth;
             } else if ((t == RPAREN || t == RBRACK) && parenDepth > 0) {
+                // Exits one level of parenthesized or subscripted grouping.
                 --parenDepth;
             } else if (parenDepth == 0) {
+                // Evaluates top-level angle brackets and bailout terminators.
                 if (t == LANGLE) {
+                    // Enters another level of `<...>` template nesting.
                     ++depth;
                 } else if (t == RANGLE) {
+                    // Closes one template argument list level on `>`.
                     --depth;
+                    // Returns `>` once outermost template brackets balance.
                     if (depth <= 0) {
                         return k;
                     }
                 } else if (t == GTGT) {
+                    // Closes two nested template levels at a fused `>>` token.
                     depth -= 2;
+                    // Returns `>>` once outermost template brackets balance.
                     if (depth <= 0) {
                         return k;
                     }
                 } else if (t == SEMIC || t == LBRACE || t == RBRACE) {
+                    // Aborts when hitting `;`, `{`, or `}` without closing `>`.
                     return -1;
                 }
             }
@@ -326,6 +369,7 @@ private:
     inline AstNode *parseDirective(int startTok, int limitTok, int *nextTok)
     {
         int endTok = startTok;
+        // Consumes adjacent directive tokens belonging to the same directive.
         while (endTok + 1 <= limitTok
             && this->isDirectiveToken(endTok + 1)
         ) {
@@ -342,6 +386,7 @@ private:
     {
         int k = startTok + 1;
         QByteArray nsName;
+        // Accumulates the qualified namespace name before `{`, `=`, or `;`.
         while (k <= limitTok
             && this->tokenAt(k) != LBRACE
             && this->tokenAt(k) != EQ
@@ -350,13 +395,16 @@ private:
             nsName.append(m_symbols.at(k).lexem());
             ++k;
         }
+        // Parses brace-delimited `namespace` definition body when `{` follows.
         if (k <= limitTok && this->tokenAt(k) == LBRACE) {
             const int close = this->matchToken(k, limitTok);
+            // Builds `NamespaceDecl` with parsed inner body when `{` closes.
             if (close > k) {
                 AstNode *ns = m_arena->createNode(AstNode::NamespaceDecl);
                 ns->name = nsName;
                 ns->openToken = k;
                 ns->closeToken = close;
+                // Parses nested declarations inside non-empty namespace body.
                 if (close - k > 1) {
                     ns->body = this->parseTranslationUnit(
                         k + 1,
@@ -381,13 +429,16 @@ private:
     inline AstNode *parseLinkageSpec(int startTok, int limitTok, int *nextTok)
     {
         int k = startTok + 2;
+        // Parses `extern "C" { ... }` when a brace follows the ABI string.
         if (k <= limitTok && this->tokenAt(k) == LBRACE) {
             const int close = this->matchToken(k, limitTok);
+            // Builds `LinkageSpec` when `{` matches `}` inside the range.
             if (close > k) {
                 AstNode *link = m_arena->createNode(AstNode::LinkageSpec);
                 link->name = m_symbols.at(startTok + 1).lexem();
                 link->openToken = k;
                 link->closeToken = close;
+                // Parses inner declarations when the linkage body is non-empty.
                 if (close - k > 1) {
                     link->body = this->parseTranslationUnit(
                         k + 1,
@@ -412,6 +463,7 @@ private:
     inline AstNode *parseTemplateDecl(int startTok, int limitTok, int *nextTok)
     {
         const int rangle = this->skipTemplateArgs(startTok + 1, limitTok);
+        // Falls back to a raw statement if `<...>` does not close cleanly.
         if (rangle < 0 || rangle >= limitTok) {
             return this->parseRawStatement(
                 startTok,
@@ -423,6 +475,7 @@ private:
         int innerNext = rangle + 1;
         AstNode *inner = Q_NULLPTR;
         const Token after = this->tokenAt(rangle + 1);
+        // Parses templated class, enum, alias, or function declarations.
         if (after == CLASS
             || after == STRUCT
             || after == UNION
@@ -434,12 +487,14 @@ private:
                 &innerNext
             );
         } else if (after == USING || after == TYPEDEF) {
+            // Parses `template <...> using ...` or `typedef` declarations.
             inner = this->parseTypedefOrUsing(
                 rangle + 1,
                 limitTok,
                 &innerNext
             );
         }
+        // Parses the remaining templated declaration when not class or alias.
         if ( ! inner) {
             inner = this->parseDeclarationOrStatement(
                 rangle + 1,
@@ -466,6 +521,7 @@ private:
             || key == STRUCT
             || key == UNION
             || key == ENUM;
+        // Requires a `class`, `struct`, `union`, or `enum` keyword at start.
         if ( ! isClass) {
             return Q_NULLPTR;
         }
@@ -474,19 +530,27 @@ private:
         int k = startTok + 1;
         QByteArray className;
         int parenDepth = 0;
+        // Inspects the header tokens to capture
+        // `className` and find `{` or `;`.
         while (k <= limitTok) {
             const Token t = this->tokenAt(k);
+            // Bails out on unnested `(` (function returning elaborated type).
             if (t == LPAREN) {
                 ++parenDepth;
+                // Aborts class parsing when `(` appears in a non-enum head.
                 if (parenDepth == 1 && key != ENUM) {
                     return Q_NULLPTR;
                 }
             } else if (t == RPAREN && parenDepth > 0) {
+                // Exits one parenthesized group inside the header.
                 --parenDepth;
             } else if (parenDepth == 0) {
+                // Stops at `{` body, emits forward `;`, or captures the name.
                 if (t == LBRACE) {
+                    // Reached the opening brace of the class or enum body.
                     break;
                 }
+                // Builds a forward declaration node when `;` ends the header.
                 if (t == SEMIC) {
                     AstNode *fwd = m_arena->createNode(AstNode::ClassDecl);
                     fwd->name = className;
@@ -496,9 +560,12 @@ private:
                     *nextTok = k + 1;
                     return fwd;
                 }
+                // Bails out on `=` (variable initialized from elaborated type).
                 if (t == EQ && key != ENUM) {
                     return Q_NULLPTR;
                 }
+                // Captures the declared tag name right
+                // before `:`, `{`, `;`, final.
                 if (className.isEmpty()
                     && t == IDENTIFIER
                     && (this->tokenAt(k + 1) == COLON
@@ -513,14 +580,17 @@ private:
             }
             ++k;
         }
+        // Aborts when the header never reached a body opening `{`.
         if (k > limitTok || this->tokenAt(k) != LBRACE) {
             return Q_NULLPTR;
         }
         const int close = this->matchToken(k, limitTok);
+        // Aborts when the body opening `{` has no matching `}`.
         if (close <= k) {
             return Q_NULLPTR;
         }
         int endTok = close;
+        // Includes the trailing `;` ending the class or enum declaration.
         if (endTok + 1 <= limitTok && this->tokenAt(endTok + 1) == SEMIC) {
             ++endTok;
         }
@@ -529,6 +599,7 @@ private:
         cls->isEnum = (key == ENUM);
         cls->openToken = k;
         cls->closeToken = close;
+        // Parses nested members inside non-empty class, struct, or union body.
         if (key != ENUM && close - k > 1) {
             cls->body = this->parseTranslationUnit(
                 k + 1,
@@ -545,12 +616,15 @@ private:
     inline AstNode *tryParseAccessSpec(int startTok, int limitTok, int *nextTok)
     {
         int k = startTok + 1;
+        // Advances past optional `slots` keyword after access specifier.
         if (k <= limitTok && this->tokenAt(k) == SLOTS) {
             ++k;
         }
+        // Advances past optional `Q_SLOTS` macro after access specifier.
         if (k <= limitTok && this->tokenAt(k) == Q_SLOTS_TOKEN) {
             ++k;
         }
+        // Emits `AccessSpec` when `:` closes the access label.
         if (k <= limitTok && this->tokenAt(k) == COLON) {
             AstNode *spec = m_arena->createNode(AstNode::AccessSpec);
             spec->opToken = startTok;
@@ -564,10 +638,12 @@ private:
     inline AstNode *parseQtMacro(int startTok, int limitTok, int *nextTok)
     {
         int endTok = startTok;
+        // Includes optional `(...)` arguments after Qt meta-object macro.
         if (startTok + 1 <= limitTok
             && this->tokenAt(startTok + 1) == LPAREN
         ) {
             const int close = this->matchToken(startTok + 1, limitTok);
+            // Extends span through closing `)` when balanced.
             if (close > startTok + 1) {
                 endTok = close;
             }
@@ -584,8 +660,10 @@ private:
     {
         int endTok = startTok;
         int depth = 0;
+        // Advances across balanced groups to the `;` ending `typedef`/`using`.
         while (endTok <= limitTok) {
             const Token t = this->tokenAt(endTok);
+            // Tracks bracket depth or exits at top-level semicolon.
             if (t == LPAREN || t == LBRACK || t == LBRACE) {
                 ++depth;
             } else if ((t == RPAREN
@@ -593,12 +671,15 @@ private:
                     || t == RBRACE)
                 && depth > 0
             ) {
+                // Pops one nesting level on matching closing delimiter.
                 --depth;
             } else if (depth == 0 && t == SEMIC) {
+                // Stops at top-level semicolon ending the alias declaration.
                 break;
             }
             ++endTok;
         }
+        // Clamps `endTok` inside `limitTok` when hitting container end.
         if (endTok > limitTok) {
             endTok = limitTok;
         }
@@ -615,28 +696,37 @@ private:
             bool insideBlock)
     {
         const Token tok = this->tokenAt(startTok);
+        // Dispatches control-flow statements when inside a compound body.
         if (insideBlock) {
+            // Parses `if (...) ... [else ...]`.
             if (tok == IF) {
                 return this->parseIfStmt(startTok, limitTok, nextTok);
             }
+            // Parses `for (...) ...`.
             if (tok == FOR) {
                 return this->parseForStmt(startTok, limitTok, nextTok);
             }
+            // Parses `while (...) ...`.
             if (tok == WHILE) {
                 return this->parseWhileStmt(startTok, limitTok, nextTok);
             }
+            // Parses `do ... while (...);`.
             if (tok == DO) {
                 return this->parseDoWhileStmt(startTok, limitTok, nextTok);
             }
+            // Parses `switch (...) { ... }`.
             if (tok == SWITCH) {
                 return this->parseSwitchStmt(startTok, limitTok, nextTok);
             }
+            // Parses `try { ... } catch (...) { ... }`.
             if (tok == TRY) {
                 return this->parseTryStmt(startTok, limitTok, nextTok);
             }
+            // Parses `return [expr];`.
             if (tok == RETURN) {
                 return this->parseReturnStmt(startTok, limitTok, nextTok);
             }
+            // Parses `case <expr>:` and `default:` labels inside switches.
             if (tok == CASE || tok == DEFAULT) {
                 return this->parseCaseLabel(startTok, limitTok, nextTok);
             }
@@ -648,14 +738,18 @@ private:
         int eqBeforeParen = -1;
         int depth = 0;
         int scan = startTok;
+        // Scans ahead for an unparenthesized `(` or `=` before `;` or `{`.
         for (; scan <= limitTok; ++scan) {
+            // Stops scanning if a preprocessor directive interrupts the head.
             if (this->isDirectiveToken(scan)) {
                 break;
             }
             const Token t = this->tokenAt(scan);
+            // Stops scanning at statement or brace delimiters.
             if (t == SEMIC || t == LBRACE || t == RBRACE) {
                 break;
             }
+            // Steps past `operator()` so its call paren is not parameter list.
             if (t == OPERATOR
                 && scan + 2 <= limitTok
                 && this->tokenAt(scan + 1) == LPAREN
@@ -664,15 +758,20 @@ private:
                 scan += 2;
                 continue;
             }
+            // Jumps over `[...]` attribute blocks preceding the declarator.
             if (t == LBRACK) {
                 const int rbrack = this->matchToken(scan, limitTok);
+                // Skips balanced `[...]` spans in one step.
                 if (rbrack > scan) {
                     scan = rbrack;
                     continue;
                 }
             }
+            // Records parameter list opener at depth 0 or assignment before it.
             if (t == LPAREN) {
+                // Captures the first `(` unless preceded by `=` or `if (`.
                 if (depth == 0) {
+                    // Distinguishes declarator `(` from RHS init or `if`.
                     if (eqBeforeParen < 0
                         && scan > startTok
                         && ! (insideBlock
@@ -684,40 +783,53 @@ private:
                 }
                 ++depth;
             } else if (t == EQ) {
+                // Marks `=` before `(` so initializations parse as `ExprStmt`.
                 eqBeforeParen = scan;
                 break;
             }
         }
 
+        // Checks trailing qualifiers after `(...)` to confirm a function decl.
         if (parenOpen > startTok) {
             const int parenClose = this->matchToken(parenOpen, limitTok);
+            // Scans past trailing `const`, initializers, and return arrows.
             if (parenClose > parenOpen) {
                 // Checks whether token after qualifiers is `{` or `;`.
                 int k = parenClose + 1;
                 int colonTok = -1;
                 bool hasArrowReturn = false;
+                // Walks trailing declaration qualifiers until `;`, `{`, or `}`.
                 while (k <= limitTok) {
+                    // Stops scanning at preprocessor directives.
                     if (this->isDirectiveToken(k)) {
                         break;
                     }
                     const Token t = this->tokenAt(k);
+                    // Stops at body `{` or declaration `;`.
                     if (t == SEMIC || t == LBRACE) {
                         break;
                     }
+                    // Records ctor initializer `:` or skips trailing groups.
                     if (t == COLON && colonTok < 0) {
                         colonTok = k;
                     } else if (t == ARROW) {
+                        // Notes trailing return type arrow `->`.
                         hasArrowReturn = true;
                     } else if (t == LPAREN || t == LBRACE) {
+                        // Skips matched groups such as `noexcept(...)` or `{}`.
                         const int paired = this->matchToken(k, limitTok);
+                        // Jumps to matching closing token when found.
                         if (paired > k) {
                             k = paired;
                         }
                     } else if (t == RBRACE) {
+                        // Stops before enclosing container closing brace.
                         break;
                     }
                     ++k;
                 }
+                // Parses as `FunctionDecl` outside blocks
+                // when `{` or `;` ends it.
                 if ( ! insideBlock
                     && k <= limitTok
                     && (this->tokenAt(k) == LBRACE
@@ -755,18 +867,23 @@ private:
         fn->closeToken = parenClose;
         fn->opToken = colonTok;
 
+        // Detects `inline` specifier anywhere in the declaration prefix.
         for (int k = startTok; k < parenOpen; ++k) {
+            // Marks function node inline when `inline` precedes parameter list.
             if (this->tokenAt(k) == INLINE) {
                 fn->isInline = true;
             }
         }
+        // Detects `const` qualifier between `)` and terminator `;` or `{`.
         for (int k = parenClose + 1; k < termTok; ++k) {
+            // Marks method node const when `const` trails parameters.
             if (this->tokenAt(k) == CONST) {
                 fn->isConst = true;
             }
         }
 
         // Parses comma-separated parameters.
+        // Splits parameter declarations inside `(...)` when non-empty.
         if (parenClose - parenOpen > 1) {
             this->parseCommaItems(
                 parenOpen + 1,
@@ -778,6 +895,7 @@ private:
         }
 
         // Parses constructor member initializers if `: init1, init2` exists.
+        // Splits ctor initializer clauses between `:` and `{`.
         if (colonTok > parenClose && termTok > colonTok) {
             this->parseCommaItems(
                 colonTok + 1,
@@ -789,8 +907,10 @@ private:
         }
 
         int endTok = termTok;
+        // Parses the function compound body when `termTok` is `{`.
         if (this->tokenAt(termTok) == LBRACE) {
             const int bodyClose = this->matchToken(termTok, limitTok);
+            // Attaches the compound body AST when its `{` matches `}`.
             if (bodyClose > termTok) {
                 fn->body = this->parseCompound(termTok, bodyClose);
                 fn->addChild(fn->body);
@@ -813,17 +933,23 @@ private:
         int parenDepth = 0;
         int angleDepth = 0;
         int braceDepth = 0;
+        // Splits `[firstTok, lastTok]` at top-level `,` outside brackets.
         for (int k = firstTok; k <= lastTok; ++k) {
             const Token t = this->tokenAt(k);
+            // Tracks nesting across `()`, `[]`, `{}`, and `<...>` until `,`.
             if (t == LPAREN || t == LBRACK) {
                 ++parenDepth;
             } else if ((t == RPAREN || t == RBRACK) && parenDepth > 0) {
+                // Exits one parenthesized or subscripted level.
                 --parenDepth;
             } else if (t == LBRACE) {
+                // Enters one braced initializer level.
                 ++braceDepth;
             } else if (t == RBRACE && braceDepth > 0) {
+                // Exits one braced initializer level.
                 --braceDepth;
             } else if (t == LANGLE && parenDepth == 0 && braceDepth == 0) {
+                // Opens top-level template angle nesting.
                 ++angleDepth;
             } else if ((t == RANGLE
                     || t == GTGT)
@@ -831,12 +957,14 @@ private:
                 && parenDepth == 0
                 && braceDepth == 0
             ) {
+                // Closes 1 or 2 open template angle levels cleanly.
                 angleDepth = qMax(0, angleDepth - (t == GTGT ? 2 : 1));
             } else if (t == COMMA
                 && parenDepth == 0
                 && angleDepth == 0
                 && braceDepth == 0
             ) {
+                // Emits the item ending just before this top-level comma.
                 if (k > itemStart) {
                     AstNode *item = (itemKind == AstNode::RawSpan)
                         ? this->parseExpression(itemStart, k - 1)
@@ -847,6 +975,7 @@ private:
                 itemStart = k + 1;
             }
         }
+        // Emits the final comma-delimited item up to `lastTok` when non-empty.
         if (itemStart <= lastTok) {
             AstNode *item = (itemKind == AstNode::RawSpan)
                 ? this->parseExpression(itemStart, lastTok)
@@ -872,12 +1001,15 @@ private:
 
     inline AstNode *parseStatement(int startTok, int limitTok, int *nextTok)
     {
+        // Returns null when no tokens remain before `limitTok`.
         if (startTok > limitTok) {
             *nextTok = limitTok + 1;
             return Q_NULLPTR;
         }
+        // Parses a braced block `{ ... }` directly as `CompoundStmt`.
         if (this->tokenAt(startTok) == LBRACE) {
             const int close = this->matchToken(startTok, limitTok);
+            // Advances past the matched closing `}` after parsing block.
             if (close > startTok) {
                 *nextTok = close + 1;
                 return this->parseCompound(startTok, close);
@@ -894,6 +1026,7 @@ private:
     inline AstNode *parseIfStmt(int startTok, int limitTok, int *nextTok)
     {
         int lparen = startTok + 1;
+        // Advances over optional `constexpr` token to the `(` of `if (...)`.
         while (lparen <= limitTok
             && this->tokenAt(lparen) != LPAREN
             && this->tokenAt(lparen) != LBRACE
@@ -901,9 +1034,10 @@ private:
         ) {
             ++lparen;
         }
-        const int rparen =
-            (lparen <= limitTok && this->tokenAt(lparen) == LPAREN)
+        const int rparen = (lparen <= limitTok
+            && this->tokenAt(lparen) == LPAREN)
             ? this->matchToken(lparen, limitTok) : -1;
+        // Falls back to a raw statement if `if (...)` is unmatched.
         if (rparen < 0) {
             return this->parseRawStatement(
                 startTok,
@@ -916,31 +1050,38 @@ private:
         AstNode *stmt = m_arena->createNode(AstNode::IfStmt);
         stmt->openToken = lparen;
         stmt->closeToken = rparen;
+        // Parses the condition expression inside `if (...)`.
         if (rparen - lparen > 1) {
             stmt->cond = this->parseExpression(lparen + 1, rparen - 1);
             stmt->addChild(stmt->cond);
         }
         int cursor = rparen + 1;
+        // Skips preprocessor directives between `)` and the `then` branch.
         while (cursor <= limitTok && this->isDirectiveToken(cursor)) {
             ++cursor;
         }
+        // Parses the `then` branch statement following `)`.
         if (cursor <= limitTok) {
             stmt->body = this->parseStatement(cursor, limitTok, &cursor);
             stmt->addChild(stmt->body);
         }
         int afterElse = cursor;
+        // Skips preprocessor directives between the `then` body and `else`.
         while (afterElse <= limitTok
             && this->isDirectiveToken(afterElse)
         ) {
             ++afterElse;
         }
+        // Parses an attached `else` branch statement when `else` follows.
         if (afterElse <= limitTok && this->tokenAt(afterElse) == ELSE) {
             int elseStart = afterElse + 1;
+            // Skips directives between `else` and the branch statement.
             while (elseStart <= limitTok
                 && this->isDirectiveToken(elseStart)
             ) {
                 ++elseStart;
             }
+            // Parses the `else` branch body when tokens remain.
             if (elseStart <= limitTok) {
                 stmt->elseBranch = this->parseStatement(
                     elseStart,
@@ -959,9 +1100,10 @@ private:
     inline AstNode *parseForStmt(int startTok, int limitTok, int *nextTok)
     {
         const int lparen = startTok + 1;
-        const int rparen =
-            (lparen <= limitTok && this->tokenAt(lparen) == LPAREN)
+        const int rparen = (lparen <= limitTok
+            && this->tokenAt(lparen) == LPAREN)
             ? this->matchToken(lparen, limitTok) : -1;
+        // Falls back to a raw statement if the `for (...)` paren is missing.
         if (rparen < 0) {
             return this->parseRawStatement(
                 startTok,
@@ -973,6 +1115,7 @@ private:
         AstNode *stmt = m_arena->createNode(AstNode::ForStmt);
         stmt->openToken = lparen;
         stmt->closeToken = rparen;
+        // Captures non-empty header clauses inside `for (...)` as `RawSpan`.
         if (rparen - lparen > 1) {
             stmt->cond = this->makeSpanNode(
                 AstNode::RawSpan,
@@ -982,6 +1125,7 @@ private:
             stmt->addChild(stmt->cond);
         }
         int cursor = rparen + 1;
+        // Parses the loop body statement when tokens follow `)`.
         if (cursor <= limitTok) {
             stmt->body = this->parseStatement(cursor, limitTok, &cursor);
             stmt->addChild(stmt->body);
@@ -994,9 +1138,10 @@ private:
     inline AstNode *parseWhileStmt(int startTok, int limitTok, int *nextTok)
     {
         const int lparen = startTok + 1;
-        const int rparen =
-            (lparen <= limitTok && this->tokenAt(lparen) == LPAREN)
+        const int rparen = (lparen <= limitTok
+            && this->tokenAt(lparen) == LPAREN)
             ? this->matchToken(lparen, limitTok) : -1;
+        // Falls back to a raw statement if `while (...)` lacks a match.
         if (rparen < 0) {
             return this->parseRawStatement(
                 startTok,
@@ -1008,11 +1153,13 @@ private:
         AstNode *stmt = m_arena->createNode(AstNode::WhileStmt);
         stmt->openToken = lparen;
         stmt->closeToken = rparen;
+        // Parses the non-empty condition expression inside `while (...)`.
         if (rparen - lparen > 1) {
             stmt->cond = this->parseExpression(lparen + 1, rparen - 1);
             stmt->addChild(stmt->cond);
         }
         int cursor = rparen + 1;
+        // Parses the loop body statement following the closing `)`.
         if (cursor <= limitTok) {
             stmt->body = this->parseStatement(cursor, limitTok, &cursor);
             stmt->addChild(stmt->body);
@@ -1027,18 +1174,22 @@ private:
         AstNode *stmt = m_arena->createNode(AstNode::WhileStmt);
         stmt->isDoWhile = true;
         int cursor = startTok + 1;
+        // Parses the loop body immediately following `do`.
         if (cursor <= limitTok) {
             stmt->body = this->parseStatement(cursor, limitTok, &cursor);
             stmt->addChild(stmt->body);
         }
+        // Parses the trailing `while (cond);` footer when present after body.
         if (cursor <= limitTok && this->tokenAt(cursor) == WHILE) {
             const int lparen = cursor + 1;
-            const int rparen =
-                (lparen <= limitTok && this->tokenAt(lparen) == LPAREN)
+            const int rparen = (lparen <= limitTok
+                && this->tokenAt(lparen) == LPAREN)
                 ? this->matchToken(lparen, limitTok) : -1;
+            // Captures the condition span and optional `;` terminator.
             if (rparen > lparen) {
                 stmt->openToken = lparen;
                 stmt->closeToken = rparen;
+                // Parses the non-empty trailing `while` condition expression.
                 if (rparen - lparen > 1) {
                     stmt->cond = this->parseExpression(
                         lparen + 1,
@@ -1047,6 +1198,7 @@ private:
                     stmt->addChild(stmt->cond);
                 }
                 cursor = rparen + 1;
+                // Consumes the trailing semicolon after `do { ... } while ()`.
                 if (cursor <= limitTok && this->tokenAt(cursor) == SEMIC) {
                     ++cursor;
                 }
@@ -1060,9 +1212,10 @@ private:
     inline AstNode *parseSwitchStmt(int startTok, int limitTok, int *nextTok)
     {
         const int lparen = startTok + 1;
-        const int rparen =
-            (lparen <= limitTok && this->tokenAt(lparen) == LPAREN)
+        const int rparen = (lparen <= limitTok
+            && this->tokenAt(lparen) == LPAREN)
             ? this->matchToken(lparen, limitTok) : -1;
+        // Falls back to a raw statement if `switch (...)` is incomplete.
         if (rparen < 0) {
             return this->parseRawStatement(
                 startTok,
@@ -1074,11 +1227,13 @@ private:
         AstNode *stmt = m_arena->createNode(AstNode::SwitchStmt);
         stmt->openToken = lparen;
         stmt->closeToken = rparen;
+        // Parses the non-empty switch selector inside parentheses.
         if (rparen - lparen > 1) {
             stmt->cond = this->parseExpression(lparen + 1, rparen - 1);
             stmt->addChild(stmt->cond);
         }
         int cursor = rparen + 1;
+        // Parses the compound statement holding switch cases.
         if (cursor <= limitTok) {
             stmt->body = this->parseStatement(cursor, limitTok, &cursor);
             stmt->addChild(stmt->body);
@@ -1092,20 +1247,25 @@ private:
     {
         AstNode *stmt = m_arena->createNode(AstNode::TryStmt);
         int cursor = startTok + 1;
+        // Parses the guarded compound body following `try`.
         if (cursor <= limitTok) {
             stmt->body = this->parseStatement(cursor, limitTok, &cursor);
             stmt->addChild(stmt->body);
         }
+        // Attaches every consecutive `catch (...) { ... }` handler block.
         while (cursor <= limitTok && this->tokenAt(cursor) == CATCH) {
             int catchEnd = cursor + 1;
+            // Steps over the `catch (...)` parameter list when parenthesized.
             if (catchEnd <= limitTok
                 && this->tokenAt(catchEnd) == LPAREN
             ) {
                 const int rparen = this->matchToken(catchEnd, limitTok);
+                // Advances past the matched closing `)` of `catch`.
                 if (rparen > catchEnd) {
                     catchEnd = rparen + 1;
                 }
             }
+            // Parses the handler block body or aborts on malformed `catch`.
             if (catchEnd <= limitTok
                 && this->tokenAt(catchEnd) == LBRACE
             ) {
@@ -1117,6 +1277,7 @@ private:
                 stmt->items.append(catchBody);
                 stmt->addChild(catchBody);
             } else {
+                // Stops scanning handlers when no `{` block follows `catch`.
                 break;
             }
             cursor = catchEnd;
@@ -1130,8 +1291,10 @@ private:
     {
         int endTok = startTok + 1;
         int depth = 0;
+        // Scans forward to top-level `;` or enclosing block close `}`.
         while (endTok <= limitTok) {
             const Token t = this->tokenAt(endTok);
+            // Tracks nested delimiter depth or terminates at depth zero.
             if (t == LPAREN || t == LBRACK || t == LBRACE) {
                 ++depth;
             } else if ((t == RPAREN
@@ -1139,19 +1302,22 @@ private:
                     || t == RBRACE)
                 && depth > 0
             ) {
+                // Pops one nesting level on matching closing delimiter.
                 --depth;
             } else if (depth == 0 && (t == SEMIC || t == RBRACE)) {
+                // Stops at top-level semicolon or enclosing closing brace.
                 break;
             }
             ++endTok;
         }
         AstNode *ret = m_arena->createNode(AstNode::ReturnStmt);
+        // Parses the optional returned expression between `return` and `;`.
         if (endTok > startTok + 1) {
             ret->inner = this->parseExpression(startTok + 1, endTok - 1);
             ret->addChild(ret->inner);
         }
-        const int spanEnd =
-            (endTok <= limitTok && this->tokenAt(endTok) == SEMIC)
+        const int spanEnd = (endTok <= limitTok
+            && this->tokenAt(endTok) == SEMIC)
             ? endTok : (endTok - 1);
         this->setTokenSpan(ret, startTok, qMax(startTok, spanEnd));
         *nextTok = spanEnd + 1;
@@ -1161,6 +1327,7 @@ private:
     inline AstNode *parseCaseLabel(int startTok, int limitTok, int *nextTok)
     {
         int k = startTok + 1;
+        // Scans up to `:` or a recovery delimiter ending a label header.
         while (k <= limitTok
             && this->tokenAt(k) != COLON
             && this->tokenAt(k) != SEMIC
@@ -1172,6 +1339,7 @@ private:
             ? k : qMax(startTok, k - 1);
         AstNode *c = m_arena->createNode(AstNode::CaseStmt);
         c->isForward = (this->tokenAt(startTok) == DEFAULT);
+        // Parses the constant expression of `case <expr>:` labels.
         if (endTok > startTok + 1 && ! c->isForward) {
             c->cond = this->parseExpression(startTok + 1, endTok - 1);
             c->addChild(c->cond);
@@ -1186,9 +1354,12 @@ private:
         int endTok = startTok;
         int depth = 0;
         bool hasAssignmentOrParen = false;
+        // Scans statement tokens until top-level `;` or block terminator.
         while (endTok <= limitTok) {
             const Token t = this->tokenAt(endTok);
+            // Stops standalone tokens before a directive; skips inside calls.
             if (this->isDirectiveToken(endTok)) {
+                // Splits off declaration tokens preceding `#...` directives.
                 if (endTok > startTok
                     && ! hasAssignmentOrParen
                     && depth == 0
@@ -1199,14 +1370,19 @@ private:
                 ++endTok;
                 continue;
             }
+            // Remembers `=` so multi-line initializers do not stop early.
             if (t == EQ) {
                 hasAssignmentOrParen = true;
             }
+            // Balances delimiters or exits at an unmatched close or semicolon.
             if (t == LPAREN || t == LBRACK || t == LBRACE) {
                 hasAssignmentOrParen = true;
                 ++depth;
             } else if (t == RPAREN || t == RBRACK || t == RBRACE) {
+                // Stops before an unmatched closing delimiter of an outer node.
                 if (depth == 0) {
+                    // Excludes the outer delimiter itself
+                    // when content came before.
                     if (endTok > startTok) {
                         --endTok;
                     }
@@ -1214,16 +1390,19 @@ private:
                 }
                 --depth;
             } else if (depth == 0 && t == SEMIC) {
+                // Ends the expression statement cleanly at top-level `;`.
                 break;
             }
             ++endTok;
         }
+        // Clamps `endTok` inside `[startTok, limitTok]` on EOF recovery.
         if (endTok > limitTok) {
             endTok = limitTok;
         }
         const int exprEnd = (this->tokenAt(endTok) == SEMIC) ? endTok - 1
                                                              : endTok;
         AstNode *stmt = m_arena->createNode(AstNode::ExprStmt);
+        // Parses inner expression AST when any token precedes `;`.
         if (exprEnd >= startTok) {
             stmt->inner = this->parseExpression(startTok, exprEnd);
             stmt->addChild(stmt->inner);
@@ -1241,21 +1420,27 @@ private:
     {
         int endTok = startTok;
         int depth = 0;
+        // Scans balanced tokens until top-level `;` or an outer closer.
         while (endTok <= limitTok) {
             const Token t = this->tokenAt(endTok);
+            // Updates nesting depth or breaks at top-level `;` or closer.
             if (t == LPAREN || t == LBRACK || t == LBRACE) {
                 ++depth;
             } else if (t == RPAREN || t == RBRACK || t == RBRACE) {
+                // Matches nested closer or breaks before outer closing token.
                 if (depth > 0) {
                     --depth;
                 } else {
+                    // Stops at the outer closing token at depth zero.
                     break;
                 }
             } else if (depth == 0 && t == SEMIC) {
+                // Stops at the statement-terminating semicolon.
                 break;
             }
             ++endTok;
         }
+        // Clamps `endTok` inside `limitTok` when hitting container end.
         if (endTok > limitTok) {
             endTok = limitTok;
         }
@@ -1273,9 +1458,11 @@ private:
 
     inline AstNode *parseExpression(int firstTok, int lastTok)
     {
+        // Produces an empty `RawSpan` placeholder for zero-length slices.
         if (firstTok > lastTok) {
             return m_arena->createNode(AstNode::RawSpan);
         }
+        // Builds a typed `LiteralExpr` or `IdentExpr` leaf for single tokens.
         if (firstTok == lastTok) {
             const Token t = this->tokenAt(firstTok);
             AstNode *leaf = m_arena->createNode(
@@ -1296,7 +1483,7 @@ private:
     inline AstNode *parseBinaryOrTernary(int firstTok, int lastTok)
     {
         // Finds lowest-precedence top-level operator
-        // (assignment/binary/ternary).
+        // (assignment, binary, or ternary).
         int lowestOpTok = -1;
         int lowestPrec = 999;
         int questionTok = -1;
@@ -1305,50 +1492,66 @@ private:
         int braceDepth = 0;
         int ternaryDepth = 0;
 
+        // Scans `[firstTok, lastTok]` at depth zero for ternary or binary ops.
         for (int k = firstTok; k <= lastTok; ++k) {
             const Token t = this->tokenAt(k);
+            // Tracks opening parentheses at `k`.
             if (t == LPAREN) {
                 ++parenDepth;
                 continue;
             }
+            // Balances closing parentheses without going negative.
             if (t == RPAREN) {
+                // Decrements parenthesis depth when matching an open group.
                 if (parenDepth > 0) {
                     --parenDepth;
                 }
                 continue;
             }
+            // Tracks opening square brackets at `k`.
             if (t == LBRACK) {
                 ++bracketDepth;
                 continue;
             }
+            // Balances closing square brackets without going negative.
             if (t == RBRACK) {
+                // Decrements bracket depth when matching an open subscript.
                 if (bracketDepth > 0) {
                     --bracketDepth;
                 }
                 continue;
             }
+            // Tracks opening braces at `k`.
             if (t == LBRACE) {
                 ++braceDepth;
                 continue;
             }
+            // Balances closing braces without going negative.
             if (t == RBRACE) {
+                // Decrements brace depth when matching an open initializer.
                 if (braceDepth > 0) {
                     --braceDepth;
                 }
                 continue;
             }
+            // Skips operators nested inside parentheses, brackets, or braces.
             if (parenDepth > 0 || bracketDepth > 0 || braceDepth > 0) {
                 continue;
             }
+            // Opens a ternary conditional level at top-level `?`.
             if (t == QUESTION) {
+                // Captures the outermost `?` token when entering ternary level.
                 if (ternaryDepth == 0 && questionTok < 0) {
                     questionTok = k;
                 }
                 ++ternaryDepth;
                 continue;
             }
+            // Closes an active ternary conditional at its paired `:`.
             if (t == COLON && ternaryDepth > 0) {
                 --ternaryDepth;
+                // Builds a `TernaryExpr` when closing level 0
+                // and not assignment.
                 if (ternaryDepth == 0
                     && questionTok >= 0
                     && lowestPrec > 1
@@ -1356,6 +1559,7 @@ private:
                     AstNode *tern = m_arena->createNode(AstNode::TernaryExpr);
                     tern->opToken = questionTok;
                     tern->altToken = k;
+                    // Parses the condition subexpression before `?`.
                     if (questionTok > firstTok) {
                         tern->cond = this->parseExpression(
                             firstTok,
@@ -1363,6 +1567,7 @@ private:
                         );
                         tern->addChild(tern->cond);
                     }
+                    // Parses the true-branch subexpression between `?` and `:`.
                     if (k - questionTok > 1) {
                         tern->body = this->parseExpression(
                             questionTok + 1,
@@ -1370,6 +1575,7 @@ private:
                         );
                         tern->addChild(tern->body);
                     }
+                    // Parses the false-branch subexpression after `:`.
                     if (lastTok > k) {
                         tern->elseBranch = this->parseExpression(
                             k + 1,
@@ -1382,10 +1588,12 @@ private:
                 }
                 continue;
             }
+            // Skips tokens nested inside a ternary true branch.
             if (ternaryDepth > 0) {
                 continue;
             }
             const int prec = binaryPrecedence(t);
+            // Considers binary operators while skipping unary prefix forms.
             if (prec > 0) {
                 // Unary leading `+`, `-`, `*`, `&` at start of expression or
                 // right after another operator is NOT a binary split.
@@ -1393,6 +1601,7 @@ private:
                     continue;
                 }
                 const Token prev = this->tokenAt(k - 1);
+                // Ignores operators immediately following another operator.
                 if (binaryPrecedence(prev) > 0
                     || prev == QUESTION
                     || prev == COLON
@@ -1406,6 +1615,7 @@ private:
                 // picks rightmost lowest-precedence operator.
                 const bool take = (prec == 1) ? (prec < lowestPrec)
                                               : (prec <= lowestPrec);
+                // Updates the chosen top-level binary split operator.
                 if (take) {
                     lowestPrec = prec;
                     lowestOpTok = k;
@@ -1413,6 +1623,7 @@ private:
             }
         }
 
+        // Splits into a `BinaryExpr` around the chosen lowest-precedence op.
         if (lowestOpTok > firstTok && lowestOpTok < lastTok) {
             AstNode *bin = m_arena->createNode(AstNode::BinaryExpr);
             bin->opToken = lowestOpTok;
@@ -1431,6 +1642,7 @@ private:
     inline AstNode *parsePostfixOrPrimary(int firstTok, int lastTok)
     {
         const Token first = this->tokenAt(firstTok);
+        // Wraps leading prefix unary operators around their inner operand.
         if (first == NOT
             || first == TILDE
             || first == PLUS
@@ -1448,6 +1660,7 @@ private:
         }
 
         const Token last = this->tokenAt(lastTok);
+        // Recognizes parenthesized expressions and postfix call expressions.
         if (last == RPAREN) {
             const int lparen = this->findOpeningBefore(
                 firstTok,
@@ -1455,10 +1668,12 @@ private:
                 LPAREN,
                 RPAREN
             );
+            // Builds a `ParenExpr` when `(` opens the whole span `(expr)`.
             if (lparen == firstTok) {
                 AstNode *p = m_arena->createNode(AstNode::ParenExpr);
                 p->openToken = lparen;
                 p->closeToken = lastTok;
+                // Parses the inner expression when `()` is non-empty.
                 if (lastTok - lparen > 1) {
                     p->inner = this->parseExpression(
                         lparen + 1,
@@ -1469,6 +1684,7 @@ private:
                 this->setTokenSpan(p, firstTok, lastTok);
                 return p;
             }
+            // Builds a `CallExpr` when callee tokens precede the opening `(`.
             if (lparen > firstTok) {
                 AstNode *call = m_arena->createNode(AstNode::CallExpr);
                 call->openToken = lparen;
@@ -1478,9 +1694,11 @@ private:
                     lparen - 1
                 );
                 call->addChild(call->lhs);
+                // Flags Qt `connect(...)` calls for signal-slot checks.
                 if (call->lhs && call->lhs->name == "connect") {
                     call->isConnectCall = true;
                 }
+                // Splits and attaches call arguments when non-empty.
                 if (lastTok - lparen > 1) {
                     this->parseCommaItems(
                         lparen + 1,
@@ -1495,6 +1713,7 @@ private:
             }
         }
 
+        // Recognizes trailing array or map subscript `lhs[idx]` expressions.
         if (last == RBRACK) {
             const int lbrack = this->findOpeningBefore(
                 firstTok,
@@ -1502,6 +1721,7 @@ private:
                 LBRACK,
                 RBRACK
             );
+            // Builds `SubscriptExpr` when `[` follows the indexed receiver.
             if (lbrack > firstTok) {
                 AstNode *sub = m_arena->createNode(AstNode::SubscriptExpr);
                 sub->openToken = lbrack;
@@ -1511,6 +1731,7 @@ private:
                     lbrack - 1
                 );
                 sub->addChild(sub->lhs);
+                // Parses the index expression inside `[...]`.
                 if (lastTok - lbrack > 1) {
                     sub->inner = this->parseExpression(
                         lbrack + 1,
@@ -1523,6 +1744,7 @@ private:
             }
         }
 
+        // Recognizes brace-enclosed initializer lists and lambda bodies.
         if (last == RBRACE) {
             const int lbrace = this->findOpeningBefore(
                 firstTok,
@@ -1530,10 +1752,12 @@ private:
                 LBRACE,
                 RBRACE
             );
+            // Builds `InitListExpr` when `{` opens the whole expression span.
             if (lbrace == firstTok) {
                 AstNode *init = m_arena->createNode(AstNode::InitListExpr);
                 init->openToken = lbrace;
                 init->closeToken = lastTok;
+                // Splits comma-separated initializer elements when non-empty.
                 if (lastTok - lbrace > 1) {
                     this->parseCommaItems(
                         lbrace + 1,
@@ -1546,10 +1770,12 @@ private:
                 this->setTokenSpan(init, firstTok, lastTok);
                 return init;
             }
+            // Builds `LambdaExpr` when `[...] ... { ... }` starts with `[`.
             if (lbrace > firstTok && first == LBRACK) {
                 AstNode *lam = m_arena->createNode(AstNode::LambdaExpr);
                 lam->openToken = lbrace;
                 lam->closeToken = lastTok;
+                // Parses compound statements inside non-empty lambda bodies.
                 if (lastTok - lbrace > 1) {
                     lam->body = this->parseCompound(lbrace, lastTok);
                     lam->addChild(lam->body);
@@ -1561,8 +1787,10 @@ private:
 
         // Splits trailing `.member` / `->member` for chain expressions.
         int depth = 0;
+        // Scans backward from `lastTok` to split on outermost `.` or `->`.
         for (int k = lastTok; k > firstTok; --k) {
             const Token t = this->tokenAt(k);
+            // Balances delimiters or splits on a depth-zero member operator.
             if (t == RPAREN || t == RBRACK || t == RBRACE) {
                 ++depth;
             } else if ((t == LPAREN
@@ -1570,12 +1798,14 @@ private:
                     || t == LBRACE)
                 && depth > 0
             ) {
+                // Pops one nesting level when scanning backward past opener.
                 --depth;
             } else if (depth == 0
                 && (t == DOT
                     || t == ARROW)
                 && k < lastTok
             ) {
+                // Builds member-access AST node for top-level `.` or `->`.
                 AstNode *mem = m_arena->createNode(AstNode::MemberExpr);
                 mem->opToken = k;
                 mem->opText = m_symbols.at(k).lexem();
@@ -1593,6 +1823,7 @@ private:
             }
         }
 
+        // Recognizes named C++ casts such as `static_cast<T>(x)`.
         if (isCastKeyword(first) && lastTok > firstTok + 3) {
             AstNode *cast = this->makeSpanNode(
                 AstNode::CastExpr,
@@ -1613,12 +1844,16 @@ private:
             Token closeToken) const
     {
         int depth = 0;
+        // Scans backward from `closeTok` counting bracket nesting depth.
         for (int k = closeTok; k >= firstTok; --k) {
             const Token t = this->tokenAt(k);
+            // Increments on closers; decrements on openers until depth hits 0.
             if (t == closeToken) {
                 ++depth;
             } else if (t == openTok) {
+                // Step up one nesting level when passing a matching opener.
                 --depth;
+                // Returns the matching opening token index once balanced.
                 if (depth == 0) {
                     return k;
                 }
@@ -1650,6 +1885,10 @@ private:
     Parses @a symbols extracted from @a text into an AST anchored in @a arena
     and attaches every comment in @a comments onto its enclosing, preceding, or
     following AST node.
+
+    ```cpp
+    // `obj.foo(a, b)` parses as `ExprStmt -> CallExpr(MemberExpr(obj, foo))`.
+    ```
 */
 AstParseResult AstParser::parse(
         const QByteArray & text,
@@ -1662,11 +1901,14 @@ AstParseResult AstParser::parse(
         AstArena *arena)
 {
     AstParseResult result;
+    // Aborts safely when no AST arena allocator was provided.
     if ( ! arena) {
         return result;
     }
 
     result.comments.reserve(comments.size());
+    // Wraps each lexed `FormatComment` into an arena-allocated
+    // `AstComment` node.
     for (int i = 0; i < comments.size(); ++i) {
         const FormatComment & src = comments.at(i);
         AstComment *ac = arena->createComment();
@@ -1684,12 +1926,14 @@ AstParseResult AstParser::parse(
         result.comments.append(ac);
     }
 
+    // Builds an empty root for non-code files or tokenless inputs; parses AST.
     if ( ! FormatLanguageInfo::supportsCodeFormatting(language)
         || symbols.isEmpty()
     ) {
         result.root = arena->createNode(AstNode::TranslationUnit);
         result.root->setSpan(0, text.size(), -1, -1);
     } else {
+        // Parses C++ tokens recursively starting from `TranslationUnit`.
         ParserContext ctx(
             text,
             symbols,

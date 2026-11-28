@@ -54,11 +54,14 @@ int startsUpTo(const QVector<QPair<int, T > > & ranges, int offset)
 {
     int low = 0;
     int high = ranges.size();
+    // Binary-searches `ranges` for the first entry starting past `offset`.
     while (low < high) {
         const int middle = low + (high - low) / 2;
+        // Advances `low` when `middle` starts at or before `offset`.
         if (ranges.at(middle).first <= offset) {
             low = middle + 1;
         } else {
+            // Shrinks `high` when `middle` starts strictly after `offset`.
             high = middle;
         }
     }
@@ -178,6 +181,7 @@ int JoinArgsContext::count() const
 */
 bool JoinArgsContext::argumentCount(int depth, int argument, qreal *count) const
 {
+    // Defaults positive relative depths with zero index to `m_argument + 1`.
     if (depth > 0 && argument == 0) {
         argument = this->m_argument + 1;
     }
@@ -186,6 +190,7 @@ bool JoinArgsContext::argumentCount(int depth, int argument, qreal *count) const
         depth,
         argument
     );
+    // Clamps absent child calls at depth 1 from -1 to zero arguments.
     if (depth == 1 && *count < 0) {
         *count = 0;
     }
@@ -218,11 +223,13 @@ int FormatDocument::joinArgsAt(
     const FormatFileConfig &fileConfig = this->configAt(
         this->symbols().at(open).from
     );
+    // Uses the static numeric limit when no `joinArgsCondition` is set.
     if (fileConfig.joinArgsCondition.isEmpty()) {
         return isWrapping ? qMax(1, fileConfig.joinArgs) : 1;
     }
     const QList<QPair<int, int > > items =
         splitArguments(this, open, this->match(open));
+    // Falls back to one argument per line when `argument` is out of range.
     if (argument < 0 || argument >= items.size()) {
         return 1;
     }
@@ -247,6 +254,7 @@ int FormatDocument::joinArgsAt(
         fileConfig.joinArgsCondition,
         &context
     );
+    // Falls back to 1 when the condition fails to resolve cleanly.
     if ( ! context.lastResolvePassed()) {
         return 1;
     }
@@ -261,6 +269,7 @@ bool FormatDocument::setInlineConfiguration(
         const FormatConfig &config, QString *error)
 {
     const QList<FormatConfigDirective > directives = configDirectives(this);
+    // Clears region caches fast when the document has no inline directives.
     if (directives.isEmpty()) {
         m_fileConfigRegions.clear();
         m_inlineRanges.clear();
@@ -273,9 +282,12 @@ bool FormatDocument::setInlineConfiguration(
     QVector<QPair<int, int > > disabledRanges;
     bool disabledActive = false;
     int disabledStart = -1;
+    // Pairs consecutive off and on directives into disabled byte spans.
     for (int i = 0; i < directives.size(); ++i) {
         const FormatConfigDirective &directive = directives.at(i);
+        // Tracks off starts and pairs matching on directives into spans.
         if (directive.kind == FormatConfigDirective::Off) {
+            // Starts a new disabled span only when not already inside one.
             if ( ! disabledActive) {
                 disabledStart = directive.offset;
                 disabledActive = true;
@@ -283,28 +295,34 @@ bool FormatDocument::setInlineConfiguration(
         } else if (directive.kind == FormatConfigDirective::On
             && disabledActive
         ) {
+            // Closes the active disabled span at the matching on directive.
             disabledActive = false;
             disabledRanges.append(
                 qMakePair(disabledStart, directive.endOffset)
             );
         }
     }
+    // Extends an unclosed disabled region through the end of the file.
     if (disabledActive) {
         disabledRanges.append(qMakePair(disabledStart, m_text.size() + 1));
     }
     QVector<bool > matched(directives.size(), false);
     QList<int > openings;
+    // Matches scoped begin and end rule directive pairs via a stack.
     for (int i = 0; i < directives.size(); ++i) {
+        // Pushes begin entries or marks matching begin and end pairs.
         if (directives.at(i).kind == FormatConfigDirective::Begin) {
             openings.append(i);
         } else if (directives.at(i).kind == FormatConfigDirective::End
             && ! openings.isEmpty()
         ) {
+            // Marks the paired begin and end directives as matched.
             matched[openings.takeLast()] = true;
             matched[i] = true;
         }
     }
     Config::Parser base(FormatFileConfig::schema());
+    // Loads the base file configuration before pushing inline layers.
     if ( ! FormatFileConfig::readParser(m_path, config, &base, error)) {
         return false;
     }
@@ -312,19 +330,24 @@ bool FormatDocument::setInlineConfiguration(
     QVector<QPair<int, FormatFileConfig > > regions;
     QVector<QPair<int, int > > protectedRanges = disabledRanges;
     int firstComment = 0;
+    // Protects every comment overlapped by an inline configuration directive.
     for (int i = 0; i < directives.size(); ++i) {
         const FormatConfigDirective &directive = directives.at(i);
+        // Advances past comments ending strictly before this directive.
         while (firstComment < m_comments.size()
             && m_comments.at(firstComment).offset + m_comments.at(firstComment).length
                 <= directive.offset
         ) {
             ++firstComment;
         }
+        // Appends each comment intersecting `[directive.offset, endOffset]`.
         for (int j = firstComment; j < m_comments.size(); ++j) {
             const FormatComment &comment = m_comments.at(j);
+            // Stops once subsequent comments start beyond this directive.
             if (comment.offset > directive.endOffset) {
                 break;
             }
+            // Records overlapping comments as protected ranges.
             if (comment.offset <= directive.endOffset
                 && comment.offset + comment.length > directive.offset
             ) {
@@ -336,28 +359,37 @@ bool FormatDocument::setInlineConfiguration(
     }
     std::sort(protectedRanges.begin(), protectedRanges.end());
     QVector<QPair<int, int > > mergedRanges;
+    // Merges adjacent or overlapping protected spans into sorted intervals.
     for (int i = 0; i < protectedRanges.size(); ++i) {
+        // Coalesces overlapping spans or starts a new interval.
         if ( ! mergedRanges.isEmpty()
             && protectedRanges.at(i).first <= mergedRanges.last().second
         ) {
             mergedRanges.last().second =
                 qMax(mergedRanges.last().second, protectedRanges.at(i).second);
         } else {
+            // Starts a disjoint protected interval in `mergedRanges`.
             mergedRanges.append(protectedRanges.at(i));
         }
     }
+    // Applies scoped and unscoped inline rule directives into `regions`.
     for (int i = 0; i < directives.size(); ++i) {
         const FormatConfigDirective &directive = directives.at(i);
+        // Skips off, on, and invalid markers when resolving rule configs.
         if (directive.kind == FormatConfigDirective::Off
             || directive.kind == FormatConfigDirective::On
             || directive.kind == FormatConfigDirective::Invalid
         ) {
             continue;
         }
+        // Pushes, pops, or mutates layered config according to directive kind.
         if (directive.kind == FormatConfigDirective::Begin) {
+            // Ignores unmatched begin blocks rather
+            // than corrupting stack depth.
             if ( ! matched.at(i)) {
                 continue;
             }
+            // Pushes scoped directive lines onto the config layer stack.
             if ( ! layers.pushLines(
                 directive.lines,
                 QString(QLL("Format rule")),
@@ -366,13 +398,16 @@ bool FormatDocument::setInlineConfiguration(
                 return false;
             }
         } else if (directive.kind == FormatConfigDirective::End) {
+            // Ignores unmatched end directives.
             if ( ! matched.at(i)) {
                 continue;
             }
+            // Pops the matching scoped rule layer from the parser stack.
             if ( ! layers.popLines(error)) {
                 return false;
             }
         } else {
+            // Applies unscoped rule directives permanently to the active layer.
             if ( ! layers.addLines(
                 directive.lines,
                 QString(QLL("Format rule")),
@@ -383,6 +418,7 @@ bool FormatDocument::setInlineConfiguration(
         }
         FormatFileConfig resolved;
         QString reason;
+        // Materializes the updated active settings for `[endOffset, next)`.
         if ( ! FormatFileConfig::fromParser(layers, &resolved, &reason)) {
             *error = QString(QLL("Format rule: [Code] nameMismatch = critical: %1"))
                 .arg(reason);
@@ -408,24 +444,26 @@ QList<FormatIssue > FormatDocument::inlineWarnings(bool verbose) const
     const QList<FormatConfigDirective > directives = configDirectives(this);
     QList<int > openings;
     QList<FormatIssue > warnings;
+    // Emits warnings for invalid directives, unmatched ends, and off overrides.
     for (int i = 0; i < directives.size(); ++i) {
         const FormatConfigDirective &directive = directives.at(i);
+        // Warns in verbose mode when a rule directive sits in an off span.
         if (verbose && this->isFormattingDisabled(directive.offset)) {
+            // Filters to active add and begin rule directives.
             if (directive.kind == FormatConfigDirective::Add
                 || directive.kind == FormatConfigDirective::Begin
             ) {
                 const int line = this->lineOf(directive.offset);
-                warnings.append(
-                    FormatIssue(
-                        line,
-                        "format-warning",
-                        QString(
-                            QLL("#: format warning: configuration applied inside an off region at line %1.")
-                        ).arg(line)
-                    )
-                );
+                warnings.append(FormatIssue(
+                    line,
+                    "format-warning",
+                    QString(
+                        QLL("#: format warning: configuration applied inside an off region at line %1.")
+                    ).arg(line)
+                ));
             }
         }
+        // Emits diagnostics for invalid syntax or tracks begin and end nesting.
         if (directive.kind == FormatConfigDirective::Invalid) {
             const int line = this->lineOf(directive.offset);
             warnings.append(FormatIssue(
@@ -435,25 +473,29 @@ QList<FormatIssue > FormatDocument::inlineWarnings(bool verbose) const
                     "Maybe `@formatter: off` was meant.")).arg(line)
             ));
         } else if (directive.kind == FormatConfigDirective::Begin) {
+            // Records the opening directive index until an end closes it.
             openings.append(i);
         } else if (directive.kind == FormatConfigDirective::End) {
+            // Warns on stray end directives or closes the latest open block.
             if (openings.isEmpty()) {
                 const int line = this->lineOf(directive.offset);
-                warnings.append(
-                    FormatIssue(
-                        line,
-                        "format-warning",
-                        QString(
-                            QLL("#: format warning: unmatched \"Format rule end.\" at line %1")
-                        ).arg(line)
-                    )
-                );
+                warnings.append(FormatIssue(
+                    line,
+                    "format-warning",
+                    QString(
+                        QLL("#: format warning: unmatched \"Format rule end.\" at line %1")
+                    ).arg(line)
+                ));
             } else {
+                // Pairs and pops the matching opening
+                // directive from `openings`.
                 openings.removeLast();
             }
         }
     }
+    // Reports any unclosed begin directives when verbose warnings are enabled.
     if (verbose) {
+        // Emits one hint per remaining entry left unclosed in `openings`.
         for (int i = 0; i < openings.size(); ++i) {
             const int line = this->lineOf(directives.at(openings.at(i)).offset);
             warnings.append(FormatIssue(
@@ -480,7 +522,9 @@ void FormatDocument::analyze()
 
     // Finds the line starts.
     this->m_lineStarts.append(0);
+    // Records the byte offset immediately after every `\n` newline.
     for (int i = 0; i < this->m_text.size(); ++i) {
+        // Appends the start offset of the next line.
         if (this->m_text.at(i) == '\n') {
             this->m_lineStarts.append(i + 1);
         }
@@ -494,8 +538,10 @@ void FormatDocument::analyze()
         FormatLexer::Options(true, m_language)
     ));
     int previousCodeLine = 0;
+    // Partitions lexed tokens into code `m_symbols` and `m_comments`.
     for (int i = 0; i < all.size(); ++i) {
         const Symbol & symbol = all.at(i);
+        // Drops zero-length, whitespace, and newline tokens.
         if (symbol.len <= 0
             || symbol.token == WHITESPACE
             || symbol.token == PP_WHITESPACE
@@ -505,16 +551,19 @@ void FormatDocument::analyze()
         ) {
             continue;
         }
+        // Routes C and C++ comment tokens into the separate comment stream.
         if (symbol.token == CPP_COMMENT || symbol.token == C_COMMENT) {
             this->appendComment(symbol, previousCodeLine);
             continue;
         }
+        // Treats standalone triple-quoted strings as `BlockDoc` comments.
         if (commentStyle.supportsTripleDocstring
             && symbol.token == STRING_LITERAL
             && symbol.len >= 6
             && this->lineOf(symbol.from) > previousCodeLine
         ) {
             const char q = this->m_text.at(symbol.from);
+            // Records matching `"""` or `'''` literals as docstring comments.
             if ((q == '"'
                     || q == '\'')
                 && this->m_text.mid(symbol.from, 3) == QByteArray(3, q)
@@ -555,6 +604,7 @@ AstParseResult FormatDocument::buildAst(AstArena *arena) const
         m_language,
         arena
     );
+    // Propagates inline and license protection flags onto parsed AST comments.
     for (int i = 0; i < ast.comments.size(); ++i) {
         ast.comments.at(i)->isProtected = this->isProtectedComment(i);
     }
@@ -572,15 +622,19 @@ void FormatDocument::appendComment(const Symbol & symbol, int previousCodeLine)
     comment.offset = symbol.from;
     comment.length = symbol.len;
     const QByteArray head = this->m_text.mid(symbol.from, 4);
+    // Classifies line-comment vs block-comment flavors and doc markers.
     if (symbol.token == CPP_COMMENT) {
+        // Distinguishes `#` hash comments from C++ `///` or `//!` doc lines.
         if (head.startsWith('#')) {
             comment.kind = FormatComment::Line;
         } else {
+            // Marks `///` and `//!` lines as `LineDoc` unless `////` banner.
             const bool doc = head.startsWith("///") || head.startsWith("//!");
             comment.kind = doc && ! head.startsWith("////")
                 ? FormatComment::LineDoc : FormatComment::Line;
         }
     } else {
+        // Marks non-empty `/**` and `/*!` blocks as `BlockDoc` comments.
         const bool doc = head.startsWith("/**") || head.startsWith("/*!");
         comment.kind = doc && head != "/**/" ? FormatComment::BlockDoc
                                              : FormatComment::Block;
@@ -604,6 +658,7 @@ void FormatDocument::analyzeLines()
 
     // Finds the directive lines.
     bool continued = false;
+    // Marks `#` lines and any backslash-continued follow-up lines.
     for (int line = 1; line <= lines; ++line) {
         const QByteArray text = this->lineText(line);
         const QByteArray trimmed = text.trimmed();
@@ -612,8 +667,10 @@ void FormatDocument::analyzeLines()
     }
 
     // Finds each line's first and last code token.
+    // Records the first start token and last end token for every line.
     for (int i = 0; i < this->m_symbols.size(); ++i) {
         const int line = this->symbolLine(i);
+        // Records `i` as the line's first symbol only on first encounter.
         if (this->m_lineFirstSymbols.at(line) < 0) {
             this->m_lineFirstSymbols[line] = i;
         }
@@ -634,13 +691,17 @@ void FormatDocument::analyzeBrackets()
     this->m_braceScopes.fill(FileScope, count);
     QVector<int > open;
     QVector<int > scopes;
+    // Matches `()`, `[]`, and `{}` pairs and tracks enclosing scope kinds.
     for (int i = 0; i < count; ++i) {
         const Token token = this->m_symbols.at(i).token;
         this->m_scopes[i] = scopes.isEmpty() ? int(FileScope) : scopes.last();
+        // Excludes preprocessor directive lines from bracket and scope stacks.
         if (this->isDirectiveLine(this->symbolLine(i))) {
             continue;
         }
+        // Pushes opening delimiters and classifies each `{` scope kind.
         if (token == LPAREN || token == LBRACK || token == LBRACE) {
+            // Classifies `{` scope kind and pushes it onto `scopes`.
             if (token == LBRACE) {
                 const Scope scope = this->classifyBrace(
                     i,
@@ -652,6 +713,7 @@ void FormatDocument::analyzeBrackets()
             open.append(i);
             continue;
         }
+        // Continues unless this symbol closes a parenthesized or braced group.
         if (token != RPAREN && token != RBRACK && token != RBRACE) {
             continue;
         }
@@ -661,15 +723,19 @@ void FormatDocument::analyzeBrackets()
         const Token opening = token == RPAREN
             ? LPAREN : (token == RBRACK ? LBRACK : LBRACE);
         int k = open.size() - 1;
+        // Searches backward on `open` for the nearest matching opener kind.
         while (k >= 0 && this->m_symbols.at(open.at(k)).token != opening) {
             --k;
         }
+        // Leaves stray closing delimiters unmatched without popping stack.
         if (k < 0) {
             continue;
         }
         this->m_matches[i] = open.at(k);
         this->m_matches[open.at(k)] = i;
+        // Pops the matched opener and any skipped inner unclosed delimiters.
         while (open.size() > k) {
+            // Pops the associated scope whenever unwinding a `{` token.
             if (this->m_symbols.at(open.last()).token == LBRACE) {
                 scopes.removeLast();
             }
@@ -688,15 +754,19 @@ void FormatDocument::analyzeBrackets()
 int FormatDocument::headStart(int index) const
 {
     int start = index;
+    // Walks backward across balanced groups to find the statement head start.
     while (start > 0) {
         const Token before = this->token(start - 1);
+        // Jumps across braced initializer lists belonging to the same head.
         if (before == RBRACE) {
             const int opener = this->match(start - 1);
+            // Skips matched `{ ... }` initializers while stopping on blocks.
             if (opener >= 0 && this->braceScope(opener) == InitScope) {
                 start = opener;
                 continue;
             }
         }
+        // Stops at statement terminators, access labels, or directives.
         if (before == SEMIC
             || before == LBRACE
             || before == RBRACE
@@ -721,9 +791,11 @@ int FormatDocument::headStart(int index) const
 */
 bool FormatDocument::isAccessLabel(int colon) const
 {
+    // Requires a preceding keyword before the `:` token at `colon`.
     if (colon < 1 || this->token(colon) != COLON) {
         return false;
     }
+    // Matches C++ access specifiers and Qt signal or slot keywords.
     switch (this->token(colon - 1)) {
     case PUBLIC:
     case PRIVATE:
@@ -742,10 +814,17 @@ bool FormatDocument::isAccessLabel(int colon) const
     Builds the scope that the brace at @a index of symbols() opens, inside the
     scope @a enclosing, from the tokens before it up to the end of the
     statement before them.
+
+    ```cpp
+    void run() { ... }        // FunctionScope
+    if (ready) { ... }        // BlockScope
+    int list[] = { 1, 2 };    // InitScope
+    ```
 */
 FormatDocument::Scope FormatDocument::classifyBrace(
         int index, Scope enclosing) const
 {
+    // Treats braces nested inside enums or initializers as `InitScope`.
     if (enclosing == EnumScope || enclosing == InitScope) {
         return InitScope;
     }
@@ -761,48 +840,63 @@ FormatDocument::Scope FormatDocument::classifyBrace(
     bool hasNamespace = false;
     bool hasExtern = false;
     bool hasColon = false;
+    // Scans header tokens between `start` and `index` for scope cues.
     for (int i = start; i < index; ++i) {
         const Token token = this->token(i);
+        // Records header structure flags while skipping parens and templates.
         if (token == LPAREN) {
             hasParen = true;
             i = qMax(i, this->match(i));
         } else if (token == TEMPLATE && this->token(i + 1) == LANGLE) {
+            // Skips balanced `<...>` template parameter lists cleanly.
             int depth = 0;
+            // Tracks angle-bracket depth until the template header closes.
             for (++i; i < index; ++i) {
                 const Token inner = this->token(i);
                 depth += inner == LANGLE
                     ? 1 : (inner == RANGLE ? -1 : (inner == GTGT ? -2 : 0));
+                // Exits once the closing `>` or `>>` finishes the list.
                 if (depth <= 0) {
                     break;
                 }
             }
         } else if (token == CLASS || token == STRUCT || token == UNION) {
+            // Notes a class, struct, or union keyword in the brace head.
             hasClassKey = true;
         } else if (token == ENUM) {
+            // Notes an `enum` declaration keyword in the brace head.
             hasEnum = true;
         } else if (token == NAMESPACE) {
+            // Notes a `namespace` keyword in the brace head.
             hasNamespace = true;
         } else if (token == EQ) {
+            // Notes an assignment operator signaling initializer braces.
             hasAssign = true;
         } else if (token == COLON) {
+            // Notes `:` for base lists or ctor initializers.
             hasColon = true;
         } else if (token == EXTERN
             && this->token(i + 1) == STRING_LITERAL
         ) {
+            // Notes linkage specifications such as `extern "C"`.
             hasExtern = true;
         }
     }
 
     // Tells the scope by the head.
     const Token last = this->token(index - 1);
+    // Classifies `namespace` and `extern "C"` blocks as `NamespaceScope`.
     if (hasNamespace || (hasExtern && ! hasParen)) {
         return NamespaceScope;
     }
+    // Classifies enum definitions as `EnumScope`.
     if (hasEnum) {
         return EnumScope;
     }
+    // Distinguishes control-flow blocks after `(...)` from function bodies.
     if (last == RPAREN && this->match(index - 1) >= 0) {
         const Token keyword = this->token(this->match(index - 1) - 1);
+        // Identifies control-statement headers taking `BlockScope` bodies.
         if (keyword == IF
             || keyword == FOR
             || keyword == WHILE
@@ -813,9 +907,11 @@ FormatDocument::Scope FormatDocument::classifyBrace(
         }
         return FunctionScope;
     }
+    // Classifies keyword-introduced `else`, `do`, and `try` as `BlockScope`.
     if (last == ELSE || last == DO || last == TRY) {
         return BlockScope;
     }
+    // Classifies assignment, return, comma, paren, and bracket as `InitScope`.
     if (hasAssign
         || last == RETURN
         || last == COMMA
@@ -824,12 +920,15 @@ FormatDocument::Scope FormatDocument::classifyBrace(
     ) {
         return InitScope;
     }
+    // Classifies remaining `class`, `struct`, and `union` as `ClassScope`.
     if (hasClassKey) {
         return ClassScope;
     }
+    // Treats braces right after `(...) : member` as member `InitScope`.
     if (last == IDENTIFIER && hasParen && hasColon) {
         return InitScope;
     }
+    // Classifies any remaining parenthesized declaration as `FunctionScope`.
     if (hasParen) {
         return FunctionScope;
     }
@@ -846,11 +945,14 @@ int FormatDocument::lineOf(int offset) const
 {
     int low = 0;
     int high = this->m_lineStarts.size() - 1;
+    // Binary-searches `m_lineStarts` for the latest line starting <= `offset`.
     while (low < high) {
         const int middle = (low + high + 1) / 2;
+        // Advances lower bound when `middle` begins at or before `offset`.
         if (this->m_lineStarts.at(middle) <= offset) {
             low = middle;
         } else {
+            // Excludes `middle` when its start exceeds `offset`.
             high = middle - 1;
         }
     }
@@ -871,6 +973,7 @@ int FormatDocument::lineStart(int line) const
 */
 int FormatDocument::lineEnd(int line) const
 {
+    // Returns text size when inspecting the trailing line without newline.
     if (line >= this->lineCount()) {
         return this->m_text.size();
     }
@@ -885,6 +988,7 @@ QByteArray FormatDocument::lineText(int line) const
 {
     const int start = this->lineStart(line);
     QByteArray text = this->m_text.mid(start, this->lineEnd(line) - start);
+    // Strips trailing `\r` from CRLF line endings.
     if (text.endsWith('\r')) {
         text.chop(1);
     }
@@ -898,6 +1002,7 @@ QByteArray FormatDocument::indentOf(int line) const
 {
     const QByteArray text = this->lineText(line);
     int i = 0;
+    // Advances across leading space and tab indentation bytes.
     while (i < text.size() && (text.at(i) == ' ' || text.at(i) == '\t')) {
         ++i;
     }
@@ -947,6 +1052,7 @@ QByteArray FormatDocument::lexem(int index) const
 */
 Token FormatDocument::token(int index) const
 {
+    // Guards out-of-range symbol queries with `NOTOKEN`.
     if (index < 0 || index >= this->m_symbols.size()) {
         return NOTOKEN;
     }
@@ -960,6 +1066,7 @@ Token FormatDocument::token(int index) const
 */
 int FormatDocument::match(int index) const
 {
+    // Guards out-of-range bracket pair queries with `-1`.
     if (index < 0 || index >= this->m_matches.size()) {
         return -1;
     }
@@ -974,11 +1081,14 @@ int FormatDocument::symbolAfter(int offset) const
 {
     int low = 0;
     int high = this->m_symbols.size();
+    // Binary-searches `m_symbols` for the first token starting at `offset`.
     while (low < high) {
         const int middle = (low + high) / 2;
+        // Advances past tokens ending strictly before `offset`.
         if (this->m_symbols.at(middle).from < offset) {
             low = middle + 1;
         } else {
+            // Keeps `middle` as a candidate first symbol at or past `offset`.
             high = middle;
         }
     }
@@ -1008,6 +1118,7 @@ FormatDocument::Scope FormatDocument::braceScope(int index) const
 */
 int FormatDocument::firstSymbolOfLine(int line) const
 {
+    // Returns `-1` when `line` lies outside the indexed line range.
     if (line < 1 || line >= this->m_lineFirstSymbols.size()) {
         return -1;
     }
@@ -1020,6 +1131,7 @@ int FormatDocument::firstSymbolOfLine(int line) const
 */
 int FormatDocument::lastSymbolOfLine(int line) const
 {
+    // Returns `-1` when `line` lies outside the indexed line range.
     if (line < 1 || line >= this->m_lineLastSymbols.size()) {
         return -1;
     }
@@ -1031,6 +1143,7 @@ int FormatDocument::lastSymbolOfLine(int line) const
 */
 bool FormatDocument::isDirectiveLine(int line) const
 {
+    // Returns false when `line` is outside the analyzed directive mask.
     if (line < 1 || line >= this->m_directiveLines.size()) {
         return false;
     }
@@ -1045,7 +1158,9 @@ bool FormatDocument::isDirectiveLine(int line) const
 bool FormatDocument::spansDirective(int from, int to) const
 {
     const int last = this->lineOf(qMax(from, to));
+    // Checks every source line overlapped by `[from, to]` for `#` directives.
     for (int line = this->lineOf(qMin(from, to)); line <= last; ++line) {
+        // Stops immediately when any covered line is a preprocessor directive.
         if (this->isDirectiveLine(line)) {
             return true;
         }
@@ -1096,6 +1211,7 @@ bool FormatDocument::isInlineConfigComment(int index) const
 */
 bool FormatDocument::isProtectedComment(int index) const
 {
+    // Preserves comments carrying active inline configuration directives.
     if (this->isInlineConfigComment(index)) {
         return true;
     }
@@ -1115,11 +1231,14 @@ int FormatDocument::commentAfter(int offset) const
 {
     int low = 0;
     int high = this->m_comments.size();
+    // Binary-searches `m_comments` for the first comment at or after `offset`.
     while (low < high) {
         const int middle = low + (high - low) / 2;
+        // Discards comments starting strictly before `offset`.
         if (this->m_comments.at(middle).offset < offset) {
             low = middle + 1;
         } else {
+            // Keeps `middle` as a lower-bound candidate.
             high = middle;
         }
     }
@@ -1131,6 +1250,7 @@ int FormatDocument::commentAfter(int offset) const
 */
 bool FormatDocument::hasCommentBetween(int from, int to) const
 {
+    // Empty or inverted ranges contain no comments.
     if (to <= from) {
         return false;
     }
@@ -1145,11 +1265,14 @@ bool FormatDocument::hasCommentBetween(int from, int to) const
 */
 bool FormatDocument::hasProtectedCommentBetween(int from, int to) const
 {
+    // Empty or inverted ranges contain no protected comments.
     if (to <= from) {
         return false;
     }
+    // Inspects each comment whose start falls inside `[from, to)`.
     for (int i = this->commentAfter(from); i < this->m_comments.size() && this->m_comments.at(i).offset < to; ++i)
     {
+        // Stops as soon as a protected comment appears inside the span.
         if (this->isProtectedComment(i)) {
             return true;
         }
@@ -1164,17 +1287,21 @@ bool FormatDocument::hasProtectedCommentBetween(int from, int to) const
 bool FormatDocument::overlapsComment(int from, int to) const
 {
     const int first = this->commentAfter(from);
+    // Checks whether the comment starting before `from` extends past `from`.
     if (first > 0) {
         const FormatComment & previous = this->m_comments.at(first - 1);
+        // Detects left-edge straddling across `from`.
         if (previous.offset < from
             && previous.offset + previous.length > from
         ) {
             return true;
         }
     }
+    // Checks whether any comment inside the span extends past `to`.
     for (int i = first; i < this->m_comments.size() && this->m_comments.at(i).offset < to; ++i)
     {
         const FormatComment & entry = this->m_comments.at(i);
+        // Detects right-edge straddling across `to`.
         if (entry.offset + entry.length > to) {
             return true;
         }
@@ -1188,8 +1315,10 @@ bool FormatDocument::overlapsComment(int from, int to) const
 */
 bool FormatDocument::isOnlyWhitespace(int from, int to) const
 {
+    // Rejects the span at the first non-whitespace byte encountered.
     for (int i = from; i < to; ++i) {
         const char c = this->m_text.at(i);
+        // Fails if `c` is not ASCII horizontal whitespace or line break.
         if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
             return false;
         }
@@ -1205,6 +1334,7 @@ bool FormatDocument::isCodeWhitespace(
         int from, int to, bool allowNewlines) const
 {
     int comment = this->commentAfter(from);
+    // Steps back one entry when a comment straddles the `from` boundary.
     if (comment > 0
         && this->m_comments.at(comment - 1).offset + this->m_comments.at(
             comment - 1
@@ -1214,13 +1344,16 @@ bool FormatDocument::isCodeWhitespace(
         --comment;
     }
     int offset = from;
+    // Walks `[from, to)`, allowing whitespace and unprotected comments only.
     while (offset < to) {
+        // Advances `comment` past entries ending at or before `offset`.
         while (comment < this->m_comments.size()
             && this->m_comments.at(comment).offset + this->m_comments.at(comment).length
                 <= offset
         ) {
             ++comment;
         }
+        // Consumes an unprotected comment body while enforcing newline policy.
         if (comment < this->m_comments.size()
             && this->m_comments.at(comment).offset <= offset
             && ! this->isProtectedComment(comment)
@@ -1230,8 +1363,10 @@ bool FormatDocument::isCodeWhitespace(
                 this->m_comments.at(comment).offset
                     + this->m_comments.at(comment).length
             );
+            // Scans comment bytes so disallowed newlines still reject.
             while (offset < end) {
                 const char c = this->m_text.at(offset);
+                // Rejects multi-line comments when newlines are forbidden.
                 if ( ! allowNewlines && (c == '\r' || c == '\n')) {
                     return false;
                 }
@@ -1240,6 +1375,7 @@ bool FormatDocument::isCodeWhitespace(
             continue;
         }
         const char c = this->m_text.at(offset);
+        // Fails if a byte outside unprotected comments is non-whitespace.
         if (c != ' '
             && c != '\t'
             && ( ! allowNewlines
@@ -1259,11 +1395,25 @@ bool FormatDocument::isCodeWhitespace(
     code layout: when @a keepWidth is set, comment bytes become spaces so
     column widths stay intact; otherwise unprotected comments are omitted.
 */
+// ```
+// // Before (`keepWidth = false`):
+// foo(a /* note */, b)
+// // After:
+// foo(a, b)
+// ```
+//
+// ```
+// // Before (`keepWidth = true`):
+// foo(a /* note */, b)
+// // After:
+// foo(a           , b)
+// ```
 QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
 {
     from = qBound(0, from, this->m_text.size());
     to = qBound(from, to, this->m_text.size());
     int comment = this->commentAfter(from);
+    // Steps back when an existing comment starts before `from` and covers it.
     if (comment > 0
         && this->m_comments.at(comment - 1).offset + this->m_comments.at(
             comment - 1
@@ -1272,6 +1422,7 @@ QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
     ) {
         --comment;
     }
+    // Returns the raw substring fast when no comment overlaps `[from, to)`.
     if (comment >= this->m_comments.size()
         || this->m_comments.at(comment).offset >= to
     ) {
@@ -1281,13 +1432,16 @@ QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
     QByteArray result;
     result.reserve(to - from);
     int offset = from;
+    // Copies code bytes while blanking or eliding unprotected comments.
     while (offset < to) {
+        // Skips comments that ended at or before `offset`.
         while (comment < this->m_comments.size()
             && this->m_comments.at(comment).offset + this->m_comments.at(comment).length
                 <= offset
         ) {
             ++comment;
         }
+        // Copies the trailing code segment when no further comment lies inside.
         if (comment >= this->m_comments.size()
             || this->m_comments.at(comment).offset >= to
         ) {
@@ -1295,17 +1449,21 @@ QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
             break;
         }
         const FormatComment & entry = this->m_comments.at(comment);
+        // Copies plain code bytes up to the next comment start.
         if (offset < entry.offset) {
             result += this->m_text.mid(offset, entry.offset - offset);
             offset = entry.offset;
         }
         const int end = qMin(to, entry.offset + entry.length);
+        // Copies protected comments verbatim without width or text changes.
         if (this->isProtectedComment(comment)) {
             result += this->m_text.mid(offset, end - offset);
             offset = end;
             continue;
         }
+        // Masks comment bytes with spaces to preserve source column alignment.
         if (keepWidth) {
+            // Preserves line breaks while turning comment characters to spaces.
             for (; offset < end; ++offset) {
                 const char c = this->m_text.at(offset);
                 result += (c == '\r' || c == '\n') ? c : ' ';
@@ -1314,6 +1472,7 @@ QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
         }
         const bool internalNewline =
             this->m_text.mid(offset, end - offset).contains('\n');
+        // Inserts a separating space if dropping the comment merges tokens.
         if ( ! internalNewline
             && end < to
             && ! result.isEmpty()
@@ -1323,20 +1482,25 @@ QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
         ) {
             result += ' ';
         }
+        // Retains embedded line breaks from stripped multi-line comments.
         if (internalNewline) {
+            // Copies only `\r` and `\n` characters to keep line numbering.
             for (int k = offset; k < end; ++k) {
                 const char c = this->m_text.at(k);
+                // Emits line-ending bytes from the stripped comment block.
                 if (c == '\r' || c == '\n') {
                     result += c;
                 }
             }
         }
         offset = end;
+        // Collapses redundant horizontal spaces immediately after the comment.
         if ( ! internalNewline
             && ! result.isEmpty()
             && (result.endsWith(' ')
                 || result.endsWith('\t'))
         ) {
+            // Consumes horizontal whitespace trailing an inline block comment.
             while (offset < to
                 && (this->m_text.at(offset) == ' '
                     || this->m_text.at(offset) == '\t')
@@ -1354,11 +1518,13 @@ QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
 */
 QByteArray FormatDocument::codeLineText(int line) const
 {
+    // Returns empty bytes when `line` is out of bounds.
     if (line < 1 || line > this->m_lineStarts.size()) {
         return QByteArray();
     }
     const int start = this->lineStart(line);
     int end = this->lineEnd(line);
+    // Excludes trailing `\r` from CRLF lines before building the slice.
     if (end > start && this->m_text.at(end - 1) == '\r') {
         --end;
     }
@@ -1379,16 +1545,20 @@ void FormatDocument::setLineRanges(const QVector<QPair<int, int > > & ranges)
 */
 bool FormatDocument::isLineSelected(int line) const
 {
+    // Rejects lines wholly enclosed by an off formatting directive region.
     if ( ! m_disabledRanges.isEmpty()
         && this->isFormattingDisabled(this->lineStart(line))
         && this->isFormattingDisabled(this->lineEnd(line))
     ) {
         return false;
     }
+    // Selects every line when no line-range filter was supplied.
     if (this->m_ranges.isEmpty()) {
         return true;
     }
+    // Checks whether `line` falls inside any requested inclusive range.
     for (int i = 0; i < this->m_ranges.size(); ++i) {
+        // Returns true at the first inclusive `[first, second]` match.
         if (line >= this->m_ranges.at(i).first
             && line <= this->m_ranges.at(i).second
         ) {
@@ -1409,21 +1579,27 @@ bool FormatDocument::isFormattingDisabled(int offset) const
 
 bool FormatDocument::isOffsetEditable(int offset, int length) const
 {
+    // Requires the target offset line itself to be selected for edits.
     if ( ! this->isLineSelected(this->lineOf(offset))) {
         return false;
     }
     int low = 0;
     int high = m_inlineRanges.size();
+    // Binary-searches protected inline ranges for one that may intersect.
     while (low < high) {
         const int middle = low + (high - low) / 2;
+        // Skips inline ranges ending at or before `offset`.
         if (m_inlineRanges.at(middle).second <= offset) {
             low = middle + 1;
         } else {
+            // Keeps `middle` as the earliest possibly overlapping range.
             high = middle;
         }
     }
+    // Forbids editing inside a protected inline configuration directive span.
     if (low < m_inlineRanges.size()) {
         const QPair<int, int > & range = m_inlineRanges.at(low);
+        // Rejects zero-length insertions inside or spans crossing the range.
         if ((length == 0
                 && offset > range.first
                 && offset < range.second)
@@ -1443,9 +1619,11 @@ bool FormatDocument::isOffsetEditable(int offset, int length) const
 */
 bool FormatDocument::isSpanEditable(int offset, int length) const
 {
+    // Rejects negative or out-of-bounds spans safely.
     if (offset < 0 || length < 0 || offset > m_text.size() - length) {
         return false;
     }
+    // Rejects spans whose start or inclusive end sits in a disabled block.
     if (this->isFormattingDisabled(offset)
         || (length > 0
             && this->isFormattingDisabled(offset + length - 1))
@@ -1462,14 +1640,17 @@ bool FormatDocument::isSpanEditable(int offset, int length) const
 void FormatDocument::resetTextAndAnalyze(
         const QByteArray & text, bool reanalyze)
 {
+    // Skips work when the formatted buffer already equals `text`.
     if (m_text == text) {
         return;
     }
     m_text = text;
     m_ruleCaches.clear();
     m_commentChanged = false;
+    // Re-lexes tokens and refreshes inline directives when requested.
     if (reanalyze) {
         this->analyze();
+        // Reloads inline config markers if the updated buffer mentions any.
         if (text.contains("Format rule") || text.contains('@')) {
             QString ignoredError;
             this->setInlineConfiguration(m_config, &ignoredError);
@@ -1480,9 +1661,11 @@ void FormatDocument::resetTextAndAnalyze(
 void FormatDocument::spliceTextKeepTokens(
         int offset, int length, const QByteArray & text)
 {
+    // Guards against invalid or out-of-bounds splice arguments.
     if (offset < 0 || length < 0 || offset > m_text.size() - length) {
         return;
     }
+    // Avoids dirtying caches when the spliced bytes are identical.
     if (m_text.mid(offset, length) == text) {
         return;
     }
@@ -1499,11 +1682,14 @@ void FormatDocument::spliceTextKeepTokens(
     // Updates line starts around `[offset, offset + text.size())` without
     // scanning the full file again.
     QVector<int > insertedStarts;
+    // Collects offsets of every newline introduced by the replacement `text`.
     for (int i = 0; i < text.size(); ++i) {
+        // Records the start offset immediately following each inserted `\n`.
         if (text.at(i) == '\n') {
             insertedStarts.append(offset + i + 1);
         }
     }
+    // Removes line-start entries corresponding to deleted newlines.
     if (removedNewlines > 0 && line < m_lineStarts.size()) {
         const int eraseCount = qMin(
             removedNewlines,
@@ -1511,26 +1697,32 @@ void FormatDocument::spliceTextKeepTokens(
         );
         m_lineStarts.remove(line, eraseCount);
     }
+    // Inserts new line-start entries for newlines added by `text`.
     for (int i = 0; i < insertedStarts.size(); ++i) {
         m_lineStarts.insert(line + i, insertedStarts.at(i));
     }
+    // Shifts subsequent line start offsets by the net byte length delta.
     for (int k = line + insertedStarts.size(); k < m_lineStarts.size(); ++k) {
         m_lineStarts[k] += deltaBytes;
     }
 
+    // Updates per-line symbol tables and issue ranges when line count changes.
     if (deltaLines != 0) {
         const int symLinePos = (offset == oldLineStart && deltaLines > 0)
             ? line : qMin(line + 1, m_lineFirstSymbols.size());
+        // Inserts blank per-line metadata entries or removes deleted ones.
         if (deltaLines > 0) {
             m_lineFirstSymbols.insert(symLinePos, deltaLines, -1);
             m_lineLastSymbols.insert(symLinePos, deltaLines, -1);
             m_directiveLines.insert(symLinePos, deltaLines, false);
         } else {
+            // Erases per-line symbol placeholders for removed lines.
             const int eraseAt = qMin(line + 1, m_lineFirstSymbols.size());
             const int count = qMin(
                 -deltaLines,
                 m_lineFirstSymbols.size() - eraseAt
             );
+            // Removes only as many entries as remain at `eraseAt`.
             if (count > 0) {
                 m_lineFirstSymbols.remove(eraseAt, count);
                 m_lineLastSymbols.remove(eraseAt, count);
@@ -1538,12 +1730,15 @@ void FormatDocument::spliceTextKeepTokens(
             }
         }
         const int shiftLine = (offset == oldLineStart) ? line - 1 : line;
+        // Adjusts active selected line ranges for inserted or deleted lines.
         for (int r = 0; r < m_ranges.size(); ++r) {
             QPair<int, int > *range = &(m_ranges[r]);
+            // Shifts ranges starting below the splice or stretches straddlers.
             if (shiftLine < range->first) {
                 range->first += deltaLines;
                 range->second += deltaLines;
             } else if (shiftLine <= range->second) {
+                // Extends or shrinks the closing bound when splicing inside.
                 range->second += deltaLines;
             }
         }
@@ -1551,17 +1746,21 @@ void FormatDocument::spliceTextKeepTokens(
         FormatDocument::shiftIssues(&m_requests, shiftLine, deltaLines);
     }
 
+    // Rebinds all lexed symbol views and shifts downstream token offsets.
     for (int s = 0; s < m_symbols.size(); ++s) {
         Symbol *sym = &(m_symbols[s]);
         sym->source = m_text;
+        // Advances symbols starting at or after the replaced byte span.
         if (sym->from >= oldEnd || (length == 0 && sym->from >= offset)) {
             sym->from += deltaBytes;
             sym->lineNum += deltaLines;
         }
     }
 
+    // Shifts comment spans after the edit and resizes enclosing comments.
     for (int c = 0; c < m_comments.size(); ++c) {
         FormatComment *comment = &(m_comments[c]);
+        // Shifts later comments or adjusts the length of an edited comment.
         if (comment->offset >= oldEnd
             || (length == 0
                 && comment->offset >= offset)
@@ -1570,11 +1769,14 @@ void FormatDocument::spliceTextKeepTokens(
         } else if (comment->offset <= offset
             && oldEnd <= comment->offset + comment->length
         ) {
+            // Grows or shrinks the comment containing `[offset, oldEnd)`.
             comment->length += deltaBytes;
         }
     }
 
+    // Shifts cached inline configuration region end offsets past the splice.
     for (int i = 0; i < m_fileConfigRegions.size(); ++i) {
+        // Moves boundary offsets that fall at or after the edit end.
         if (m_fileConfigRegions.at(i).first >= oldEnd
             || (length == 0
                 && m_fileConfigRegions.at(i).first >= offset)
@@ -1582,17 +1784,23 @@ void FormatDocument::spliceTextKeepTokens(
             m_fileConfigRegions[i].first += deltaBytes;
         }
     }
-    QVector<QPair<int, int > > *inlineLists[] =
-        { &m_inlineRanges, &m_disabledRanges };
+    QVector<QPair<int, int > > *inlineLists[] = {
+        &m_inlineRanges,
+        &m_disabledRanges
+    };
+    // Shifts both protected inline-directive and off-region byte spans.
     for (int l = 0; l < 2; ++l) {
+        // Updates every range entry in the active list by `deltaBytes`.
         for (int i = 0; i < inlineLists[l]->size(); ++i) {
             QPair<int, int > *range = &((*inlineLists[l])[i]);
+            // Shifts range starts strictly after the insertion point.
             if (range->first > offset
                 || (range->first == offset
                     && length == 0)
             ) {
                 range->first += deltaBytes;
             }
+            // Shifts range ends located at or past the old splice end.
             if (range->second >= oldEnd) {
                 range->second += deltaBytes;
             }
@@ -1609,9 +1817,11 @@ void FormatDocument::spliceTextKeepTokens(
 bool FormatDocument::rewriteCommentSpan(
         int offset, int length, const QByteArray & text)
 {
+    // Skips edits targeting uneditable or selected-out byte ranges.
     if ( ! this->isOffsetEditable(offset, length)) {
         return false;
     }
+    // Reports no change when the target bytes already equal `text`.
     if (m_text.mid(offset, length) == text) {
         return false;
     }
@@ -1622,6 +1832,12 @@ bool FormatDocument::rewriteCommentSpan(
 /*!
     Moves a trailing comment removed at @a removeFrom .. @a removeLength onto
     its own line at @a insertOffset as @a leadingLine without re-lexing code.
+
+    ```cpp
+    // Before: int count = 0; // Total count.
+    // After:  // Total count.
+    //         int count = 0;
+    ```
 */
 bool FormatDocument::promoteTrailingComment(
         int removeFrom,
@@ -1629,6 +1845,7 @@ bool FormatDocument::promoteTrailingComment(
         int insertOffset,
         const QByteArray & leadingLine)
 {
+    // Rejects invalid orderings or uneditable source and destination spans.
     if (insertOffset > removeFrom
         || ! this->isOffsetEditable(removeFrom, removeLength)
         || ! this->isOffsetEditable(insertOffset, 0)
@@ -1636,8 +1853,10 @@ bool FormatDocument::promoteTrailingComment(
         return false;
     }
     int movedIndex = -1;
+    // Locates the comment entry inside `[removeFrom, removeFrom + len)`.
     for (int i = 0; i < m_comments.size(); ++i) {
         const FormatComment & c = m_comments.at(i);
+        // Picks the first comment starting inside the removal span.
         if (c.offset >= removeFrom
             && c.offset < removeFrom + removeLength
         ) {
@@ -1645,6 +1864,7 @@ bool FormatDocument::promoteTrailingComment(
             break;
         }
     }
+    // Aborts when no tracked comment entry sits in the removal range.
     if (movedIndex < 0) {
         return false;
     }
@@ -1659,6 +1879,7 @@ bool FormatDocument::promoteTrailingComment(
     this->spliceTextKeepTokens(insertOffset, 0, leadingLine);
 
     int ws = 0;
+    // Measures leading indentation bytes on the inserted comment line.
     while (ws < leadingLine.size()
         && (leadingLine.at(ws) == ' '
             || leadingLine.at(ws) == '\t')
@@ -1666,6 +1887,7 @@ bool FormatDocument::promoteTrailingComment(
         ++ws;
     }
     int cleanLen = leadingLine.size() - ws;
+    // Strips trailing newline bytes so `length` covers comment text only.
     while (cleanLen > 0
         && (leadingLine.at(ws + cleanLen - 1) == '\n'
             || leadingLine.at(ws + cleanLen - 1) == '\r')
@@ -1676,6 +1898,7 @@ bool FormatDocument::promoteTrailingComment(
     m_comments[movedIndex].length = cleanLen;
     m_comments[movedIndex].kind = movedKind;
     m_comments[movedIndex].trailing = false;
+    // Bubbles the promoted entry backward to keep `m_comments` offset-sorted.
     while (movedIndex > 0
         && m_comments.at(movedIndex - 1).offset
             > m_comments.at(movedIndex).offset
@@ -1698,6 +1921,7 @@ void FormatDocument::report(
         bool isError)
 {
     const int line = this->lineOf(offset);
+    // Drops diagnostics on disabled spans or unselected diff lines.
     if (this->isFormattingDisabled(offset)
         || ! this->isLineSelected(line)
     ) {
@@ -1722,6 +1946,8 @@ void FormatDocument::request(
         int columnLimit)
 {
     const int line = this->lineOf(offset);
+    // Ignores agent requests outside agent mode or on disabled
+    // or unselected code.
     if ( ! this->m_agentMode
         || this->isFormattingDisabled(offset)
         || ! this->isLineSelected(line)
@@ -1735,8 +1961,10 @@ void FormatDocument::request(
         line + qMax(lineCount, 1) - 1,
         columnLimit
     );
+    // Deduplicates identical rule requests emitted on the same line.
     for (int i = 0; i < this->m_requests.size(); ++i) {
         const FormatIssue & other = this->m_requests.at(i);
+        // Stops early when an identical agent request is already queued.
         if (other.line == asked.line
             && other.rule == asked.rule
             && other.message == asked.message
@@ -1752,6 +1980,7 @@ void FormatDocument::request(
 */
 void FormatDocument::truncateIssues(int count)
 {
+    // Pops trailing issues until `m_issues` shrinks to `count`.
     while (this->m_issues.size() > count) {
         this->m_issues.removeLast();
     }
@@ -1765,6 +1994,7 @@ void FormatDocument::truncateIssues(int count)
 void FormatDocument::setPass(int pass)
 {
     this->m_pass = pass;
+    // Clears per-rule replaced-line memory at the start of a new rule's passes.
     if (pass == 0) {
         this->m_replacedLines.clear();
     }
@@ -1779,6 +2009,7 @@ void FormatDocument::setPass(int pass)
 FormatSpacing FormatDocument::onSetting(
         const FormatSpacing & setting, int index, QByteArray *replacedLine)
 {
+    // Returns plain token spacings unchanged when no regex rule is attached.
     if ( ! setting.isRegExp()) {
         return setting;
     }
@@ -1786,14 +2017,17 @@ FormatSpacing FormatDocument::onSetting(
     fallback.pattern = QRegularExpression();
     fallback.replacement = Config::Replacement();
     const int line = this->symbolLine(index);
+    // Skips tokens on lines already rewritten by an earlier regex replacement.
     if (this->m_replacedLines.contains(line)) {
         return FormatSpacing();
     }
+    // Falls back to plain spacing rules on follow-up passes after pass 0.
     if (this->m_pass > 0) {
         return fallback;
     }
     const QByteArray text = this->lineText(line);
     const QString decoded = QString::fromUtf8(text);
+    // Falls back to non-regex spacing when the line does not match `pattern`.
     if ( ! setting.pattern.match(decoded).hasMatch()) {
         return fallback;
     }
@@ -1801,6 +2035,7 @@ FormatSpacing FormatDocument::onSetting(
         setting.pattern,
         decoded
     );
+    // Outputs the rewritten UTF-8 line only when substitution changed it.
     if (replaced != decoded && replacedLine) {
         *replacedLine = replaced.toUtf8();
     }
@@ -1816,12 +2051,15 @@ FormatSpacing FormatDocument::onSetting(
 void FormatDocument::shiftIssues(
         QList<FormatIssue > *issues, int line, int delta)
 {
+    // Updates line numbers on each issue located at or below `line`.
     for (int k = 0; k < issues->size(); ++k) {
         FormatIssue *issue = &((*issues)[k]);
+        // Shifts issues strictly below `line` or resizes spanning ranges.
         if (issue->line > line) {
             issue->line += delta;
             issue->endLine += delta;
         } else if (issue->endLine >= line) {
+            // Adjusts the end line when `line` lies within the issue span.
             issue->endLine = qMax(issue->line, issue->endLine + delta);
         }
     }
@@ -1851,12 +2089,15 @@ bool FormatDocument::isHeader() const
 QString FormatDocument::findInclude(const QString & name) const
 {
     QStringList folders;
+    // Searches the document's own directory before configured include dirs.
     if ( ! this->m_path.isEmpty()) {
         folders << QFileInfo(this->m_path).absolutePath();
     }
     folders << this->m_includePaths;
+    // Checks each candidate search directory in include resolution order.
     for (int i = 0; i < folders.size(); ++i) {
         const QString candidate = QDir(folders.at(i)).filePath(name);
+        // Returns the cleaned path of the first existing file match.
         if (QFileInfo(candidate).isFile()) {
             return QDir::cleanPath(candidate);
         }
@@ -1878,6 +2119,7 @@ QStringList FormatDocument::quotedIncludes() const
     QRegularExpressionMatchIterator found = include.globalMatch(
         QString::fromUtf8(this->m_text)
     );
+    // Collects captured file paths from each quoted `#include` line in order.
     while (found.hasNext()) {
         names << found.next().captured(1);
     }

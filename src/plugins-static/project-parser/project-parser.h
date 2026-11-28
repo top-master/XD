@@ -14,10 +14,14 @@ namespace Project {
 class Parser
 {
 public:
+
     inline Parser() {}
 
-    bool run(const QString & projectFile, const QString & qmake,
-             const QStringList & qmakeArguments, QString *error);
+    bool run(
+            const QString & projectFile,
+            const QString & qmake,
+            const QStringList & qmakeArguments,
+            QString *error);
     QHash<QString, QStringList > parse(const QByteArray & output) const;
 
     inline const QStringList &files() const { return m_files; }
@@ -27,8 +31,13 @@ public:
     static QStringList words(const QString & line);
 
 private:
-    bool runOne(const QString & projectFile, const QString & qmake,
-                const QStringList & qmakeArguments, QString *error, int depth);
+
+    bool runOne(
+            const QString & projectFile,
+            const QString & qmake,
+            const QStringList & qmakeArguments,
+            QString *error,
+            int depth);
     static QString absolute(const QString & folder, const QString & path);
 
     QStringList m_files;

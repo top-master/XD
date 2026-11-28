@@ -260,6 +260,7 @@ bool FormatScopeConditions::holdsAt(
         spaceRemaining
     );
     const QVariant value = resolveOf(key, program, &context);
+    // Uses the primary program result when it resolved at this token.
     if (value.isValid()) {
         return value.toBool();
     }
@@ -272,45 +273,60 @@ bool FormatScopeConditions::holdsAt(
     Config::Condition::compile() gives it; returns false for a name that is
     not one of names(). It finds only what that one name needs, hence a
     condition costs only the names it reaches.
+
+    ```cpp
+    // `isBaseMember` holds when `token` names a base-class member:
+    class Derived : public Base {
+        void run() { baseHelper(); } // `baseHelper` -> true
+    };
+    ```
 */
 bool FormatScopeConditions::nameHolds(
         int token, const QString & name, bool *value)
 {
+    // Handles constant `always` and `never` condition predicates directly.
     if (name == QLL("always") || name == QLL("never")) {
         *value = name == QLL("always");
         return true;
     }
+    // Checks whether the token line lies inside the formatted selection.
     if (name == QLL("isNew")) {
         *value = this->m_document->isLineSelected(
             this->m_document->symbolLine(token)
         );
         return true;
     }
+    // Matches `isHeader` or `isNonHeader` against the document kind.
     if (name == QLL("isHeader") || name == QLL("isNonHeader")) {
         *value = this->m_document->isHeader() == (name == QLL("isHeader"));
         return true;
     }
+    // Checks whether the enclosing call-like token opens a declaration.
     if (name == QLL("isSignature")) {
         const int target = this->argumentTarget(token);
         *value = target >= 0 && isDeclarationParen(m_document, target);
         return true;
     }
+    // Resolves whether the enclosing member function is outline or template.
     if (name == QLL("isOutline") || name == QLL("isTemplate")) {
         const FormatMemberScope scope = this->scopeOf(token);
         *value = name == QLL("isOutline") ? scope.isOutline : scope.isTemplate;
         return true;
     }
+    // Rejects unknown condition names before doing member lookup.
     if (name != QLL("isBaseMember") && name != QLL("alreadyExisting")) {
         return false;
     }
 
     // Names what holds for a member name.
     *value = false;
+    // Member-name conditions apply only when `token` is an identifier.
     if (this->m_document->token(token) != IDENTIFIER) {
         return true;
     }
     const FormatMemberScope scope = this->scopeOf(token);
     const QByteArray member = this->m_document->lexem(token);
+    // Tests whether `member` belongs to any discovered base class.
     if (name == QLL("isBaseMember")) {
         *value = scope.baseMembers.contains(member);
         return true;
@@ -331,9 +347,11 @@ QSet<QString > FormatScopeConditions::holding(int token)
 {
     QSet<QString > holding;
     const QStringList all = FormatScopeConditions::names();
+    // Evaluates every registered condition name at `token`.
     for (int i = 0; i < all.size(); ++i) {
         const QString name = Config::Condition::canonicalName(all.at(i));
         bool value = false;
+        // Records each condition whose evaluated value is true.
         if (this->nameHolds(token, name, &value) && value) {
             holding << all.at(i);
         }
@@ -349,19 +367,23 @@ QSet<QString > FormatScopeConditions::holding(int token)
 FormatMemberScope FormatScopeConditions::scopeOf(int token)
 {
     const int body = this->enclosingFunctionBody(token);
+    // Prefers the enclosing function scope when `token` is in a member body.
     if (body >= 0) {
         const FormatMemberScope scope = this->functionScope(body);
+        // Returns immediately when the function belongs to a resolved class.
         if ( ! scope.className.isEmpty()) {
             return scope;
         }
     }
     FormatMemberScope scope;
     const int classBody = enclosingClassBody(this->m_document, token);
+    // Returns an empty scope when `token` sits outside any class body.
     if (classBody < 0) {
         return scope;
     }
     scope.body = classBody;
     scope.className = classNameOf(this->m_document, classBody);
+    // Returns early when the class header has no extractable class name.
     if (scope.className.isEmpty()) {
         return scope;
     }
@@ -380,6 +402,7 @@ FormatMemberScope FormatScopeConditions::scopeOf(int token)
 */
 FormatMemberScope FormatScopeConditions::functionScope(int brace)
 {
+    // Reuses cached scope metadata for this function body brace.
     if (this->m_scopes.contains(brace)) {
         return this->m_scopes.value(brace);
     }
@@ -389,17 +412,23 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
     const FormatDocument::Scope outer = document->scopeOf(brace);
     scope.isOutline = outer == FormatDocument::FileScope
         || outer == FormatDocument::NamespaceScope;
+    // Extracts class, member name, and parameters from inline or outline heads.
     if (scope.isOutline || outer == FormatDocument::ClassScope) {
         QByteArray className;
+        // Scans tokens in the function header before the opening `{`.
         for (int k = document->headStart(brace); k + 1 < brace; ++k) {
             const Token token = document->token(k);
             scope.isTemplate = scope.isTemplate || token == TEMPLATE;
             scope.isStatic = scope.isStatic || token == STATIC;
+            // Skips parenthesized return types or attribute lists.
             if (token == LPAREN && document->match(k) > k) {
                 k = document->match(k);
                 continue;
             }
+            // Captures inline class-member signatures directly at `<member>(`.
             if ( ! scope.isOutline) {
+                // Records the first non-macro `<member>(`
+                // pair as the signature.
                 if (scope.params < 0
                     && token == IDENTIFIER
                     && document->token(k + 1) == LPAREN
@@ -413,14 +442,18 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
 
             // Steps over a class template's arguments: `W<T>::run(`.
             int scopeToken = k + 1;
+            // Walks balanced `<...>` after the class identifier to reach `::`.
             if (token == IDENTIFIER
                 && document->token(scopeToken) == LANGLE
             ) {
                 int depth = 0;
+                // Balances nested template brackets
+                // until depth returns to zero.
                 for (; scopeToken < brace; ++scopeToken) {
                     const Token angle = document->token(scopeToken);
                     depth += angle == LANGLE ? 1 : 0;
                     depth -= angle == RANGLE ? 1 : (angle == GTGT ? 2 : 0);
+                    // Stops once the closing `>` of the template list is found.
                     if (depth <= 0) {
                         break;
                     }
@@ -428,15 +461,19 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
                 ++scopeToken;
                 scope.isTemplate = scope.isTemplate || depth == 0;
             }
+            // Requires `<Class>::` at `scopeToken`
+            // to match outline definitions.
             if (token != IDENTIFIER
                 || document->token(scopeToken) != SCOPE
             ) {
                 continue;
             }
             int member = scopeToken + 1;
+            // Advances past `~` when the outline member is a destructor.
             if (document->token(member) == TILDE) {
                 ++member;
             }
+            // Records `<Class>::<member>(` while ignoring member pointers `(*`.
             if (scope.params < 0
                 && document->token(member) == IDENTIFIER
                 && document->token(member + 1) == LPAREN
@@ -447,16 +484,19 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
                 scope.params = member + 1;
             }
         }
+        // Looks up the enclosing class name when the function is in-class.
         if ( ! scope.isOutline) {
             className = classNameOf(
                 document,
                 enclosingClassBody(document, brace)
             );
         }
+        // Commits `className` only when a matched parameter list was found.
         if (scope.params >= 0 && document->match(scope.params) >= 0) {
             scope.className = className;
         }
     }
+    // Populates owned and inherited member sets when a class was resolved.
     if ( ! scope.className.isEmpty()) {
         scope.members = this->membersOf(scope.className);
         scope.baseMembers = this->baseMembersOf(scope.members);
@@ -477,25 +517,31 @@ int FormatScopeConditions::enclosingFunctionBody(int token) const
     const FormatDocument *document = this->m_document;
     int found = -1;
     int depth = 0;
+    // Walks backward tracking open braces to find the outermost function body.
     for (int k = token - 1; k >= 0; --k) {
         const Token kind = document->token(k);
+        // Increases closed-brace depth when stepping backward past a `}`.
         if (kind == RBRACE) {
             ++depth;
             continue;
         }
+        // Ignores tokens other than opening `{` while scanning scopes.
         if (kind != LBRACE) {
             continue;
         }
+        // Balances nested `{ ... }` blocks before inspecting outer braces.
         if (depth > 0) {
             --depth;
             continue;
         }
         const FormatDocument::Scope scope = document->braceScope(k);
+        // Stops searching once a class or namespace boundary is crossed.
         if (scope == FormatDocument::ClassScope
             || scope == FormatDocument::NamespaceScope
         ) {
             break;
         }
+        // Remembers each enclosing `FunctionScope` so the outermost wins.
         if (scope == FormatDocument::FunctionScope) {
             found = k;
         }
@@ -513,27 +559,31 @@ int FormatScopeConditions::enclosingFunctionBody(int token) const
 FormatClassMembers FormatScopeConditions::membersOf(
         const QByteArray & className)
 {
+    // Returns cached class members when `className` was already indexed.
     if (this->m_classes.contains(className)) {
         return this->m_classes.value(className);
     }
     const FormatDocument *document = this->m_document;
     FormatClassMembers members;
     const int brace = findClassBody(document, className);
+    // Collects members directly when the class body appears in this file.
     if (brace >= 0) {
         members = collectMembers(document, brace, className);
     } else if ( ! document->path().isEmpty()) {
-        // Looks for the class in the headers named after the file, then in
-        // the ones the file includes.
+        // Searches sibling and `#include` headers when not defined inline.
         const QFileInfo info(document->path());
         QStringList headers;
         const char *const suffixes[] = { ".h", "_p.h", ".hpp" };
+        // Adds companion `.h`, `_p.h`, and `.hpp` candidate header names.
         for (size_t s = 0; s < sizeof(suffixes) / sizeof(suffixes[0]); ++s) {
             const QString suffix = QString::fromLatin1(suffixes[s]);
             headers << info.completeBaseName() + suffix;
         }
         headers << document->quotedIncludes();
+        // Parses each readable header until the target class body is found.
         for (int h = 0; h < headers.size(); ++h) {
             QFile header(document->findInclude(headers.at(h)));
+            // Skips missing or unreadable header candidates.
             if (header.fileName().isEmpty()
                 || ! header.open(QIODevice::ReadOnly)
             ) {
@@ -541,6 +591,7 @@ FormatClassMembers FormatScopeConditions::membersOf(
             }
             const FormatDocument other(header.readAll(), header.fileName());
             const int found = findClassBody(&other, className);
+            // Extracts members from the first matching class definition found.
             if (found >= 0) {
                 members = collectMembers(&other, found, className);
                 break;
@@ -563,9 +614,12 @@ QSet<QByteArray > FormatScopeConditions::baseMembersOf(
     QSet<QByteArray > names;
     QSet<QByteArray > seen;
     QList<QByteArray > queue = members.bases;
+    // Breadth-first traverses base classes up to 8 inheritance levels deep.
     for (int depth = 0; depth < 8 && ! queue.isEmpty(); ++depth) {
         QList<QByteArray > next;
+        // Collects members and transitive bases for each class at this depth.
         for (int b = 0; b < queue.size(); ++b) {
+            // Skips base classes already visited to break cycles or diamonds.
             if (seen.contains(queue.at(b))) {
                 continue;
             }
@@ -583,6 +637,7 @@ QSet<QByteArray > FormatScopeConditions::baseMembersOf(
 namespace {
 static bool isArgumentTarget(const FormatDocument *document, int open)
 {
+    // Requires `open` to be a matched `(` with a preceding callee or keyword.
     if (open < 1
         || document->token(open) != LPAREN
         || document->match(open) <= open
@@ -604,6 +659,7 @@ static QList<QPair<int, int > > targetItems(
 {
     const int close = document->match(open);
     const Token before = document->token(open - 1);
+    // Splits call arguments directly when not inside `if (` or `while (`.
     if (before != IF
         && before != WHILE
         && isArgumentTarget(document, open)
@@ -612,8 +668,10 @@ static QList<QPair<int, int > > targetItems(
     }
     QList<QPair<int, int > > items;
     int first = open + 1;
+    // Splits condition items at top-level `&&` and `||` operators.
     for (int i = first; i < close; ++i) {
         const Token token = document->token(i);
+        // Jumps over matched nested `( )`, `[ ]`, or `{ }` groups.
         if ((token == LPAREN
                 || token == LBRACK
                 || token == LBRACE)
@@ -621,15 +679,18 @@ static QList<QPair<int, int > > targetItems(
         ) {
             i = document->match(i);
         } else if (token == QUESTION) {
+            // Treats ternary expressions inside parens as a single condition.
             return QList<QPair<int, int > >() << qMakePair(
                 open + 1,
                 close - 1
             );
         } else if (token == ANDAND || token == OROR) {
+            // Ends the previous boolean operand before `&&` or `||`.
             items << qMakePair(first, i - 1);
             first = i + 1;
         }
     }
+    // Appends the trailing item after the final operator when non-empty.
     if (first < close) {
         items << qMakePair(first, close - 1);
     }
@@ -638,7 +699,9 @@ static QList<QPair<int, int > > targetItems(
 
 static int enclosingArgumentTarget(const FormatDocument *document, int token)
 {
+    // Scans backward for the innermost matched argument target holding `token`.
     for (int i = token - 1; i >= 1; --i) {
+        // Returns the first argument-target `(` whose close covers `token`.
         if (isArgumentTarget(document, i) && document->match(i) >= token) {
             return i;
         }
@@ -648,10 +711,13 @@ static int enclosingArgumentTarget(const FormatDocument *document, int token)
 
 static int enclosingConditionTarget(const FormatDocument *document, int token)
 {
+    // Scans backward for a call or multi-operand condition enclosing `token`.
     for (int i = token - 1; i >= 1; --i) {
+        // Ignores tokens that are not an enclosing `(` covering `token`.
         if (document->token(i) != LPAREN || document->match(i) < token) {
             continue;
         }
+        // Returns `(` if it hosts arguments or multiple `&&`/`||` operands.
         if (isArgumentTarget(document, i)
             || targetItems(document, i).size() > 1
         ) {
@@ -664,12 +730,15 @@ static int enclosingConditionTarget(const FormatDocument *document, int token)
 static int rootConditionTarget(const FormatDocument *document, int token)
 {
     int root = enclosingConditionTarget(document, token + 1);
+    // Walks outward through enclosing targets until an `if`/`while` or top.
     while (root >= 0) {
         const Token before = root > 0 ? document->token(root - 1) : NOTOKEN;
+        // Stops immediately at the condition `(` of an `if` or `while`.
         if (before == IF || before == WHILE) {
             return root;
         }
         const int parent = enclosingConditionTarget(document, root);
+        // Returns the outermost condition `(` when no enclosing parent exists.
         if (parent < 0) {
             return root;
         }
@@ -687,18 +756,23 @@ static int scanConditionBundleCount(
 {
     int operands = 1;
     int depth = 0;
+    // Counts `&&`/`||` operands across `[first, end]` with descent flags.
     for (int k = first; k <= end; ++k) {
         const Token token = document->token(k);
+        // Skips braced initializers and block literals without descending.
         if (token == LBRACE && document->match(k) > k) {
             k = document->match(k);
             continue;
         }
+        // Either descends into calls or groups or skips past their close.
         if (token == LPAREN || token == LBRACK) {
             const int close = document->match(k);
+            // Checks whether the matched group should be traversed or skipped.
             if (close > k) {
                 const bool isCall = token == LPAREN
                     && isFunctionCallParen(document, k);
                 const bool descend = isCall ? descendCalls : descendGroups;
+                // Skips over the group when descent is off or bounds overflow.
                 if ( ! descend || k > end || close > end) {
                     k = close;
                     continue;
@@ -707,13 +781,16 @@ static int scanConditionBundleCount(
                 continue;
             }
         }
+        // Decrements depth on closing brackets or stops at the outer close.
         if (token == RPAREN || token == RBRACK || token == RBRACE) {
+            // Stops counting once the enclosing condition delimiter closes.
             if (depth == 0) {
                 break;
             }
             --depth;
             continue;
         }
+        // Stops counting at a top-level expression or argument separator.
         if (depth == 0
             && (token == SEMIC
                 || token == COMMA
@@ -722,6 +799,7 @@ static int scanConditionBundleCount(
         ) {
             break;
         }
+        // Increments the operand count for each `&&` or `||` seen.
         if (token == ANDAND || token == OROR) {
             ++operands;
         }
@@ -735,7 +813,9 @@ static void directCalls(
         int last,
         QList<int > *calls)
 {
+    // Collects top-level call `(` indices inside `[first, last]`.
     for (int i = first; i <= last; ++i) {
+        // Appends each call target `(` and jumps over its argument list.
         if (isArgumentTarget(document, i)) {
             calls->append(i);
             i = document->match(i);
@@ -752,9 +832,11 @@ static void directCalls(
 */
 int FormatScopeConditions::argumentTarget(int token) const
 {
+    // Accepts `token` directly when it already opens an argument target.
     if (isArgumentTarget(m_document, token)) {
         return token;
     }
+    // Accepts `token + 1` when called on a callee identifier before `(`.
     if (isArgumentTarget(m_document, token + 1)) {
         return token + 1;
     }
@@ -764,6 +846,7 @@ int FormatScopeConditions::argumentTarget(int token) const
 qreal FormatScopeConditions::remainingSpace(int token, bool direct) const
 {
     const int open = direct ? token : this->argumentTarget(token);
+    // Returns zero remaining space when no target `(` exists around `token`.
     if (open < 0) {
         return 0;
     }
@@ -799,9 +882,11 @@ void FormatScopeConditions::reserve(int token, int column)
 */
 qreal FormatScopeConditions::spaceRemaining(int token) const
 {
+    // Guards against invalid or out-of-range token indices.
     if (token < 0) {
         return 0;
     }
+    // Uses the line's reserved width when the caller pre-reserved columns.
     if (m_reservedLine >= 0
         && m_document->symbolLine(token) == m_reservedLine
     ) {
@@ -831,16 +916,20 @@ bool FormatScopeConditions::targetIs(
     const Token before = open > 0 ? m_document->token(open - 1) : NOTOKEN;
     const bool isCondition = opening == LPAREN && (before == IF
         || before == WHILE);
+    // Matches `array`, `call`, or `condition` target kind case-insensitively.
     if (kind.compare(QLL("array"), Qt::CaseInsensitive) == 0) {
         *value = opening == LBRACE
             && m_document->braceScope(open) == FormatDocument::InitScope;
     } else if (kind.compare(QLL("call"), Qt::CaseInsensitive) == 0) {
+        // Matches parenthesized argument lists other than control conditions.
         *value = open >= 0
             && isArgumentTarget(m_document, open)
             && ! isCondition;
     } else if (kind.compare(QLL("condition"), Qt::CaseInsensitive) == 0) {
+        // Matches `if (` and `while (` parenthesized control conditions.
         *value = isCondition;
     } else {
+        // Rejects unknown target kind names by returning false.
         return false;
     }
     return true;
@@ -863,11 +952,14 @@ bool FormatScopeConditions::conditionCount(
         const int *knownCount,
         qreal *count) const
 {
+    // Guards token index bounds before counting logical condition operands.
     if (token < 0 || token >= m_document->symbols().size()) {
         return false;
     }
     const QString mode = per.trimmed().toLower();
+    // Counts operands left on the current source line for `per = line`.
     if (mode == QLL("line")) {
+        // Reuses caller-computed count directly when `knownCount` is supplied.
         if (knownCount) {
             *count = *knownCount;
             return true;
@@ -884,6 +976,7 @@ bool FormatScopeConditions::conditionCount(
         );
         return true;
     }
+    // Rejects unknown `wrapConditionsPer` values besides pair variants.
     if (mode != QLL("pair")
         && mode != QLL("pair-bundle")
         && mode != QLL("pair-root")
@@ -894,8 +987,10 @@ bool FormatScopeConditions::conditionCount(
     const bool isBundle = mode == QLL("pair-bundle");
     int first = token;
     int end = m_document->symbols().size() - 1;
+    // Selects root condition span or current `( ... )` operand range.
     if (isRoot) {
         const int root = rootConditionTarget(m_document, token);
+        // Bounds scan to the interior of the enclosing root `(`/` )` pair.
         if (root >= 0 && m_document->match(root) > root) {
             first = root + 1;
             end = m_document->match(root) - 1;
@@ -904,6 +999,7 @@ bool FormatScopeConditions::conditionCount(
             || m_document->token(token) == LBRACK)
         && m_document->match(token) > token
     ) {
+        // Bounds scan strictly inside the parenthesized or indexed sub-group.
         first = token + 1;
         end = m_document->match(token) - 1;
     }
@@ -920,6 +1016,7 @@ bool FormatScopeConditions::conditionCount(
 int FormatScopeConditions::conditionArgumentCount(
         int token, int depth, int argument) const
 {
+    // Requires a balanced `(` opener before counting condition branches.
     if (token < 0
         || token >= m_document->symbols().size()
         || m_document->token(token) != LPAREN
@@ -936,12 +1033,15 @@ int FormatScopeConditions::countTargets(
         int argument,
         bool condition) const
 {
+    // Aborts when initial target index or argument slot is invalid.
     if (target < 0 || argument < 0) {
         return -1;
     }
+    // Walks outward to parent targets when caller specifies negative `depth`.
     while (depth < 0) {
         target = condition ? enclosingConditionTarget(m_document, target)
                            : enclosingArgumentTarget(m_document, target);
+        // Returns -1 immediately once climbing runs out of enclosing targets.
         if (target < 0) {
             return -1;
         }
@@ -949,13 +1049,17 @@ int FormatScopeConditions::countTargets(
     }
     QList<int > targets;
     targets << target;
+    // Descends `depth` levels into child call targets across selected args.
     for (int level = 0; level < depth; ++level) {
         QList<int > next;
+        // Collects nested call openers inside each current level target.
         for (int k = 0; k < targets.size(); ++k) {
             const int open = targets.at(k);
             const QList<QPair<int, int > > items =
                 targetItems(m_document, open);
+            // Filters top-level `argument` slot and collects nested `call(`.
             for (int i = 0; i < items.size(); ++i) {
+                // Skips unselected 1-based slots on the initial descent hop.
                 if (level == 0 && argument > 0 && i + 1 != argument) {
                     continue;
                 }
@@ -967,18 +1071,21 @@ int FormatScopeConditions::countTargets(
                 );
             }
         }
+        // Returns -1 when no nested target lists exist at `level`.
         if (next.isEmpty()) {
             return -1;
         }
         targets = next;
     }
     int count = 0;
+    // Sums items across reached target lists, treating `(void)` as zero.
     for (int i = 0; i < targets.size(); ++i) {
         const int open = targets.at(i);
         const QList<QPair<int, int > > items = targetItems(
             m_document,
             open
         );
+        // Skips empty C-style `(void)` parameter declarations in item count.
         if (items.size() == 1
             && m_document->token(items.first().first) == VOID
             && items.first().first == items.first().second
@@ -1057,6 +1164,7 @@ int FormatScopeConditions::limitOf(
         m_document->symbols().at(token).from
     );
     const int fallback = qMax(1, fileConfig.wrapConditionsOver);
+    // Returns static `wrapConditionsOver` integer when no condition runs.
     if (fileConfig.wrapConditionsOverCondition.isEmpty()) {
         return fallback;
     }
@@ -1121,6 +1229,7 @@ int FormatScopeConditions::operatorPadding(int token)
     const FormatFileConfig &config = m_document->configAt(
         m_document->symbols().at(token).from
     );
+    // Returns static `operatorPadding` when no rule expression overrides it.
     if (config.operatorPaddingCondition.isEmpty()) {
         return config.operatorPadding;
     }
@@ -1146,6 +1255,7 @@ bool FormatScopeConditions::countOver(
         : fileConfig.wrapArgsOverCondition;
     const int limit = condition ? fileConfig.wrapConditionsOver
                                 : fileConfig.wrapArgsOver;
+    // Compares `count` directly against static `limit` when unconditioned.
     if (program.isEmpty()) {
         return count > limit;
     }

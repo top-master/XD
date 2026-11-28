@@ -21,8 +21,11 @@ static QString canonicalName(const QString & name)
     QString canonical;
     canonical.reserve(name.size());
     bool upper = false;
+    // Convert hyphen or underscore word separators into CamelCase identifiers.
     for (int i = 0; i < name.size(); ++i) {
         const QChar c = name.at(i);
+        // Capitalize the letter following `-` or
+        // `_` once non-empty prefix exists.
         if (c == QLatin1Char('-') || c == QLatin1Char('_')) {
             upper = ! canonical.isEmpty();
             continue;
@@ -53,19 +56,26 @@ static QString foldedName(const QString & name)
 static QString spelledLike(const QString & canonical, const QString & spelling)
 {
     QChar separator;
+    // Detect the separator style (`-` or `_`) preferred by `spelling`.
     for (int i = 0; i < spelling.size() && separator.isNull(); ++i) {
+        // Record the first separator character
+        // seen in the user-provided spelling.
         if (spelling.at(i) == QLatin1Char('-')
             || spelling.at(i) == QLatin1Char('_')
         ) {
             separator = spelling.at(i);
         }
     }
+    // Keep `canonical` CamelCase when `spelling` contained no separators.
     if (separator.isNull()) {
         return canonical;
     }
     QString spelled;
+    // Re-insert the detected separator before
+    // each internal uppercase word boundary.
     for (int i = 0; i < canonical.size(); ++i) {
         const QChar c = canonical.at(i);
+        // Split CamelCase words back using `separator` and lowercase letters.
         if (i > 0 && c.isUpper()) {
             spelled += separator;
             spelled += c.toLower();
@@ -80,7 +90,8 @@ static QString spelledLike(const QString & canonical, const QString & spelling)
 static bool isPredicateName(const QString &name)
 {
     const QString lower = name.toLower();
-    return lower.startsWith(QLL("is-")) || lower.startsWith(QLL("has-"))
+    return lower.startsWith(QLL("is-"))
+        || lower.startsWith(QLL("has-"))
         || lower.startsWith(QLL("already-"));
 }
 
@@ -89,23 +100,34 @@ static bool isPredicateName(const QString &name)
 class ExpressionCompiler
 {
 public:
-    inline ExpressionCompiler(const QString & text,
-                              const Config::Evaluator::CompileContext *context)
+
+    inline ExpressionCompiler(
+            const QString & text,
+            const Config::Evaluator::CompileContext *context)
         : m_text(text), m_at(0), m_context(context)
     {
         const QStringList names = context->names();
+        // Canonicalize every context predicate
+        // name for hyphen and underscore folding.
         for (int i = 0; i < names.size(); ++i) {
             m_names.insert(canonicalName(names.at(i)));
         }
     }
 
-    bool compile(QStringList *program)
+    inline bool compile(QStringList *program)
     {
         m_program << QString(QLL("@expression"));
-        if ( ! expression(0, ! m_context->enumKeys().isEmpty()) || ! endsWhole()) {
+        // Parse full expression and verify no
+        // unconsumed trailing tokens remain.
+        if ( ! expression(0, ! m_context->enumKeys().isEmpty())
+            || ! endsWhole()
+        ) {
+            // Supply a generic near-token error
+            // if a deeper helper recorded none.
             if (m_context->m_lastCE.isEmpty()) {
-                m_context->m_lastCE =
-                    QString(QLL("invalid condition near '%1'")).arg(m_text.mid(m_at, 20));
+                m_context->m_lastCE = QString(
+                    QLL("invalid condition near '%1'")
+                ).arg(m_text.mid(m_at, 20));
             }
             return false;
         }
@@ -114,64 +136,98 @@ public:
     }
 
 private:
-    QString peek()
+
+    inline QString peek()
     {
+        // Skip insignificant whitespace before reading the next token.
         while (m_at < m_text.size() && m_text.at(m_at).isSpace()) {
             ++m_at;
         }
+        // Return an empty token string when the scanner reaches end-of-input.
         if (m_at == m_text.size()) {
             return QString();
         }
         const QChar c = m_text.at(m_at);
+        // Lex double-quoted string literals while respecting backslash escapes.
         if (c == QLatin1Char('"')) {
             // Reads a string up to its closing quote, past its escapes.
             int end = m_at + 1;
-            while (end < m_text.size() && m_text.at(end) != QLatin1Char('"')) {
+            // Scan forward to closing `"` while stepping
+            // two chars past `\` escapes.
+            while (end < m_text.size()
+                && m_text.at(end) != QLatin1Char('"')
+            ) {
                 end += m_text.at(end) == QLatin1Char('\\') ? 2 : 1;
             }
             return m_text.mid(m_at, qMin(end + 1, m_text.size()) - m_at);
         }
+        // Try listed choice words or scoped C++ names when enum keys exist.
         if ( ! m_context->enumKeys().isEmpty()) {
             const QString word = this->wordAt();
+            // Return matched enum word or qualified
+            // C++ symbol before generic lexing.
             if ( ! word.isEmpty()) {
                 return word;
             }
         }
-        if (c.isLetter() || c == QLatin1Char('_') || c == QLatin1Char('$')) {
+        // Lex identifier names, hyphenated predicate
+        // flags, and `$` placeholders.
+        if (c.isLetter()
+            || c == QLatin1Char('_')
+            || c == QLatin1Char('$')
+        ) {
             // Preserve established hyphenated names, while leaving any
             // following minus sign to the expression parser.
             QString known;
             const QStringList names = m_context->names();
+            // Prefer the longest declared predicate matching
+            // case-insensitively here.
             for (int i = 0; i < names.size(); ++i) {
                 const QString name = names.at(i);
                 const int end = m_at + name.size();
-                if (isPredicateName(name) && name.size() > known.size()
+                // Match whole hyphenated predicate names on token boundaries.
+                if (isPredicateName(name)
+                    && name.size() > known.size()
                     && m_text.mid(m_at, name.size()).compare(
                         name,
-                        Qt::CaseInsensitive
-                    ) == 0
-                    && (end == m_text.size() || ( ! m_text.at(end).isLetterOrNumber()
-                        && m_text.at(end) != QLatin1Char('_')))
+                        Qt::CaseInsensitive)
+                        == 0
+                    && (end == m_text.size()
+                        || ( ! m_text.at(end).isLetterOrNumber()
+                            && m_text.at(end) != QLatin1Char('_'))
+                    )
                 ) {
                     known = m_text.mid(m_at, name.size());
                 }
             }
+            // Return the exact-slice declared hyphenated
+            // predicate when matched.
             if ( ! known.isEmpty()) {
                 return known;
             }
             int end = m_at + 1;
-            while (end < m_text.size() && (m_text.at(end).isLetterOrNumber()
+            // Read the leading alphanumeric or underscore identifier segment.
+            while (end < m_text.size()
+                && (m_text.at(end).isLetterOrNumber()
                     || m_text.at(end) == QLatin1Char('_'))
             ) {
                 ++end;
             }
             const QString first = m_text.mid(m_at, end - m_at).toLower();
-            if ((first == QLL("is") || first == QLL("has"))
-                && end < m_text.size() && m_text.at(end) == QLatin1Char('-')
-                && end + 1 < m_text.size() && m_text.at(end + 1).isLetter()
+            // Extend unknown `is-...` and `has-...`
+            // names across hyphens for suggestions.
+            if ((first == QLL("is")
+                    || first == QLL("has"))
+                && end < m_text.size()
+                && m_text.at(end) == QLatin1Char('-')
+                && end + 1 < m_text.size()
+                && m_text.at(end + 1).isLetter()
             ) {
                 ++end;
-                while (end < m_text.size() && (m_text.at(end).isLetterOrNumber()
+                // Consume remaining hyphen-delimited
+                // predicate identifier parts.
+                while (end < m_text.size()
+                    && (m_text.at(end).isLetterOrNumber()
                         || m_text.at(end) == QLatin1Char('_')
                         || m_text.at(end) == QLatin1Char('-'))
                 ) {
@@ -180,15 +236,23 @@ private:
             }
             return m_text.mid(m_at, end - m_at);
         }
-        if (c.isDigit() || (c == QLatin1Char('.') && m_at + 1 < m_text.size()
+        // Lex integer, decimal, and `%` percentage literals.
+        if (c.isDigit()
+            || (c == QLatin1Char('.')
+                && m_at + 1 < m_text.size()
                 && m_text.at(m_at + 1).isDigit())
         ) {
             int end = m_at + 1;
-            while (end < m_text.size() && (m_text.at(end).isDigit()
+            // Consume digits and decimal points
+            // belonging to the numeric literal.
+            while (end < m_text.size()
+                && (m_text.at(end).isDigit()
                     || m_text.at(end) == QLatin1Char('.'))
             ) {
                 ++end;
             }
+            // Attach an immediately following `%`
+            // sign to mark percentage values.
             if (end < m_text.size()
                 && m_text.at(end) == QLatin1Char('%')
             ) {
@@ -197,16 +261,22 @@ private:
             return m_text.mid(m_at, end - m_at);
         }
         const QString pair = m_text.mid(m_at, 2);
-        if (pair == QLL("&&") || pair == QLL("||") || pair == QLL("<=")
-            || pair == QLL(">=") || pair == QLL("==") || pair == QLL("!=")
+        // Recognize two-character boolean and relational comparison operators.
+        if (pair == QLL("&&")
+            || pair == QLL("||")
+            || pair == QLL("<=")
+            || pair == QLL(">=")
+            || pair == QLL("==")
+            || pair == QLL("!=")
         ) {
             return pair;
         }
         return QString(c);
     }
 
-    bool take(const QString &token)
+    inline bool take(const QString &token)
     {
+        // Advance cursor only if the next lexed token matches `token`.
         if (peek() != token) {
             return false;
         }
@@ -224,52 +294,70 @@ private:
         return precedence(token) >= 3;
     }
 
-    int precedence(const QString &token) const
+    inline int precedence(const QString &token) const
     {
+        // Assign lowest precedence to logical OR operators.
         if (token == QLL("||") || token == QLL("|")) {
             return 1;
         }
+        // Assign precedence 2 to logical AND operators
+        // so that `&` binds tighter than `|`.
         if (token == QLL("&&") || token == QLL("&")) {
             return 2;
         }
+        // Assign precedence 3 to equality and inequality checks.
         if (token == QLL("==") || token == QLL("!=")) {
             return 3;
         }
-        if (token == QLL("<") || token == QLL(">")
-            || token == QLL("<=") || token == QLL(">=")
+        // Assign precedence 4 to ordering comparison operators.
+        if (token == QLL("<")
+            || token == QLL(">")
+            || token == QLL("<=")
+            || token == QLL(">=")
         ) {
             return 4;
         }
+        // Assign precedence 5 to addition and subtraction.
         if (token == QLL("+") || token == QLL("-")) {
             return 5;
         }
+        // Assign highest binary precedence to multiplication and division.
         if (token == QLL("*") || token == QLL("/")) {
             return 6;
         }
         return 0;
     }
 
-    bool expression(int minRank, bool isValue = false)
+    inline bool expression(int minRank, bool isValue = false)
     {
         const QString before = m_previous;
         const QString token = peek();
+        // Parse unary prefix ops, parenthesized
+        // sub-expressions, else primary atoms.
         if (token == QLL("!") || token == QLL("-") || token == QLL("+")) {
             // Leaves the sign before this one as the term's neighbor, since a
             // sign of a term's own does not make math of it (`-40%` alone).
             take(token);
             m_previous = before;
+            // Parse the operand at tighter precedence than any binary operator.
             if ( ! expression(7)) {
                 return false;
             }
+            // Emit negation or logical-not opcodes, treating
+            // unary `+` as a no-op.
             if (token != QLL("+")) {
-                m_program << (token == QLL("-")
-                    ? QString(QLL("op:neg")) : QString(QLL("op:!")));
+                m_program << (token == QLL("-") ? QString(QLL("op:neg"))
+                                                : QString(QLL("op:!")));
             }
         } else if (take(QString(QLL("(")))) {
+            // Recurse into parenthesized sub-expressions
+            // while preserving value context.
             if ( ! expression(0, isValue)) {
                 return false;
             }
+            // Require matching `)` and report missing parenthesis when omitted.
             if ( ! take(QString(QLL(")")))) {
+                // Record missing closing parenthesis diagnostic if unset.
                 if (m_context->m_lastCE.isEmpty()) {
                     m_context->m_lastCE = QString(QLL("a ) is missing"));
                 }
@@ -279,46 +367,65 @@ private:
             // Names a term that is missing: the condition ends, or a sign
             // stands where a term belongs.
             const QChar lead = token.isEmpty() ? QChar() : token.at(0);
-            if (token.isEmpty() || ! (lead.isLetterOrNumber()
-                    || lead == QLatin1Char('_') || lead == QLatin1Char('"')
-                    || lead == QLatin1Char('.') || lead == QLatin1Char(':')
+            // Reject missing operands or stray operators
+            // where a primary atom belongs.
+            if (token.isEmpty()
+                || ! (lead.isLetterOrNumber()
+                    || lead == QLatin1Char('_')
+                    || lead == QLatin1Char('"')
+                    || lead == QLatin1Char('.')
+                    || lead == QLatin1Char(':')
                     || lead == QLatin1Char('$'))
             ) {
+                // Populate contextual missing-operand
+                // or bad-operator syntax message.
                 if (m_context->m_lastCE.isEmpty()) {
                     m_context->m_lastCE = token.isEmpty()
                         ? QString(QLL("a name is missing at the end"))
-                        : precedence(token) > 0 || token == QLL(")")
-                            || token == QLL("?") || token == QLL(":")
-                        ? QString(QLL("a name is missing before %1")).arg(token)
-                        : QString(QLL("unknown sign %1")).arg(token);
+                        : precedence(token) > 0
+                            || token == QLL(")")
+                            || token == QLL("?")
+                            || token == QLL(":")
+                            ? QString(QLL("a name is missing before %1")).arg(token)
+                            : QString(QLL("unknown sign %1")).arg(token);
                 }
                 return false;
             }
             take(token);
 
             // Takes a term that stands as a whole value of a choice as its
-            // word (see valueWord()).
+            // word (see `valueWord()`).
             const QString next = peek();
-            const bool isWholeValue = isValue
-                && (next.isEmpty() || next == QLL(":") || next == QLL(")"));
+            const bool isWholeValue = isValue && (next.isEmpty()
+                || next == QLL(":")
+                || next == QLL(")"));
+            // Compile standalone ternary branch atoms
+            // via enum choice rules when valid.
             if (isWholeValue && valueWord(token)) {
                 return true;
             }
+            // Abort immediately if `valueWord()` recorded a compile error.
             if ( ! m_context->m_lastCE.isEmpty()) {
                 return false;
             }
             bool isNumber = false;
             QString number = token;
+            // Strip trailing `%` before parsing digits with `toDouble()`.
             if (number.endsWith(QLatin1Char('%'))) {
                 number.chop(1);
             }
             // Reads digits as a number, never a word such as `nan` or `inf`,
             // which `QString::toDouble()` takes too.
             const QChar digit = number.isEmpty() ? QChar() : number.at(0);
+            // Validate strictly digit- or dot-leading numeric tokens.
             if (digit.isDigit() || digit == QLatin1Char('.')) {
                 number.toDouble(&isNumber);
             }
+            // Compile quoted strings, numbers, percentages,
+            // else scoped calls or variables.
             if (token.startsWith(QLatin1Char('"'))) {
+                // Decode C++ escapes inside string
+                // literals into an `s:` opcode.
                 if ( ! this->text(token)) {
                     return false;
                 }
@@ -326,21 +433,28 @@ private:
                 // Takes a percent only where it compares or counts, as in
                 // `x > 40%`, since it stands for no number alone.
                 const bool isPercent = token.endsWith(QLatin1Char('%'));
+                // Reject standalone percentage tokens lacking an adjacent
+                // comparison or math op.
                 if (isPercent
                     && ! isMathSign(before)
                     && ! isMathSign(peek())
                 ) {
                     m_context->m_lastCE = QString(QLL("%1 alone is no condition; compare it "
-                                          "with a value, as in x > %1"))
-                        .arg(token);
+                                          "with a value, as in x > %1")).arg(token);
                     return false;
                 }
-                m_program << (QString(isPercent ? QLL("p:") : QLL("n:")) + number);
+                m_program << (QString(isPercent ? QLL("p:") : QLL("n:"))
+                    + number
+                );
             } else {
                 QString name = canonicalName(token);
+                // Resolve canonical predicate or scope names
+                // and check case or spelling mismatches.
                 if ( ! this->knows(name)
                     && ! this->resolve(token, &name)
                 ) {
+                    // Format unknown-name diagnostic when mismatch mode did
+                    // not already set one.
                     if ( ! m_context->mismatched()) {
                         m_context->m_lastCE = isValue
                             ? this->undefinedReason(token)
@@ -348,32 +462,48 @@ private:
                     }
                     return false;
                 }
+                // Disallow context predicates where a ternary
+                // choice expected a literal value.
                 if (isWholeValue && Config::Scopes::find(name).isNull()) {
                     m_context->m_lastCE = QString(QLL("%1 names a value of the condition, "
                                           "not a choice")).arg(token);
                     return false;
                 }
+                // Compile `Config::Scopes` member calls, 0-arg context
+                // functions, or predicates.
                 if ( ! Config::Scopes::find(name).isNull()) {
+                    // Compile dotted property chains and
+                    // parenthesized argument lists.
                     if ( ! call(name)) {
                         return false;
                     }
-                } else if (m_names.contains(name) && take(QString(QLL("(")))) {
+                } else if (m_names.contains(name)
+                    && take(QString(QLL("(")))
+                ) {
+                    // Require an immediately closing `)`
+                    // on context predicate calls.
                     if ( ! take(QString(QLL(")")))) {
                         return false;
                     }
                     m_program << (QString(QLL("f:")) + name);
-                } else if (name == QLL("true") || name == QLL("false")
+                } else if (name == QLL("true")
+                    || name == QLL("false")
                     || m_names.contains(name)
                 ) {
+                    // Emit variable and boolean opcodes for
+                    // plain predicate identifiers.
                     m_program << (QString(QLL("v:")) + name);
                 } else {
                     return false;
                 }
             }
         }
+        // Climb binary operators while precedence strictly exceeds `minRank`.
         while (true) {
             const QString op = peek();
             const int rank = precedence(op);
+            // Stop when the next token is not an operator
+            // or binds looser than `minRank`.
             if (rank == 0 || rank <= minRank) {
                 break;
             }
@@ -383,20 +513,26 @@ private:
             const bool isAnd = op == QLL("&&") || op == QLL("&");
             const bool isOr = op == QLL("||") || op == QLL("|");
             int jump = -1;
+            // Reserve a short-circuit jump slot before
+            // compiling the right operand.
             if (isAnd || isOr) {
                 jump = m_program.size();
                 m_program << QString();
             }
+            // Compile the right-hand sub-expression
+            // at current operator precedence.
             if ( ! expression(rank)) {
                 return false;
             }
             m_program << (QString(QLL("op:")) + op);
+            // Patch the short-circuit jump target just past the binary opcode.
             if (jump >= 0) {
-                m_program[jump] = QString(isAnd
-                    ? QLL("jfalse:") : QLL("jtrue:"))
+                m_program[jump] =
+                    QString(isAnd ? QLL("jfalse:") : QLL("jtrue:"))
                     + QString::number(m_program.size());
             }
         }
+        // Parse top-level ternary `<cond> ? <then> : <else>` conditionals.
         if (minRank == 0 && take(QString(QLL("?")))) {
             return choice(isValue);
         }
@@ -409,12 +545,17 @@ private:
     */
     inline bool knows(const QString &name) const
     {
-        return m_names.contains(name) || name == QLL("true")
-            || name == QLL("false") || ! Config::Scopes::find(name).isNull();
+        return m_names.contains(name)
+            || name == QLL("true")
+            || name == QLL("false")
+            || ! Config::Scopes::find(name).isNull();
     }
 
-    bool resolveMismatch(const QString & spelling, const QStringList & known,
-                         const QStringList & functions, QString *meant);
+    bool resolveMismatch(
+            const QString & spelling,
+            const QStringList & known,
+            const QStringList & functions,
+            QString *meant);
     bool resolve(const QString &spelling, QString *name);
     bool isDefined(const QString &token) const;
     bool bareWord();
@@ -447,19 +588,25 @@ private:
     counts as a function in the message.
 */
 bool ExpressionCompiler::resolveMismatch(
-        const QString & spelling, const QStringList & known,
-        const QStringList & functions, QString *meant)
+        const QString & spelling,
+        const QStringList & known,
+        const QStringList & functions,
+        QString *meant)
 {
     // Compares the name with each known one written the same way, hence
     // only case may differ, and no `-` or `_` sign may move.
     for (int i = 0; i < known.size(); ++i) {
         const QString spelled = spelledLike(known.at(i), spelling);
+        // Require case-insensitive equality under
+        // identical separator placement.
         if (spelled.compare(spelling, Qt::CaseInsensitive) != 0) {
             continue;
         }
         const QString message = QString(QLL("failed to find the %1 %2 (maybe %3 was meant)."))
             .arg(functions.contains(known.at(i)) ? QLL("function") : QLL("name"))
             .arg(spelling, spelled);
+        // Fail compilation when the mismatch mode
+        // rejects case-mismatched names.
         if (this->m_context->mismatchMode() == Config::NameMismatchError
             || this->m_context->mismatchMode() == Config::NameMismatchCritical
         ) {
@@ -468,6 +615,8 @@ bool ExpressionCompiler::resolveMismatch(
             *meant = QString();
             return false;
         }
+        // Emit a warning diagnostic in warn mode
+        // before accepting the suggested name.
         if (this->m_context->mismatchMode() == Config::NameMismatchWarn) {
             qWarning("%s", qPrintable(message));
         }
@@ -479,15 +628,21 @@ bool ExpressionCompiler::resolveMismatch(
 }
 
 /*!
-    Tells whether the condition ends where expression() stopped, with why
-    not in the context's compile error: a `)` that no `(` opened, a term that misses the sign
-    before it, an unknown sign, or a lone number, which only math takes.
+    Tells whether the condition ends where expression()
+    stopped, with why not in the context's compile error: a `)` that
+    no `(` opened, a term that misses the sign before it, an unknown sign,
+    or a lone number, which only math takes.
 */
 bool ExpressionCompiler::endsWhole()
 {
     const QString rest = this->peek();
+    // Accept end-of-expression unless a standalone
+    // non-choice numeric literal ran alone.
     if (rest.isEmpty()) {
-        if (this->m_context->enumKeys().isEmpty() && this->m_program.size() == 2
+        // Reject bare numbers when compiling plain
+        // conditions rather than choices.
+        if (this->m_context->enumKeys().isEmpty()
+            && this->m_program.size() == 2
             && this->m_program.at(1).startsWith(QLL("n:"))
         ) {
             this->m_context->m_lastCE = QString(QLL("unknown name %1"))
@@ -497,12 +652,15 @@ bool ExpressionCompiler::endsWhole()
         return true;
     }
     const QChar lead = rest.at(0);
-    this->m_context->m_lastCE = rest == QLL(")") ? QString(QLL("a ( is missing"))
-        : lead.isLetterOrNumber() || lead == QLatin1Char('_')
-        || lead == QLatin1Char('"') || lead == QLatin1Char('(')
-        || lead == QLatin1Char('!')
-        ? QString(QLL("a sign is missing before %1")).arg(rest)
-        : QString(QLL("unknown sign %1")).arg(rest);
+    this->m_context->m_lastCE = rest == QLL(")")
+        ? QString(QLL("a ( is missing"))
+        : lead.isLetterOrNumber()
+            || lead == QLatin1Char('_')
+            || lead == QLatin1Char('"')
+            || lead == QLatin1Char('(')
+            || lead == QLatin1Char('!')
+            ? QString(QLL("a sign is missing before %1")).arg(rest)
+            : QString(QLL("unknown sign %1")).arg(rest);
     return false;
 }
 
@@ -512,7 +670,8 @@ bool ExpressionCompiler::endsWhole()
 */
 QStringList ExpressionCompiler::knownNames() const
 {
-    return QStringList(this->m_names.values()) + Config::Scopes::names()
+    return QStringList(this->m_names.values())
+        + Config::Scopes::names()
         + (QStringList() << QString(QLL("true")) << QString(QLL("false")));
 }
 
@@ -524,13 +683,17 @@ QStringList ExpressionCompiler::knownNames() const
 bool ExpressionCompiler::decodeQuoted(const QString &token, QString *text)
 {
     QString reason;
+    // Reject unterminated string tokens missing a closing double quote.
     if (token.size() < 2 || ! token.endsWith(QLatin1Char('"'))) {
         text->clear();
         return false;
     }
-    if ( ! Config::Escape::decode(token.mid(1, token.size() - 2), text,
-                                  &reason)
-    ) {
+    // Decode C++ literal escapes and propagate escape parse errors on failure.
+    if ( ! Config::Escape::decode(
+        token.mid(1, token.size() - 2),
+        text,
+        &reason
+    )) {
         this->m_context->m_lastCE = reason;
         return false;
     }
@@ -560,7 +723,10 @@ bool ExpressionCompiler::isDefined(const QString &token) const
 {
     const QString folded = foldedName(token);
     const QStringList names = this->knownNames();
+    // Match `token` against all known names ignoring
+    // case, hyphens, and underscores.
     for (int i = 0; i < names.size(); ++i) {
+        // Return true once any normalized known name matches `folded`.
         if (foldedName(names.at(i)) == folded) {
             return true;
         }
@@ -577,13 +743,16 @@ bool ExpressionCompiler::bareWord()
 {
     const int at = this->m_at;
     const QString token = this->peek();
+    // Only letter- or underscore-leading tokens can act as bare word arguments.
     if (token.isEmpty()
-        || ! (token.at(0).isLetter() || token.at(0) == QLatin1Char('_'))
+        || ! (token.at(0).isLetter()
+            || token.at(0) == QLatin1Char('_'))
     ) {
         return false;
     }
     this->take(token);
     const QString next = this->peek();
+    // Roll back unless the undefined word ends cleanly at `,` or `)`.
     if (this->isDefined(token) || (next != QLL(",") && next != QLL(")"))) {
         this->m_at = at;
         return false;
@@ -602,21 +771,26 @@ QString ExpressionCompiler::wordAt() const
 {
     QString word;
     const QStringList words = this->m_context->enumKeys();
+    // Pick the longest declared enum word matching
+    // on a clean identifier boundary.
     for (int i = 0; i < words.size(); ++i) {
         const QString & listed = words.at(i);
         const int end = this->m_at + listed.size();
+        // Match enum strings case-insensitively when followed by a delimiter.
         if (listed.size() > word.size()
             && this->m_text.mid(this->m_at, listed.size()).compare(
                 listed,
-                Qt::CaseInsensitive
-            ) == 0
+                Qt::CaseInsensitive)
+                == 0
             && (end == this->m_text.size()
                 || ! (this->m_text.at(end).isLetterOrNumber()
-                    || this->m_text.at(end) == QLatin1Char('_')))
+                    || this->m_text.at(end) == QLatin1Char('_'))
+            )
         ) {
             word = this->m_text.mid(this->m_at, listed.size());
         }
     }
+    // Return the matched listed enum key directly when present.
     if ( ! word.isEmpty()) {
         return word;
     }
@@ -624,37 +798,56 @@ QString ExpressionCompiler::wordAt() const
     // Reads identifiers joined by `::`, with or without a leading one.
     int end = this->m_at;
     bool scoped = this->m_text.mid(end, 2) == QLL("::");
+    // Skip leading global scope resolution `::` when present.
     if (scoped) {
         end += 2;
     }
+    // Consume consecutive `::`-delimited C++ identifier segments.
     while (end < this->m_text.size()) {
         const QChar first = this->m_text.at(end);
-        if ( ! ((first >= QLatin1Char('A') && first <= QLatin1Char('Z'))
-                || (first >= QLatin1Char('a') && first <= QLatin1Char('z'))
-                || first == QLatin1Char('_'))
-        ) {
+        // Break unless the current position starts a C++ identifier segment.
+        if ( ! ((first >= QLatin1Char('A')
+                && first <= QLatin1Char('Z'))
+            || (first >= QLatin1Char('a')
+                && first <= QLatin1Char('z'))
+            || first == QLatin1Char('_')
+        )) {
             break;
         }
         ++end;
+        // Consume alphanumeric and underscore continuation
+        // chars inside one segment.
         while (end < this->m_text.size()) {
             const QChar c = this->m_text.at(end);
-            if ( ! ((c >= QLatin1Char('A') && c <= QLatin1Char('Z'))
-                    || (c >= QLatin1Char('a') && c <= QLatin1Char('z'))
-                    || (c >= QLatin1Char('0') && c <= QLatin1Char('9'))
-                    || c == QLatin1Char('_'))
-            ) {
+            // Stop at the first non-identifier character
+            // after the segment start.
+            if ( ! ((c >= QLatin1Char('A')
+                    && c <= QLatin1Char('Z'))
+                || (c >= QLatin1Char('a')
+                    && c <= QLatin1Char('z'))
+                || (c >= QLatin1Char('0')
+                    && c <= QLatin1Char('9'))
+                || c == QLatin1Char('_')
+            )) {
                 break;
             }
             ++end;
         }
-        if (this->m_text.mid(end, 2) != QLL("::") || end + 2 >= this->m_text.size()) {
+        // Stop scanning if no valid `::` separator
+        // follows this identifier segment.
+        if (this->m_text.mid(end, 2) != QLL("::")
+            || end + 2 >= this->m_text.size()
+        ) {
             break;
         }
         const QChar next = this->m_text.at(end + 2);
-        if ( ! ((next >= QLatin1Char('A') && next <= QLatin1Char('Z'))
-                || (next >= QLatin1Char('a') && next <= QLatin1Char('z'))
-                || next == QLatin1Char('_'))
-        ) {
+        // Verify another valid identifier starts after `::` before advancing.
+        if ( ! ((next >= QLatin1Char('A')
+                && next <= QLatin1Char('Z'))
+            || (next >= QLatin1Char('a')
+                && next <= QLatin1Char('z'))
+            || next == QLatin1Char('_')
+        )) {
             break;
         }
         scoped = true;
@@ -675,34 +868,42 @@ QString ExpressionCompiler::wordAt() const
 */
 bool ExpressionCompiler::valueWord(const QString &token)
 {
+    // Compile the special `null` choice keyword into a zero or null opcode.
     if (token == QLL("null")) {
         this->m_program << QString(QLL("z:"));
         return true;
     }
     QString text = token;
     const bool isQuoted = token.startsWith(QLatin1Char('"'));
+    // Unescape double-quoted choice literals
+    // before comparing with `enumKeys()`.
     if (isQuoted && ! this->decodeQuoted(token, &text)) {
         return false;
     }
     const QStringList words = this->m_context->enumKeys();
+    // Canonicalize case-insensitive matches against the permitted enum list.
     for (int i = 0; i < words.size(); ++i) {
+        // Emit the exact enum spelling from `words` on match.
         if (words.at(i).compare(text, Qt::CaseInsensitive) == 0) {
             this->m_program << (QString(QLL("s:")) + words.at(i));
             return true;
         }
     }
     const QChar lead = token.isEmpty() ? QChar() : token.at(0);
-    const bool isName = lead.isLetter() || lead == QLatin1Char('_')
+    const bool isName = lead.isLetter()
+        || lead == QLatin1Char('_')
         || lead == QLatin1Char(':');
+    // Reject unmatched words unless open enum marker `QString()` is registered.
     if ( ! words.contains(QString())) {
+        // Report an invalid-choice message for
+        // quoted text or undefined bare words.
         if (isQuoted || (isName && ! this->isDefined(token))) {
-            this->m_context->m_lastCE = QString(QLL("%1 is no choice of %2")).arg(
-                token,
-                words.join(QString(QLL(", ")))
-            );
+            this->m_context->m_lastCE = QString(QLL("%1 is no choice of %2"))
+                .arg(token, words.join(QString(QLL(", "))));
         }
         return false;
     }
+    // Accept arbitrary quoted strings or undefined symbols in open-choice mode.
     if (isQuoted || (isName && ! this->isDefined(token))) {
         this->m_program << (QString(QLL("s:")) + text);
         return true;
@@ -718,12 +919,17 @@ bool ExpressionCompiler::valueWord(const QString &token)
 QString ExpressionCompiler::undefinedReason(const QString &token)
 {
     static const char *const verbs[][2] = {
-        { "-", "subtract" }, { "+", "add" }, { "*", "multiply by" },
+        { "-", "subtract" },
+        { "+", "add" },
+        { "*", "multiply by" },
         { "/", "divide by" }
     };
     const int at = this->m_at;
     const QString sign = this->peek();
+    // Explain binary arithmetic syntax errors when
+    // an operator follows an unknown name.
     for (int v = 0; v < 4; ++v) {
+        // Check each supported math operator glyph against the upcoming token.
         if (sign != QLatin1String(verbs[v][0])) {
             continue;
         }
@@ -748,6 +954,7 @@ QString ExpressionCompiler::undefinedReason(const QString &token)
 bool ExpressionCompiler::text(const QString &token)
 {
     QString decoded;
+    // Decode C++ literal escapes inside the quoted argument token.
     if ( ! this->decodeQuoted(token, &decoded)) {
         return false;
     }
@@ -766,13 +973,17 @@ bool ExpressionCompiler::choice(bool isValue)
 {
     const int toElse = this->m_program.size();
     this->m_program << QString();
-    if ( ! this->expression(0, isValue) || ! this->take(QString(QLL(":")))) {
+    // Parse the `then` branch followed by the mandatory colon separator.
+    if ( ! this->expression(0, isValue)
+        || ! this->take(QString(QLL(":")))
+    ) {
         return false;
     }
     const int toEnd = this->m_program.size();
     this->m_program << QString();
     this->m_program[toElse] = QString(QLL("jelse:"))
         + QString::number(this->m_program.size());
+    // Parse the `else` branch expression with choice-word handling preserved.
     if ( ! this->expression(0, isValue)) {
         return false;
     }
@@ -793,11 +1004,14 @@ bool ExpressionCompiler::call(const QString &name)
 {
     Config::Scopes::Member function = Config::Scopes::find(name);
     QString path = name;
+    // Traverse dotted property or sub-object member chains left to right.
     while (this->peek() == QLL(".")) {
         this->take(QString(QLL(".")));
         const QString step = this->peek();
+        // Require a valid member identifier token after `.`.
         if (step.isEmpty()
-            || ! (step.at(0).isLetter() || step.at(0) == QLatin1Char('_'))
+            || ! (step.at(0).isLetter()
+                || step.at(0) == QLatin1Char('_'))
         ) {
             return false;
         }
@@ -805,44 +1019,62 @@ bool ExpressionCompiler::call(const QString &name)
 
         // Finds the next member on the object the path so far resolves to.
         Config::Object *object = Q_NULLPTR;
+        // Evaluate zero-arity steps at compile time
+        // to inspect child object members.
         if (function.minimumArguments == 0) {
-            const QVariant resolved = Config::Scopes::resolve(
-                function, Q_NULLPTR, QVariantList()
-            );
+            const QVariant resolved =
+                Config::Scopes::resolve(
+                    function,
+                    Q_NULLPTR,
+                    QVariantList()
+                );
             object = Config::Types::object(resolved);
         }
         function = Config::Scopes::member(object, step);
+        // Fail compilation if the intermediate object does not expose `step`.
         if (function.isNull()) {
             return false;
         }
         path += QLatin1Char('.') + function.name;
     }
     int count = 0;
+    // Parse optional comma-separated call arguments enclosed in parentheses.
     if (this->take(QString(QLL("(")))) {
+        // Compile zero-or-more call arguments when parentheses are non-empty.
         if ( ! this->take(QString(QLL(")")))) {
+            // Read each call argument (bare word or
+            // general expression) separated by `,`.
             do {
+                // Accept bare symbol names first, else parse a general
+                // argument expression.
                 if ( ! this->bareWord() && ! this->expression(0)) {
                     return false;
                 }
                 ++count;
             } while (this->take(QString(QLL(","))));
+            // Require a closing parenthesis at the end of the argument list.
             if ( ! this->take(QString(QLL(")")))) {
                 return false;
             }
         }
     }
+    // Validate supplied argument count against
+    // the slot's supported arity bounds.
     if (count < function.minimumArguments
         || count > function.maximumArguments
     ) {
-        const QString wanted = function.minimumArguments == function.maximumArguments
+        const QString wanted = function.minimumArguments
+            == function.maximumArguments
             ? QString::number(function.minimumArguments)
-            : QString(QLL("%1 to %2")).arg(function.minimumArguments)
-                .arg(function.maximumArguments);
+            : QString(QLL("%1 to %2")).arg(function.minimumArguments).arg(
+                function.maximumArguments
+            );
         this->m_context->m_lastCE = QString(QLL("%1 takes %2 arguments, not %3"))
             .arg(path, wanted, QString::number(count));
         return false;
     }
-    this->m_program << QString(QLL("r:%1:%2")).arg(path, QString::number(count));
+    this->m_program
+        << QString(QLL("r:%1:%2")).arg(path, QString::number(count));
     return true;
 }
 
@@ -880,6 +1112,11 @@ bool ExpressionCompiler::call(const QString &name)
     key's share. The class knows no name of its own: each call, and each name
     the caller's set of names leaves out, reach the Evaluator::Context that
     the caller of eval() passes, only when a term asks for them.
+
+    ```ini
+    [Braces]
+    singleLine = is-base-member | (spaceUsed > 40% & is-non-header)
+    ```
 */
 
 /*!
@@ -889,8 +1126,11 @@ bool ExpressionCompiler::call(const QString &name)
     @a result says what the key takes from the value the condition resolves
     to (see Config::Condition::convert()).
 */
-Config::Condition::Condition(const QStringList & names, bool takesPercents,
-                             Scopes::Setup setup, Result result)
+Config::Condition::Condition(
+        const QStringList & names,
+        bool takesPercents,
+        Scopes::Setup setup,
+        Result result)
     : m_names(names), m_takesPercents(takesPercents), m_setup(setup)
     , m_result(result)
 {
@@ -903,11 +1143,17 @@ Config::Condition::Condition(const QStringList & names, bool takesPercents,
     result @a result says (see convert()).
 */
 QSharedPointer<const Config::ValueMatcher > Config::Condition::create(
-        const QStringList & names, bool takesPercents, Scopes::Setup setup,
+        const QStringList & names,
+        bool takesPercents,
+        Scopes::Setup setup,
         Result result)
 {
-    return QSharedPointer<const Config::ValueMatcher >(
-            new Config::Condition(names, takesPercents, setup, result));
+    return QSharedPointer<const Config::ValueMatcher >(new Config::Condition(
+        names,
+        takesPercents,
+        setup,
+        result
+    ));
 }
 
 /*!
@@ -917,36 +1163,61 @@ QVariant Config::Condition::settingValue(
         const QString & value, const Evaluator::Context *context) const
 {
     QSharedPointer<Scopes::Scope > scope;
+    // Register setting-specific scope helpers before compiling the condition.
     if (m_setup) {
         scope = Config::Scopes::push();
         m_setup(scope.data());
     }
-    const Evaluator::CompileContext compiler(m_names, Q_NULLPTR, context->mismatchMode());
-    const QStringList program = Config::Condition::compile(value, &compiler);
+    const Evaluator::CompileContext compiler(
+        m_names, Q_NULLPTR, context->mismatchMode()
+    );
+    const QStringList program = Config::Condition::compile(
+        value,
+        &compiler
+    );
     QString error;
+    // Abort resolution if compilation fails
+    // or references disallowed percentages.
     if ( ! compiler.lastCompiled()
-        || ! Config::Condition::checkPercents(program, m_takesPercents, &error)
+        || ! Config::Condition::checkPercents(
+            program,
+            m_takesPercents,
+            &error)
     ) {
         return QVariant();
     }
+    // Search for the transition percentage when evaluating a threshold setting.
     if (m_result == ResultThreshold) {
         int holdsFrom = 101;
         // Finds the first whole percentage at which the condition holds.
         for (int percent = 0; percent <= 100; ++percent) {
-            const QVariant holds = context->resolveAtPercent(program, percent);
+            const QVariant holds = context->resolveAtPercent(
+                program,
+                percent
+            );
+            // Return invalid if threshold probing
+            // failed at the current percentage.
             if ( ! holds.isValid()) {
                 return QVariant();
             }
+            // Stop at the first whole percentage where the condition holds.
             if (holds.toBool()) {
                 holdsFrom = percent;
                 break;
             }
         }
         return QVariant(
-            QString(QString::number(qMin(holdsFrom - 1, 100)) + QLatin1Char('%'))
+            QString(
+                QString::number(qMin(holdsFrom - 1, 100)) + QLatin1Char('%')
+            )
         );
     }
-    const QVariant result = Config::Condition::resolve(program, QSet<QString >(), context);
+    const QVariant result = Config::Condition::resolve(
+        program,
+        QSet<QString >(),
+        context
+    );
+    // Return invalid if resolving the compiled condition failed on `context`.
     if ( ! context->lastResolvePassed()) {
         return QVariant();
     }
@@ -970,15 +1241,23 @@ bool Config::Condition::match(const QString & value, QString *matched) const
     normalized.replace(QLL("&&"), QLL("&"));
     normalized.replace(QLL("||"), QLL("|"));
     QSharedPointer<Scopes::Scope > scope;
+    // Register condition-scoped objects while validating expression syntax.
     if (this->m_setup) {
         scope = Config::Scopes::push();
         this->m_setup(scope.data());
     }
     const Evaluator::CompileContext context(this->m_names);
-    const QStringList program = Config::Condition::compile(normalized, &context);
+    const QStringList program = Config::Condition::compile(
+        normalized,
+        &context
+    );
     QString error;
+    // Reject conditions that fail compilation or violate key percentage bounds.
     if ( ! context.lastCompiled()
-        || ! Config::Condition::checkPercents(program, this->m_takesPercents, &error)
+        || ! Config::Condition::checkPercents(
+            program,
+            this->m_takesPercents,
+            &error)
     ) {
         *matched = QString();
         return false;
@@ -991,11 +1270,15 @@ bool Config::Condition::match(const QString & value, QString *matched) const
         return true;
     }
     QString text;
+    // Normalize spacing around boolean `&` and
+    // `|` operators outside quoted text.
     for (int i = 0; i < normalized.size(); ++i) {
         const QChar c = normalized.at(i);
+        // Surround operators with single spaces and drop extraneous whitespace.
         if (c == QLatin1Char('|') || c == QLatin1Char('&')) {
             text += QLatin1Char(' ') + c + QLatin1Char(' ');
         } else if ( ! c.isSpace()) {
+            // Preserve all non-whitespace tokens between padded boolean signs.
             text += c;
         }
     }
@@ -1015,11 +1298,14 @@ bool Config::Condition::match(const QString & value, QString *matched) const
 */
 QVariant Config::Condition::convert(const QVariant & resolved) const
 {
+    // Conditions always evaluate to numeric doubles; reject word strings.
     if (resolved.type() != QVariant::Double) {
         return QVariant();
     }
     return this->m_result == ResultNumber ? resolved
-                                          : QVariant(resolved.toDouble() != 0);
+                                          : QVariant(
+                                              resolved.toDouble() != 0
+                                          );
 }
 
 /*!
@@ -1030,10 +1316,11 @@ QVariant Config::Condition::convert(const QVariant & resolved) const
 QString Config::Condition::describe() const
 {
     const QString names = this->m_names.join(QString(QLL(", ")));
+    // Mention percentage comparison support only
+    // when `m_takesPercents` is enabled.
     if (this->m_takesPercents) {
         return QString(QLL("a condition of %1, joined by | and &, whose "
-                           "comparisons may use percents from 0% to 100%"))
-            .arg(names);
+                           "comparisons may use percents from 0% to 100%")).arg(names);
     }
     return QString(QLL("a condition of %1, joined by | and &")).arg(names);
 }
@@ -1069,10 +1356,13 @@ QStringList Config::Condition::compile(
     context->m_lastCompile = CompileRes();
     QStringList program;
     ExpressionCompiler compiler(input, context);
+    // Mark `Compiled` only if both parsing and
+    // percent-range validation succeed.
     if (compiler.compile(&program)
-        && Config::Condition::checkPercents(program,
-                                            true,
-                                            &context->m_lastCE)
+        && Config::Condition::checkPercents(
+            program,
+            true,
+            &context->m_lastCE)
     ) {
         context->m_lastCompile |= Compiled;
     } else {
@@ -1089,20 +1379,24 @@ QStringList Config::Condition::compile(
 bool Config::Condition::checkPercents(
         const QStringList & program, bool takesPercents, QString *error)
 {
+    // Verify each encoded percent instruction is allowed and bounded 0%..100%.
     for (int i = 0; i < program.size(); ++i) {
         // Finds a percent term, `p:<number>`.
         const QString & item = program.at(i);
+        // Ignore opcodes other than percentage literals (`p:`).
         if ( ! item.startsWith(QLL("p:"))) {
             continue;
         }
         const QString number = item.mid(2);
         const QString term = number + QLatin1Char('%');
+        // Reject percent terms when the target key forbids thresholds.
         if ( ! takesPercents) {
             *error = QString(QLL("the key takes no percent, as in %1"))
                 .arg(term);
             return false;
         }
         const double value = number.toDouble();
+        // Enforce the inclusive `0%` to `100%` percentage range.
         if (value < 0 || value > 100) {
             *error = QString(QLL("%1 is not from 0% to 100%")).arg(term);
             return false;
@@ -1122,6 +1416,7 @@ namespace {
 class Lookup
 {
 public:
+
     inline Lookup(const QSet<QString > &holding,
                   const Config::Evaluator::Context *context)
         : m_holding(holding), m_context(context)
@@ -1157,13 +1452,17 @@ bool Lookup::holds(const QString &name) const
 {
     const QString canonical = canonicalName(name);
     bool value = false;
+    // Consult the active place context first
+    // before falling back to `m_holding`.
     if (this->m_context && this->m_context->predicate(canonical, &value)) {
         return value;
     }
+    // Search the explicit predicate set using canonicalized name comparison.
     for (QSet<QString >::const_iterator i = this->m_holding.constBegin();
          i != this->m_holding.constEnd();
          ++i
     ) {
+        // Return true once any held name matches `canonical`.
         if (canonicalName(*i) == canonical) {
             return true;
         }
@@ -1189,14 +1488,17 @@ bool Lookup::holds(const QString &name) const
     asks for it. The context records whether resolution passed.
 */
 QVariant Config::Condition::resolve(
-        const QStringList & program, const QSet<QString > & holding,
+        const QStringList & program,
+        const QSet<QString > & holding,
         const Evaluator::Context *context)
 {
     Q_ASSERT(context);
     Evaluator::Lookup lookup(holding, context);
-    const Evaluator::Calculation result = Evaluator::calculateResult(program, &lookup);
+    const Evaluator::Calculation result =
+        Evaluator::calculateResult(program, &lookup);
     context->m_lastResolvePassed = result.passed;
-    context->m_lastError = result.passed ? QString() : QString(QLL("cannot resolve condition"));
+    context->m_lastError = result.passed
+        ? QString() : QString(QLL("cannot resolve condition"));
     return result.value;
 }
 
@@ -1215,29 +1517,39 @@ QVariant Config::Condition::resolve(
     records EvalFlag bits and any error.
 */
 QVariant Config::Condition::eval(
-        const QString & text, const Evaluator::Context *context,
+        const QString & text,
+        const Evaluator::Context *context,
         const ValueMatcher *fallback)
 {
     Q_ASSERT(context);
     Evaluator::MismatchScope scope(context, NameMismatchError);
     const QStringList program = Condition::compile(text, context);
     scope.close();
+    // Try literal fallback matching if expression compilation failed.
     if ( ! context->lastCompiled()) {
         QString matched;
+        // Return normalized literal text when `fallback` accepts invalid code.
         if (fallback && fallback->match(text, &matched)) {
             context->m_lastEvalResult = FailedToCompile | Fallback;
             context->m_lastError.clear();
             return matched;
         }
         context->m_lastEvalResult = fallback
-            ? EvalRes(FailedToCompile | FailedToFallback) : EvalRes(FailedToCompile);
+            ? EvalRes(FailedToCompile | FailedToFallback)
+            : EvalRes(FailedToCompile);
         context->m_lastError = context->lastErrorForCompile();
         return QVariant();
     }
-    const QVariant result = Condition::resolve(program, QSet<QString >(), context);
+    const QVariant result = Condition::resolve(
+        program,
+        QSet<QString >(),
+        context
+    );
+    // Record evaluation error status when runtime resolution did not pass.
     if ( ! context->lastResolvePassed()) {
         context->m_lastEvalResult = FailedToResolve;
-        context->m_lastError = QString(QLL("cannot evaluate condition: %1")).arg(text);
+        context->m_lastError = QString(QLL("cannot evaluate condition: %1"))
+            .arg(text);
         return QVariant();
     }
     context->m_lastEvalResult = Resolved;
@@ -1300,12 +1612,13 @@ QString Config::Condition::canonicalName(const QString & name)
     Builds the mode that @a value names: `warn`, `error` or `critical`, in
     any case; any other value is `warn`.
 */
-Config::NameMismatch Config::Condition::nameMismatch(
-        const QString & value)
+Config::NameMismatch Config::Condition::nameMismatch(const QString & value)
 {
+    // Map explicit `"critical"` strings to critical mismatch reporting.
     if (value.compare(QLL("critical"), Qt::CaseInsensitive) == 0) {
         return NameMismatchCritical;
     }
+    // Map explicit `"error"` strings to error-level mismatch reporting.
     if (value.compare(QLL("error"), Qt::CaseInsensitive) == 0) {
         return NameMismatchError;
     }
@@ -1323,6 +1636,7 @@ namespace {
 class Operand
 {
 public:
+
     inline Operand(qreal value = 0)
         : number(value), isText(false), isNull(false)
     {
@@ -1353,54 +1667,76 @@ public:
 */
 static bool operandNumber(const Operand &operand, qreal *result)
 {
+    // Null operands have no numeric representation.
     if (operand.isNull) {
         return false;
     }
+    // Parse leading decimal, exponent, and percent prefixes
+    // out of text operands.
     if (operand.isText) {
         const QString text = operand.text.trimmed();
         int length = 0;
+        // Consume an optional leading unary sign.
         if (length < text.size()
-            && (text.at(length) == QLatin1Char('+') || text.at(length) == QLatin1Char('-'))
+            && (text.at(length) == QLatin1Char('+')
+                || text.at(length) == QLatin1Char('-'))
         ) {
             ++length;
         }
         bool hasDigits = false;
-        while (length < text.size() && text.at(length) >= QLatin1Char('0')
-               && text.at(length) <= QLatin1Char('9')) {
+        // Consume integer part ASCII digits.
+        while (length < text.size()
+            && text.at(length) >= QLatin1Char('0')
+            && text.at(length) <= QLatin1Char('9')
+        ) {
             hasDigits = true;
             ++length;
         }
+        // Consume an optional decimal point and fractional digits.
         if (length < text.size() && text.at(length) == QLatin1Char('.')) {
             ++length;
-            while (length < text.size() && text.at(length) >= QLatin1Char('0')
-                   && text.at(length) <= QLatin1Char('9')) {
+            // Read fractional ASCII digits following the decimal point.
+            while (length < text.size()
+                && text.at(length) >= QLatin1Char('0')
+                && text.at(length) <= QLatin1Char('9')
+            ) {
                 hasDigits = true;
                 ++length;
             }
         }
+        // Reject text that had no digits before or after `.`.
         if ( ! hasDigits) {
             return false;
         }
+        // Parse an optional signed scientific exponent suffix.
         if (length < text.size()
-            && (text.at(length) == QLatin1Char('e') || text.at(length) == QLatin1Char('E'))
+            && (text.at(length) == QLatin1Char('e')
+                || text.at(length) == QLatin1Char('E'))
         ) {
             int exponent = length + 1;
+            // Accept an optional exponent sign after `e` or `E`.
             if (exponent < text.size()
-                && (text.at(exponent) == QLatin1Char('+') || text.at(exponent) == QLatin1Char('-'))
+                && (text.at(exponent) == QLatin1Char('+')
+                    || text.at(exponent) == QLatin1Char('-'))
             ) {
                 ++exponent;
             }
             const int digits = exponent;
-            while (exponent < text.size() && text.at(exponent) >= QLatin1Char('0')
-                   && text.at(exponent) <= QLatin1Char('9')) {
+            // Consume exponent digits if at least one follows `e` / `E`.
+            while (exponent < text.size()
+                && text.at(exponent) >= QLatin1Char('0')
+                && text.at(exponent) <= QLatin1Char('9')
+            ) {
                 ++exponent;
             }
+            // Commit the exponent span only when digits actually followed it.
             if (exponent > digits) {
                 length = exponent;
             }
         }
         bool valid = false;
         *result = text.left(length).toDouble(&valid);
+        // Scale trailing percentage strings down by 100.
         if (length < text.size() && text.at(length) == QLatin1Char('%')) {
             *result /= 100;
         }
@@ -1414,6 +1750,7 @@ bool Operand::equals(const Operand & other) const
 {
     qreal number = 0;
     qreal otherNumber = 0;
+    // Compare numerically when both operands parse as numbers.
     if (operandNumber(*this, &number)
         && operandNumber(other, &otherNumber)
     ) {
@@ -1430,6 +1767,7 @@ bool Operand::equals(const Operand & other) const
 static bool operandHolds(const Operand &operand, bool *holds)
 {
     qreal number = 0;
+    // Reject operands that cannot convert to a numeric truth value.
     if ( ! operandNumber(operand, &number)) {
         return false;
     }
@@ -1445,10 +1783,12 @@ Calculation calculateResult(const QStringList &program, Lookup *lookup)
 {
     Calculation result;
     Operand operand;
+    // Leave `result.passed` false if stack VM execution aborts.
     if ( ! calculate(program, lookup, &operand)) {
         return result;
     }
     result.passed = true;
+    // Expose non-null scalar results as string or numeric `QVariant` values.
     if ( ! operand.isNull) {
         result.value = operand.isText ? QVariant(operand.text)
                                       : QVariant(operand.number);
@@ -1474,34 +1814,44 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
 {
     const Config::Evaluator::Context *context = lookup->context();
     QList<Operand > stack;
+    // Execute bytecode instructions sequentially
+    // after the `@expression` header.
     for (int i = 1; i < program.size(); ++i) {
         const QString item = program.at(i);
+        // Dispatch literals, variable loads, jumps, operators, and `z:`.
         if (item.startsWith(QLL("n:"))) {
             stack << Operand(item.mid(2).toDouble());
         } else if (item.startsWith(QLL("p:"))) {
             // Reads a percent as that share of 1: `40%` is 0.4.
             stack << Operand(item.mid(2).toDouble() / 100);
         } else if (item.startsWith(QLL("s:"))) {
+            // Push string literal operands directly onto the evaluation stack.
             stack << Operand(item.mid(2));
         } else if (item.startsWith(QLL("v:"))) {
+            // Push boolean literals or evaluate named condition predicates.
             const QString name = item.mid(2);
+            // Resolve `true` -> 1, `false` -> 0, else query `lookup->holds()`.
             if (name == QLL("true")) {
                 stack << Operand(1);
             } else if (name == QLL("false")) {
+                // Push numeric 0 for literal `false` condition terms.
                 stack << Operand(0);
             } else {
+                // Query the evaluation context for runtime predicate state.
                 Config::Cache::skip();
                 stack << Operand(lookup->holds(name) ? 1 : 0);
             }
         } else if (item.startsWith(QLL("r:"))) {
+            // Invoke a `Config::Scopes` member path with stacked arguments.
             Config::Cache::skip();
             // Calls a member of an object of `Config::Scopes`.
             const int split = item.lastIndexOf(QLatin1Char(':'));
-            const QStringList path = item.mid(2, split - 2)
-                .split(QLatin1Char('.'));
+            const QStringList path =
+                item.mid(2, split - 2).split(QLatin1Char('.'));
             const int count = item.mid(split + 1).toInt();
             Config::Scopes::Member function =
                 Config::Scopes::find(path.first());
+            // Fail if evaluation lacks a context, missing root symbol, or args.
             if ( ! context->hasPlace()
                 || function.isNull()
                 || stack.size() < count
@@ -1511,9 +1861,13 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
 
             // Walks a path such as `cfg.wrapMax` to its last member.
             for (int step = 1; step < path.size(); ++step) {
-                const QVariant answer = Config::Scopes::resolve(
-                    function, context, QVariantList()
-                );
+                const QVariant answer =
+                    Config::Scopes::resolve(
+                        function,
+                        context,
+                        QVariantList()
+                    );
+                // Abort traversal if an intermediate property gives no value.
                 if ( ! answer.isValid()) {
                     return false;
                 }
@@ -1521,73 +1875,94 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
                     Config::Types::object(answer),
                     path.at(step)
                 );
+                // Abort traversal if the returned object
+                // exposes no `path.at(step)`.
                 if (function.isNull()) {
                     return false;
                 }
             }
             QVariantList arguments;
+            // Pop `count` stack operands into the QMetaMethod argument list.
             for (int k = stack.size() - count; k < stack.size(); ++k) {
                 const Operand & argument = stack.at(k);
                 arguments << (argument.isText ? QVariant(argument.text)
                                               : QVariant(argument.number));
             }
             stack.erase(stack.end() - count, stack.end());
-            const QVariant called = Config::Scopes::resolve(
-                function, context, arguments
-            );
+            const QVariant called =
+                Config::Scopes::resolve(function, context, arguments);
+            // Abort calculation if the target slot or
+            // property returned invalid.
             if ( ! called.isValid()) {
                 return false;
             }
+            // Push string return values as text
+            // operands, else coerce to number.
             if (called.type() == QVariant::String) {
                 stack << Operand(called.toString());
             } else {
                 bool valid = false;
                 const qreal number = called.toDouble(&valid);
+                // Reject non-numeric non-string `QVariant` results.
                 if ( ! valid) {
                     return false;
                 }
                 stack << Operand(number);
             }
         } else if (item.startsWith(QLL("f:"))) {
+            // Query zero-argument context predicate functions marked with `f:`.
             Config::Cache::skip();
             bool value = false;
-            if ( ! context->hasPlace() || ! context->predicate(item.mid(2), &value)) {
+            // Require a valid place context that
+            // recognizes the named predicate.
+            if ( ! context->hasPlace()
+                || ! context->predicate(item.mid(2), &value)
+            ) {
                 return false;
             }
             stack << Operand(value);
         } else if (item.startsWith(QLL("jfalse:"))
             || item.startsWith(QLL("jtrue:"))
         ) {
+            // Execute short-circuit jumps while keeping truth value on stack.
             bool value = false;
-            if (stack.isEmpty()
-                || ! operandHolds(stack.last(), &value)
-            ) {
+            // Ensure a boolean-convertible operand sits atop the stack.
+            if (stack.isEmpty() || ! operandHolds(stack.last(), &value)) {
                 return false;
             }
             const bool jumpWhenTrue = item.startsWith(QLL("jtrue:"));
+            // Jump to the target instruction index when short-circuit matches.
             if (value == jumpWhenTrue) {
                 stack.last() = Operand(value);
                 i = item.mid(jumpWhenTrue ? 6 : 7).toInt() - 1;
             }
         } else if (item.startsWith(QLL("jelse:"))) {
+            // Branch past the `then` expression on false ternary conditions.
             // Takes the condition of a choice, and skips its first value
             // when the condition does not hold.
             bool value = false;
+            // Pop the tested ternary condition operand and convert to bool.
             if (stack.isEmpty()
                 || ! operandHolds(stack.takeLast(), &value)
             ) {
                 return false;
             }
+            // Jump to the `else` block start offset
+            // when the condition is false.
             if ( ! value) {
                 i = item.mid(6).toInt() - 1;
             }
         } else if (item.startsWith(QLL("goto:"))) {
+            // Unconditionally jump past the `else`
+            // branch after `then` finishes.
             i = item.mid(5).toInt() - 1;
         } else if (item.startsWith(QLL("op:"))) {
+            // Execute unary or binary operator instructions over stack top(s).
             const QString op = item.mid(3);
             // Compares two texts as they read, since one side may be a word
             // that no number stands for.
             if (op == QLL("==") || op == QLL("!=")) {
+                // Verify two operands exist for equality comparison.
                 if (stack.size() < 2) {
                     return false;
                 }
@@ -1597,47 +1972,70 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
                 stack << Operand(op == QLL("==") ? same : ! same);
                 continue;
             }
+            // Ensure at least one operand exists
+            // before popping a unary or right value.
             if (stack.isEmpty()) {
                 return false;
             }
             Operand right = stack.takeLast();
+            // Concatenate string operands with `+`
+            // before falling back to arithmetic.
             if (op == QLL("+")) {
-                if (right.isText && ! stack.isEmpty() && stack.last().isText) {
+                // Join two text operands directly as a single text result.
+                if (right.isText
+                    && ! stack.isEmpty()
+                    && stack.last().isText
+                ) {
                     const Operand left = stack.takeLast();
                     stack << Operand(left.text + right.text);
                     continue;
                 }
             }
+            // Evaluate logical negation (`!`) over the top truth operand.
             if (op == QLL("!")) {
                 bool value = false;
+                // Fail if the negated operand has no
+                // boolean truth interpretation.
                 if ( ! operandHolds(right, &value)) {
                     return false;
                 }
                 stack << Operand( ! value);
                 continue;
             }
+            // Evaluate unary numeric negation (`-`).
             if (op == QLL("neg")) {
+                // Fail if the negated operand cannot parse as a number.
                 if ( ! operandNumber(right, &right.number)) {
                     return false;
                 }
                 stack << Operand(-right.number);
                 continue;
             }
+            // Require a left-hand operand on the stack
+            // for all remaining binary ops.
             if (stack.isEmpty()) {
                 return false;
             }
             Operand left = stack.takeLast();
-            const bool comparison = op == QLL("<") || op == QLL("<=")
-                || op == QLL(">") || op == QLL(">=")
-                || op == QLL("==") || op == QLL("!=");
-            const bool textComparison = comparison && left.isText && right.isText;
-            const int order = textComparison ? QString::compare(left.text, right.text) : 0;
+            const bool comparison = op == QLL("<")
+                || op == QLL("<=")
+                || op == QLL(">")
+                || op == QLL(">=")
+                || op == QLL("==")
+                || op == QLL("!=");
+            const bool textComparison = comparison
+                && left.isText
+                && right.isText;
+            const int order = textComparison
+                ? QString::compare(left.text, right.text) : 0;
+            // Require numeric conversion unless comparing two text strings.
             if ( ! textComparison
                 && ( ! operandNumber(left, &left.number)
                     || ! operandNumber(right, &right.number))
             ) {
                 return false;
             }
+            // Evaluate boolean, arithmetic, or lexicographic comparisons.
             if (op == QLL("&")
                 || op == QLL("&&")
                 || op == QLL("|")
@@ -1645,39 +2043,58 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
             ) {
                 bool l = false;
                 bool r = false;
+                // Convert both binary logical operands to truth values.
                 if ( ! operandHolds(left, &l)
                     || ! operandHolds(right, &r)
                 ) {
                     return false;
                 }
-                stack
-                    << Operand(op == QLL("&") || op == QLL("&&") ? l && r
-                                                                 : l || r
-                    );
+                stack << Operand(op == QLL("&") || op == QLL("&&") ? l && r
+                                                                   : l || r);
             } else if (op == QLL("+")) {
+                // Add left and right numeric operands.
                 stack << Operand(left.number + right.number);
             } else if (op == QLL("-")) {
+                // Subtract right numeric operand from left.
                 stack << Operand(left.number - right.number);
             } else if (op == QLL("*")) {
+                // Multiply left and right numeric operands.
                 stack << Operand(left.number * right.number);
             } else if (op == QLL("/") && right.number != 0) {
+                // Divide left by non-zero right operand;
+                // zero denominator fails via `else`.
                 stack << Operand(left.number / right.number);
             } else if (op == QLL("<")) {
-                stack << Operand(textComparison ? order < 0 : left.number < right.number);
+                // Push less-than comparison result over text or numbers.
+                stack << Operand(textComparison ? order < 0
+                                                : left.number < right.number);
             } else if (op == QLL("<=")) {
-                stack << Operand(textComparison ? order <= 0 : left.number <= right.number);
+                // Push less-than-or-equal comparison
+                // result over text or numbers.
+                stack << Operand(textComparison ? order <= 0
+                                                : left.number <= right.number);
             } else if (op == QLL(">")) {
-                stack << Operand(textComparison ? order > 0 : left.number > right.number);
+                // Push greater-than comparison result over text or numbers.
+                stack << Operand(textComparison ? order > 0
+                                                : left.number > right.number);
             } else if (op == QLL(">=")) {
-                stack << Operand(textComparison ? order >= 0 : left.number >= right.number);
+                // Push greater-than-or-equal comparison
+                // result over text or numbers.
+                stack << Operand(textComparison ? order >= 0
+                                                : left.number >= right.number);
             } else if (op == QLL("==")) {
-                stack << Operand(textComparison ? order == 0 : left.number == right.number);
+                // Push equality comparison result over text or numbers.
+                stack << Operand(textComparison ? order == 0
+                                                : left.number == right.number);
             } else if (op == QLL("!=")) {
-                stack << Operand(textComparison ? order != 0 : left.number != right.number);
+                // Push inequality comparison result over text or numbers.
+                stack << Operand(textComparison ? order != 0
+                                                : left.number != right.number);
             } else {
                 return false;
             }
         } else if (item == QLL("z:")) {
+            // Push an explicit null choice value (`z:`).
             Operand nullValue;
             nullValue.isNull = true;
             stack << nullValue;
@@ -1685,6 +2102,8 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
             return false;
         }
     }
+    // Fail calculation unless execution reduced
+    // the stack to exactly one result.
     if (stack.size() != 1) {
         return false;
     }
@@ -1699,14 +2118,18 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
 QStringList Config::Code::program(
         const Config::Evaluator::CompileContext *context) const
 {
+    // Return empty instruction list for unset code defaults or null context.
     if (this->isEmpty() || ! context) {
         return QStringList();
     }
     const QStringList program = Config::Condition::compile(*this, context);
+    // Log a warning if a schema built-in default expression fails compilation.
     if (program.isEmpty()) {
-        qWarning("The default %s does not compile: %s",
-                 qPrintable(*this),
-                 qPrintable(context->lastErrorForCompile()));
+        qWarning(
+            "The default %s does not compile: %s",
+            qPrintable(*this),
+            qPrintable(context->lastErrorForCompile())
+        );
     }
     return program;
 }

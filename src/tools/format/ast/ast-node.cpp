@@ -17,10 +17,12 @@
 */
 void AstNode::addChild(AstNode *child)
 {
+    // Ignores null child pointers passed by partial recovery paths.
     if ( ! child) {
         return;
     }
     child->parent = this;
+    // Fast-appends children arriving in monotonic source offset order.
     if (this->children.isEmpty()
         || this->children.last()->startOffset <= child->startOffset
     ) {
@@ -28,6 +30,7 @@ void AstNode::addChild(AstNode *child)
         return;
     }
     int insertAt = this->children.size();
+    // Finds the sorted insertion slot when a child arrives out of order.
     while (insertAt > 0
         && this->children.at(insertAt - 1)->startOffset > child->startOffset
     ) {

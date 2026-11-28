@@ -26,23 +26,30 @@
     names a group; hence `\10` is the tenth group of a pattern that has ten,
     and the first group followed by a `0` otherwise.
 */
-bool Config::Replacement::parse(const QString & text, int groupCount,
-                                Config::Replacement *replacement)
+bool Config::Replacement::parse(
+        const QString & text, int groupCount, Config::Replacement *replacement)
 {
     Config::Replacement parsed;
     QString literal;
+    // Scan the template string into alternating
+    // literal chunks and group indices.
     for (int i = 0; i < text.size(); ++i) {
         const QChar c = text.at(i);
+        // Append plain characters or a trailing backslash
+        // directly to the current literal.
         if (c != QLatin1Char('\\') || i + 1 >= text.size()) {
             literal += c;
             continue;
         }
         const QChar next = text.at(i + 1);
+        // Unescape doubled backslashes into one literal backslash character.
         if (next == QLatin1Char('\\')) {
             literal += QLatin1Char('\\');
             ++i;
             continue;
         }
+        // Keep backslashes not followed by a digit
+        // literal without consuming `next`.
         if ( ! next.isDigit()) {
             literal += c;
             continue;
@@ -52,12 +59,17 @@ bool Config::Replacement::parse(const QString & text, int groupCount,
         // still names a group.
         int group = next.digitValue();
         ++i;
-        if (i + 1 < text.size() && text.at(i + 1).isDigit()
+        // Consume a second digit only when the
+        // combined index fits `groupCount`.
+        if (i + 1 < text.size()
+            && text.at(i + 1).isDigit()
             && group * 10 + text.at(i + 1).digitValue() <= groupCount
         ) {
             group = group * 10 + text.at(i + 1).digitValue();
             ++i;
         }
+        // Fail parsing when a backreference exceeds
+        // the pattern's capture count.
         if (group > groupCount) {
             return false;
         }
@@ -76,17 +88,21 @@ bool Config::Replacement::parse(const QString & text, int groupCount,
     replacement, its group references filled in from that match.
 */
 QString Config::Replacement::apply(
-        const QRegularExpression & pattern,
-        const QString & subject) const
+        const QRegularExpression & pattern, const QString & subject) const
 {
     QString result;
     int last = 0;
     QRegularExpressionMatchIterator matches = pattern.globalMatch(subject);
+    // Walk each regex match and expand parsed
+    // literal and capture-group segments.
     while (matches.hasNext()) {
         const QRegularExpressionMatch match = matches.next();
         result += subject.midRef(last, match.capturedStart() - last);
+        // Emit every literal piece followed by its optional captured substring.
         for (int i = 0; i < this->m_literals.size(); ++i) {
             result += this->m_literals.at(i);
+            // Append the referenced capture text
+            // when this chunk precedes a group.
             if (this->m_groups.at(i) >= 0) {
                 result += match.capturedRef(this->m_groups.at(i));
             }

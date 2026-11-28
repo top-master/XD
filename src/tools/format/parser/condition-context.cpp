@@ -26,6 +26,7 @@ QStringList FormatReplaceTypesContext::onNames() const
 bool FormatReplaceTypesContext::predicate(
         const QString & name, bool *value) const
 {
+    // Guards document pointer and token index before looking up predicates.
     if ( ! m_document
         || m_token < 0
         || m_token >= m_document->symbols().size()
@@ -40,6 +41,7 @@ bool FormatReplaceTypesContext::predicate(
 bool FormatReplaceTypesContext::argumentCount(
         int depth, int argument, qreal *count) const
 {
+    // Guards document pointer and token index before counting call args.
     if ( ! m_document
         || m_token < 0
         || m_token >= m_document->symbols().size()
@@ -53,6 +55,7 @@ bool FormatReplaceTypesContext::argumentCount(
 
 bool FormatReplaceTypesContext::spaceRemaining(qreal *percent) const
 {
+    // Guards document pointer and token index before measuring line width.
     if ( ! m_document
         || m_token < 0
         || m_token >= m_document->symbols().size()
@@ -67,6 +70,7 @@ bool FormatReplaceTypesContext::spaceRemaining(qreal *percent) const
 bool FormatReplaceTypesContext::isTarget(
         const QString & kind, bool *value) const
 {
+    // Guards document pointer and token index before checking list target.
     if ( ! m_document
         || m_token < 0
         || m_token >= m_document->symbols().size()
@@ -161,12 +165,15 @@ static bool listsName(
         bool *value)
 {
     const FormatFileConfig *config = context->fileConfig();
+    // Aborts lookup when the evaluation place exposes no `FormatFileConfig`.
     if ( ! config) {
         return false;
     }
     Config::Cache::skip();
+    // Resolves conditional list setting overrides ahead of static defaults.
     if ( ! config->settings.values.isEmpty()) {
         const QVariant resolved = config->resolveSetting(key, context);
+        // Uses dynamic condition result when rule evaluation succeeds.
         if (resolved.isValid()) {
             *value = FormatFileConfig::listItems(resolved.toString())
                 .contains(name, Qt::CaseInsensitive);

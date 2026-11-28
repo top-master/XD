@@ -17,6 +17,10 @@
     One that takes a call matches a call of such a name as well, with any
     arguments in its parentheses, such as `QLL($1)` (see the template of
     `[Replace.types]` in the format tool's README).
+
+    ```cpp
+    // Accepts: ::Qt::CaseSensitive, dispose*, QLL($1)
+    ```
 */
 
 /*!
@@ -33,10 +37,14 @@ QSharedPointer<const Config::ValueMatcher > Config::Name::create(bool takesCall)
 bool Config::Name::match(const QString & value, QString *matched) const
 {
     QString pattern = QString(QLL("(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*"));
+    // Extend the name grammar with an optional
+    // call-argument suffix when enabled.
     if (this->m_takesCall) {
         pattern += QLL("(\\(.*\\))?");
     }
     const QRegExp name(pattern);
+    // Reject trimmed values that do not match
+    // the qualified C++ identifier pattern.
     if ( ! name.exactMatch(value.trimmed())) {
         *matched = QString();
         return false;
@@ -50,6 +58,7 @@ bool Config::Name::match(const QString & value, QString *matched) const
 */
 QString Config::Name::describe() const
 {
+    // Advertise call-template syntax only when the matcher permits arguments.
     if (this->m_takesCall) {
         return QString(QLL("a C++ name, such as ::QLL, or a call of one, such as QLL($1)"));
     }

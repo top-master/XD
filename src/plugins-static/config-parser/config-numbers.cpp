@@ -32,11 +32,13 @@ Config::Numbers::Numbers(qint64 minimum, qint64 maximum, int maximumCount)
     0), each from @a minimum to @a maximum, for a key's matchers.
 */
 QSharedPointer<const Config::ValueMatcher > Config::Numbers::create(
-        qint64 minimum, qint64 maximum,
-        int maximumCount)
+        qint64 minimum, qint64 maximum, int maximumCount)
 {
-    return QSharedPointer<const Config::ValueMatcher >(
-            new Config::Numbers(minimum, maximum, maximumCount));
+    return QSharedPointer<const Config::ValueMatcher >(new Config::Numbers(
+        minimum,
+        maximum,
+        maximumCount
+    ));
 }
 
 /*!
@@ -47,9 +49,11 @@ QList<qint64 > Config::Numbers::parse(const QString & value)
 {
     QList<qint64 > numbers;
     const QStringList parts = value.split(QLatin1Char('|'));
+    // Parse each pipe-separated token into a signed 64-bit integer.
     for (int i = 0; i < parts.size(); ++i) {
         bool ok = false;
         const qint64 number = parts.at(i).trimmed().toLongLong(&ok);
+        // Abort and return an empty list if any part is not an integer.
         if ( ! ok) {
             return QList<qint64 >();
         }
@@ -65,14 +69,19 @@ QList<qint64 > Config::Numbers::parse(const QString & value)
 bool Config::Numbers::match(const QString & value, QString *matched) const
 {
     const QList<qint64 > numbers = Config::Numbers::parse(value);
+    // Fail when parsing failed or the list exceeds the allowed number count.
     if (numbers.isEmpty()
-        || (this->m_maximumCount > 0 && numbers.size() > this->m_maximumCount)
+        || (this->m_maximumCount > 0
+            && numbers.size() > this->m_maximumCount)
     ) {
         *matched = QString();
         return false;
     }
     QStringList parts;
+    // Validate bounds for each parsed integer
+    // and rebuild normalized formatting.
     for (int i = 0; i < numbers.size(); ++i) {
+        // Reject values outside the inclusive minimum-to-maximum bounds.
         if (numbers.at(i) < this->m_minimum
             || numbers.at(i) > this->m_maximum
         ) {
@@ -93,13 +102,17 @@ bool Config::Numbers::match(const QString & value, QString *matched) const
 */
 QVariant Config::Numbers::convert(const QVariant & resolved) const
 {
+    // Re-validate and resolve pipe-separated integer lists returned as text.
     if (resolved.type() == QVariant::String) {
         QString matched;
+        // Convert only text values that match the
+        // configured numeric list constraints.
         if (this->match(resolved.toString(), &matched)) {
             return this->settingValue(matched, Q_NULLPTR);
         }
         return QVariant();
     }
+    // Reject non-numeric expression results that are neither string nor double.
     if (resolved.type() != QVariant::Double) {
         return QVariant();
     }
@@ -110,6 +123,7 @@ QVariant Config::Numbers::convert(const QVariant & resolved) const
     if (number < qreal(this->m_minimum)) {
         return QVariant(this->m_minimum);
     }
+    // Clamp evaluated values above `m_maximum` down to the configured ceiling.
     if (number > qreal(this->m_maximum)) {
         return QVariant(this->m_maximum);
     }
@@ -123,7 +137,8 @@ QVariant Config::Numbers::settingValue(
         const QString & value, const Evaluator::Context *) const
 {
     const QList<qint64 > numbers = Config::Numbers::parse(value);
-    return numbers.size() == 1 ? QVariant(double(numbers.first())) : QVariant(value);
+    return numbers.size() == 1 ? QVariant(double(numbers.first()))
+                               : QVariant(value);
 }
 
 /*!
@@ -131,9 +146,11 @@ QVariant Config::Numbers::settingValue(
 */
 QString Config::Numbers::describe() const
 {
+    // Tailor phrasing to single numbers, bounded lists, or unbounded sequences.
     if (this->m_maximumCount == 1) {
         return QString(QLL("a number %1")).arg(this->range());
     }
+    // Report the exact maximum count when more than one entry is permitted.
     if (this->m_maximumCount > 1) {
         return QString(QLL("up to %1 numbers %2, joined by |"))
             .arg(this->m_maximumCount)
@@ -149,9 +166,11 @@ QString Config::Numbers::describe() const
 */
 QString Config::Numbers::range() const
 {
+    // Format half-open upper bounds when `m_maximum` equals `qint64` max.
     if (this->m_maximum == std::numeric_limits<qint64 >::max()) {
         return QString(QLL("of %1 or more")).arg(this->m_minimum);
     }
-    return QString(QLL("from %1 to %2")).arg(this->m_minimum)
+    return QString(QLL("from %1 to %2"))
+        .arg(this->m_minimum)
         .arg(this->m_maximum);
 }

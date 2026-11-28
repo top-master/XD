@@ -21,6 +21,11 @@
     no name of the condition), such as
     `hasCompiler("win32-msvc2010") ? Q_DECL_OVERRIDE_IL : override`; a name
     with signs, such as `win32-msvc2010`, needs the quotes.
+
+    ```ini
+    [Hints]
+    keywordOverride = hasStd("C++11") ? warn : ignore
+    ```
 */
 Config::Choice::Choice(const QStringList &names, const QStringList &values)
     : m_names(names), m_values(values)
@@ -40,6 +45,8 @@ bool Config::Choice::match(const QString &value, QString *matched) const
 {
     const Evaluator::CompileContext context(this->m_names, &this->m_values);
     const QStringList program = Condition::compile(value, &context);
+    // Reject expressions that fail compilation
+    // or rely on percentage thresholds.
     if ( ! context.lastCompiled()
         || Config::ValueMatcher::usesPercents(program)
     ) {
@@ -56,11 +63,17 @@ bool Config::Choice::matchLiteral(const QString & value, QString *matched) const
     const QString text = value.trimmed();
     QString literal;
     QString error;
+    // Unquote escaped string literals, validate
+    // bare names when open, else use raw text.
     if (Config::Escape::isQuoted(text)) {
+        // Reject malformed escape sequences inside
+        // double-quoted choice literals.
         if ( ! Config::Escape::unquote(text, &literal, &error)) {
             return false;
         }
     } else if (this->m_values.isEmpty()) {
+        // Require bare open-choice literals to
+        // form a valid C++ identifier or name.
         if ( ! Config::Name().match(text, &literal)) {
             return false;
         }
@@ -69,7 +82,9 @@ bool Config::Choice::matchLiteral(const QString & value, QString *matched) const
     }
     bool number = false;
     const double numeric = literal.toDouble(&number);
-    const QVariant converted = this->convert(number ? QVariant(numeric) : QVariant(literal));
+    const QVariant converted = this->convert(number ? QVariant(numeric)
+                                                    : QVariant(literal));
+    // Reject values that do not map to an integer or an accepted enum choice.
     if ( ! converted.isValid()) {
         return false;
     }
@@ -87,6 +102,7 @@ QString Config::Choice::explain(const QString & value) const
 {
     const Evaluator::CompileContext context(this->m_names, &this->m_values);
     Condition::compile(value, &context);
+    // Return no error message when the conditional choice compiles cleanly.
     if (context.lastCompiled()) {
         return QString();
     }
@@ -101,19 +117,25 @@ QString Config::Choice::explain(const QString & value) const
 */
 QVariant Config::Choice::convert(const QVariant & resolved) const
 {
+    // Accept exact whole numbers while rejecting fractional percentages.
     if (resolved.type() == QVariant::Double) {
         const qreal number = resolved.toDouble();
+        // Reject non-integer doubles such as evaluated percentages.
         if (number != qreal(qint64(number))) {
             return QVariant();
         }
         return resolved;
     }
     const QString word = resolved.toString();
+    // Canonicalize case-insensitive matches against the enum key list.
     for (int i = 0; i < this->m_values.size(); ++i) {
+        // Return the canonical spelling defined in `m_values` on first match.
         if (this->m_values.at(i).compare(word, Qt::CaseInsensitive) == 0) {
             return this->m_values.at(i);
         }
     }
+    // Reject non-string results and unknown words
+    // when constrained by an enum list.
     if (resolved.type() != QVariant::String
         || ! this->m_values.isEmpty()
     ) {
@@ -127,6 +149,7 @@ QVariant Config::Choice::convert(const QVariant & resolved) const
 */
 QString Config::Choice::describe() const
 {
+    // Describe open-ended string choices separately from fixed keyword lists.
     if (this->m_values.isEmpty()) {
         return QString(QLL("a text in double quotes, optionally selected by a "
             "condition"));
@@ -141,14 +164,25 @@ QString Config::Choice::describe() const
 QVariant Config::Choice::settingValue(
         const QString & value, const Evaluator::Context *context) const
 {
-    const Evaluator::CompileContext compiler(m_names, &m_values, context->mismatchMode());
-    const QStringList program = Config::Condition::compile(value, &compiler);
+    const Evaluator::CompileContext compiler(
+        m_names, &m_values, context->mismatchMode()
+    );
+    const QStringList program = Config::Condition::compile(
+        value,
+        &compiler
+    );
+    // Abort resolution if compilation fails
+    // or references disallowed percentages.
     if ( ! compiler.lastCompiled()
         || Config::ValueMatcher::usesPercents(program)
     ) {
         return QVariant();
     }
-    const QVariant resolved = Config::Condition::resolve(program, QSet<QString >(), context);
+    const QVariant resolved = Config::Condition::resolve(
+        program,
+        QSet<QString >(),
+        context
+    );
     return context->lastResolvePassed() ? this->convert(resolved) : QVariant();
 }
 
@@ -156,25 +190,36 @@ QVariant Config::Choice::settingValue(
     Resolves @a expression at @a context: a word as a QString or a number
     as a qreal. The context records whether resolution passed and any error.
 */
-QVariant Config::Choice::resolve(const QString & expression,
-                                  const Evaluator::Context *context)
+QVariant Config::Choice::resolve(
+        const QString & expression, const Evaluator::Context *context)
 {
     Q_ASSERT(context);
     const QString text = expression.trimmed();
     Evaluator::MismatchScope scope(context, NameMismatchIgnore);
     const QStringList program = Condition::compile(text, context);
     scope.close();
+    // Record a formatted compile failure on
+    // `context` and stop before evaluation.
     if ( ! context->lastCompiled()) {
         context->m_lastResolvePassed = false;
-        context->m_lastError = QString(QLL("invalid conditional choice: %1")).arg(text);
+        context->m_lastError = QString(QLL("invalid conditional choice: %1"))
+            .arg(text);
+        // Append the underlying parser error detail when available.
         if ( ! context->lastErrorForCompile().isEmpty()) {
             context->m_lastError += QLL(": ") + context->lastErrorForCompile();
         }
         return QVariant();
     }
-    const QVariant result = Condition::resolve(program, QSet<QString >(), context);
+    const QVariant result = Condition::resolve(
+        program,
+        QSet<QString >(),
+        context
+    );
+    // Attach an evaluation error message if
+    // runtime condition resolution failed.
     if ( ! context->lastResolvePassed()) {
-        context->m_lastError = QString(QLL("cannot evaluate condition: %1")).arg(text);
+        context->m_lastError = QString(QLL("cannot evaluate condition: %1"))
+            .arg(text);
     }
     return result;
 }

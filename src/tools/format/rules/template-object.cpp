@@ -31,6 +31,7 @@ FormatArgsArray *FormatTemplateObject::args() const
     Config::Cache::skip();
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
+    // Guard against calls outside a format condition evaluation context.
     if ( ! format) {
         return Q_NULLPTR;
     }
@@ -45,6 +46,7 @@ QVariant FormatTemplateObject::dynamicValue(const QByteArray & name) const
     bool valid = false;
     const int index = name.mid(1).toInt(&valid) - 1;
     FormatArgsArray *arguments = this->args();
+    // Return invalid when the placeholder index is out of bounds or unset.
     if ( ! valid
         || index < 0
         || ! arguments
@@ -66,6 +68,7 @@ QSharedPointer<Config::Scopes::Scope > FormatTemplateObject::argumentScope(
     FormatTemplateObject *object = new FormatTemplateObject;
     QRegExp argument(QString(QLL("\\$[1-9][0-9]*")));
     int position = 0;
+    // Expose each `$N` placeholder referenced by the template as a truthy flag.
     while ((position = argument.indexIn(text, position)) >= 0) {
         const QByteArray name = argument.cap(0).toLatin1();
         object->setProperty(name.constData(), true);

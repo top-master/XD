@@ -12,6 +12,7 @@
 class Logger
 {
 public:
+
     Logger(const QString & name, QIODevice *output, QIODevice *errors);
 
     void logLine(const QString & line);

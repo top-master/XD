@@ -82,9 +82,11 @@ typedef QPair<int, int > ConditionRange;
 */
 static bool opensCall(const FormatDocument *document, int open)
 {
+    // Index brackets always belong to an array subscript rather than grouping.
     if (document->token(open) == LBRACK) {
         return true;
     }
+    // Treats `(` after a name, template closer, or suffix delimiter as a call.
     switch (document->token(open - 1)) {
     case IDENTIFIER:
     case RPAREN:
@@ -98,6 +100,47 @@ static bool opensCall(const FormatDocument *document, int open)
 }
 
 } // namespace
+
+/*!
+    Steps into redundant outer parentheses and leading `!` negations inside
+    a condition from @a open to @a close when its outer level holds no `&&`
+    or `||` (see operators()).
+
+    ```
+    // Before:
+    if ( ! ((first >= A && first <= Z) || (first >= a && first <= z)))
+    // `*open` advances from outer `(` to the `(` before `(first >= A ...`.
+    ```
+*/
+void unwrapConditionGroup(
+        const FormatDocument *document,
+        const FormatConditionLayout & layout,
+        int *open,
+        int *close)
+{
+    int o = *open;
+    int c = *close;
+    // Peels layers while the current group level contains no `&&` or `||`.
+    while (layout.operators(o, c).isEmpty()) {
+        int cur = o + 1;
+        // Skips unary `!` prefixes before the wrapped inner parenthesis.
+        while (cur < c - 1 && document->token(cur) == NOT) {
+            ++cur;
+        }
+        // Advances into the inner group only if it closes right before `c`.
+        if (cur < c - 1
+            && document->token(cur) == LPAREN
+            && document->match(cur) == c - 1
+        ) {
+            o = cur;
+            c = c - 1;
+        } else {
+            break;
+        }
+    }
+    *open = o;
+    *close = c;
+}
 
 /*!
     Builds the `&&` and `||` tokens of the condition from the `(` at
@@ -124,6 +167,7 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
         QString(QLL("structure.wrapConditionsPer")),
         m_document->configAt(offset).wrapConditionsPer
     ).toString();
+    // Defers per-line operand limits to `group()` instead of pre-forcing.
     if (per == QLL("line")) {
         return forced;
     }
@@ -133,14 +177,18 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
     QHash<ConditionRange, int > counts;
     QList<int > brackets;
     QList<int > arguments;
+    // Walks the condition tokens tracking open brackets and argument slots.
     for (int k = open + 1; k < close; ++k) {
         const Token token = m_document->token(k);
+        // Jumps past braced initializer lists so inner tokens do not count.
         if (token == LBRACE && m_document->match(k) > k) {
             k = m_document->match(k);
         } else if ((token == LPAREN
                 || token == LBRACK)
             && m_document->match(k) > k
         ) {
+            // Pushes a nested bracket scope and
+            // resets its comma argument index.
             brackets << k;
             arguments << 0;
         } else if ((token == RPAREN
@@ -148,12 +196,16 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
             && ! brackets.isEmpty()
             && m_document->match(k) == brackets.last()
         ) {
+            // Pops the matching bracket scope when its closer is reached.
             brackets.removeLast();
             arguments.removeLast();
         } else if (token == COMMA && ! brackets.isEmpty()) {
+            // Advances the argument slot inside the innermost open bracket.
             ++arguments.last();
         } else if (token == ANDAND || token == OROR) {
+            // Maps each logical operator to its configured counting range.
             ConditionRange range(open, -1);
+            // Uses the innermost bracket or argument scope under `pair` mode.
             if (per == QLL("pair") && ! brackets.isEmpty()) {
                 const int inner = brackets.last();
                 range = ConditionRange(
@@ -161,7 +213,9 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
                     opensCall(m_document, inner) ? arguments.last() : -1
                 );
             } else if (per == QLL("pair-bundle")) {
+                // Walks outward to the nearest call or index bracket scope.
                 for (int b = brackets.size() - 1; b >= 0; --b) {
+                    // Picks the innermost call or subscript enclosing this op.
                     if (opensCall(m_document, brackets.at(b))) {
                         range = ConditionRange(brackets.at(b), -1);
                         break;
@@ -175,16 +229,20 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
 
     // Marks the operators of each range that holds more than its limit.
     QSet<ConditionRange > over;
+    // Collects every range whose operand count exceeds `wrapConditionsOver`.
     for (QHash<ConditionRange, int >::const_iterator i = counts.constBegin(); i != counts.constEnd(); ++i) {
         const int limit = m_conditions->conditionsLimit(
             i.key().first,
             i.value()
         );
+        // Flags the range when it exceeds the positive operand limit.
         if (limit > 0 && i.value() > limit) {
             over.insert(i.key());
         }
     }
+    // Marks every operator belonging to an over-limit range as forced.
     for (int i = 0; i < found.size(); ++i) {
+        // Inserts the operator index when its range is in the over set.
         if (over.contains(found.at(i).second)) {
             forced.insert(found.at(i).first);
         }
@@ -198,6 +256,7 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
 */
 static int conditionRank(Token token)
 {
+    // Orders bitwise, shift, additive, and multiplicative tokens before cmps.
     switch (token) {
     case OR:
         return 0;
@@ -229,11 +288,20 @@ static int conditionRank(Token token)
     before each of its loosest operators outside of its nested brackets
     (see conditionRank()). An early comparison keeps its right operand's
     tighter operators as the break when those lines fit. Each such line sits
-    two steps (8 spaces) past the
-    keyword's line, one for the condition's parentheses and one as the
-    operand of an operator that does not chain conditions, and the `)` on a
-    line of its own, at the keyword's indent. Builds an empty text for a
-    condition with a brace in it, or without such an operator.
+    two steps (8 spaces) past the keyword's line, one for the condition's
+    parentheses and one as the operand of an operator that does not chain
+    conditions, and the `)` on a line of its own, at the keyword's indent.
+    Builds an empty text for a condition with a brace in it, or one
+    without any such operator.
+
+    ```
+    // Before:
+    if (leftValue == firstTerm + secondTerm)
+    // After (`==` sits early and tighter `+` fits below):
+    if (leftValue == firstTerm
+            + secondTerm
+    )
+    ```
 */
 QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
 {
@@ -245,6 +313,7 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
         0,
         Q_NULLPTR
     );
+    // Returns empty when the plain condition has no breakable binary op.
     if (found.isEmpty()) {
         return QByteArray();
     }
@@ -258,6 +327,7 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
         start,
         m_document->symbols().at(found.first()).from
     ));
+    // Tries breaking the right-hand side instead of an early single compare.
     if (found.size() == 1
         && (rank == 3
             || rank == 4)
@@ -271,18 +341,24 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
             5,
             Q_NULLPTR
         );
+        // Verifies every tighter-operator slice stays within `wrapMax`.
         if ( ! tighter.isEmpty()) {
             const int firstWidth = textWidth(m_document->codeSlice(
                 start,
                 m_document->symbols().at(tighter.first()).from
             ));
             bool fits = firstWidth <= maximum;
+            // Checks each wrapped continuation piece against `maximum`.
             for (int k = 0; k < tighter.size() && fits; ++k) {
                 const int end = k + 1 < tighter.size() ? tighter.at(k + 1) - 1
                                                        : close - 1;
-                fits = indent + 8
-                    + textWidth(sourceText(m_document, tighter.at(k), end)) <= maximum;
+                fits = indent
+                    + 8
+                    + textWidth(
+                        sourceText(m_document, tighter.at(k), end)
+                    ) <= maximum;
             }
+            // Switches the split points to the tighter right-side operators.
             if (fits) {
                 found = tighter;
             }
@@ -294,6 +370,7 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
         open + 1,
         found.first() - 1
     );
+    // Appends each continuation segment indented 8 columns past the keyword.
     for (int f = 0; f < found.size(); ++f) {
         const int last = f + 1 < found.size() ? found.at(f + 1) - 1 : close - 1;
         text += "\n" + pad + sourceText(m_document, found.at(f), last);
@@ -319,7 +396,10 @@ QList<QByteArray > FormatConditionLayout::layoutHead(
         int indent,
         int column) const
 {
-    const int wrap = wrapColumn(m_document, m_document->symbols().at(first).from);
+    const int wrap = wrapColumn(
+        m_document,
+        m_document->symbols().at(first).from
+    );
     return this->headLines(
         first,
         last,
@@ -339,14 +419,17 @@ QList<QByteArray > FormatConditionLayout::layoutHead(
 QList<int > FormatConditionLayout::operators(int open, int close) const
 {
     QList<int > found;
+    // Scans top-level tokens inside `(open, close)`, skipping nested groups.
     for (int k = open + 1; k < close; ++k) {
         const Token token = m_document->token(k);
+        // Jumps past nested `(...)` or `[...]` spans to skip inner operators.
         if ((token == LPAREN
                 || token == LBRACK)
             && m_document->match(k) > k
         ) {
             k = m_document->match(k);
         } else if (token == ANDAND || token == OROR) {
+            // Records a top-level `&&` or `||` at this group nesting depth.
             found << k;
         }
     }
@@ -365,6 +448,20 @@ QList<int > FormatConditionLayout::operators(int open, int close) const
     `[Structure] wrapConditionsPer = line`, a line also takes only the
     operands that `[Structure] wrapConditionsOver` lets share it, asked at
     the line's last operand (see FormatScopeConditions::conditionsLimit()).
+
+    ```
+    // `compact = always` keeps wrapped condition closers together:
+    if ( ! ((first >= A
+                && first <= Z)
+            || first == '_')
+    ) {
+
+    // `compact = never` gives the unwrapped group its own closing line:
+    if ( ! ((first >= A
+                && first <= Z)
+            || first == '_'
+    )) {
+    ```
 */
 QByteArray FormatConditionLayout::group(
         int open,
@@ -373,9 +470,58 @@ QByteArray FormatConditionLayout::group(
         int column,
         bool isCondition,
         const QSet<int > & forced,
-        int trailing) const
+        int trailing,
+        bool inlineClose) const
 {
     const QList<int > ops = this->operators(open, close);
+    // Unwraps redundant outer `( ! ((...)))` layers for top-level conditions.
+    if (isCondition && ops.isEmpty()) {
+        int effOpen = open;
+        int effClose = close;
+        unwrapConditionGroup(m_document, *this, &effOpen, &effClose);
+        // Proceeds when the unwrapped inner group
+        // actually contains `&&` / `||`.
+        if (effOpen > open
+            && ! this->operators(effOpen, effClose).isEmpty()
+        ) {
+            const int extraParens = close - effClose;
+            const int offset = m_document->symbols().at(open).from;
+            const QByteArray prefix = m_document->codeSlice(
+                offset,
+                m_document->symbols().at(effOpen).from
+            );
+            const QSet<int > innerForced = this->forcedOperators(
+                effOpen,
+                effClose
+            );
+            // Keeps stacked closing parens grouped under `compact = always`.
+            if (compactAlwaysAt(m_document, offset)) {
+                return prefix + this->group(
+                        effOpen,
+                        effClose,
+                        indent,
+                        column + textWidth(prefix),
+                        true,
+                        innerForced,
+                        extraParens)
+                    + QByteArray(extraParens, ')');
+            }
+            // Drops inner `)` onto a continuation indent when not compact.
+            return prefix + this->group(
+                    effOpen,
+                    effClose,
+                    continuationIndent(indent),
+                    column + textWidth(prefix),
+                    false,
+                    innerForced,
+                    extraParens - 1,
+                    true)
+                + QByteArray(extraParens - 1, ')')
+                + '\n'
+                + QByteArray(indent, ' ')
+                + ')';
+        }
+    }
     // Keeps the spaces between the `(` and the first operand, such as the
     // one in `( ! ready`.
     const int gapFrom = m_document->symbolEnd(open);
@@ -403,6 +549,7 @@ QByteArray FormatConditionLayout::group(
     // takes more than one line ends its last line.
     int onLine = 0;
     bool endsLine = false;
+    // Lays out each operand in `ops` plus the trailing tail operand.
     for (int k = 0; k <= ops.size(); ++k) {
         const int first = k == 0 ? open + 1 : ops.at(k - 1) + 1;
         const int last = k == ops.size() ? close - 1 : ops.at(k) - 1;
@@ -410,11 +557,13 @@ QByteArray FormatConditionLayout::group(
         // group's `)` and those it ends, and for a condition still on one
         // line, its `) {`, since the condition then closes there.
         int after = 0;
+        // Reserves closing paren and brace width on the final operand.
         if (k == ops.size()) {
             after = ! isCondition ? trailing + 1
-                                  : (text.contains('\n') ? 0 : 3);
+                                  : (text.contains('\n') ? 0 : trailing + 3);
         }
         int operandIndent = continuationIndent(indent);
+        // Inserts the operator joining operand `k` either inline or wrapped.
         if (k > 0) {
             const QByteArray op = m_document->lexem(ops.at(k - 1));
             const int currentWidth = text.size() - lineStart;
@@ -430,13 +579,16 @@ QByteArray FormatConditionLayout::group(
                 && ! endsLine
                 && (limit == 0 || onLine < limit)
                 && ! isClosingLine(text.mid(text.lastIndexOf('\n') + 1))
-                && currentWidth + op.size()
+                && currentWidth
+                    + op.size()
                     + 2
                     + textWidth(sourceText(m_document, first, last))
-                    + after <= wrapColumn(
-                        m_document,
-                        m_document->symbols().at(open).from
-                    );
+                    + after
+                        <= wrapColumn(
+                            m_document,
+                            m_document->symbols().at(open).from
+                        );
+            // Keeps the operator on the same line when `joins` holds.
             if (joins) {
                 text += ' ' + op + ' ';
             } else {
@@ -450,6 +602,8 @@ QByteArray FormatConditionLayout::group(
 
         // Lays out a nested group, after the `!` signs in front of it.
         int start = first;
+        // Advances past leading `!` operators around
+        // a nested parenthesized group.
         while (start < last && m_document->token(start) == NOT) {
             ++start;
         }
@@ -462,17 +616,17 @@ QByteArray FormatConditionLayout::group(
             && m_document->match(start) == last
             ? this->operators(start, last) : QList<int >();
         const bool isNested = ! nestedOps.isEmpty();
-        const bool fits = operandColumn + textWidth(
-                sourceText(m_document, first, last))
+        const bool fits = operandColumn
+            + textWidth(sourceText(m_document, first, last))
             + 1
-            + after <= wrapColumn(
-                m_document,
-                m_document->symbols().at(first).from
-            );
+            + after
+                <= wrapColumn(m_document, m_document->symbols().at(first).from);
         bool hasForced = false;
+        // Stops scanning as soon as one inner operator is already forced.
         for (int n = 0; n < nestedOps.size() && ! hasForced; ++n) {
             hasForced = forced.contains(nestedOps.at(n));
         }
+        // Recursively wraps a nested logical group that overflows or is forced.
         if (isNested && ( ! fits || hasForced)) {
             const QByteArray signs = start > first
                 ? m_document->codeSlice(
@@ -499,6 +653,7 @@ QByteArray FormatConditionLayout::group(
             );
         }
         const int newline = text.lastIndexOf('\n');
+        // Tracks the start of the latest output line after a multi-line atom.
         if (newline >= 0) {
             lineStart = newline + 1;
         }
@@ -506,7 +661,12 @@ QByteArray FormatConditionLayout::group(
         ++onLine;
     }
     // A group that stayed on one line closes there, as it moved nothing.
-    if (isCondition || (isComplex && text.contains('\n'))) {
+    if ( ! inlineClose
+        && (isCondition
+            || (isComplex
+                && text.contains('\n'))
+        )
+    ) {
         text += '\n' + QByteArray(indent, ' ') + ')';
     } else {
         text += ')';
@@ -533,6 +693,8 @@ QByteArray FormatConditionLayout::atom(
     const QByteArray text = sourceText(m_document, first, last);
     const bool isParenthesized = m_document->token(first) == LPAREN
         && m_document->match(first) == last;
+    // Marks parenthesized operands complex so
+    // the enclosing group closes cleanly.
     if (isParenthesized) {
         *isComplex = true;
     }
@@ -541,6 +703,8 @@ QByteArray FormatConditionLayout::atom(
     int question = -1;
     int colon = -1;
     const int offset = m_document->symbols().at(first).from;
+    // Returns the source text unchanged when
+    // the whole operand fits `wrapColumn`.
     if (column + textWidth(text) <= wrapColumn(m_document, offset)) {
         return text;
     }
@@ -548,6 +712,7 @@ QByteArray FormatConditionLayout::atom(
     // Keeps a plain operand's comparison whole while it fits `wrapMax`, else
     // breaks it before its `==` or such, one step past the operand's line.
     if ( ! findTernary(m_document, inner, innerLast, &question, &colon)) {
+        // Leaves parenthesized non-ternary atoms intact at their call site.
         if (isParenthesized) {
             return text;
         }
@@ -559,6 +724,8 @@ QByteArray FormatConditionLayout::atom(
             3,
             Q_NULLPTR
         );
+        // Wraps inside a lone comparison's right operand when breaking at `==`
+        // or relational operators still exceeds `wrapMax`.
         if (comparisons.size() == 1
             && conditionRank(m_document->token(comparisons.first())) <= 4
             && continuationIndent(indent) + textWidth(sourceText(
@@ -581,6 +748,8 @@ QByteArray FormatConditionLayout::atom(
                 0
             );
             const int split = right.indexOf('\n');
+            // Uses the wrapped right side when the
+            // head before `\n` fits `wrapMax`.
             if (split >= 0
                 && column + textWidth(head) + textWidth(right.left(split))
                     <= wrapMaxAt(m_document, offset)
@@ -597,10 +766,12 @@ QByteArray FormatConditionLayout::atom(
             indent,
             continuationIndent(0)
         );
+        // Flags multi-line comparisons as complex for the outer closer rule.
         if (lines.size() > 1) {
             *isComplex = true;
         }
         QByteArray result = lines.first();
+        // Joins broken comparison segments into one multi-line byte array.
         for (int l = 1; l < lines.size(); ++l) {
             result += "\n" + lines.at(l);
         }
@@ -622,15 +793,19 @@ QByteArray FormatConditionLayout::atom(
         wrapMaxAt(m_document, offset)
     );
     QByteArray result;
+    // Joins ternary branch lines produced by `ternaryLines()`.
     for (int l = 0; l < lines.size(); ++l) {
         result += (l > 0 ? "\n" : "") + lines.at(l);
     }
+    // Closes parenthesized ternaries on their own line when split across lines.
     if (lines.size() > 1) {
         *isComplex = true;
+        // Emits the indented closing `)` for a wrapped parenthesized ternary.
         if (isParenthesized) {
             result += '\n' + QByteArray(indent, ' ') + ')';
         }
     } else if (isParenthesized) {
+        // Keeps the closing `)` inline when the ternary fit on one line.
         result += ')';
     }
     return result;
@@ -643,6 +818,7 @@ QByteArray FormatConditionLayout::atom(
 */
 static int headRank(Token token)
 {
+    // Orders logical head splits before assignment splits.
     switch (token) {
     case OROR:
         return 0;
@@ -668,6 +844,19 @@ static int headRank(Token token)
     break. Each later part goes one step past @a indent and breaks the same
     way, at a later tier. A comparison on the statement's own line
     (@a startsStatement) breaks two steps in, past the one step of the `?`.
+
+    ```
+    // Before (parenthesized comparison head before `?`):
+    int depth = (source->symbolLine(outerQuestion) > headLine
+            || source->symbolLine(outerColon) > headLine)
+        ? 1 : 0;
+
+    // After (breaks `>` with extra step inside group without breaking `=`):
+    int depth = (source->symbolLine(outerQuestion)
+                > headLine
+            || source->symbolLine(outerColon) > headLine)
+        ? 1 : 0;
+    ```
 */
 QList<QByteArray > FormatConditionLayout::headLines(
         int first,
@@ -680,8 +869,10 @@ QList<QByteArray > FormatConditionLayout::headLines(
 {
     const QByteArray text = sourceText(m_document, first, last);
     int operands = 1;
+    // Counts top-level `&&` and `||` operands while stepping over calls.
     for (int token = first; token <= last; ++token) {
         const Token kind = m_document->token(token);
+        // Jumps past function-call argument lists so inner ops do not count.
         if (kind == LPAREN
             && isFunctionCallParen(m_document, token)
             && m_document->match(token) <= last
@@ -689,10 +880,12 @@ QList<QByteArray > FormatConditionLayout::headLines(
         ) {
             token = m_document->match(token);
         } else if (kind == ANDAND || kind == OROR) {
+            // Counts an additional logical operand at this level.
             ++operands;
         }
     }
     const int limit = m_conditions->conditionsLimit(first, operands);
+    // Splits the ternary head unconditionally when operand count exceeds limit.
     if (operands > 1 && limit > 0 && operands > limit) {
         const int offset = m_document->symbols().at(first).from;
         const FormatFileConfig &config = m_document->configAt(offset);
@@ -708,8 +901,10 @@ QList<QByteArray > FormatConditionLayout::headLines(
         int start = m_document->symbols().at(first).from;
         int depth = 0;
         int onLine = perLine ? limit : 1;
+        // Walks head tokens and inserts breaks every `limit` operands.
         for (int token = first; token <= last; ++token) {
             const Token kind = m_document->token(token);
+            // Skips function call parens so their internal depth is ignored.
             if (kind == LPAREN
                 && isFunctionCallParen(m_document, token)
                 && m_document->match(token) <= last
@@ -717,6 +912,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
             ) {
                 token = m_document->match(token);
             } else if (kind == ANDAND || kind == OROR) {
+                // Breaks before `kind` once this line
+                // reaches the operand quota.
                 if ( ! perLine || onLine >= limit) {
                     line += m_document
                         ->codeSlice(
@@ -735,8 +932,10 @@ QList<QByteArray > FormatConditionLayout::headLines(
                     ++onLine;
                 }
             } else if (kind == LPAREN) {
+                // Tracks grouping paren nesting for continuation indent.
                 ++depth;
             } else if (kind == RPAREN && depth > 0) {
+                // Pops grouping paren depth when matching `)` is visited.
                 --depth;
             }
         }
@@ -745,6 +944,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
         lines << line;
         return lines;
     }
+    // Returns one line directly when the unsplit head already fits `wrap`.
     if (column + textWidth(text) <= wrap) {
         return QList<QByteArray >() << text;
     }
@@ -763,14 +963,40 @@ QList<QByteArray > FormatConditionLayout::headLines(
         tier,
         &found
     );
+    // Evaluates `=` candidates before falling through to comparisons.
     while ( ! operators.isEmpty()
         && m_document->token(operators.first()) == EQ
     ) {
+        const int rhsFirst = operators.first() + 1;
+        // Routes `lhs = (<chain>)` through `FormatExpressionLayout` so groups
+        // keep their `= (` opener and wrap inner `>` / `||` instead of `=`.
+        if (operators.size() == 1
+            && rhsFirst < last
+            && m_document->token(rhsFirst) == LPAREN
+            && m_document->match(rhsFirst) == last
+        ) {
+            FormatExpressionLayout exprLayout(
+                m_document,
+                m_conditions,
+                indent
+            );
+            const QByteArray laid = exprLayout.layout(
+                first,
+                last,
+                column,
+                0
+            );
+            // Returns the split layout when expression rules broke the group.
+            if (laid.contains('\n')) {
+                return laid.split('\n');
+            }
+        }
         const bool reaches = reachesWrapArgsAt(
             m_document,
             m_conditions,
             operators.first()
         );
+        // Keeps the break after `=` only when past `wrapArgsAt` or unbreakable.
         if (operators.size() == 1
             && (reaches
                 || comparisonLines(
@@ -795,7 +1021,29 @@ QList<QByteArray > FormatConditionLayout::headLines(
             &found
         );
     }
+    // Falls back to expression group layout or
+    // comparison breaks without `&&`/`||`.
     if (operators.isEmpty()) {
+        // Lays out pure parenthesized heads via `FormatExpressionLayout`.
+        if (m_document->token(first) == LPAREN
+            && m_document->match(first) == last
+        ) {
+            FormatExpressionLayout exprLayout(
+                m_document,
+                m_conditions,
+                indent
+            );
+            const QByteArray laid = exprLayout.layout(
+                first,
+                last,
+                column,
+                0
+            );
+            // Uses the expression layout result when it broke the group.
+            if (laid.contains('\n')) {
+                return laid.split('\n');
+            }
+        }
         return comparisonLines(
             m_document,
             first,
@@ -808,11 +1056,13 @@ QList<QByteArray > FormatConditionLayout::headLines(
 
     // Splits the head after its `=`, or before each of its operators.
     QList<QPair<int, int > > parts;
+    // Breaks right after `=` on assignment heads, else before each operator.
     if (m_document->token(operators.first()) == EQ) {
         parts << qMakePair(first, operators.first());
         parts << qMakePair(operators.first() + 1, last);
     } else {
         parts << qMakePair(first, operators.first() - 1);
+        // Appends each operator-led slice up to the next operator or `last`.
         for (int k = 0; k < operators.size(); ++k) {
             const int end = k + 1 < operators.size() ? operators.at(k + 1) - 1
                                                      : last;
@@ -825,6 +1075,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
     const int partIndent = textWidth(pad);
     QList<QByteArray > lines;
     int grouped = 0;
+    // Formats each slice recursively and joins short logical slices when valid.
     for (int p = 0; p < parts.size(); ++p) {
         const bool isFirst = p == 0;
         QList<QByteArray > partLines = this->headLines(
@@ -836,10 +1087,13 @@ QList<QByteArray > FormatConditionLayout::headLines(
             found + 1,
             isFirst && startsStatement
         );
+        // Prepends continuation padding on every slice after the first.
         if ( ! isFirst) {
             partLines.first().prepend(pad);
         }
         const Token kind = m_document->token(parts.at(p).first);
+        // Re-joins a short trailing `&&`/`||`
+        // operand when width and limit allow.
         if ( ! isFirst
             && (kind == ANDAND
                 || kind == OROR)
@@ -876,35 +1130,51 @@ bool isConditionSplitTooLong(
 {
     const int max = wrapMaxAt(document, document->symbols().at(open).from);
     bool tooLong = false;
+    // Scans source lines inside the condition for any line past `wrapMax`.
     for (int l = document->symbolLine(open); l <= document->symbolEndLine(close); ++l) {
         tooLong = tooLong || textWidth(document->codeLineText(l)) > max;
     }
+    // Leaves multi-line conditions alone when every line fits `wrapMax`.
     if ( ! tooLong) {
         return false;
     }
-    const QList<int > ops = layout.operators(open, close);
+    int effOpen = open;
+    int effClose = close;
+    QList<int > ops = layout.operators(effOpen, effClose);
+    // Unwraps redundant outer parens to inspect the real `&&`/`||` level.
+    if (ops.isEmpty()) {
+        unwrapConditionGroup(document, layout, &effOpen, &effClose);
+        ops = layout.operators(effOpen, effClose);
+    }
     bool multilineOperand = false;
+    // Checks whether any operand spans multiple lines by itself.
     for (int k = 0; k <= ops.size(); ++k) {
-        const int first = k == 0 ? open + 1 : ops.at(k - 1) + 1;
-        const int last = k == ops.size() ? close - 1 : ops.at(k) - 1;
+        const int first = k == 0 ? effOpen + 1 : ops.at(k - 1) + 1;
+        const int last = k == ops.size() ? effClose - 1 : ops.at(k) - 1;
+        // Aborts on empty or malformed operand slices.
         if (first > last) {
             return false;
         }
+        // Records whether an operand crosses source lines.
         if (document->symbolLine(first) != document->symbolEndLine(last)) {
             multilineOperand = true;
         }
     }
+    // Reports unconditionally when every operand fits on a single line.
     if ( ! multilineOperand) {
         return true;
     }
+    // Leaves commented multi-line conditions untouched by auto re-wrapping.
     if (document->hasCommentBetween(
         document->symbols().at(open).from,
         document->symbolEnd(close)
     )) {
         return false;
     }
+    // Triggers re-wrapping when an operator line itself overflows `wrapMax`.
     for (int k = 0; k < ops.size(); ++k) {
         const int opLine = document->symbolLine(ops.at(k));
+        // Returns true as soon as any operator line exceeds `max`.
         if (textWidth(document->codeLineText(opLine)) > max) {
             return true;
         }

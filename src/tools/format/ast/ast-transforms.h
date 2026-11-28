@@ -164,7 +164,7 @@ struct AstTransformState
     QVector<SpanRewrite > spanRewrites;
     QVector<QPair<int, int > > finalLineRanges;
 
-    // Node-level structural annotations lowered into `DocNode` IR by `AstPrinter`.
+    // Node structural annotations lowered to `DocNode` IR by `AstPrinter`.
     QHash<const AstNode *, QByteArray > namespaceLabels;
     QHash<const AstNode *, int > namespaceLabelReplaceEnd;
 };

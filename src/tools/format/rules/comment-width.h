@@ -19,7 +19,10 @@ class FormatCommentWidthRule : public FormatCommentRule
 public:
 
     inline FormatCommentWidthRule()
-        : super("comment-width", "Wraps comment lines past the column limit at the break nearest the wrap column.")
+        : super(
+            "comment-width",
+            "Wraps comment lines past the column limit at the break nearest the wrap column."
+        )
     {
     }
 

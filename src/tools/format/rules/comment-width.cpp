@@ -26,9 +26,12 @@ static FormatFileConfig commentSettingsAt(
         QString(QLL("comments.wrapBegin")),
         QVariant()
     );
+    // Override default wrap columns when the
+    // comment block configures wrapBegin.
     if (begin.isValid()) {
         config.commentWrapBegin.clear();
         const QList<qint64 > columns = Config::Numbers::parse(begin.toString());
+        // Convert each parsed column offset to a bounded comment count.
         for (int i = 0; i < columns.size(); ++i) {
             config.commentWrapBegin << FormatFileConfig::countOf(columns.at(i));
         }
@@ -156,6 +159,13 @@ static bool isParagraphBreak(const QByteArray & text)
     hyphen after a letter joins the next one without a space. A comment at
     the end of a line of code is not wrapped, and a line that no break brings
     within the limit is reported.
+
+    ```cpp
+    // Before: // Overlong line passing column 80.
+    // After:
+    // Line wrapped cleanly before column
+    // 75 or 80.
+    ```
 */
 
 /*!
@@ -166,18 +176,25 @@ static bool isParagraphBreak(const QByteArray & text)
 static int nextSpace(const QString & text, int from)
 {
     bool inCode = false;
+    // Track inline backtick pairing from the beginning of text through from.
     for (int i = 0; i <= from && i < text.size(); ++i) {
+        // Flip the inline-code flag whenever an unescaped backtick is crossed.
         if (text.at(i) == QLatin1Char('`')) {
             inCode = ! inCode;
         }
     }
+    // Scan forward for the first unquoted space
+    // that can serve as a break point.
     for (int i = from + 1; i < text.size(); ++i) {
+        // Toggle backtick state on code quotes,
+        // else check for a breakable space.
         if (text.at(i) == QLatin1Char('`')) {
             inCode = ! inCode;
         } else if (text.at(i) == QLatin1Char(' ')
             && ! inCode
             && ! endsWithDocWordCommand(text.left(i))
         ) {
+            // Stops at the first plain space outside inline code or commands.
             return i;
         }
     }
@@ -201,6 +218,8 @@ QStringList FormatCommentWidthRule::wrap(
     QStringList lines;
     QString rest = text;
     int width = firstWidth;
+    // Keep splitting wrapped lines while the remaining
+    // text exceeds the column target.
     while (width + rest.size() > column) {
         // Finds each space a line may break at, outside of backtick code.
         int punctuation = -1;
@@ -209,12 +228,16 @@ QStringList FormatCommentWidthRule::wrap(
         int plainAfter = -1;
         int wordStart = 0;
         bool inCode = false;
+        // Evaluate candidate space positions within the remaining line text.
         for (int i = 0; i < rest.size(); ++i) {
             const QChar c = rest.at(i);
+            // Toggle code-span tracking when crossing a backtick delimiter.
             if (c == QLatin1Char('`')) {
                 inCode = ! inCode;
                 continue;
             }
+            // Skip non-spaces, inline code spans,
+            // leading index 0, and doc-tag args.
             if (c != QLatin1Char(' ')
                 || inCode
                 || i == 0
@@ -223,6 +246,8 @@ QStringList FormatCommentWidthRule::wrap(
                 continue;
             }
             const int end = width + i;
+            // Stop scanning once candidate breaks
+            // move past the hard column limit.
             if (end > limit) {
                 break;
             }
@@ -237,6 +262,8 @@ QStringList FormatCommentWidthRule::wrap(
                 && (i < 2 || rest.at(i - 2) != QLatin1Char(')'))
                 && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;
             const int window = wordComma ? fileConfig.wrapEmptyLimit : 25;
+            // Record the punctuation break closest to
+            // column inside the preferred window.
             if ((afterPunctuation
                     || beforeParenthesis)
                 && end >= column - window
@@ -246,11 +273,15 @@ QStringList FormatCommentWidthRule::wrap(
             ) {
                 punctuation = i;
             }
+            // Prefer the last space at or before column,
+            // else save the first overrun.
             if (end <= column) {
                 plainBefore = i;
             } else if (plainAfter < 0) {
+                // Save the first overrun break inside the limit as fallback.
                 plainAfter = i;
             }
+            // Remember a forward-pointing word break near the right margin.
             if (end <= column
                 && end >= column - fileConfig.wrapEmptyLimit
                 && pointsAhead(rest.mid(wordStart, i - wordStart))
@@ -259,10 +290,9 @@ QStringList FormatCommentWidthRule::wrap(
             }
             wordStart = i + 1;
         }
-        int at = punctuation >= 0
-            ? punctuation
-            : pointing >= 0
-                ? pointing : plainBefore >= 0 ? plainBefore : plainAfter;
+        int at = punctuation >= 0 ? punctuation : pointing >= 0
+            ? pointing : plainBefore >= 0
+                ? plainBefore : plainAfter;
 
         // Gives a word too long for any line (such as a long code keyword)
         // a line of its own.
@@ -273,6 +303,8 @@ QStringList FormatCommentWidthRule::wrap(
         // Keeps a code keyword that the break would push to the next line,
         // when the break leaves enough room unused.
         const int after = nextSpace(rest, at);
+        // Extend past `at` to keep trailing code identifiers
+        // together when room allows.
         if (column - (width + at) >= fileConfig.wrapEmptyLimit
             && width + after > column
             && width + after <= limit + fileConfig.wrapExtendsForKeywords
@@ -286,8 +318,10 @@ QStringList FormatCommentWidthRule::wrap(
         if (at < rest.size() && at <= 17) {
             const int next = nextSpace(rest, at);
             const QString word = rest.mid(at + 1, next - at - 1);
-            const int room = limit
-                + (isCodeWord(word) ? fileConfig.wrapExtendsForKeywords : 0);
+            const int room = limit + (isCodeWord(word)
+                ? fileConfig.wrapExtendsForKeywords : 0);
+            // Advance the break past the short prefix when the next word
+            // stays inside room.
             if (width + next <= room) {
                 at = next;
             }
@@ -301,6 +335,7 @@ QStringList FormatCommentWidthRule::wrap(
         ) {
             break;
         }
+        // Finish when the chosen break reaches or passes the end of the text.
         if (at >= rest.size()) {
             break;
         }
@@ -316,16 +351,22 @@ QStringList FormatCommentWidthRule::wrap(
         const QString & before = lines.at(lines.size() - 2);
         int space = -1;
         bool inCode = false;
+        // Find the last breakable space on the
+        // penultimate line outside backticks.
         for (int i = 0; i < before.size(); ++i) {
+            // Track backtick pairs, else update the last valid split point.
             if (before.at(i) == QLatin1Char('`')) {
                 inCode = ! inCode;
             } else if (before.at(i) == QLatin1Char(' ') && ! inCode) {
+                // Record the rightmost space outside backtick code spans.
                 space = i;
             }
         }
         const QString moved = before.mid(space + 1)
             + QLatin1Char(' ')
             + lines.last();
+        // Abort rebalancing if moving a word leaves
+        // a stub above or overflows limit.
         if (space <= 17 || nextWidth + moved.size() > limit) {
             break;
         }
@@ -343,9 +384,11 @@ QStringList FormatCommentWidthRule::wrap(
 bool FormatCommentWidthRule::fits(
         const QString & line, const FormatFileConfig & fileConfig)
 {
+    // Accept any line whose length stays within the base maximum column width.
     if (line.size() <= fileConfig.commentWrapMax) {
         return true;
     }
+    // Reject lines exceeding even the extended tolerance for trailing keywords.
     if (line.size() > fileConfig.commentWrapMax
             + fileConfig.wrapExtendsForKeywords
     ) {
@@ -365,6 +408,7 @@ void FormatCommentWidthRule::runGroup(
         FormatDocument *document, const QList<int > & group) const
 {
     bool trailing = false;
+    // Detect whether any comment in the group trails code on the same line.
     for (int g = 0; g < group.size(); ++g) {
         trailing = trailing || document->comments().at(group.at(g)).trailing;
     }
@@ -374,6 +418,7 @@ void FormatCommentWidthRule::runGroup(
     // Splits the lines into paragraphs, and wraps each one that runs long.
     bool wrapped = false;
     int i = trailing ? lines.size() : 0;
+    // Walk consecutive non-fenced paragraphs and rewrap oversized ones.
     while (i < lines.size()) {
         const QByteArray & text = lines.at(i).text;
         const int start = document->lineStart(
@@ -383,6 +428,7 @@ void FormatCommentWidthRule::runGroup(
             start,
             lines.at(i).offset - start
         );
+        // Skip fenced example blocks and explicit paragraph break lines.
         if (fenced.at(i) || isParagraphBreak(text)) {
             ++i;
             continue;
@@ -392,11 +438,15 @@ void FormatCommentWidthRule::runGroup(
         const QByteArray nextPrefix = item.hasMatch()
             ? prefix + QByteArray(item.capturedLength(), ' ') : prefix;
         int count = 1;
+        // Group consecutive continuation lines sharing
+        // the paragraph's indent prefix.
         while (i + count < lines.size()) {
             const FormatCommentLine & next = lines.at(i + count);
             const int nextStart = document->lineStart(
                 document->lineOf(next.offset)
             );
+            // End the paragraph at fences, blank lines,
+            // nested list items, or prefix changes.
             if (fenced.at(i + count)
                 || isParagraphBreak(next.text)
                 || itemPattern()->match(QString::fromUtf8(next.text)).hasMatch()
@@ -411,6 +461,8 @@ void FormatCommentWidthRule::runGroup(
             || wrapped;
         i += count;
     }
+    // Defer remaining line-length diagnostics until
+    // a subsequent pass if text changed.
     if (wrapped) {
         return;
     }
@@ -418,21 +470,29 @@ void FormatCommentWidthRule::runGroup(
     // Reports each line that stays past the column limit, but for one whose
     // command takes the rest of the line, which no break may cut.
     QSet<int > commandLines;
+    // Index line numbers holding unbreakable doc-line commands.
     for (int k = 0; k < lines.size(); ++k) {
+        // Record lines starting with single-line
+        // commands like `@fn` or `@brief`.
         if (isDocLineCommand(QString::fromUtf8(lines.at(k).text))) {
             commandLines << document->lineOf(lines.at(k).offset);
         }
     }
+    // Report every remaining over-long physical
+    // line across each comment in group.
     for (int g = 0; g < group.size(); ++g) {
         const int first = document->commentLine(group.at(g));
         const int last = document->commentEndLine(group.at(g));
+        // Validate every physical line inside the current comment token.
         for (int line = first; line <= last; ++line) {
+            // Exempt unbreakable doc-line command lines from width errors.
             if (commandLines.contains(line)) {
                 continue;
             }
             const QString text = QString::fromUtf8(document->lineText(line));
             const FormatFileConfig fileConfig =
                 commentSettingsAt(document, document->lineStart(line));
+            // Report the line when it exceeds the allowed wrap column bounds.
             if ( ! FormatCommentWidthRule::fits(text, fileConfig)) {
                 document->report(
                     document->lineStart(line),
@@ -466,6 +526,7 @@ bool FormatCommentWidthRule::rewrap(
         commentSettingsAt(document, lines.at(first).offset);
     const int firstLine = document->lineOf(lines.at(first).offset);
     bool tooLong = false;
+    // Detect whether any line in the paragraph overflows the column limit.
     for (int k = 0; k < count && ! tooLong; ++k) {
         const int line = document->lineOf(lines.at(first + k).offset);
         tooLong = ! FormatCommentWidthRule::fits(
@@ -478,7 +539,10 @@ bool FormatCommentWidthRule::rewrap(
     // of the wrap column while the first word of the next line would still
     // fit on it, where the wrap would place it: up to the wrap column, or
     // past the limit as far as a code keyword may go.
-    const int column = qMin(fileConfig.commentWrapBegin.first(), fileConfig.commentWrapMax);
+    const int column = qMin(
+        fileConfig.commentWrapBegin.first(),
+        fileConfig.commentWrapMax
+    );
     const int lineStart = document->lineStart(firstLine);
     const int firstPrefix = QString::fromUtf8(
         document->text().mid(lineStart, lines.at(first).offset - lineStart)
@@ -486,6 +550,8 @@ bool FormatCommentWidthRule::rewrap(
     const bool anyTarget = fileConfig.commentTarget
         == FormatFileConfig::CommentTargetAny;
     bool underfilled = false;
+    // Check underfilled lines when greedy filling
+    // across adjacent lines is enabled.
     for (int k = 0; anyTarget && k + 1 < count && ! tooLong && ! underfilled; ++k) {
         const QString text = QString::fromUtf8(lines.at(first + k).text);
         const QString next = QString::fromUtf8(
@@ -501,6 +567,8 @@ bool FormatCommentWidthRule::rewrap(
         underfilled = column - width >= fileConfig.wrapEmptyLimit
             && width + 1 + word.size() <= room;
     }
+    // Skip rewrapping when every line in the paragraph is already
+    // well-proportioned.
     if ( ! tooLong && ! underfilled) {
         return false;
     }
@@ -508,6 +576,8 @@ bool FormatCommentWidthRule::rewrap(
     // Joins the paragraph's text into one line; a word that a hyphen split
     // over two lines joins whole.
     QString text;
+    // Concatenate paragraph lines while rejoining
+    // words broken at trailing hyphens.
     for (int k = 0; k < count; ++k) {
         const QString part = QString::fromUtf8(lines.at(first + k).text);
         const bool hyphenated = text.size() >= 2
@@ -515,6 +585,7 @@ bool FormatCommentWidthRule::rewrap(
             && text.at(text.size() - 2).isLetter()
             && ! part.isEmpty()
             && part.at(0).isLetter();
+        // Insert a space between unhyphenated adjacent paragraph segments.
         if ( ! text.isEmpty() && ! hyphenated) {
             text += QLatin1Char(' ');
         }
@@ -531,6 +602,7 @@ bool FormatCommentWidthRule::rewrap(
     const QList<int > & columns = fileConfig.commentWrapBegin;
     QStringList best;
     double bestFill = -1;
+    // Try candidate wrap columns in preference order until fill ratio hits 50%.
     for (int c = 0; c < columns.size(); ++c) {
         const int column = qMin(columns.at(c), fileConfig.commentWrapMax);
         const QStringList wrapped = FormatCommentWidthRule::wrap(
@@ -543,10 +615,13 @@ bool FormatCommentWidthRule::rewrap(
         const int room = column - (wrapped.size() == 1 ? firstWidth
                                                        : nextWidth);
         const double fill = room > 0 ? double(wrapped.last().size()) / room : 1;
+        // Keep the candidate layout with the fullest final line seen so far.
         if (fill > bestFill) {
             best = wrapped;
             bestFill = fill;
         }
+        // Stop probing narrower columns once the
+        // tail line is at least half full.
         if (fill >= 0.5) {
             break;
         }
@@ -557,7 +632,10 @@ bool FormatCommentWidthRule::rewrap(
         document->text().mid(document->lineEnd(firstLine) - 1, 2).startsWith('\r')
         ? QByteArray("\r\n") : QByteArray("\n");
     QByteArray replacement;
+    // Rebuild the wrapped paragraph using the original prefix and line ending.
     for (int k = 0; k < best.size(); ++k) {
+        // Prepend the continuation comment prefix before
+        // every wrapped line after the first.
         if (k > 0) {
             replacement += newline + nextPrefix;
         }
@@ -566,6 +644,8 @@ bool FormatCommentWidthRule::rewrap(
     const int from = lines.at(first).offset;
     const int to = lines.at(first + count - 1).offset
         + lines.at(first + count - 1).text.size();
+    // Skip scheduling an edit when rewrapping
+    // reproduced the exact source bytes.
     if (document->text().mid(from, to - from) == replacement) {
         return false;
     }

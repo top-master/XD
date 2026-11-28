@@ -12,6 +12,7 @@
 */
 bool isTypeEnd(Token token)
 {
+    // Checks names, qualifiers, template closers, pointers, and built-in types.
     switch (token) {
     case IDENTIFIER:
     case CONST:
@@ -74,6 +75,7 @@ bool isSameLineGap(const FormatDocument *document, int before, int after)
 int contentEnd(const FormatDocument *document, int line)
 {
     int end = document->lineEnd(line);
+    // Strips the trailing CR from a CRLF line ending.
     if (end > document->lineStart(line)
         && document->text().at(end - 1) == '\r'
     ) {
@@ -89,18 +91,23 @@ int contentEnd(const FormatDocument *document, int line)
 */
 int statementEnd(const FormatDocument *document, int index)
 {
+    // Scans forward from `index` until `;` or an enclosing block delimiter.
     for (int i = index; i < document->symbols().size(); ++i) {
         const Token token = document->token(i);
+        // Returns as soon as the top-level `;` terminator appears.
         if (token == SEMIC) {
             return i;
         }
+        // Jumps past balanced `(...)` and `[...]` sub-expressions.
         if (token == LPAREN || token == LBRACK) {
+            // Stops with -1 when the opening delimiter has no match.
             if (document->match(i) < 0) {
                 return -1;
             }
             i = document->match(i);
             continue;
         }
+        // Aborts on unmatched closers or brace boundaries.
         if (token == LBRACE
             || token == RBRACE
             || token == RPAREN
@@ -117,15 +124,23 @@ int statementEnd(const FormatDocument *document, int index)
     capture list the `[` at @a bracket of @a document opens, or -1 when that
     `[` opens no lambda: a lambda's `[` stands where an expression starts,
     and its parameters and specifiers, if any, come before its body.
+
+    ```
+    // Before:
+    auto fn = [x](int y) mutable { return x + y; };
+    // Returns index of `{`, skipping `[x]` and `(int y) mutable`.
+    ```
 */
 int lambdaBody(const FormatDocument *document, int bracket)
 {
+    // Rejects tokens other than a matched `[`.
     if (document->token(bracket) != LBRACK
         || document->match(bracket) < 0
     ) {
         return -1;
     }
     const Token before = document->token(bracket - 1);
+    // Requires an expression-start delimiter before the capture `[`.
     if (before != EQ
         && before != LPAREN
         && before != COMMA
@@ -136,9 +151,11 @@ int lambdaBody(const FormatDocument *document, int bracket)
         return -1;
     }
     int body = document->match(bracket) + 1;
+    // Steps over the optional lambda parameter list after `[...]`.
     if (document->token(body) == LPAREN && document->match(body) >= 0) {
         body = document->match(body) + 1;
     }
+    // Skips trailing specifiers such as `mutable` or return type to `{`.
     while (body < document->symbols().size()
         && document->token(body) != LBRACE
         && document->token(body) != SEMIC
@@ -146,6 +163,7 @@ int lambdaBody(const FormatDocument *document, int bracket)
     ) {
         ++body;
     }
+    // Ensures the scan landed on a matched `{` body delimiter.
     if (document->token(body) != LBRACE || document->match(body) < 0) {
         return -1;
     }
@@ -212,9 +230,15 @@ bool isOperandEnd(Token token)
     Builds how tightly the binary operator @a token binds its operands, as
     C++ ranks it: 1 for `||`, up to 10 for `*`, `/` and `%`; 0 for a token
     that is no operator a chain or a continuation line breaks at.
+
+    ```
+    // Loosest break wins in mixed relational and additive chains:
+    //   `a + b <= c` -> rank(`+`) = 9, rank(`<=`) = 7 -> splits at `<=`.
+    ```
 */
 int operatorPrecedence(Token token)
 {
+    // Maps each breakable binary operator token to its C++ precedence level.
     switch (token) {
     case OROR:
         return 1;
@@ -229,6 +253,9 @@ int operatorPrecedence(Token token)
     case EQEQ:
     case NE:
         return 6;
+    case LE:
+    case GE:
+        return 7;
     case LTLT:
     case GTGT:
         return 8;
@@ -257,14 +284,24 @@ int textWidth(const QByteArray & text)
     type before it holds `const` or a template, or it starts a statement, or
     it is a parameter of a function's declaration or definition (a list whose
     name follows a type, or a constructor's own class name).
+
+    ```
+    // Before (reference declaration, needs `Type & name`):
+    void setName(const QString &name);
+
+    // Non-declaration bitwise `&`, stays binary:
+    int masked = flags & mask;
+    ```
 */
 bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
 {
     // Walks back over the type's tokens.
     int start = ampersand - 1;
     bool hasQualifier = false;
+    // Scans backwards through qualifiers, template brackets, and pointers.
     while (start >= 0) {
         const Token token = document->token(start);
+        // Records qualifiers and built-in types that never precede bitwise `&`.
         if (token == CONST
             || token == VOLATILE
             || token == RANGLE
@@ -273,13 +310,17 @@ bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
         ) {
             hasQualifier = true;
         }
+        // Steps past a closing template argument
+        // list to the base template name.
         if (token == RANGLE || token == GTGT) {
             // Steps back to the template's `<`.
             int depth = 0;
+            // Tracks nested `<` and `>` delimiters while scanning backward.
             for (; start >= 0; --start) {
                 const Token inner = document->token(start);
                 depth += inner == RANGLE
                     ? 1 : (inner == GTGT ? 2 : (inner == LANGLE ? -1 : 0));
+                // Stops once the matching opening `<` balances `depth`.
                 if (depth <= 0) {
                     break;
                 }
@@ -287,6 +328,8 @@ bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
             --start;
             continue;
         }
+        // Continues backward across identifiers,
+        // scopes, pointers, and qualifiers.
         if (token == IDENTIFIER
             || token == SCOPE
             || token == CONST
@@ -299,41 +342,52 @@ bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
         }
         break;
     }
+    // Accepts immediately when any explicit type qualifier was seen.
     if (hasQualifier) {
         return true;
     }
     const Token before = start >= 0 ? document->token(start) : SEMIC;
+    // Treats a statement-leading `Type & name = ...` as a declaration.
     if (before == SEMIC || before == LBRACE || before == RBRACE) {
         return document->token(ampersand + 2) == EQ;
     }
+    // Rejects uses not inside a parenthesized or comma-separated list.
     if (before != LPAREN && before != COMMA) {
         return false;
     }
 
     // Finds the parameter list's `(`, then what it follows.
     int paren = start;
+    // Walks backward across nested brackets to the enclosing `(` opener.
     while (paren >= 0 && document->token(paren) != LPAREN) {
         const Token token = document->token(paren);
+        // Jumps to the matching opener for inner paren or index groups.
         if (token == RPAREN || token == RBRACK) {
             paren = document->match(paren);
+            // Fails when a nested group has no matching opening token.
             if (paren < 0) {
                 return false;
             }
         } else if (token == SEMIC || token == LBRACE || token == RBRACE) {
+            // Stops with false when a statement or block boundary comes first.
             return false;
         }
         --paren;
     }
+    // Ensures a valid matched `(` preceded by a token exists.
     if (paren < 1 || document->match(paren) < 0) {
         return false;
     }
+    // Treats range-for declarations such as `for (Item & item : list)` as refs.
     if (document->token(paren - 1) == FOR) {
         return true;
     }
+    // Requires a named declarator before the opening `(`.
     if (document->token(paren - 1) != IDENTIFIER) {
         return false;
     }
     int name = paren - 1;
+    // Walks back over qualified `Ns::Class::method` segments to the root name.
     while (name >= 2
         && document->token(name - 1) == SCOPE
         && document->token(name - 2) == IDENTIFIER
@@ -341,6 +395,7 @@ bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
         name -= 2;
     }
     const Token typeEnd = document->token(name - 1);
+    // Recognizes function parameter lists preceded by a return type or `~`.
     if (isTypeEnd(typeEnd) || typeEnd == AND || typeEnd == TILDE) {
         return true;
     }
@@ -361,14 +416,20 @@ bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
 bool isStaticVariable(const FormatDocument *document, int index)
 {
     int depth = 0;
+    // Scans after `static` over a possibly templated type until the declarator.
     for (int k = index + 1; k + 1 < document->symbols().size(); ++k) {
         const Token token = document->token(k);
+        // Tracks template nesting depth across `<`, `>`, and `>>` tokens.
         if (token == LANGLE) {
             ++depth;
         } else if (token == RANGLE || token == GTGT) {
+            // Decrements template depth by two for `>>` or one for `>`.
             depth -= token == GTGT ? 2 : 1;
         } else if (depth <= 0 && token == IDENTIFIER) {
+            // Checks whether this outer identifier
+            // precedes a declarator boundary.
             const Token next = document->token(k + 1);
+            // Accepts `static Type var;` and initialized declarations.
             if (k > index + 1
                 && (next == SEMIC
                     || next == EQ
@@ -386,6 +447,7 @@ bool isStaticVariable(const FormatDocument *document, int index)
             && token != VOLATILE
             && ! isBuiltinType(token)
         ) {
+            // Rejects non-type tokens such as `inline` methods or class heads.
             return false;
         }
     }
@@ -395,10 +457,22 @@ bool isStaticVariable(const FormatDocument *document, int index)
 /*!
     Reports a dereferenced call result and a direct-initialized local in the
     statement that starts at the token @a start of @a document.
+
+    ```
+    // Reported:
+    *buf.reserveFront(1) = c;
+    MyType value(other.takeValue());
+
+    // Expected:
+    char *writePtr = buf.reserveFront(1);
+    *writePtr = c;
+    MyType value = qMove(other.takeValue());
+    ```
 */
 void reportStatementShapes(FormatDocument *document, int start)
 {
     const FormatDocument::Scope scope = document->scopeOf(start);
+    // Ignores declarations and file-scope tokens outside function bodies.
     if (scope != FormatDocument::FunctionScope
         && scope != FormatDocument::BlockScope
     ) {
@@ -408,17 +482,20 @@ void reportStatementShapes(FormatDocument *document, int start)
     // Finds `*<chain>(...) =`.
     if (document->token(start) == STAR) {
         int k = start + 1;
+        // Advances across member-access chain segments `obj.sub->call`.
         while (document->token(k) == IDENTIFIER
             && (document->token(k + 1) == DOT
                 || document->token(k + 1) == ARROW)
         ) {
             k += 2;
         }
+        // Verifies the chain ends in a matched call `( ... )`.
         if (document->token(k) == IDENTIFIER
             && document->token(k + 1) == LPAREN
             && document->match(k + 1) > 0
         ) {
             const Token after = document->token(document->match(k + 1) + 1);
+            // Reports assignment directly through the dereferenced call result.
             if (after == EQ
                 || after == PLUS_EQ
                 || after == MINUS_EQ
@@ -438,92 +515,109 @@ void reportStatementShapes(FormatDocument *document, int start)
 
     // Finds `<Type> <name>(<call>);`.
     int k = start;
+    // Skips an optional leading `const` qualifier on the local declaration.
     if (document->token(k) == CONST) {
         ++k;
     }
+    // Requires a type identifier next to continue parsing `<Type> <name>(...)`.
     if (document->token(k) != IDENTIFIER) {
         return;
     }
     ++k;
+    // Consumes namespace and nested-class `::Ident` segments in the type name.
     while (document->token(k) == SCOPE
         && document->token(k + 1) == IDENTIFIER
     ) {
         k += 2;
     }
+    // Steps past any template argument list on the local's type.
     if (document->token(k) == LANGLE) {
         int depth = 0;
+        // Scans until template angle brackets balance or a delimiter ends it.
         for (; k < document->symbols().size(); ++k) {
             const Token token = document->token(k);
             depth += token == LANGLE
                 ? 1 : (token == RANGLE ? -1 : (token == GTGT ? -2 : 0));
+            // Breaks once the template closes or hits `(` or `;`.
             if (depth <= 0 || token == SEMIC || token == LPAREN) {
                 break;
             }
         }
+        // Aborts when the `<` never closed.
         if (depth > 0) {
             return;
         }
         ++k;
     }
+    // Ensures the declaration has `<name>(` after the type.
     if (document->token(k) != IDENTIFIER
         || document->token(k + 1) != LPAREN
     ) {
         return;
     }
     const int close = document->match(k + 1);
+    // Requires the constructor-style initializer to form the whole statement.
     if (close < 0 || document->token(close + 1) != SEMIC) {
         return;
     }
     // Takes one argument that is a member call, such as `server->url(x)`,
     // and leaves out the types that cannot be copied, and the ones built
     // from a path or a pattern.
-    static const char *const uncopyable[] =
-        {
-            "QFile",
-            "QSaveFile",
-            "QScopedPointer",
-            "QMutexLocker",
-            "QReadLocker",
-            "QWriteLocker",
-            "QDirIterator",
-            "QTextStream",
-            "QDataStream",
-            "QProcess",
-            "QSettings",
-            "QEventLoop",
-            "QFileInfo",
-            "QDir",
-            "QRegularExpression",
-            "QRegExp"
-        };
+    static const char *const uncopyable[] = {
+        "QFile",
+        "QSaveFile",
+        "QScopedPointer",
+        "QMutexLocker",
+        "QReadLocker",
+        "QWriteLocker",
+        "QDirIterator",
+        "QTextStream",
+        "QDataStream",
+        "QProcess",
+        "QSettings",
+        "QEventLoop",
+        "QFileInfo",
+        "QDir",
+        "QRegularExpression",
+        "QRegExp"
+    };
     const QByteArray type = document->lexem(document->token(start) == CONST
         ? start + 1 : start);
+    // Excludes non-copyable RAII Qt classes that require direct construction.
     for (size_t u = 0; u < sizeof(uncopyable) / sizeof(uncopyable[0]); ++u) {
+        // Returns without warning when `type` matches an uncopyable class.
         if (type == uncopyable[u]) {
             return;
         }
     }
     const int last = close - 1;
+    // Checks that the single argument ends with a matched call `)`.
     if (document->token(last) != RPAREN || document->match(last) < k + 2) {
         return;
     }
     bool isMemberCall = false;
+    // Scans the initializer up to the trailing call `(` for commas or `.`/`->`.
     for (int i = k + 2; i < document->match(last); ++i) {
         const Token token = document->token(i);
+        // Stops if top-level commas indicate multiple constructor arguments.
         if (token == COMMA) {
             return;
         }
+        // Jumps past nested parentheses to skip inner argument commas.
         if (token == LPAREN) {
             i = qMax(i, document->match(i));
             continue;
         }
         isMemberCall = isMemberCall || token == DOT || token == ARROW;
     }
+    // Reports direct-init from a member call where copy-init applies.
     if (isMemberCall
         && document->token(document->match(last) - 1) == IDENTIFIER
     ) {
         document->report(document->symbols().at(start).from, "code-shape", QString(QLL("when the call returns the local's type, copy-initialize "
-                                     "it: <Type> %1 = qMove(...);")).arg(QString::fromLatin1(document->lexem(k))));
+                                     "it: <Type> %1 = qMove(...);")).arg(
+                                         QString::fromLatin1(document->lexem(k))
+                                     ));
     }
 }
 
@@ -535,21 +629,27 @@ void reportStatementShapes(FormatDocument *document, int start)
 void reportLongInlineBody(FormatDocument *document, int brace)
 {
     bool isInline = document->scopeOf(brace) == FormatDocument::ClassScope;
+    // Scans the function head for explicit `inline` or `Q_ALWAYS_INLINE`.
     for (int i = document->headStart(brace); i < brace && ! isInline; ++i) {
         isInline = document->token(i) == INLINE
             || (document->token(i) == IDENTIFIER
                 && document->lexem(i) == "Q_ALWAYS_INLINE");
     }
     const int close = document->match(brace);
+    // Skips non-inline bodies and unmatched braces.
     if ( ! isInline || close < 0) {
         return;
     }
     int lines = 0;
+    // Counts non-empty code lines strictly between `{` and `}`.
     for (int line = document->symbolLine(brace) + 1; line < document->symbolLine(close); ++line) {
+        // Increments only when the line contains
+        // at least one non-comment symbol.
         if (document->firstSymbolOfLine(line) >= 0) {
             ++lines;
         }
     }
+    // Reports inline bodies exceeding the 5-line cap.
     if (lines > 5) {
         document->report(document->symbols().at(brace).from, "code-shape", QString(QLL("define the function in its source file: the inline "
                                      "body has %1 lines (at most 5)")).arg(lines));

@@ -22,7 +22,10 @@ public:
             const char *message,
             bool docOnly = false)
         : super(name, summary)
-        , m_pattern(QString::fromLatin1(pattern), QRegularExpression::CaseInsensitiveOption)
+        , m_pattern(
+            QString::fromLatin1(pattern),
+            QRegularExpression::CaseInsensitiveOption
+        )
         , m_message(QString::fromLatin1(message)), m_docOnly(docOnly)
     {
     }

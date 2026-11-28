@@ -20,9 +20,14 @@
 */
 void FormatTextReportRule::run(FormatDocument *document) const
 {
+    // Scan every source line and report matches that are not suppressed.
     for (int line = 1; line <= document->lineCount(); ++line) {
         const QString text = QString::fromUtf8(document->lineText(line));
+        // Fast-path when the file contains no
+        // inline format-suppression regions.
         if ( ! document->hasDisabledFormatting()) {
+            // Emit one report at the line start
+            // if the pattern matches anywhere.
             if (this->m_pattern.match(text).hasMatch()) {
                 document->report(
                     document->lineStart(line),
@@ -34,10 +39,12 @@ void FormatTextReportRule::run(FormatDocument *document) const
         }
         QRegularExpressionMatchIterator matches =
             this->m_pattern.globalMatch(text);
+        // Check each match offset individually against active disable guards.
         while (matches.hasNext()) {
             const QRegularExpressionMatch match = matches.next();
             const int offset = document->lineStart(line)
                 + text.left(match.capturedStart()).toUtf8().size();
+            // Report only the first enabled match on the line.
             if ( ! document->isFormattingDisabled(offset)) {
                 document->report(
                     offset,

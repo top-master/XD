@@ -48,15 +48,18 @@ namespace Evaluator {
 class CompileContext
 {
 public:
-    inline explicit CompileContext(const QStringList & names = QStringList(),
-                                   const QStringList *enumKeys = Q_NULLPTR,
-                                   int mismatch = NameMismatchIgnore)
+
+    inline explicit CompileContext(
+            const QStringList & names = QStringList(),
+            const QStringList *enumKeys = Q_NULLPTR,
+            int mismatch = NameMismatchIgnore)
         : m_names(names), m_isOnNamesCalled(false)
         , m_enumKeys(enumKeys && enumKeys->isEmpty()
-            ? anyEnumKeys() : enumKeys ? *enumKeys : QStringList())
+            ? anyEnumKeys() : enumKeys
+                ? *enumKeys : QStringList())
         , m_isOnEnumKeysCalled(false)
         , m_mismatchMode(mismatch) {}
-    virtual ~CompileContext() {}
+    inline virtual ~CompileContext() {}
     QStringList names() const;
     QStringList enumKeys() const;
     inline static QStringList anyEnumKeys() { return QStringList() << QString(); }
@@ -67,6 +70,7 @@ public:
     Q_ALWAYS_INLINE void setMismatchMode(int mode) const { m_mismatchMode = mode; }
 
 protected:
+
     virtual QStringList onNames() const;
     virtual QStringList onEnumKeys() const;
     mutable QStringList m_names;
@@ -75,6 +79,7 @@ protected:
     mutable bool m_isOnEnumKeysCalled;
 
 private:
+
     friend class ::Config::Condition;
     friend class ::Config::Schema;
     friend class ::ExpressionCompiler;
@@ -87,12 +92,14 @@ class MismatchScope
 {
     Q_DISABLE_COPY(MismatchScope)
 public:
+
     Q_ALWAYS_INLINE MismatchScope(const CompileContext *context, int mode)
         : m_context(context), m_mode(mode), m_previousMode(0), m_open(false)
     { this->open(); }
     Q_ALWAYS_INLINE ~MismatchScope() { this->close(); }
     Q_ALWAYS_INLINE void open()
     {
+        // Save and override mismatch mode only when entering an inactive guard.
         if ( ! m_open) {
             m_previousMode = m_context->mismatchMode();
             m_context->setMismatchMode(m_mode);
@@ -101,6 +108,7 @@ public:
     }
     Q_ALWAYS_INLINE void close()
     {
+        // Restore the outer mismatch mode on exit if `open()` applied one.
         if (m_open) {
             m_context->setMismatchMode(m_previousMode);
             m_open = false;
@@ -117,9 +125,10 @@ class Context : public CompileContext
 {
     typedef CompileContext super;
 public:
+
     inline explicit Context(bool hasPlace = true)
         : m_lastResolvePassed(false), m_hasPlace(hasPlace) {}
-    virtual ~Context() {}
+    inline virtual ~Context() {}
     inline EvalRes lastEvalResult() const { return m_lastEvalResult; }
     inline bool lastResolvePassed() const { return m_lastResolvePassed; }
     inline QString lastError() const { return m_lastError; }
@@ -129,9 +138,11 @@ public:
     inline bool hasPlace() const { return m_hasPlace; }
     virtual bool predicate(const QString &name, bool *value) const;
     virtual const Settings *settings() const;
-    virtual QVariant resolveAtPercent(const QStringList & program, int percent) const;
+    virtual QVariant resolveAtPercent(
+            const QStringList & program, int percent) const;
 
 private:
+
     friend class ::Config::Condition;
     friend class ::Config::Choice;
     friend class ::Config::Schema;

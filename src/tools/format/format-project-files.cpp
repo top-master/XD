@@ -23,13 +23,17 @@ void FormatProjectFiles::add(
         const QStringList & files, const QStringList & includePaths)
 {
     QMutexLocker locker(&this->m_mutex);
+    // Queues each newly discovered file path once, preserving arrival order.
     for (int i = 0; i < files.size(); ++i) {
+        // Deduplicates paths shared across multiple build specs.
         if ( ! this->m_isParsed.contains(files.at(i))) {
             this->m_isParsed.insert(files.at(i), false);
             this->m_order << files.at(i);
         }
     }
+    // Merges newly discovered include directories without duplicates.
     for (int i = 0; i < includePaths.size(); ++i) {
+        // Appends unseen include folders in discovery order.
         if ( ! this->m_includePaths.contains(includePaths.at(i))) {
             this->m_includePaths << includePaths.at(i);
         }
@@ -57,14 +61,18 @@ QStringList FormatProjectFiles::takeUnparsed(bool wait)
 {
     QMutexLocker locker(&this->m_mutex);
     QStringList taken;
+    // Collects an unparsed batch or blocks until more files or finish arrive.
     for (;;) {
+        // Sweeps queued files and marks any not yet formatted paths as taken.
         for (int i = 0; i < this->m_order.size(); ++i) {
             const QString & path = this->m_order.at(i);
+            // Claims `path` exclusively for the calling worker batch.
             if ( ! this->m_isParsed.value(path)) {
                 this->m_isParsed.insert(path, true);
                 taken << path;
             }
         }
+        // Returns claimed files, or returns empty if non-blocking or done.
         if ( ! taken.isEmpty() || ! wait || this->m_finished) {
             return taken;
         }

@@ -12,51 +12,51 @@
 */
 static QString mapSpelling(const QString & text, const void *)
 {
-    static const char *const pairs[][2] =
-        {
-            { "colour", "color" },
-            { "colours", "colors" },
-            { "behaviour", "behavior" },
-            { "behaviours", "behaviors" },
-            { "favour", "favor" },
-            { "honour", "honor" },
-            { "neighbour", "neighbor" },
-            { "centre", "center" },
-            { "licence", "license" },
-            { "cancelled", "canceled" },
-            { "cancelling", "canceling" },
-            { "travelled", "traveled" },
-            { "modelled", "modeled" },
-            { "labelled", "labeled" },
-            { "signalled", "signaled" },
-            { "initialise", "initialize" },
-            { "initialised", "initialized" },
-            { "initialises", "initializes" },
-            { "initialising", "initializing" },
-            { "initialisation", "initialization" },
-            { "organise", "organize" },
-            { "organised", "organized" },
-            { "recognise", "recognize" },
-            { "recognised", "recognized" },
-            { "realise", "realize" },
-            { "realised", "realized" },
-            { "optimise", "optimize" },
-            { "optimised", "optimized" },
-            { "serialise", "serialize" },
-            { "serialised", "serialized" },
-            { "normalise", "normalize" },
-            { "normalised", "normalized" },
-            { "finalise", "finalize" },
-            { "analyse", "analyze" },
-            { "analysed", "analyzed" },
-            { "catalogue", "catalog" },
-            { "dialogue", "dialog" },
-            { "grey", "gray" },
-            { "whilst", "while" },
-            { "amongst", "among" },
-            { "closeable", "closable" }
-        };
+    static const char *const pairs[][2] = {
+        { "colour", "color" },
+        { "colours", "colors" },
+        { "behaviour", "behavior" },
+        { "behaviours", "behaviors" },
+        { "favour", "favor" },
+        { "honour", "honor" },
+        { "neighbour", "neighbor" },
+        { "centre", "center" },
+        { "licence", "license" },
+        { "cancelled", "canceled" },
+        { "cancelling", "canceling" },
+        { "travelled", "traveled" },
+        { "modelled", "modeled" },
+        { "labelled", "labeled" },
+        { "signalled", "signaled" },
+        { "initialise", "initialize" },
+        { "initialised", "initialized" },
+        { "initialises", "initializes" },
+        { "initialising", "initializing" },
+        { "initialisation", "initialization" },
+        { "organise", "organize" },
+        { "organised", "organized" },
+        { "recognise", "recognize" },
+        { "recognised", "recognized" },
+        { "realise", "realize" },
+        { "realised", "realized" },
+        { "optimise", "optimize" },
+        { "optimised", "optimized" },
+        { "serialise", "serialize" },
+        { "serialised", "serialized" },
+        { "normalise", "normalize" },
+        { "normalised", "normalized" },
+        { "finalise", "finalize" },
+        { "analyse", "analyze" },
+        { "analysed", "analyzed" },
+        { "catalogue", "catalog" },
+        { "dialogue", "dialog" },
+        { "grey", "gray" },
+        { "whilst", "while" },
+        { "amongst", "among" },
+        { "closeable", "closable" }
+    };
     QString result = text;
+    // Apply every configured British-to-US spelling pair across the prose text.
     for (size_t p = 0; p < sizeof(pairs) / sizeof(pairs[0]); ++p) {
         const QString british = QString::fromLatin1(pairs[p][0]);
         const QRegularExpression word(
@@ -64,12 +64,17 @@ static QString mapSpelling(const QString & text, const void *)
             QRegularExpression::CaseInsensitiveOption
         );
         int at = 0;
+        // Replace each whole-word match sequentially
+        // while advancing past replacements.
         for (;;) {
             const QRegularExpressionMatch found = word.match(result, at);
+            // Stop scanning once no further matches of this word remain.
             if ( ! found.hasMatch()) {
                 break;
             }
             QString us = QString::fromLatin1(pairs[p][1]);
+            // Preserve leading capitalization when
+            // the source word started uppercase.
             if (result.at(found.capturedStart()).isUpper()) {
                 us[0] = us.at(0).toUpper();
             }
@@ -85,12 +90,21 @@ static QString mapSpelling(const QString & text, const void *)
     @internal
 
     Spells common words of comments the US way (`color`, `initialize`).
+
+    ```cpp
+    // Before: // Initialises colour state.
+    // After:  // Initializes color state.
+    ```
 */
 
 /*!
     Builds the rule, with mapSpelling() as its map.
 */
 FormatUsSpellingRule::FormatUsSpellingRule()
-    : super("us-spelling", "Spells common words the US way in comments.", mapSpelling)
+    : super(
+        "us-spelling",
+        "Spells common words the US way in comments.",
+        mapSpelling
+    )
 {
 }

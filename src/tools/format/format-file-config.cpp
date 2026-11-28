@@ -258,6 +258,7 @@ QStringList FormatFileConfig::lintLevels()
 static bool extensionPattern(const QString &text, QRegularExpression *pattern)
 {
     QString value = text.trimmed();
+    // Unwraps `regexp/.../`, `/.../`, `regexp:...`, or regex metacharacters.
     if (value.startsWith(QLL("regexp/"))
         && value.endsWith(QLatin1Char('/'))
     ) {
@@ -266,8 +267,10 @@ static bool extensionPattern(const QString &text, QRegularExpression *pattern)
         && value.endsWith(QLatin1Char('/'))
         && value.size() >= 2
     ) {
+        // Strips enclosing slashes from `/pattern/` extension matchers.
         value = value.mid(1, value.size() - 2);
     } else if (value.startsWith(QLL("regexp:"))) {
+        // Strips explicit `regexp:` scheme prefix.
         value.remove(0, 7);
     } else if (value.contains(QLatin1Char('^'))
         || value.contains(QLatin1Char('$'))
@@ -279,7 +282,9 @@ static bool extensionPattern(const QString &text, QRegularExpression *pattern)
         || value.contains(QLL(".*"))
         || value.contains(QLL(".+"))
     ) {
+        // Keeps raw regex syntax intact when tokens contain metacharacters.
     } else {
+        // Treats plain comma-separated values as literal file extensions.
         return false;
     }
     *pattern = QRegularExpression(
@@ -297,6 +302,7 @@ static bool extensionPattern(const QString &text, QRegularExpression *pattern)
 QStringList FormatFileConfig::listItems(const QString &text)
 {
     QString value = text.trimmed();
+    // Removes optional outer `[...]` list delimiters around `value`.
     if (value.startsWith(QLatin1Char('['))
         && value.endsWith(QLatin1Char(']'))
     ) {
@@ -306,8 +312,10 @@ QStringList FormatFileConfig::listItems(const QString &text)
         QLatin1Char(','),
         QString::SkipEmptyParts
     );
+    // Trims and unquotes every comma-separated list item in place.
     for (int i = 0; i < items.size(); ++i) {
         QString item = items.at(i).trimmed();
+        // Strips matching surrounding double or single quotes from `item`.
         if (item.size() >= 2
             && ((item.startsWith(QLatin1Char('"'))
                 && item.endsWith(QLatin1Char('"')))
@@ -325,11 +333,14 @@ QStringList FormatFileConfig::listItems(const QString &text)
 static QStringList extensionList(const QString &text)
 {
     QStringList extensions = FormatFileConfig::listItems(text);
+    // Normalizes `*.ext` or `.ext` items to lowercase bare extensions.
     for (int i = 0; i < extensions.size(); ++i) {
         QString extension = extensions.at(i);
+        // Strips wildcard `*.` or single `.` extension prefix.
         if (extension.startsWith(QLL("*."))) {
             extension.remove(0, 2);
         } else if (extension.startsWith(QLatin1Char('.'))) {
+            // Strips leading dot from `.ext` extension spellings.
             extension.remove(0, 1);
         }
         extensions[i] = extension.toLower();
@@ -344,16 +355,22 @@ public:
     bool match(const QString &value, QString *matched) const Q_DECL_OVERRIDE
     {
         QRegularExpression pattern;
+        // Validates either a regex pattern or a plain list of file suffixes.
         if (extensionPattern(value, &pattern)) {
+            // Rejects invalid regular expressions in `[General] extensions`.
             if ( ! pattern.isValid()) {
                 return false;
             }
         } else {
+            // Parses comma-separated suffixes and validates each item shape.
             const QStringList extensions = extensionList(value);
+            // Rejects empty values except explicit `[]` empty list syntax.
             if (extensions.isEmpty() && value.trimmed() != QLL("[]")) {
                 return false;
             }
+            // Rejects empty items or accidental regex or bracket syntax chars.
             for (int i = 0; i < extensions.size(); ++i) {
+                // Fails when suffix `i` contains empty slots or path tokens.
                 if (extensions.at(i).isEmpty()
                     || extensions.at(i).contains(QLatin1Char('/'))
                     || extensions.at(i).contains(QLatin1Char('['))
@@ -396,10 +413,13 @@ public:
     {
         const QStringList names = FormatFileConfig::listItems(value);
         const QRegularExpression pattern(m_pattern);
+        // Rejects empty name lists unless explicitly permitted by schema key.
         if (names.isEmpty() && ! m_allowsEmpty) {
             return false;
         }
+        // Verifies every parsed list item matches `m_pattern`.
         for (int i = 0; i < names.size(); ++i) {
+            // Fails validation if any item violates the key pattern.
             if ( ! pattern.match(names.at(i)).hasMatch()) {
                 return false;
             }
@@ -423,6 +443,7 @@ bool FormatFileConfig::acceptsFile(const QString &path) const
 {
     const QFileInfo info(path);
     QRegularExpression pattern;
+    // Tests regex extension pattern against name or suffix or checks list.
     if (extensionPattern(this->extensions, &pattern)) {
         return pattern.match(info.fileName()).hasMatch()
             || pattern.match(info.suffix()).hasMatch();
@@ -449,6 +470,7 @@ public:
 bool FormatReplacementMatcher::match(
         const QString & value, QString *matched) const
 {
+    // Rejects replacement values whose syntax explanation is non-empty.
     if ( ! this->explain(value).isEmpty()) {
         *matched = QString();
         return false;
@@ -480,10 +502,12 @@ QString FormatReplacementMatcher::explain(const QString & value) const
         Config::NameMismatchError
     );
     Config::Condition::compile(value, &context);
+    // Accepts values that compile cleanly as template replacement code.
     if (context.lastCompiled()) {
         return QString();
     }
     QString matched;
+    // Also accepts plain qualified replacement call names verbatim.
     if (Config::Name(true).match(value, &matched)) {
         return QString();
     }
@@ -531,9 +555,7 @@ FormatSchema::FormatSchema()
     Config::Section general(QString(QLL("General")));
     general.addKey(
         QString(QLL("extensions")),
-        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
-            new FormatExtensionsMatcher
-        ),
+        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(new FormatExtensionsMatcher),
         FormatFileConfig::defaultExtensions()
     );
     this->addSection(general);
@@ -775,9 +797,10 @@ FormatSchema::FormatSchema()
         QString(QLL("inlineOverride")),
         Config::Matchers() << Config::Name::create()
             << Config::Word::create(QString())
-            << QSharedPointer<const Config::ValueMatcher >(
-                new Config::Choice(QStringList(), QStringList())
-            ),
+            << QSharedPointer<const Config::ValueMatcher >(new Config::Choice(
+                QStringList(),
+                QStringList()
+            )),
         QString(QLL("override"))
     );
     this->addSection(lint);
@@ -822,13 +845,23 @@ QVariant FormatFileConfig::resolve(
 */
 int FormatFileConfig::countOf(const QVariant & count)
 {
+    // Parses string numeric range or value representations such as `"2"`.
     if (count.type() == QVariant::String) {
         const QList<qint64 > numbers = Config::Numbers::parse(count.toString());
+        // Bounds the first parsed value to the `int` range when non-empty.
         if ( ! numbers.isEmpty()) {
-            return int(qBound(qint64(std::numeric_limits<int >::min()), numbers.first(), qint64(std::numeric_limits<int >::max())));
+            return int(qBound(
+                qint64(std::numeric_limits<int >::min()),
+                numbers.first(),
+                qint64(std::numeric_limits<int >::max())
+            ));
         }
     }
-    return int(qBound(qreal(std::numeric_limits<int >::min()), count.toDouble(), qreal(std::numeric_limits<int >::max())));
+    return int(qBound(
+        qreal(std::numeric_limits<int >::min()),
+        count.toDouble(),
+        qreal(std::numeric_limits<int >::max())
+    ));
 }
 
 /*!
@@ -842,6 +875,7 @@ QVariant FormatFileConfig::resolveCached(
 {
     bool found = false;
     QVariant value = this->m_cache.get(key, program, &found);
+    // Returns cached invariant setting values without re-evaluating `program`.
     if (found) {
         context->markResolved();
         return value;
@@ -849,6 +883,7 @@ QVariant FormatFileConfig::resolveCached(
     const Config::CacheScope scope(key);
     Q_UNUSED(scope);
     value = FormatFileConfig::schema()->resolve(key, program, context);
+    // Caches valid position-independent results when `Cache::skip` unset.
     if (value.isValid()) {
         this->m_cache.add(key, program, value);
     }
@@ -861,6 +896,7 @@ QVariant FormatFileConfig::resolveCached(
 QVariant FormatFileConfig::resolveSetting(
         const QString & key, const Config::Evaluator::Context *context) const
 {
+    // Breaks cyclic `cfg.<key>` references cleanly with an explicit error.
     if (Config::Cache::isResolving(key)) {
         context->markResolveFailed(
             QString(QLL("recursive setting %1")).arg(key)
@@ -870,15 +906,23 @@ QVariant FormatFileConfig::resolveSetting(
     const QRef<const Config::Schema > schema = FormatFileConfig::schema();
     const Config::Key field = schema->key(key);
     const QString text = settings.value(schema, key);
+    // Resolves non-expression values via literal
+    // matchers or direct schema cast.
     if ( ! schema->isExpression(key, text, context)) {
+        // Checks key matchers for a fast context-aware literal conversion.
         for (int i = 0; i < field.matchers.size(); ++i) {
             QString matched;
+            // Evaluates and marks resolved when
+            // matcher `i` accepts literal text.
             if (field.matchers.at(i)->matchLiteral(text, &matched)) {
                 const QVariant literal =
                     field.matchers.at(i)->settingValue(matched, context);
+                // Signals resolution success vs missing
+                // context on literal match.
                 if (literal.isValid()) {
                     context->markResolved();
                 } else {
+                    // Marks failure when the matched literal yielded no value.
                     context->markResolveFailed(
                         QString(QLL("cannot resolve setting %1")).arg(key)
                     );
@@ -887,12 +931,14 @@ QVariant FormatFileConfig::resolveSetting(
             }
         }
         const QVariant literal = schema->convert(key, text);
+        // Accepts raw converted literal value when `schema->convert` succeeds.
         if (literal.isValid()) {
             context->markResolved();
             return literal;
         }
     }
     const QStringList program = schema->compile(key, text, context);
+    // Records compile errors and returns invalid when `text` fails parsing.
     if ( ! context->lastCompiled()) {
         context->markResolveFailed(context->lastErrorForCompile());
         return QVariant();
@@ -902,6 +948,7 @@ QVariant FormatFileConfig::resolveSetting(
 
 bool FormatFileConfig::hasExpression(const QString & key) const
 {
+    // Treated as literal defaults when no parsed settings values are stored.
     if (settings.values.isEmpty()) {
         return false;
     }
@@ -910,15 +957,19 @@ bool FormatFileConfig::hasExpression(const QString & key) const
     const QString text = settings.value(*schema, key);
     const Config::Evaluator::CompileContext context;
     bool expression = schema->isExpression(key, text, &context);
+    // Falls back to matcher and schema literal checks for non-obvious text.
     if ( ! expression) {
         expression = field.allowsCode();
+        // Clears `expression` if any key matcher claims `text` literally.
         for (int i = 0; i < field.matchers.size(); ++i) {
             QString matched;
+            // Treats `text` as a literal once a matcher accepts it verbatim.
             if (field.matchers.at(i)->matchLiteral(text, &matched)) {
                 expression = false;
                 break;
             }
         }
+        // Clears `expression` if schema conversion parses a constant directly.
         if (expression && schema->convert(key, text).isValid()) {
             expression = false;
         }
@@ -932,6 +983,7 @@ bool FormatFileConfig::hasExpression(const QString & key) const
 */
 static void reportCondition(const QString & error, bool mismatched)
 {
+    // Routes explicit name mismatches through `qCritical`; others `qWarning`.
     if (mismatched) {
         qCritical("Invalid format condition: %s", qPrintable(error));
         return;
@@ -959,7 +1011,9 @@ static bool compileCondition(
         FormatScopeConditions::names(), words, mismatch
     );
     const QStringList compiled = Config::Condition::compile(text, &context);
+    // Rejects under critical mismatch mode or logs while keeping defaults.
     if ( ! context.lastCompiled()) {
+        // Aborts loading immediately on case mismatch in `critical` mode.
         if (context.mismatched()
             && mismatch == Config::NameMismatchCritical
         ) {
@@ -991,6 +1045,7 @@ static bool readProgram(
     const Config::Key schemaKey = parser.schema().key(key);
     const QString value = parser.rawValue(key);
     const QStringList defaultProgram = parser.schema().programFor(key);
+    // Reuses precompiled schema default program when setting stayed default.
     if ( ! defaultProgram.isEmpty() && value == schemaKey.defaultValue) {
         *program = defaultProgram;
         return true;
@@ -1024,13 +1079,17 @@ QString FormatFileConfig::defaultReplaceSuperSites()
 bool FormatFileConfig::readConfig(
         Config::Parser *parser, const FormatConfig & config, QString *error)
 {
+    // Applies `--config-add` override files in command-line order.
     for (int i = 0; i < config.adds.size(); ++i) {
+        // Stops and reports `error` if an override file fails validation.
         if ( ! parser->readFile(config.adds.at(i), error)) {
             return false;
         }
     }
+    // Applies inline `-c section.key=value` assignments in order.
     for (int i = 0; i < config.assignments.size(); ++i) {
         QString reason;
+        // Stops with `-c <reason>` if any CLI assignment is invalid.
         if ( ! parser->assign(config.assignments.at(i), &reason)) {
             *error = QLL("-c ") + reason;
             return false;
@@ -1053,10 +1112,12 @@ bool FormatFileConfig::load(
         QString *error)
 {
     Config::Parser parser(FormatFileConfig::schema());
+    // Parses hierarchical `.formatrc` files and command-line overrides.
     if ( ! FormatFileConfig::readParser(path, config, &parser, error)) {
         return false;
     }
     QString reason;
+    // Converts validated keys into `fileConfig` and checks name mismatches.
     if ( ! FormatFileConfig::fromParser(parser, fileConfig, &reason)) {
         *error = QString(QLL("%1: [Code] nameMismatch = critical: %2"))
             .arg(path, reason);
@@ -1075,15 +1136,19 @@ bool FormatFileConfig::readParser(
         Config::Parser *parser,
         QString *error)
 {
+    // Reads explicit `--config-file` or walks hierarchical `.formatrc` files.
     if ( ! config.file.isEmpty()) {
+        // Aborts when the explicit config file cannot be parsed.
         if ( ! parser->readFile(config.file, error)) {
             return false;
         }
     } else if ( ! path.isEmpty()
         && ! parser->readLevels(path, FormatFileConfig::fileName(), error)
     ) {
+        // Aborts when directory-level `.formatrc` files contain errors.
         return false;
     }
+    // Layers CLI `--config-add` and `-c` overrides over loaded file keys.
     if ( ! FormatFileConfig::readConfig(parser, config, error)) {
         return false;
     }
@@ -1096,11 +1161,14 @@ bool FormatFileConfig::readParser(
 */
 static bool isConstant(const QStringList & program)
 {
+    // Rejects programs that are not compiled expression bytecode.
     if (program.isEmpty() || program.first() != QLL("@expression")) {
         return false;
     }
+    // Rejects programs referencing any variable lookup or function call.
     for (int i = 1; i < program.size(); ++i) {
         const QString & item = program.at(i);
+        // Permits only pure numeric literals, operators, and branch opcodes.
         if ( ! item.startsWith(QLL("n:"))
             && ! item.startsWith(QLL("op:"))
             && ! item.startsWith(QLL("jfalse:"))
@@ -1123,6 +1191,7 @@ static QList<int > columnsOf(const QString & value)
 {
     const QList<qint64 > numbers = Config::Numbers::parse(value);
     QList<int > columns;
+    // Narrow-converts validated 64-bit schema numbers into column integers.
     for (int i = 0; i < numbers.size(); ++i) {
         columns << int(numbers.at(i));
     }
@@ -1148,7 +1217,9 @@ static bool compileSetting(
         parser.rawValue(key),
         &context
     );
+    // Rejects under critical mismatch mode or logs while keeping defaults.
     if ( ! context.lastCompiled()) {
+        // Fails loading under critical mismatch mode on identifier typos.
         if (context.mismatched()
             && mismatch == Config::NameMismatchCritical
         ) {
@@ -1182,25 +1253,30 @@ static bool readCountOrCondition(
     const Config::Key schemaKey = parser.schema().key(key);
     const QString value = parser.rawValue(key);
     const QStringList defaultProgram = parser.schema().programFor(key);
+    // Reuses precompiled default program when setting matches default text.
     if ( ! defaultProgram.isEmpty() && value == schemaKey.defaultValue) {
         *program = defaultProgram;
         return true;
     }
     bool isNumber = false;
     const qint64 number = value.toLongLong(&isNumber);
+    // Stores plain integer settings directly in `*count` with no program.
     if (isNumber) {
         *count = FormatFileConfig::countOf(number);
         program->clear();
         return true;
     }
+    // Compiles conditional or arithmetic expressions for `key`.
     if ( ! compileSetting(parser, key, program, mismatch, error)) {
         *count = 0;
         return false;
     }
+    // Folds context-free constant arithmetic into `*count` ahead of time.
     if (isConstant(*program)) {
         const Config::Evaluator::Context context(false);
         const QVariant constant =
             FormatFileConfig::resolve(key, *program, &context);
+        // Discards bytecode when constant folding yields a valid integer.
         if (context.lastResolvePassed()) {
             *count = FormatFileConfig::countOf(constant);
             program->clear();
@@ -1216,22 +1292,32 @@ static bool readCountOrCondition(
     key sets what a later `&` stands for to the expanded text before it, and
     drops out; hence `&::Inner&::make*` under `::A` is `::A::Inner::make*`,
     and a later `&` stands for `::A::Inner`.
+
+    ```ini
+    [Replace.types]
+    ::Foo = ::Bar
+    &::make* = &::create*
+    ```
 */
 QList<QPair<QString, QString > > FormatFileConfig::expandPrevious(
         const QList<QPair<QString, QString > > & entries)
 {
     QList<QPair<QString, QString > > expanded;
     QString previous;
+    // Expands shorthand leading `&` and second `&` anchors across entries.
     for (int i = 0; i < entries.size(); ++i) {
         QString key = entries.at(i).first;
+        // Records full keys as new anchors or expands `&` shorthand prefixes.
         if ( ! key.startsWith(QLatin1Char('&'))) {
             previous = key;
         } else {
+            // Substitutes leading `&` and updates anchor at optional 2nd `&`.
             key = previous + key.mid(1);
             const int second = key.indexOf(
                 QLatin1Char('&'),
                 previous.size()
             );
+            // Splits out the second `&` as the prefix for subsequent keys.
             if (second >= 0) {
                 previous = key.left(second);
                 key.remove(second, 1);
@@ -1261,9 +1347,11 @@ static bool checkCondition(
         mismatch
     );
     Config::Condition::compile(*text, &context);
+    // Accepts cleanly compiled expressions or non-mismatching fallback text.
     if (context.lastCompiled() || ! context.mismatched()) {
         return true;
     }
+    // Fails parsing immediately on name mismatch when `critical` is set.
     if (mismatch == Config::NameMismatchCritical) {
         *error = context.lastErrorForCompile();
         return false;
@@ -1339,7 +1427,9 @@ bool FormatFileConfig::fromParser(
         superNames, &superChoices, mismatch
     );
     Config::Condition::compile(fileConfig->typedefSuper, &superContext);
+    // Rejects or resets `typedefSuper` on case mismatch before final compile.
     if ( ! superContext.lastCompiled() && superContext.mismatched()) {
+        // Aborts loading on `typedefSuper` mismatch in `critical` mode.
         if (mismatch == Config::NameMismatchCritical) {
             *error = superContext.lastErrorForCompile();
             return false;
@@ -1347,6 +1437,7 @@ bool FormatFileConfig::fromParser(
         reportCondition(superContext.lastErrorForCompile(), true);
         fileConfig->typedefSuper = FormatFileConfig::defaultTypedefSuper();
     }
+    // Validates `replaceSuperSites` and `replaceTypesTarget` condition names.
     if ( ! checkCondition(
             &fileConfig->replaceSuperSites,
             superNames,
@@ -1424,6 +1515,7 @@ bool FormatFileConfig::fromParser(
             error
         );
     Config::Scopes::popUntil(scopes);
+    // Aborts if any count-or-condition setting failed validation.
     if ( ! counted) {
         return false;
     }
@@ -1546,18 +1638,25 @@ static bool resolveLintChoice(
         value,
         &context
     );
+    // Evaluates compiled lint condition or logs compile error and warns.
     if (context.lastCompiled()) {
         const QVariant resolved =
             FormatFileConfig::resolve(key, program, &context);
+        // Returns the resolved lint choice string when evaluation succeeds.
         if (context.lastResolvePassed()) {
             *word = resolved.toString();
             return true;
         }
         error = QString(QLL("cannot evaluate condition: %1")).arg(value);
     } else {
+        // Captures compile diagnostics when `value` could not compile.
         error = context.lastErrorForCompile();
     }
-    qWarning("Invalid %s: %s", qPrintable(key), qPrintable(error.isEmpty() ? value : error));
+    qWarning(
+        "Invalid %s: %s",
+        qPrintable(key),
+        qPrintable(error.isEmpty() ? value : error)
+    );
     *word = QString();
     return false;
 }
@@ -1576,10 +1675,12 @@ QString FormatFileConfig::inlineMarker(
 {
     const QString text = value.trimmed();
     QString matched;
+    // Accepts empty strings and plain identifier tokens directly as marker.
     if (text.isEmpty() || Config::Name(false).match(text, &matched)) {
         return text;
     }
     QString marker;
+    // Evaluates conditional marker expressions, falling back to `override`.
     if ( ! resolveLintChoice(
         text,
         config,
@@ -1609,6 +1710,7 @@ FormatFileConfig::LintLevel FormatFileConfig::lintLevel(
         const QString & value, const FormatFileConfig & config)
 {
     QString level;
+    // Defaults unresolvable `[Lint]` level expressions to `LintWarn`.
     if ( ! resolveLintChoice(
         value,
         config,
@@ -1617,6 +1719,7 @@ FormatFileConfig::LintLevel FormatFileConfig::lintLevel(
     )) {
         return LintWarn;
     }
+    // Maps explicit `ignore` choice to `LintIgnore`.
     if (level == QLL("ignore")) {
         return LintIgnore;
     }
@@ -1636,6 +1739,7 @@ FormatSpacing FormatFileConfig::toSpacing(
     QString head;
     QString fallback;
     bool hasFallback = false;
+    // Parses `regexp/.../` rules plus optional `| fallback` spacing specs.
     if (Config::RegExp::split(value, &head, &fallback, &hasFallback)) {
         FormatSpacing spacing = FormatFileConfig::toSpacing(hasFallback
                 ? fallback : defaultValue,
@@ -1644,6 +1748,7 @@ FormatSpacing FormatFileConfig::toSpacing(
         Config::RegExp::parse(head, &spacing.pattern, &spacing.replacement);
         return spacing;
     }
+    // Preserves existing source whitespace verbatim on `keep-as-is`.
     if (value == QLL("keep-as-is")) {
         return FormatSpacing::keep();
     }

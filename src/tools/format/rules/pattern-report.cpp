@@ -25,6 +25,7 @@
 void FormatPatternReportRule::runGroup(
         FormatDocument *document, const QList<int > & group) const
 {
+    // Skip plain comments when the rule applies only to documentation blocks.
     if (this->m_docOnly
         && ! document->comments().at(group.first()).isDoc()
     ) {
@@ -32,12 +33,15 @@ void FormatPatternReportRule::runGroup(
     }
     const QList<FormatCommentLine > lines = groupLines(document, group);
     const QVector<bool > fenced = fencedLines(lines);
+    // Check each non-fenced comment line against the rule pattern.
     for (int i = 0; i < lines.size(); ++i) {
+        // Ignore lines inside fenced code examples.
         if (fenced.at(i)) {
             continue;
         }
         const QString prose = proseOnly(QString::fromUtf8(lines.at(i).text));
         const QRegularExpressionMatch found = this->m_pattern.match(prose);
+        // Report the diagnostic once for each line whose prose matches.
         if (found.hasMatch()) {
             document->report(
                 lines.at(i).offset,

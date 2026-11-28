@@ -4565,6 +4565,309 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "        : config.byRefVariable == FormatFileConfig::LintError\n"
                 "            ? QLL(\"error\") : QLL(\"warn\");\n}\n"
         );
+    QTest::newRow("condition-wrap keeps inner indent on negated double parens when compact=never")
+        << QString(QLL("line-join,condition-wrap,condition-close,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            if ( ! ((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_'))) {\n"
+                "                g();\n            }\n        }\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            if ( ! ((c >= QLatin1Char('A')\n"
+                "                        && c <= QLatin1Char('Z'))\n"
+                "                    || (c >= QLatin1Char('a')\n"
+                "                        && c <= QLatin1Char('z'))\n"
+                "                    || (c >= QLatin1Char('0')\n"
+                "                        && c <= QLatin1Char('9'))\n"
+                "                    || c == QLatin1Char('_'))\n"
+                "            ) {\n"
+                "                g();\n            }\n        }\n    }\n}\n"
+        );
+    QTest::newRow("condition-wrap compacts outer paren and lowers padding when compact=always")
+        << QString(QLL("line-join,condition-wrap,condition-close,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            if ( ! ((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_'))) {\n"
+                "                g();\n            }\n        }\n    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            if ( ! ((c >= QLatin1Char('A')\n"
+                "                    && c <= QLatin1Char('Z'))\n"
+                "                || (c >= QLatin1Char('a')\n"
+                "                    && c <= QLatin1Char('z'))\n"
+                "                || (c >= QLatin1Char('0')\n"
+                "                    && c <= QLatin1Char('9'))\n"
+                "                || c == QLatin1Char('_')\n"
+                "            )) {\n"
+                "                g();\n            }\n        }\n    }\n}\n"
+        );
+    QTest::newRow("condition-wrap compacts arbitrary outer parens when compact=always")
+        << QString(QLL("line-join,condition-wrap,condition-close,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            if ( ! (((((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_')))))) {\n"
+                "                g();\n            }\n        }\n    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            if ( ! (((((c >= QLatin1Char('A')\n"
+                "                    && c <= QLatin1Char('Z'))\n"
+                "                || (c >= QLatin1Char('a')\n"
+                "                    && c <= QLatin1Char('z'))\n"
+                "                || (c >= QLatin1Char('0')\n"
+                "                    && c <= QLatin1Char('9'))\n"
+                "                || c == QLatin1Char('_')\n"
+                "            ))))) {\n"
+                "                g();\n            }\n        }\n    }\n}\n"
+        );
+    QTest::newRow("line-join and args-wrap keep wrapped multi-arg call past wrapMax instead of collapsing")
+        << QString(QLL("line-join,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+            "void f()\n{\n"
+                "    qWarning(\"The default %s does not compile: %s\",\n"
+                "        qPrintable(*this),\n"
+                "        qPrintable(context->lastErrorForCompile()));\n"
+                "}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+            "void f()\n{\n"
+                "    qWarning(\"The default %s does not compile: %s\",\n"
+                "        qPrintable(*this),\n"
+                "        qPrintable(context->lastErrorForCompile()));\n"
+                "}\n"
+        );
+    QTest::newRow("args-wrap breaks unsplit multi-arg call exceeding wrapMax")
+        << QString(QLL("args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+            "void f()\n{\n"
+                "    qWarning(\"The default %s does not compile: %s\", qPrintable(*this), qPrintable(context->lastErrorForCompile()));\n"
+                "}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+            "void f()\n{\n"
+                "    qWarning(\n"
+                "        \"The default %s does not compile: %s\",\n"
+                "        qPrintable(*this),\n"
+                "        qPrintable(context->lastErrorForCompile())\n"
+                "    );\n"
+                "}\n"
+        );
+    QTest::newRow("operator-wrap keeps opening brace on = line for braced initializer past wrapArgsAt")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
+            "static const char *const fileVariables[] = {\n"
+                "    \"SOURCES\", \"HEADERS\", \"OBJECTIVE_SOURCES\", \"PLUGIN_SOURCES\", \"PLUGIN_HEADERS\"\n"
+                "};\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
+            "static const char *const fileVariables[] = {\n"
+                "    \"SOURCES\",\n"
+                "    \"HEADERS\",\n"
+                "    \"OBJECTIVE_SOURCES\",\n"
+                "    \"PLUGIN_SOURCES\",\n"
+                "    \"PLUGIN_HEADERS\"\n"
+                "};\n"
+        );
+    QTest::newRow("ternary-wrap formats short chained ternary step by step")
+        << QString(QLL("ternary-wrap,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n    if (ok) {\n"
+                "        const int count = name == 'x' ? 0 : name == 'u' ? 4 : name == 'U' ? 8 : -1;\n"
+                "    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (ok) {\n"
+                "        const int count = name == 'x' ? 0 : name == 'u'\n"
+                "            ? 4 : name == 'U'\n"
+                "                ? 8 : -1;\n"
+                "    }\n}\n"
+        );
+    QTest::newRow("ternary-wrap breaks before ? when next chained condition misses first line")
+        << QString(QLL("ternary-wrap,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n    if (ok) {\n"
+                "        const int count = name == 'x' ? 0 : somethingVeryLongHereThatDoesNotFit == 'u' ? 4 : name == 'U' ? 8 : -1;\n"
+                "    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (ok) {\n"
+                "        const int count = name == 'x'\n"
+                "            ? 0 : somethingVeryLongHereThatDoesNotFit == 'u'\n"
+                "                ? 4 : name == 'U'\n"
+                "                    ? 8 : -1;\n"
+                "    }\n}\n"
+        );
+    QTest::newRow("ternary-wrap splits : onto its own line when both branches miss line")
+        << QString(QLL("ternary-wrap,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n    if (ok) {\n"
+                "        const int count = name == 'x' ? somethingVeryLongHereThatDoesNotFit == 0 : somethingVeryLongHereThatDoesNotFit == 'u' ? 4 : name == 'U' ? 8 : -1;\n"
+                "    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (ok) {\n"
+                "        const int count = name == 'x'\n"
+                "            ? somethingVeryLongHereThatDoesNotFit == 0\n"
+                "            : somethingVeryLongHereThatDoesNotFit == 'u'\n"
+                "                ? 4 : name == 'U'\n"
+                "                    ? 8 : -1;\n"
+                "    }\n}\n"
+        );
+    QTest::newRow("operator-wrap keeps << with parenthesized ternary head on first line")
+        << QString(QLL("line-join,operator-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                m_program << (token == QLL(\"-\")\n"
+                "                    ? QString(QLL(\"op:neg\")) : QString(QLL(\"op:!\")));\n"
+                "            }\n        }\n    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                m_program << (token == QLL(\"-\") ? QString(QLL(\"op:neg\"))\n"
+                "                                                : QString(QLL(\"op:!\")));\n"
+                "            }\n        }\n    }\n}\n"
+        );
+    QTest::newRow("continuation-indent keeps wrapped call argument indent inside ternary : branch")
+        << QString(QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (ok) {\n"
+                "        const QString wanted = function.minimumArguments\n"
+                "            == function.maximumArguments\n"
+                "            ? QString::number(function.minimumArguments)\n"
+                "            : QString(QLL(\"%1 to %2\")).arg(function.minimumArguments).arg(\n"
+                "            function.maximumArguments\n"
+                "            );\n"
+                "    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (ok) {\n"
+                "        const QString wanted = function.minimumArguments\n"
+                "            == function.maximumArguments\n"
+                "            ? QString::number(function.minimumArguments)\n"
+                "            : QString(QLL(\"%1 to %2\")).arg(function.minimumArguments).arg(\n"
+                "                function.maximumArguments\n"
+                "            );\n"
+                "    }\n}\n"
+        );
+    QTest::newRow("operator-wrap prefers breaking at > over splitting additive LHS within wrapMax")
+        << QString(QLL("line-join,operator-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (ok) {\n"
+                "        const bool exceedsMax = ! isSplit\n"
+                "            && arguments.size() >= 2\n"
+                "            && ! endsInChain\n"
+                "            && column + textWidth(oneLine) + (afterClose == SEMIC ? 1 : 0)\n"
+                "                    > wrapMaxAt(source, from);\n"
+                "    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (ok) {\n"
+                "        const bool exceedsMax = ! isSplit\n"
+                "            && arguments.size() >= 2\n"
+                "            && ! endsInChain\n"
+                "            && column + textWidth(oneLine) + (afterClose == SEMIC ? 1 : 0)\n"
+                "                    > wrapMaxAt(source, from);\n"
+                "    }\n}\n"
+        );
+    QTest::newRow("operator-wrap moves fitting comparison below = before breaking at >")
+        << QString(QLL("line-join,operator-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
+            "void f()\n{\n    if (ok) {\n"
+                "        const bool argumentsBelow = source->symbolLine(arguments.first().first) > line;\n"
+                "    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
+            "void f()\n{\n    if (ok) {\n"
+                "        const bool argumentsBelow =\n"
+                "            source->symbolLine(arguments.first().first) > line;\n"
+                "    }\n}\n"
+        );
+    QTest::newRow("args-wrap breaks late single-arg wrapper call when inner call exceeds wrapBegin")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+            "void f()\n{\n"
+                "    structure.addKey(\n"
+                "        QString(QLL(\"typedefSuper\")),\n"
+                "        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(\n"
+                "            new Config::Choice(\n"
+                "                FormatFileConfig::superConditionNames(),\n"
+                "                FormatFileConfig::superChoices()\n"
+                "            )\n"
+                "        ),\n"
+                "        FormatFileConfig::defaultTypedefSuper()\n"
+                "    );\n"
+                "}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+            "void f()\n{\n"
+                "    structure.addKey(\n"
+                "        QString(QLL(\"typedefSuper\")),\n"
+                "        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(\n"
+                "            new Config::Choice(\n"
+                "                FormatFileConfig::superConditionNames(),\n"
+                "                FormatFileConfig::superChoices()\n"
+                "            )\n"
+                "        ),\n"
+                "        FormatFileConfig::defaultTypedefSuper()\n"
+                "    );\n"
+                "}\n"
+        );
+    QTest::newRow("operator-wrap wraps parenthesized comparison group at > and || without breaking =")
+        << QString(QLL("line-join,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n                if (d) {\n                    if (e) {\n"
+                "                        int depth = (source->symbolLine(outerQuestion) > headLine\n"
+                "                                || source->symbolLine(outerColon) > headLine)\n"
+                "                            ? 1 : 0;\n"
+                "                    }\n                }\n            }\n        }\n    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n                if (d) {\n                    if (e) {\n"
+                "                        int depth = (source->symbolLine(outerQuestion)\n"
+                "                                > headLine\n"
+                "                            || source->symbolLine(outerColon) > headLine)\n"
+                "                            ? 1 : 0;\n"
+                "                    }\n                }\n            }\n        }\n    }\n}\n"
+        );
     QTest::newRow("one-statement separates access labels from declarations with blank line for non-variables")
         << QString(QLL("one-statement")) << QString(QLL("a.h"))
         << QByteArray(

@@ -21,6 +21,7 @@
 */
 QStringList Config::Evaluator::CompileContext::names() const
 {
+    // Lazily populate and cache predicate names on first query.
     if ( ! this->m_isOnNamesCalled) {
         this->m_names = this->onNames();
         this->m_isOnNamesCalled = true;
@@ -42,6 +43,7 @@ QStringList Config::Evaluator::CompileContext::onNames() const
 */
 QStringList Config::Evaluator::CompileContext::enumKeys() const
 {
+    // Lazily compute and cache allowed choice keys on first query.
     if ( ! this->m_isOnEnumKeysCalled) {
         this->m_enumKeys = this->onEnumKeys();
         this->m_isOnEnumKeysCalled = true;
@@ -79,7 +81,8 @@ const Config::Settings *Config::Evaluator::Context::settings() const
     Resolves a threshold program at a given percentage, when the place
     supports measuring one; an invalid value means it cannot be resolved.
 */
-QVariant Config::Evaluator::Context::resolveAtPercent(const QStringList &, int) const
+QVariant Config::Evaluator::Context::resolveAtPercent(
+        const QStringList &, int) const
 {
     return QVariant();
 }

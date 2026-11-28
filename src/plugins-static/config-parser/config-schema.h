@@ -16,8 +16,9 @@ namespace Config {
 class Schema
 {
 public:
+
     inline Schema() {}
-    virtual ~Schema() {}
+    inline virtual ~Schema() {}
     inline explicit Schema(const Evaluator::CompileContext &context)
         : m_context(context) {}
 
@@ -31,15 +32,20 @@ public:
     Section sectionOf(const QString & name) const;
     inline const QList<Section > &sections() const { return m_sections; }
     Key key(const QString & name) const;
-    bool isExpression(const QString & name, const QString & text,
+    bool isExpression(const QString & name,
+                      const QString & text,
                       const Evaluator::CompileContext *context) const;
-    QStringList compile(const QString & name, const QString & text,
+    QStringList compile(const QString & name,
+                        const QString & text,
                         const Evaluator::CompileContext *context) const;
-    QVariant eval(const QString & name, const QString & text,
+    QVariant eval(const QString & name,
+                  const QString & text,
                   const Evaluator::Context *context) const;
-    QVariant reference(const QString & name, const QString & text,
+    QVariant reference(const QString & name,
+                       const QString & text,
                        const Evaluator::Context *context) const;
-    QVariant resolve(const QString & name, const QStringList & program,
+    QVariant resolve(const QString & name,
+                     const QStringList & program,
                      const Evaluator::Context *context) const;
     QVariant convert(const QString & name, const QVariant & resolved) const;
 

@@ -22,6 +22,11 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, bannerPattern, (QString(QLL("^[-=*
 
     Writes a section divider as `// MARK: <label>.`, never as a rule of
     dashes, equal signs, or stars around the label.
+
+    ```cpp
+    // Before: // ---- Helpers ----
+    // After:  // MARK: Helpers.
+    ```
 */
 
 /*!
@@ -31,11 +36,13 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, bannerPattern, (QString(QLL("^[-=*
 void FormatMarkBannerRule::runGroup(
         FormatDocument *document, const QList<int > & group) const
 {
+    // Skip multi-comment blocks because banners occupy a single comment span.
     if (group.size() != 1) {
         return;
     }
     const int index = group.first();
     const FormatComment & comment = document->comments().at(index);
+    // Ignore trailing, documentation, and multi-line comments.
     if (comment.trailing
         || comment.isDoc()
         || document->commentLine(index) != document->commentEndLine(index)
@@ -45,24 +52,27 @@ void FormatMarkBannerRule::runGroup(
     const QString text = QString::fromUtf8(commentLines(document, index)
         .first()
         .text);
+    // Leave editor modeline comments containing `-*-` untouched.
     if (text.contains(QLL("-*-"))) {
         return;
     }
     const QRegularExpressionMatch found = bannerPattern()->match(text);
+    // Exit when the comment is not framed by repeated banner punctuation.
     if ( ! found.hasMatch()) {
         return;
     }
     QString label = found.captured(1);
+    // Report unlabeled banners so that authors drop or label them.
     if (label.isEmpty()) {
         document->report(
             comment.offset,
             "mark-banner",
-            QString(
-                QLL("drop the decorative rule, or label it as // MARK: <label>.")
-            )
+            QString(QLL("drop the decorative rule, or label it as // MARK: <label>."))
         );
         return;
     }
+    // Strip trailing sentence punctuation before
+    // appending one normalized period.
     while (label.endsWith(QLatin1Char('.'))
         || label.endsWith(QLatin1Char(':'))
     ) {

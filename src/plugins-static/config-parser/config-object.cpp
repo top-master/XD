@@ -47,6 +47,7 @@ namespace {
 class CurrentContext
 {
 public:
+
     inline CurrentContext() : context(Q_NULLPTR) {}
 
     const Config::Evaluator::Context *context;
@@ -118,15 +119,17 @@ const Config::Evaluator::Context *Config::Object::setContext(
 /*!
     Builds a settings object whose properties come from @a schema.
 */
-Config::CfgObject::CfgObject(const QRef<const Config::Schema> & schema)
+Config::CfgObject::CfgObject(const QRef<const Config::Schema > & schema)
     : m_schema(schema), m_section(QLL("structure"))
 {
 }
 
 bool Config::CfgObject::hasDynamicValue(const QByteArray & name) const
 {
-    return m_schema && ! m_schema->key(m_section + QLatin1Char('.')
-        + QString::fromLatin1(name)).isNull();
+    return m_schema
+        && ! m_schema->key(
+            m_section + QLatin1Char('.') + QString::fromLatin1(name)
+        ).isNull();
 }
 
 /*!
@@ -137,33 +140,58 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
     Config::Cache::skip();
     const Config::Evaluator::Context *place = this->context();
     const Config::Settings *settings = place ? place->settings() : Q_NULLPTR;
+    // Require both active settings and schema metadata to resolve properties.
     if ( ! settings || ! m_schema) {
         return QVariant();
     }
-    const QString keyName = m_section + QLatin1Char('.') + QString::fromLatin1(name).toLower();
+    const QString keyName = m_section
+        + QLatin1Char('.')
+        + QString::fromLatin1(name).toLower();
     const Config::Key key = m_schema->key(keyName);
     const QString value = settings->value(m_schema, keyName);
     QSet<QString > *active = &(settingsInProgress()->localData());
+    // Break circular self-references while resolving
+    // a setting's own expression.
     if (active->contains(keyName)) {
         return QVariant();
     }
     active->insert(keyName);
     Q_DEFER { active->remove(keyName); };
+    // Resolve reference-threshold keys through the schema reference evaluator.
     if (key.referenceThreshold && key.allowsCode()) {
         return m_schema->reference(keyName, value, place);
     }
+    // Try literal matchers and schema conversion
+    // when the setting holds no code.
     if ( ! m_schema->isExpression(keyName, value, place)) {
+        // Test each key matcher for a literal match
+        // and convert to expression value.
         for (int i = 0; i < key.matchers.size(); ++i) {
             QString matched;
             const Config::ValueMatcher *matcher = key.matchers.at(i).data();
+            // Extract and normalize the setting value using the matching rule.
             if (matcher->matchLiteral(value, &matched)) {
-                const QVariant resolved = matcher->settingValue(matched, place);
+                const QVariant resolved = matcher->settingValue(
+                    matched,
+                    place
+                );
+                // Return invalid if literal resolution
+                // failed inside the matcher.
                 if ( ! resolved.isValid()) {
                     return QVariant();
                 }
-                const QVariant converted = m_schema->convert(keyName, resolved);
+                const QVariant converted = m_schema->convert(
+                    keyName,
+                    resolved
+                );
+                // Prefer schema-converted scalar values
+                // over the raw resolved value.
                 if (converted.isValid()) {
-                    if (converted.type() == QVariant::LongLong || converted.type() == QVariant::Int) {
+                    // Normalize integer variants to double
+                    // for condition arithmetic.
+                    if (converted.type() == QVariant::LongLong
+                        || converted.type() == QVariant::Int
+                    ) {
                         return converted.toDouble();
                     }
                     return converted;
@@ -172,6 +200,8 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
             }
         }
         const QVariant literal = m_schema->convert(keyName, value);
+        // Fall back to direct schema conversion
+        // for unkeyed open literal settings.
         if (literal.isValid()) {
             return literal;
         }
@@ -182,7 +212,7 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
 /*!
     Offers @a settings to conditions as `cfg`.
 */
-Config::GlobalObject::GlobalObject(const QRef<const Config::Schema> & schema)
+Config::GlobalObject::GlobalObject(const QRef<const Config::Schema > & schema)
     : m_settings(new Config::CfgObject(schema))
 {
     m_settings->setParent(this);

@@ -14,7 +14,10 @@ class FormatStubLineRule : public FormatCommentRule
 public:
 
     inline FormatStubLineRule()
-        : super("stub-line", "Reports wrapped comment lines of 17 characters or fewer.")
+        : super(
+            "stub-line",
+            "Reports wrapped comment lines of 17 characters or fewer."
+        )
     {
     }
 

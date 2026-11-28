@@ -27,6 +27,7 @@ QVariant FormatCountObject::value() const
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     qreal count = 0;
+    // Returns invalid `QVariant` when no count value exists at this context.
     if ( ! format || ! format->value(&count)) {
         return QVariant();
     }

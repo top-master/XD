@@ -14,7 +14,10 @@ class FormatTrailingCommentRule : public FormatCommentRule
 public:
 
     inline FormatTrailingCommentRule()
-        : super("trailing-comment", "Moves a comment at the end of a code line above that line.")
+        : super(
+            "trailing-comment",
+            "Moves a comment at the end of a code line above that line."
+        )
     {
     }
 

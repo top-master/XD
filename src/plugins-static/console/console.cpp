@@ -69,16 +69,22 @@ void Console::setTerminal(int inputFd, bool styled)
 void Console::page(const QString & text)
 {
     this->m_output->write(text.toLocal8Bit());
+    // Ensure non-empty text ends on a line break
+    // before printing the pager prompt.
     if ( ! text.isEmpty() && ! text.endsWith(QLatin1Char('\n'))) {
         this->m_output->write("\n");
     }
+    // Use interactive single-key terminal paging
+    // when a terminal FD is available.
     if (this->m_terminalFd >= 0 && this->pageOnTerminal()) {
         return;
     }
+    // Fall back to line-oriented prompting until EOF or the user enters `q`.
     for (;;) {
         this->m_output->write(": (type q to continue) ");
         bool atEnd = false;
         const QString answer = this->readLine(&atEnd).trimmed().toLower();
+        // Exit the pager loop on EOF or when the reader types `q`.
         if (atEnd || answer == QLL("q")) {
             return;
         }
@@ -92,11 +98,13 @@ void Console::page(const QString & text)
 void Console::drawPagerLine(const QString & typed)
 {
     QByteArray line = "\r\033[K";
-    line += this->m_styled
-        ? QByteArray("\033[97m:\033[0m ") : QByteArray(": ");
+    line += this->m_styled ? QByteArray("\033[97m:\033[0m ") : QByteArray(": ");
+    // Show the placeholder hint when empty, else
+    // echo the currently buffered input.
     if (typed.isEmpty()) {
-        line += this->m_styled ? QByteArray("\033[90m(type q to continue)\033[0m\r\033[2C")
-                               : QByteArray("(type q to continue)\r\033[2C");
+        line += this->m_styled
+            ? QByteArray("\033[90m(type q to continue)\033[0m\r\033[2C")
+            : QByteArray("(type q to continue)\r\033[2C");
     } else {
         line += typed.toLocal8Bit();
     }
@@ -114,6 +122,7 @@ bool Console::pageOnTerminal()
     // Qt has no interface for key-by-key terminal input; hence the
     // platform's own termios calls.
     termios saved;
+    // Abort raw terminal setup when `m_terminalFd` does not refer to a TTY.
     if (tcgetattr(this->m_terminalFd, &saved) != 0) {
         return false;
     }
@@ -121,6 +130,7 @@ bool Console::pageOnTerminal()
     raw.c_lflag &= ~tcflag_t(ICANON | ECHO);
     raw.c_cc[VMIN] = 1;
     raw.c_cc[VTIME] = 0;
+    // Fail cleanly if switching the TTY into non-canonical mode errors out.
     if (tcsetattr(this->m_terminalFd, TCSANOW, &raw) != 0) {
         return false;
     }
@@ -129,12 +139,14 @@ bool Console::pageOnTerminal()
 #endif
     QString typed;
     this->drawPagerLine(typed);
+    // Read single keypresses until quit (`q`), Ctrl+D, or read failure.
     for (;;) {
         // Reads one key.
         int key = -1;
 #if defined(Q_OS_UNIX)
         char c = 0;
         ssize_t got = -1;
+        // Retry raw `read()` across signal interrupts (`EINTR`).
         do {
             got = ::read(this->m_terminalFd, &c, 1);
         } while (got < 0 && errno == EINTR);
@@ -144,6 +156,7 @@ bool Console::pageOnTerminal()
         // runtime's own `_getch()`.
         key = _getch();
 #endif
+        // Stop waiting on input errors or ASCII End-of-Transmission (Ctrl+D).
         if (key < 0 || key == 4) {
             break;
         }
@@ -152,14 +165,19 @@ bool Console::pageOnTerminal()
         if ((key == 'q' || key == 'Q') && typed.isEmpty()) {
             break;
         }
+        // Submit typed command on Enter, delete on Backspace, else append char.
         if (key == '\r' || key == '\n') {
+            // Leave the pager when the submitted command equals `q`.
             if (typed.trimmed().toLower() == QLL("q")) {
                 break;
             }
             typed.clear();
         } else if (key == 127 || key == 8) {
+            // Erase the last typed character on DEL or Backspace.
             typed.chop(1);
         } else if (key >= 32) {
+            // Append printable characters to the
+            // interactive pager input buffer.
             typed += QChar(key);
         }
         this->drawPagerLine(typed);
@@ -190,9 +208,11 @@ QString Console::promptMulti(const QString & message)
 {
     this->m_output->write(message.toLocal8Bit() + ' ');
     QString answer;
+    // Collect physical input lines until one ends without a trailing backslash.
     for (;;) {
         bool atEnd = false;
         QString line = this->readLine(&atEnd);
+        // Finish the multi-line response on EOF or any non-continued line.
         if ( ! line.endsWith(QLatin1Char('\\')) || atEnd) {
             answer += line;
             return answer;
@@ -209,9 +229,13 @@ QString Console::promptMulti(const QString & message)
 QString Console::readLine(bool *atEnd)
 {
     QByteArray line;
+    // Accumulate bytes from `m_input` until newline or EOF is reached.
     for (;;) {
         char c = 0;
+        // Wait for more buffered input when no byte is immediately available.
         if ( ! this->m_input->getChar(&c)) {
+            // Mark EOF and exit loop when waiting
+            // still yields no readable byte.
             if ( ! this->m_input->waitForReadyRead(-1)
                 || ! this->m_input->getChar(&c)
             ) {
@@ -219,11 +243,13 @@ QString Console::readLine(bool *atEnd)
                 break;
             }
         }
+        // Terminate the line buffer at LF without storing the newline byte.
         if (c == '\n') {
             break;
         }
         line += c;
     }
+    // Strip a trailing CR when reading CRLF-terminated console streams.
     if (line.endsWith('\r')) {
         line.chop(1);
     }

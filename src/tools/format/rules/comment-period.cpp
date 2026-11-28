@@ -17,6 +17,11 @@
 
     Ends each comment with a period; a comment that ends with a comma or a
     semicolon, or with an address, is reported instead.
+
+    ```cpp
+    // Before: // Builds the cache
+    // After:  // Builds the cache.
+    ```
 */
 
 /*!
@@ -28,25 +33,32 @@ void FormatCommentPeriodRule::runGroup(
         FormatDocument *document, const QList<int > & group) const
 {
     const QList<FormatCommentLine > lines = groupLines(document, group);
+    // Ignore commented-out code blocks and single-word labels.
     if (looksLikeCode(lines) || isSingleWord(lines)) {
         return;
     }
     int last = lines.size() - 1;
+    // Trim trailing empty lines inside the comment block.
     while (last >= 0 && lines.at(last).text.isEmpty()) {
         --last;
     }
+    // Exit when the comment is empty or closes with a fenced code block.
     if (last < 0 || fencedLines(lines).at(last)) {
         return;
     }
     const QByteArray & text = lines.at(last).text;
     bool hasWord = false;
+    // Check whether the final line contains any alphanumeric word character.
     for (int i = 0; i < text.size() && ! hasWord; ++i) {
         hasWord = QChar::isLetterOrNumber(uchar(text.at(i)));
     }
+    // Skip decorative separator lines that carry no letters or digits.
     if ( ! hasWord) {
         return;
     }
     const char end = text.at(text.size() - 1);
+    // Keep lines already ending with sentence
+    // punctuation or starting a doc command.
     if (end == '.'
         || end == '!'
         || end == '?'
@@ -57,6 +69,8 @@ void FormatCommentPeriodRule::runGroup(
         return;
     }
     const int space = text.lastIndexOf(' ');
+    // Report trailing commas, semicolons, or URLs instead of blindly
+    // appending a period.
     if (end == ',' || end == ';' || text.mid(space + 1).contains("://")) {
         document->report(
             lines.at(last).offset,

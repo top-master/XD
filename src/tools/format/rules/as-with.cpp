@@ -20,9 +20,13 @@ static QString mapAsWith(const QString & text, const void *)
     QString result = text;
     QRegularExpressionMatchIterator it = asWithPattern()->globalMatch(text);
     QList<QRegularExpressionMatch > matches;
+    // Collect matches in reverse order so that
+    // replacements preserve earlier offsets.
     while (it.hasNext()) {
         matches.prepend(it.next());
     }
+    // Replace each "just like" occurrence with "just like"
+    // using matching casing.
     for (int i = 0; i < matches.size(); ++i) {
         const QRegularExpressionMatch & found = matches.at(i);
         const bool upper = found.captured(1) == QLL("A");
@@ -41,12 +45,21 @@ static QString mapAsWith(const QString & text, const void *)
 
     Writes `just like` for the wording `as with` in comments, as the
     comment mappings ask.
+
+    ```cpp
+    // Before: Acts as with the parent.
+    // After:  Acts just like the parent.
+    ```
 */
 
 /*!
     Builds the rule, with mapAsWith() as its map.
 */
 FormatAsWithRule::FormatAsWithRule()
-    : super("as-with", "Writes \"just like\" for \"as with\" in comments.", mapAsWith)
+    : super(
+        "as-with",
+        "Writes \"just like\" for \"as with\" in comments.",
+        mapAsWith
+    )
 {
 }

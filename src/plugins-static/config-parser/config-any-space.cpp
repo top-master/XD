@@ -26,7 +26,9 @@ QSharedPointer<const Config::ValueMatcher > Config::AnySpace::create()
 */
 bool Config::AnySpace::match(const QString & value, QString *matched) const
 {
+    // Verify every character is a space or horizontal tab.
     for (int i = 0; i < value.size(); ++i) {
+        // Reject the entire string on the first non-whitespace character.
         if (value.at(i) != QLatin1Char(' ')
             && value.at(i) != QLatin1Char('\t')
         ) {

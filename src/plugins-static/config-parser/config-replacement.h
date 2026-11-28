@@ -14,9 +14,11 @@ namespace Config {
 class Replacement
 {
 public:
+
     inline Replacement() {}
 
-    static bool parse(const QString & text, int groupCount,
+    static bool parse(const QString & text,
+                      int groupCount,
                       Replacement *replacement);
 
     QString apply(const QRegularExpression & pattern,

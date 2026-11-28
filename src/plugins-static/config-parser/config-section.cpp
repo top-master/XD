@@ -33,9 +33,12 @@ Config::Section::Section(const QString & name)
     Config::Code instead (see the overload).
 */
 void Config::Section::addKey(
-        const QString & name, const Config::Matchers & matchers,
-        const QString & defaultValue, const QHash<QString, QString > & aliases,
-        Config::Key::Setup setup, bool referenceThreshold)
+        const QString & name,
+        const Config::Matchers & matchers,
+        const QString & defaultValue,
+        const QHash<QString, QString > & aliases,
+        Config::Key::Setup setup,
+        bool referenceThreshold)
 {
     Config::Key key;
     key.name = (this->m_name + QLatin1Char('.') + name).toLower();
@@ -45,6 +48,7 @@ void Config::Section::addKey(
     key.setup = setup;
     key.referenceThreshold = referenceThreshold;
     QHash<QString, QString >::const_iterator alias = aliases.constBegin();
+    // Normalize every alias spelling to lowercase for case-insensitive lookup.
     for (; alias != aliases.constEnd(); ++alias) {
         key.aliases.insert(alias.key().toLower(), alias.value());
     }
@@ -60,13 +64,19 @@ void Config::Section::addKey(
     @a referenceThreshold makes its value a referenced threshold.
 */
 void Config::Section::addKey(
-        const QString & name, const Config::Matchers & matchers,
+        const QString & name,
+        const Config::Matchers & matchers,
         const Config::Code & defaultValue,
-        const QHash<QString, QString > & aliases, Config::Key::Setup setup,
+        const QHash<QString, QString > & aliases,
+        Config::Key::Setup setup,
         bool referenceThreshold)
 {
     this->addKey(
-        name, matchers, QString(defaultValue), aliases, setup,
+        name,
+        matchers,
+        QString(defaultValue),
+        aliases,
+        setup,
         referenceThreshold
     );
     this->m_keys.last().code = defaultValue;
@@ -79,19 +89,23 @@ void Config::Section::addKey(
     (see Config::Key::extends). Hence a section can be the override of
     another one for just those keys.
 */
-void Config::Section::extend(const Config::Section & base,
-                             const QStringList & names)
+void Config::Section::extend(
+        const Config::Section & base, const QStringList & names)
 {
+    // Copy each requested base key definition into this section as an override.
     for (int n = 0; n < names.size(); ++n) {
-        const QString baseName = (base.name() + QLatin1Char('.') + names.at(n))
-            .toLower();
+        const QString baseName = (base.name()
+                + QLatin1Char('.')
+                + names.at(n)
+            ).toLower();
+        // Search the base section keys for the target key matching `baseName`.
         for (int k = 0; k < base.keys().size(); ++k) {
             Config::Key key = base.keys().at(k);
+            // Skip unrelated keys in the base section.
             if (key.name != baseName) {
                 continue;
             }
-            key.name = (this->m_name + QLatin1Char('.') + names.at(n))
-                .toLower();
+            key.name = (this->m_name + QLatin1Char('.') + names.at(n)).toLower();
             key.extends = baseName;
             this->m_keys.append(key);
         }
@@ -110,7 +124,9 @@ void Config::Section::addFollower(
         const QString & name, const QString & baseName)
 {
     const QString base = (this->m_name + QLatin1Char('.') + baseName).toLower();
+    // Locate the sibling key within this section to clone its schema rules.
     for (int k = 0; k < this->m_keys.size(); ++k) {
+        // Continue scanning until the matching sibling key name is found.
         if (this->m_keys.at(k).name != base) {
             continue;
         }
@@ -130,13 +146,14 @@ void Config::Section::addFollower(
     as long as @p base has it before this call.
 */
 void Config::Section::extendPrefixed(
-        const Config::Section & base,
-        const QString & prefix)
+        const Config::Section & base, const QString & prefix)
 {
     const QString start = (base.name() + QLatin1Char('.') + prefix).toLower();
     QStringList names;
+    // Gather all keys in `base` whose names begin with the requested prefix.
     for (int k = 0; k < base.keys().size(); ++k) {
         const QString & name = base.keys().at(k).name;
+        // Strip the section prefix before queuing the key name for `extend()`.
         if (name.startsWith(start)) {
             names << name.mid(base.name().size() + 1);
         }
@@ -148,11 +165,14 @@ void Config::Section::extendPrefixed(
     Adds the setting @a name that takes one of the fixed @a words (in any
     case) as its values; see the overload that takes matchers.
 */
-void Config::Section::addKey(const QString & name, const QStringList & words,
-                             const QString & defaultValue,
-                             const QHash<QString, QString > & aliases)
+void Config::Section::addKey(
+        const QString & name,
+        const QStringList & words,
+        const QString & defaultValue,
+        const QHash<QString, QString > & aliases)
 {
     Config::Matchers matchers;
+    // Wrap each fixed keyword string into a `Config::Word` matcher instance.
     for (int i = 0; i < words.size(); ++i) {
         matchers << Config::Word::create(words.at(i));
     }

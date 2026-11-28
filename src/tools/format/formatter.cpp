@@ -15,8 +15,8 @@
     @internal
 
     Formats a file's text using the selected checks, parsing code into an AST,
-    applying AST/rule transforms, lowering into Doc IR, printing in one pass,
-    and then running comment checks in memory.
+    applying AST and rule transforms, lowering into Doc IR, printing in one
+    pass, and then running comment checks in memory.
 
     Holds no state that a format() call changes; hence several threads may
     format several files with one Formatter at once.
@@ -28,6 +28,7 @@
 Formatter::Formatter()
     : m_rules(formatCreateRules())
 {
+    // Defaults active selection to every registered formatting and lint rule.
     for (int i = 0; i < this->m_rules.size(); ++i) {
         this->m_selected.append(this->m_rules.at(i));
     }
@@ -47,6 +48,7 @@ Formatter::~Formatter()
 QList<const FormatRule * > Formatter::rules() const
 {
     QList<const FormatRule * > rules;
+    // Exposes read-only rule descriptors in canonical pipeline execution order.
     for (int i = 0; i < this->m_rules.size(); ++i) {
         rules.append(this->m_rules.at(i));
     }
@@ -61,19 +63,24 @@ QList<const FormatRule * > Formatter::rules() const
 bool Formatter::selectRules(const QStringList & names, QString *error)
 {
     QList<const FormatRule * > selected;
+    // Validates every requested rule name before updating selection.
     for (int n = 0; n < names.size(); ++n) {
         bool found = false;
+        // Scans registered rule names for an exact match.
         for (int i = 0; i < this->m_rules.size(); ++i) {
             found = found
                 || QString::fromLatin1(this->m_rules.at(i)->name())
                     == names.at(n);
         }
+        // Fails fast with the unknown rule name if any entry is invalid.
         if ( ! found) {
             *error = QString(QLL("unknown rule: %1")).arg(names.at(n));
             return false;
         }
     }
+    // Builds filtered rule list preserving canonical pipeline order.
     for (int i = 0; i < this->m_rules.size(); ++i) {
+        // Keeps all rules if `names` is empty, else only matching ones.
         if (names.isEmpty()
             || names.contains(QString::fromLatin1(this->m_rules.at(i)->name()))
         ) {
@@ -99,6 +106,7 @@ FormatResult Formatter::format(
     FormatResult result;
     FormatDocument document(text, path);
     FormatConfig activeConfig = config;
+    // Ensures single-file runs still populate `scheduledFiles` with `path`.
     if (activeConfig.scheduledFiles.isEmpty() && ! path.isEmpty()) {
         activeConfig.scheduledFiles << path;
     }
@@ -107,11 +115,15 @@ FormatResult Formatter::format(
     document.setIncludePaths(config.includePaths);
 
     QList<const FormatRule * > activeChecks = m_selected;
+    // Overrides rule selection per file when `[General] checks` is configured.
     if ( ! config.checks.isEmpty()) {
         activeChecks.clear();
+        // Verifies every check name listed in `config.checks` exists.
         for (int index = 0; index < config.checks.size(); ++index) {
             bool found = false;
+            // Searches registered rules for `config.checks.at(index)`.
             for (int rule = 0; rule < m_rules.size(); ++rule) {
+                // Stops scanning once the matching rule descriptor is found.
                 if (QString::fromLatin1(m_rules.at(rule)->name())
                         == config.checks.at(index)
                 ) {
@@ -119,13 +131,16 @@ FormatResult Formatter::format(
                     break;
                 }
             }
+            // Returns an error naming the unrecognized per-file check.
             if ( ! found) {
                 result.error = QString(QLL("unknown rule: %1"))
                     .arg(config.checks.at(index));
                 return result;
             }
         }
+        // Collects matching checks in the fixed pipeline execution order.
         for (int index = 0; index < m_rules.size(); ++index) {
+            // Includes each registered rule named by `config.checks`.
             if (config.checks.contains(QString::fromLatin1(m_rules.at(index)->name())))
             {
                 activeChecks.append(m_rules.at(index));
@@ -134,10 +149,12 @@ FormatResult Formatter::format(
     }
 
     FormatFileConfig fileConfig;
+    // Loads hierarchical `.formatrc` and CLI config settings for `path`.
     if ( ! FormatFileConfig::load(path, config, &fileConfig, &result.error)) {
         return result;
     }
     document.setConfig(fileConfig);
+    // Applies comment-embedded inline configuration directives if present.
     if ((text.contains("Format rule")
             || text.contains('@'))
         && ! document.setInlineConfiguration(config, &result.error)
@@ -145,12 +162,15 @@ FormatResult Formatter::format(
         return result;
     }
 
+    // Restricts formatting edits and diagnostics to resolved `-L` ranges.
     if ( ! lineSpecs.isEmpty()) {
         QVector<QPair<int, int > > ranges;
         QList<QByteArray > lines = text.split('\n');
+        // Drops the empty trailing element after a final file newline.
         if (text.endsWith('\n')) {
             lines.removeLast();
         }
+        // Parses `-L` specs against file lines and aborts on invalid syntax.
         if ( ! FormatLineSpec::resolveAll(
             lineSpecs,
             lines,
@@ -163,6 +183,7 @@ FormatResult Formatter::format(
     }
 
     AstRuleOptions options;
+    // Maps selected AST rule names onto unified `AstRuleOptions` bit flags.
     for (int index = 0; index < activeChecks.size(); ++index) {
         const QByteArray & name = activeChecks.at(index)->name();
         options.fixMocMacro |= name == "moc-run-macro";
@@ -224,13 +245,16 @@ FormatResult Formatter::format(
         << "agents-md";
 
     bool hasCommentChecks = false;
+    // Checks whether any comment check needs a refreshed post-AST analysis.
     for (int index = 0; index < activeChecks.size(); ++index) {
+        // Stops scanning as soon as one active comment rule is found.
         if (commentChecks.contains(activeChecks.at(index)->name())) {
             hasCommentChecks = true;
             break;
         }
     }
 
+    // Runs AST diagnostics, transforms, and one-pass Doc printing for code.
     if (options.anyCodeRule()
         && FormatLanguageInfo::supportsCodeFormatting(document.language())
     ) {
@@ -253,28 +277,35 @@ FormatResult Formatter::format(
         document.resetTextAndAnalyze(printed, hasCommentChecks);
     }
 
+    // Executes active comment checks up to fixpoint across up to 8 passes.
     for (int index = 0; index < activeChecks.size(); ++index) {
         const FormatRule *rule = activeChecks.at(index);
+        // Skips AST code rules already handled in the code pipeline above.
         if ( ! commentChecks.contains(rule->name())) {
             continue;
         }
+        // Re-runs mutating comment checks until text stabilizes or pass 7.
         for (int pass = 0; pass < 8; ++pass) {
             const int issueCount = document.issues().size();
             document.setPass(pass);
             rule->run(&document);
+            // Stops repeating this comment rule once no comment edits happen.
             if ( ! document.takeCommentChanged()) {
                 break;
             }
+            // Aborts immediately if a comment edit invalidated inline config.
             if ( ! document.inlineConfigurationError().isEmpty()) {
                 result.error = document.inlineConfigurationError();
                 return result;
             }
+            // Drops tentative diagnostics from intermediate pass iterations.
             if (pass < 7) {
                 document.truncateIssues(issueCount);
             }
         }
     }
 
+    // Propagates any inline-configuration failure recorded by comment passes.
     if ( ! document.inlineConfigurationError().isEmpty()) {
         result.error = document.inlineConfigurationError();
         return result;
@@ -284,6 +315,7 @@ FormatResult Formatter::format(
     result.changed = result.text != text;
     result.issues = document.issues();
     result.requests = document.requests();
+    // Attaches unmatched or disabled inline-config warnings when active.
     if (document.hasInlineConfiguration()) {
         result.warnings = document.inlineWarnings(config.verbose);
     }

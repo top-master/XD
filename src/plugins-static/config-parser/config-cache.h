@@ -15,6 +15,7 @@ namespace Config {
 class CacheScope
 {
 public:
+
     explicit CacheScope(const QString & key);
     ~CacheScope();
 
@@ -29,9 +30,12 @@ private:
 class Cache
 {
 public:
-    QVariant get(const QString & key, const QStringList & program,
+
+    QVariant get(const QString & key,
+                 const QStringList & program,
                  bool *found = Q_NULLPTR) const;
-    void add(const QString & key, const QStringList & program,
+    void add(const QString & key,
+             const QStringList & program,
              const QVariant & value);
     void clear();
     static void skip();
@@ -39,6 +43,7 @@ public:
     static bool skipsFor(const QString & key);
 
 private:
+
     struct Entry {
         QStringList program;
         QVariant value;

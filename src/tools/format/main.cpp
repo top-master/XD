@@ -66,6 +66,7 @@ static bool isDirectorySpelling(const QString & path)
 */
 static QString logicalPath(const QString & path)
 {
+    // Leaves empty or already absolute paths unchanged.
     if (path.isEmpty() || QFileInfo(path).isAbsolute()) {
         return path;
     }
@@ -73,6 +74,7 @@ static QString logicalPath(const QString & path)
         QString::fromLocal8Bit(qgetenv("PWD"))
     );
     const QString workingFolder = QDir::currentPath();
+    // Uses physical `path` unless `$PWD` differs lexically for the same dir.
     if (shellFolder.isEmpty()
         || ! QFileInfo(shellFolder).isAbsolute()
         || shellFolder == workingFolder
@@ -86,6 +88,7 @@ static QString logicalPath(const QString & path)
     );
     const QFileInfo logicalInfo(logical);
     const QFileInfo workingInfo(path);
+    // Uses physical `path` if `$PWD/path` misses or hits the same target.
     if ( ! logicalInfo.exists()
         || (workingInfo.exists()
             && workingInfo.canonicalFilePath()
@@ -94,6 +97,7 @@ static QString logicalPath(const QString & path)
     ) {
         return path;
     }
+    // Restores trailing slash on directory spellings after cleaning.
     if (isDirectorySpelling(path)) {
         logical += QLatin1Char('/');
     }
@@ -106,6 +110,7 @@ static QString logicalPath(const QString & path)
 static QStringList logicalPaths(const QStringList & paths)
 {
     QStringList resolved;
+    // Resolves each CLI path through `$PWD` symlink preservation rules.
     for (int i = 0; i < paths.size(); ++i) {
         resolved << logicalPath(paths.at(i));
     }
@@ -126,10 +131,12 @@ public:
     inline bool predicate(const QString & name,
                           bool *value) const Q_DECL_OVERRIDE_IL
     {
+        // Evaluates constant `always` and `never` predicates directly.
         if (name == QLL("always") || name == QLL("never")) {
             *value = name == QLL("always");
             return true;
         }
+        // Evaluates header and source predicates for `[General] extensions`.
         if (name == QLL("isHeader") || name == QLL("isNonHeader")) {
             Config::Cache::skip();
             *value = m_document.isHeader() == (name == QLL("isHeader"));
@@ -151,13 +158,16 @@ static bool matchesSource(
         QString *error)
 {
     const QString directory = QFileInfo(path).absolutePath();
+    // Parses and caches resolved `.formatrc` settings per directory.
     if ( ! cache->contains(directory)) {
         // Reads the settings used to choose source files.
         Config::Parser parser(FormatFileConfig::schema());
+        // Aborts on directory-level `.formatrc` parse failures.
         if ( ! FormatFileConfig::readParser(path, config, &parser, error)) {
             return false;
         }
         FormatFileConfig fileConfig;
+        // Aborts on critical condition name mismatches in config settings.
         if ( ! FormatFileConfig::fromParser(parser, &fileConfig, error)) {
             return false;
         }
@@ -165,12 +175,14 @@ static bool matchesSource(
     }
     FormatFileConfig fileConfig = cache->value(directory);
     const QString key = QString(QLL("general.extensions"));
+    // Re-evaluates dynamic `[General] extensions` expressions per file path.
     if (fileConfig.hasExpression(key)) {
         const FileSelectionContext context(path, &fileConfig);
         const QVariant extensions = fileConfig.resolveSetting(
             key,
             &context
         );
+        // Overrides `extensions` string when conditional expression resolved.
         if (extensions.isValid()) {
             fileConfig.extensions = extensions.toString();
         }
@@ -245,7 +257,9 @@ static QStringList keptProjectFiles(
         const QStringList & known)
 {
     QStringList kept;
+    // Filters out duplicates and files excluded by ignore rules.
     for (int i = 0; i < taken.size(); ++i) {
+        // Keeps newly seen project files not matching any ignore pattern.
         if ( ! known.contains(taken.at(i))
             && ! ignores->isIgnored(taken.at(i), false)
         ) {
@@ -274,6 +288,7 @@ static QStringList gitDiffArguments(const QString & range)
         QRegularExpression(QString(QLL("\\s+"))),
         QString::SkipEmptyParts
     );
+    // Expands single revision `<rev>` shorthand to `<rev>...HEAD`.
     if ( ! isCommand
         && words.size() == 1
         && ! words.first().contains(QLL(".."))
@@ -305,12 +320,14 @@ static bool runGit(const QStringList & arguments,
     QProcess process;
     process.setProcessChannelMode(QProcess::SeparateChannels);
     process.start(QString(QLL("git")), arguments);
+    // Reports failure if `git` cannot launch or finish cleanly.
     if ( ! process.waitForStarted() || ! process.waitForFinished(-1)) {
         *error = QString(QLL("--git: cannot run git"));
         output->clear();
         return false;
     }
     *output = process.readAllStandardOutput();
+    // Propagates `git` non-zero exit diagnostics when the invocation fails.
     if (process.exitStatus() != QProcess::NormalExit
         || process.exitCode() != 0
     ) {
@@ -339,6 +356,7 @@ static bool runGit(const QStringList & arguments,
 */
 static QString gitPath(const QByteArray & name)
 {
+    // Decodes unquoted UTF-8 diff paths directly without escape decoding.
     if (name.size() < 2
         || ! name.startsWith('"')
         || ! name.endsWith('"')
@@ -347,16 +365,20 @@ static QString gitPath(const QByteArray & name)
     }
     QByteArray path;
     const int end = name.size() - 1;
+    // Unescapes C escape sequences and octal byte codes inside quotes.
     for (int i = 1; i < end; ++i) {
+        // Copies literal unescaped bytes directly into `path`.
         if (name.at(i) != '\\' || i + 1 >= end) {
             path += name.at(i);
             continue;
         }
         ++i;
         const char escaped = name.at(i);
+        // Decodes up to 3 octal digits into a raw UTF-8 byte value.
         if (escaped >= '0' && escaped <= '7') {
             int value = 0;
             int digits = 0;
+            // Accumulates 1 to 3 octal digits following `\`.
             while (digits < 3
                 && i < end
                 && name.at(i) >= '0'
@@ -370,6 +392,7 @@ static QString gitPath(const QByteArray & name)
             path += char(value);
             continue;
         }
+        // Maps standard C backslash character escapes to raw bytes.
         switch (escaped) {
         case 'a': path += '\a'; break;
         case 'b': path += '\b'; break;
@@ -396,7 +419,13 @@ static bool readGitChanges(const QStringList & arguments,
                            QString *error)
 {
     QByteArray topLevel;
-    if ( ! runGit(QStringList() << QString(QLL("rev-parse")) << QString(QLL("--show-toplevel")), &topLevel, error)) {
+    // Resolves repository root directory to anchor diff-relative paths.
+    if ( ! runGit(
+        QStringList() << QString(QLL("rev-parse"))
+            << QString(QLL("--show-toplevel")),
+        &topLevel,
+        error
+    )) {
         return false;
     }
     const QString root = QDir::fromNativeSeparators(QString::fromLocal8Bit(
@@ -404,6 +433,7 @@ static bool readGitChanges(const QStringList & arguments,
         ).trimmed()
     );
     QByteArray diff;
+    // Captures unified=0 git diff output for changed hunk extraction.
     if ( ! runGit(arguments, &diff, error)) {
         return false;
     }
@@ -415,20 +445,26 @@ static bool readGitChanges(const QStringList & arguments,
     const QList<QByteArray > lines = diff.split('\n');
     QString file;
     bool inHeader = false;
+    // Extracts post-change file paths and `+first,count` line ranges.
     for (int i = 0; i < lines.size(); ++i) {
         QByteArray line = lines.at(i);
+        // Strips CRLF carriage return before matching diff prefixes.
         if (line.endsWith('\r')) {
             line.chop(1);
         }
+        // Enters a new file diff header block on `diff ...` lines.
         if (line.startsWith("diff ")) {
             inHeader = true;
             file.clear();
             continue;
         }
+        // Captures destination path from `+++ b/<path>`, skipping deletions.
         if (inHeader && line.startsWith("+++ ")) {
             const QByteArray name = line.mid(4);
+            // Resolves non-deleted destination path relative to git root.
             if (name != "/dev/null") {
                 QString path = gitPath(name);
+                // Strips standard `b/` prefix from git destination paths.
                 if (path.startsWith(QLL("b/"))) {
                     path.remove(0, 2);
                 }
@@ -436,6 +472,7 @@ static bool readGitChanges(const QStringList & arguments,
             }
             continue;
         }
+        // Skips content and metadata lines that are not `@@` hunk headers.
         if ( ! line.startsWith("@@ ")) {
             continue;
         }
@@ -443,12 +480,14 @@ static bool readGitChanges(const QStringList & arguments,
         const QRegularExpressionMatch found = hunk.match(
             QString::fromLatin1(line)
         );
+        // Ignores deleted files or malformed hunk header lines.
         if (file.isEmpty() || ! found.hasMatch()) {
             continue;
         }
         const int first = found.captured(1).toInt();
         const int count = found.captured(2).isEmpty()
             ? 1 : found.captured(2).toInt();
+        // Records non-empty post-change line intervals as `<first>,<last>`.
         if (count > 0) {
             (*lineSpecs)[file]
                 << QString(QLL("%1,%2")).arg(first).arg(first + count - 1);
@@ -483,8 +522,10 @@ static QString agentRequests(
         QStringList *asked)
 {
     QString text;
+    // Emits `#:` action lines for every deferred request across all files.
     for (int i = 0; i < results.size(); ++i) {
         const FormatFileResult & result = results.at(i);
+        // Formats each per-file request and records its host file path once.
         for (int k = 0; k < result.requests.size(); ++k) {
             const FormatIssue & request = result.requests.at(k);
             const QString lines = request.endLine > request.line
@@ -500,6 +541,7 @@ static QString agentRequests(
                 QString::fromLatin1(request.rule),
                 message
             );
+            // Collects affected file paths once for post-prompt reformatting.
             if ( ! asked->contains(result.path)) {
                 *asked << result.path;
             }
@@ -569,6 +611,7 @@ static int logResults(Logger *logger,
 void FormatLogListener::fileFinished(const FormatFileResult & result)
 {
 #ifndef QT_NO_PROCESS
+    // Streams encoded tab records instead of human logs in `--worker` mode.
     if (this->m_worker) {
         this->m_logger->logRaw(FormatProcessRunner::encode(result));
         this->m_output->flush();
@@ -592,9 +635,11 @@ static int logResults(Logger *logger,
                       bool check)
 {
     int code = ExitClean;
+    // Logs errors, changes, issues, and warnings while aggregating exit code.
     for (int i = 0; i < results.size(); ++i) {
         const FormatFileResult & result = results.at(i);
         const QString path = QDir::fromNativeSeparators(result.path);
+        // Logs fatal file errors and escalates exit code to `ExitError`.
         if ( ! result.error.isEmpty()) {
             logger->logDiagnostic(
                 QString(QLL("%1: error: %2")).arg(path, result.error)
@@ -602,23 +647,28 @@ static int logResults(Logger *logger,
             code = ExitError;
             continue;
         }
+        // Reports modified files (or files needing edits under `--check`).
         if (result.changed) {
             logger->logLine(
                 path + (check ? QLL(": needs formatting") : QLL(": formatted"))
             );
             code = qMax(code, int(ExitDirty));
         }
+        // Prints all reported issues or errors and ensures `ExitDirty` status.
         for (int k = 0; k < result.issues.size(); ++k) {
             const FormatIssue & issue = result.issues.at(k);
             const QString line = QString(QLL("%1:%2: %3: %4")).arg(path).arg(issue.line)
                 .arg(QString::fromLatin1(issue.rule), issue.message);
+            // Writes error-severity issues to stderr; info issues to stdout.
             if (issue.isError) {
                 logger->logDiagnostic(line);
             } else {
+                // Logs normal rule diagnostics on standard output.
                 logger->logLine(line);
             }
             code = qMax(code, int(ExitDirty));
         }
+        // Prints inline-configuration warnings onto diagnostic output stream.
         for (int k = 0; k < result.warnings.size(); ++k) {
             logger->logDiagnostic(result.warnings.at(k).message);
         }
@@ -830,8 +880,11 @@ int main(int argc, char *argv[])
     // Hands the agent the usage instructions of agent mode before any other
     // line, since they say how to handle each line.
     FormatAgentGuides guides;
+    // Writes agent instructions once from the
+    // coordinator process in `--ai` mode.
     if (parser.isSet(agentOption) && ! parser.isSet(workerOption)) {
         const QString usage = guides.writeUsage();
+        // Prints the usage guide location immediately when write succeeded.
         if ( ! usage.isEmpty()) {
             logger.logDiagnostic(
                 QString(QLL("Read this tool's usage instructions at: \"%1\""))
@@ -844,18 +897,22 @@ int main(int argc, char *argv[])
     Formatter formatter;
     QString error;
     QStringList rules;
+    // Splits comma-separated `--rules` names when the user specified a subset.
     if (parser.isSet(rulesOption)) {
         rules = parser.value(rulesOption).split(
             QLatin1Char(','),
             QString::SkipEmptyParts
         );
     }
+    // Fails fast when any `--rules` name is unrecognized.
     if ( ! formatter.selectRules(rules, &error)) {
         logger.logError(error);
         return ExitError;
     }
+    // Prints registered rule names and summaries then exits on `--list-rules`.
     if (parser.isSet(listRulesOption)) {
         const QList<const FormatRule * > all = formatter.rules();
+        // Lists one rule per output line in canonical execution order.
         for (int i = 0; i < all.size(); ++i) {
             logger.logLine(
                 QString::fromLatin1(all.at(i)->name())
@@ -869,8 +926,10 @@ int main(int argc, char *argv[])
     // Reads the settings over the `.formatrc` files; a short `-c=<setting>`
     // hands its `=` on as the first character of the value.
     FormatConfig config;
+    // Loads parent process snapshots when running as `--worker`.
     if (parser.isSet(snapshotOption)) {
         QFile manifest(parser.value(snapshotOption));
+        // Restricts snapshot manifests to worker processes and checks I/O.
         if ( ! parser.isSet(workerOption)
             || ! manifest.open(QIODevice::ReadOnly)
         ) {
@@ -884,6 +943,7 @@ int main(int argc, char *argv[])
             >> config.snapshots
             >> config.fileLineSpecs
             >> config.lineSpecs;
+        // Aborts on corrupt or truncated serialized manifest data.
         if (input.status() != QDataStream::Ok) {
             logger.logError(
                 QString(QLL("invalid formatting snapshot manifest"))
@@ -895,6 +955,7 @@ int main(int argc, char *argv[])
     config.file = logicalPath(parser.value(configFileOption));
     config.adds = logicalPaths(parser.values(configAddOption));
     const QStringList includes = logicalPaths(parser.values(includeOption));
+    // Normalizes each `-I` include directory to an absolute cleaned path.
     for (int i = 0; i < includes.size(); ++i) {
         config.includePaths
             << QDir::cleanPath(QFileInfo(includes.at(i)).absoluteFilePath());
@@ -906,59 +967,74 @@ int main(int argc, char *argv[])
         ? logicalPath(parser.value(qmakeOption)) : defaultQmake();
     QStringList specs;
     const QStringList specLists = parser.values(specsOption);
+    // Collects comma-separated `--specs` names in order without duplicates.
     for (int i = 0; i < specLists.size(); ++i) {
         const QStringList names = specLists.at(i).split(
             QLatin1Char(','),
             QString::SkipEmptyParts
         );
+        // Trims each spec name and appends previously unseen entries.
         for (int k = 0; k < names.size(); ++k) {
             const QString name = names.at(k).trimmed();
+            // Deduplicates non-empty qmake spec names.
             if ( ! name.isEmpty() && ! specs.contains(name)) {
                 specs << name;
             }
         }
     }
+    // Defaults to the host compiler spec when `--specs` is omitted.
     if (specs.isEmpty()) {
         specs << runtimeSpec();
     }
     FormatProjectFiles projectFiles;
     FormatProjectReader reader(&projectFiles, projects, qmake, specs);
+    // Reads the primary spec synchronously so CLI project errors fail early.
     if ( ! projects.isEmpty() && ! reader.readSpec(0, &error)) {
         logger.logError(error);
         return ExitError;
     }
+    // Finishes project discovery immediately or reads remaining specs now.
     if (projects.isEmpty() || specs.size() == 1) {
         projectFiles.finish();
     } else {
+        // Parses secondary `--specs` project configurations and fails on error.
         reader.readFrom(1);
+        // Stops cleanly if qmake reported an error on a secondary spec.
         if ( ! reader.error().isEmpty()) {
             logger.logError(reader.error());
             return ExitError;
         }
     }
     const QStringList projectFolders = projectFiles.includePaths();
+    // Merges project include folders discovered by qmake after `-I` paths.
     for (int i = 0; i < projectFolders.size(); ++i) {
+        // Appends unseen include folders from project discovery.
         if ( ! config.includePaths.contains(projectFolders.at(i))) {
             config.includePaths << projectFolders.at(i);
         }
     }
     const QStringList assignments = parser.values(configOption);
+    // Normalizes `-c=...` spellings by stripping any leading `=` separator.
     for (int i = 0; i < assignments.size(); ++i) {
         QString assignment = assignments.at(i);
+        // Strips leading `=` introduced by `-c=key=value` short syntax.
         if (assignment.startsWith(QLatin1Char('='))) {
             assignment.remove(0, 1);
         }
         config.assignments << assignment;
     }
+    // Expands `--any-comment` or `--rewrite` to `comments.target=any`.
     if (parser.isSet(anyCommentOption) || parser.isSet(rewriteOption)) {
         config.assignments << QString(QLL("comments.target=any"));
     }
+    // Expands `--any-code` or `--rewrite` to `structure.target=any`.
     if (parser.isSet(anyCodeOption) || parser.isSet(rewriteOption)) {
         config.assignments << QString(QLL("structure.target=any"));
     }
 
     // Checks the settings once, before any file is read.
     Config::Parser configCheck(FormatFileConfig::schema());
+    // Validates explicit config files and `-c` overrides before discovery.
     if (( ! config.file.isEmpty()
             && ! configCheck.readFile(config.file, &error))
         || ! FormatFileConfig::readConfig(&configCheck, config, &error)
@@ -973,7 +1049,9 @@ int main(int argc, char *argv[])
     ignores.addIgnoreFileName(QString(QLL(".formatignore")));
     QStringList folders;
     const QStringList dirs = logicalPaths(parser.values(dirOption));
+    // Validates `--dir` paths as existing directories and registers them.
     for (int i = 0; i < dirs.size(); ++i) {
+        // Aborts if an explicit `--dir` argument does not name a directory.
         if ( ! QFileInfo(dirs.at(i)).isDir()) {
             logger.logError(
                 QString(QLL("not a directory: %1"))
@@ -985,11 +1063,14 @@ int main(int argc, char *argv[])
     }
     QStringList files;
     const QStringList paths = logicalPaths(parser.positionalArguments());
+    // Classifies positional arguments into explicit directories or files.
     for (int i = 0; i < paths.size(); ++i) {
         const QString & path = paths.at(i);
+        // Handles trailing-slash directory arguments separately from files.
         if (isDirectorySpelling(path)) {
             QString dir = path;
             dir.chop(1);
+            // Fails when a trailing-slash directory argument does not exist.
             if ( ! QFileInfo(dir.isEmpty() ? path : dir).isDir()) {
                 logger.logError(
                     QString(QLL("not a directory: %1"))
@@ -1001,6 +1082,7 @@ int main(int argc, char *argv[])
             continue;
         }
         const QFileInfo info(path);
+        // Requires bare directory paths without `/` to pass `--dir` or `/`.
         if (info.isDir()) {
             logger.logError(QString(QLL("is a directory, end it with / or pass --dir: %1"))
                        .arg(QDir::fromNativeSeparators(path)));
@@ -1010,19 +1092,27 @@ int main(int argc, char *argv[])
         ignores.addExplicitPath(path);
     }
     QHash<QString, FormatFileConfig > sourceSettings;
+    // Seeds ignore traversal caches along each explicitly named directory.
     for (int i = 0; i < folders.size(); ++i) {
         ignores.addExplicitPath(folders.at(i));
     }
 
     // Reads the lines that the `--git` range changed.
     QHash<QString, QStringList > gitLineSpecs;
+    // Resolves changed file line ranges from git when `--git` is specified.
     if (parser.isSet(gitOption)) {
+        // Rejects simultaneous `--git` and `-L` since `--git` sets line specs.
         if (parser.isSet(lineOption)) {
             logger.logError(QString(QLL("--git cannot run with -L: the range picks the "
                                         "lines")));
             return ExitError;
         }
-        if ( ! readGitChanges(gitDiffArguments(parser.value(gitOption)), &gitLineSpecs, &error)) {
+        // Queries changed diff hunks via `git` and fails on git errors.
+        if ( ! readGitChanges(
+            gitDiffArguments(parser.value(gitOption)),
+            &gitLineSpecs,
+            &error
+        )) {
             logger.logError(error);
             return ExitError;
         }
@@ -1031,13 +1121,17 @@ int main(int argc, char *argv[])
     // Skips each named path that the ignore files leave out, when asked to.
     if (parser.isSet(skipIgnoredOption)) {
         QStringList keptFiles;
+        // Drops explicitly named files matched by `.formatignore`/`.gitignore`.
         for (int i = 0; i < files.size(); ++i) {
+            // Keeps files not matched by any exclusion rule.
             if (ignores.excludingRule(files.at(i), false).isEmpty()) {
                 keptFiles << files.at(i);
             }
         }
         QStringList keptFolders;
+        // Drops explicitly named folders matched by active ignore rules.
         for (int i = 0; i < folders.size(); ++i) {
+            // Keeps directories not excluded by active ignore patterns.
             if (ignores.excludingRule(folders.at(i), true).isEmpty()) {
                 keptFolders << folders.at(i);
             }
@@ -1045,6 +1139,7 @@ int main(int argc, char *argv[])
         const bool named = ! files.isEmpty() || ! folders.isEmpty();
         files = keptFiles;
         folders = keptFolders;
+        // Exits cleanly when `--skip-ignored` filtered away all named paths.
         if (named && files.isEmpty() && folders.isEmpty()) {
             return ExitClean;
         }
@@ -1059,11 +1154,13 @@ int main(int argc, char *argv[])
         QStringList named = files;
         named << folders;
         int excluded = 0;
+        // Warns on each explicitly requested path covered by an ignore rule.
         for (int i = 0; i < named.size(); ++i) {
             const QString rule = ignores.excludingRule(
                 named.at(i),
                 QFileInfo(named.at(i)).isDir()
             );
+            // Emits a warning showing the ignore rule that excludes `named[i]`.
             if ( ! rule.isEmpty()) {
                 logger.logWarning(QString(QLL("%1 is left out by the ignore rule %2"))
                                   .arg(
@@ -1076,15 +1173,18 @@ int main(int argc, char *argv[])
         // Asks with a `#:` line in agent mode, where only those lines ask.
         QString question = QString(QLL("Format the named paths that the ignore files leave "
                                        "out anyway?"));
+        // Prefixes the prompt with `#: ` when interactive in `--ai` mode.
         if (parser.isSet(agentOption)) {
             question.prepend(QLL("#: "));
         }
+        // Confirms formatting ignored paths or aborts when user declines.
         if (excluded > 0 && ! console.confirm(question)) {
             logger.logError(QString(QLL("stopped: a named path is left out by the ignore "
                                         "files")));
             return ExitError;
         }
     }
+    // Walks each requested directory and adds matching source files.
     for (int i = 0; i < folders.size(); ++i) {
         const QString root = QDir::cleanPath(folders.at(i));
         const QStringList found = ignores.findFiles(
@@ -1095,8 +1195,10 @@ int main(int argc, char *argv[])
         // Names the files the way the folder was named on the command line.
         const QString absolute = QDir::cleanPath(QFileInfo(root)
             .absoluteFilePath());
+        // Filters discovered files against `[General] extensions`.
         for (int f = 0; f < found.size(); ++f) {
             bool matches = false;
+            // Evaluates source extension matchers and fails on config errors.
             if ( ! matchesSource(
                 found.at(f),
                 config,
@@ -1107,6 +1209,7 @@ int main(int argc, char *argv[])
                 logger.logError(error);
                 return ExitError;
             }
+            // Appends matching paths preserving the CLI folder prefix form.
             if (matches) {
                 files.append(root + found.at(f).mid(absolute.size()));
             }
@@ -1116,8 +1219,10 @@ int main(int argc, char *argv[])
     // Adds the projects' files that the ignore files keep.
     const QStringList projectSources =
         keptProjectFiles(projectFiles.takeUnparsed(false), &ignores, files);
+    // Filters unignored `--project` files against source extension rules.
     for (int i = 0; i < projectSources.size(); ++i) {
         bool matches = false;
+        // Evaluates `[General] extensions` for each discovered project file.
         if ( ! matchesSource(
             projectSources.at(i),
             config,
@@ -1128,6 +1233,7 @@ int main(int argc, char *argv[])
             logger.logError(error);
             return ExitError;
         }
+        // Enqueues matching source and header files from qmake projects.
         if (matches) {
             files << projectSources.at(i);
         }
@@ -1139,8 +1245,10 @@ int main(int argc, char *argv[])
         QStringList changed = gitLineSpecs.keys();
         changed.sort();
         QStringList sources;
+        // Filters changed git files by extension configuration.
         for (int i = 0; i < changed.size(); ++i) {
             bool matches = false;
+            // Checks `[General] extensions` for each modified file in diff.
             if ( ! matchesSource(
                 changed.at(i),
                 config,
@@ -1151,12 +1259,14 @@ int main(int argc, char *argv[])
                 logger.logError(error);
                 return ExitError;
             }
+            // Collects modified source paths eligible for formatting.
             if (matches) {
                 sources << changed.at(i);
             }
         }
         files << keptProjectFiles(sources, &ignores, files);
     }
+    // Exits cleanly when `--git` produced no modified source files.
     if (files.isEmpty()
         && folders.isEmpty()
         && projects.isEmpty()
@@ -1164,6 +1274,7 @@ int main(int argc, char *argv[])
     ) {
         return ExitClean;
     }
+    // Exits cleanly when `--project` specs contained no matching sources.
     if (files.isEmpty()
         && folders.isEmpty()
         && ! projects.isEmpty()
@@ -1171,6 +1282,7 @@ int main(int argc, char *argv[])
     ) {
         return ExitClean;
     }
+    // Reports usage error when no inputs, folders, or projects were given.
     if (files.isEmpty() && folders.isEmpty() && projects.isEmpty()) {
         logger.logError(QString(QLL("no files given; see --help")));
         return ExitError;
@@ -1188,14 +1300,17 @@ int main(int argc, char *argv[])
     options.config.verbose = parser.isSet(verboseOption);
     options.check = parser.isSet(checkOption);
     options.agent = parser.isSet(agentOption);
+    // Rejects combining `--ai` agent edits with read-only `--check`.
     if (options.agent && options.check) {
         logger.logError(QString(QLL("--ai cannot run with --check: the agent's lines are the "
                                     "ones the tool writes")));
         return ExitError;
     }
+    // Parses positive integer `-j` / `--jobs` worker concurrency limit.
     if (parser.isSet(jobsOption)) {
         bool ok = false;
         options.jobs = parser.value(jobsOption).toInt(&ok);
+        // Rejects non-numeric or non-positive worker concurrency values.
         if ( ! ok || options.jobs < 1) {
             logger.logError(
                 QString(QLL("not a job count: %1"))
@@ -1216,6 +1331,7 @@ int main(int argc, char *argv[])
         options.check,
         parser.isSet(workerOption)
     );
+    // Aborts when `--runner` selects an unknown or disabled backend kind.
     if (runner.isNull()) {
         logger.logError(
             QString(QLL("unknown runner: %1 (this build has: %2)")).arg(
@@ -1229,11 +1345,13 @@ int main(int argc, char *argv[])
     // Formats the files after every project spec has supplied its files.
     runner->setListener(&listener);
     QList<FormatFileResult > results = qMove(runner->run(files));
+    // Exits immediately once `--worker` finishes encoding child results.
     if (parser.isSet(workerOption)) {
         return ExitClean;
     }
 
     int code = listener.code;
+    // Elevates exit status to error if async project parsing failed.
     if ( ! reader.error().isEmpty()) {
         logger.logError(reader.error());
         code = ExitError;
@@ -1243,14 +1361,17 @@ int main(int argc, char *argv[])
     // changed again, until no file it was asked about changes; each round
     // replaces the prompt files of the one before.
     bool answered = false;
+    // Prompts agent rounds until no files change or no requests remain.
     while (options.agent) {
         guides.removePrompts();
         QStringList asked;
         const QString requests = agentRequests(results, &guides, &asked);
+        // Exits agent loop once formatting produces no remaining requests.
         if (asked.isEmpty()) {
             break;
         }
         QList<QByteArray > before;
+        // Snapshots bytes of each requested file before handing off to agent.
         for (int i = 0; i < asked.size(); ++i) {
             before << readFile(asked.at(i));
         }
@@ -1260,11 +1381,14 @@ int main(int argc, char *argv[])
         );
         answered = true;
         QStringList changed;
+        // Identifies which requested files the agent actually modified.
         for (int i = 0; i < asked.size(); ++i) {
+            // Re-formats only files whose content changed since snapshot.
             if (readFile(asked.at(i)) != before.at(i)) {
                 changed << asked.at(i);
             }
         }
+        // Stops if the agent made no edits during the prompt round.
         if (changed.isEmpty()) {
             break;
         }

@@ -12,8 +12,11 @@ int lineOfOffset(const QVector<int > & lineStarts, int offset)
 {
     int low = 0;
     int high = lineStarts.size();
+    // Binary search for the last line start at or before the target offset.
     while (low < high) {
         const int mid = low + (high - low) / 2;
+        // Narrow the search to the upper half
+        // when the midpoint precedes offset.
         if (lineStarts.at(mid) <= offset) {
             low = mid + 1;
         } else {
@@ -30,9 +33,13 @@ bool hasBlankLineBetween(const QByteArray & source,
     int newlines = 0;
     const int safeFrom = qMax(0, fromOffset);
     const int safeTo = qMin(toOffset, source.size());
+    // Count line breaks in the span until at least two consecutive gaps appear.
     for (int i = safeFrom; i < safeTo; ++i) {
+        // Track each newline seen inside the gap slice.
         if (source.at(i) == '\n') {
             ++newlines;
+            // Return early once two newlines prove
+            // at least one blank line exists.
             if (newlines >= 2) {
                 return true;
             }
@@ -61,6 +68,7 @@ public:
 
     const DocNode *build(const AstNode *node)
     {
+        // Return an empty doc node when a nullable child pointer is missing.
         if ( ! node) {
             return m_arena->text(QByteArray());
         }
@@ -74,6 +82,8 @@ private:
     {
         comment->printed = true;
         const QByteArray & bytes = comment->text;
+        // Print multiline block comments verbatim so that internal line
+        // breaks stay intact.
         if (bytes.contains('\n')) {
             return m_arena->verbatim(bytes);
         }
@@ -82,6 +92,7 @@ private:
 
     const DocNode *wrapComments(const AstNode *node, const DocNode *core)
     {
+        // Fast-path nodes that have no attached comments.
         if (node->comments.isEmpty()) {
             return core;
         }
@@ -90,12 +101,18 @@ private:
         QVector<const DocNode * > trailing;
         const AstComment *prevLeading = Q_NULLPTR;
 
+        // Partition unprinted comments into leading
+        // lines and trailing suffixes.
         for (int i = 0; i < node->comments.size(); ++i) {
             const AstComment *c = node->comments.at(i);
+            // Skip comments already emitted by an enclosing or sibling node.
             if (c->printed) {
                 continue;
             }
+            // Emit leading comments on dedicated lines above the core node.
             if (c->placement == AstComment::Leading) {
+                // Preserve a blank line when consecutive
+                // leading comments had one.
                 if (prevLeading
                     && hasBlankLineBetween(
                         m_source,
@@ -108,6 +125,9 @@ private:
                 leading.append(m_arena->hardline());
                 prevLeading = c;
             } else if (c->placement == AstComment::Trailing) {
+                // Queue inline trailing comments onto the same logical line.
+                // Defer line-end comments to `lineSuffix`
+                // when hinted, else append inline.
                 if (c->trailingHint) {
                     trailing.append(
                         m_arena->lineSuffix(
@@ -140,11 +160,15 @@ private:
     {
         QVector<const DocNode * > parts;
         const AstComment *prev = Q_NULLPTR;
+        // Emit unprinted dangling comments inside an otherwise empty container.
         for (int i = 0; i < container->comments.size(); ++i) {
             const AstComment *c = container->comments.at(i);
+            // Ignore non-dangling comments or comments
+            // already emitted elsewhere.
             if (c->placement != AstComment::Dangling || c->printed) {
                 continue;
             }
+            // Preserve blank lines between adjacent dangling comments.
             if (prev
                 && hasBlankLineBetween(
                     m_source,
@@ -163,16 +187,23 @@ private:
     const DocNode *buildSequence(
             const QVector<AstNode * > & nodes, const AstNode *container)
     {
+        // Fall back to container dangling comments
+        // when no child statements exist.
         if (nodes.isEmpty()) {
             return this->printDanglingComments(container);
         }
         QVector<const DocNode * > parts;
         parts.reserve(nodes.size() * 2);
         const AstNode *prev = Q_NULLPTR;
+        // Join sibling AST nodes with hardlines and preserved blank-line gaps.
         for (int i = 0; i < nodes.size(); ++i) {
             const AstNode *child = nodes.at(i);
+            // Separate consecutive items and keep intentional
+            // blank lines between them.
             if (i > 0) {
                 parts.append(m_arena->hardline());
+                // Insert an extra hardline when the source
+                // had a blank line between items.
                 if (prev
                     && hasBlankLineBetween(
                         m_source,
@@ -190,6 +221,7 @@ private:
 
     QByteArray joinedTokenSlice(int firstTok, int lastTok) const
     {
+        // Guard against out-of-range or inverted token spans.
         if (firstTok < 0
             || lastTok < firstTok
             || lastTok >= m_symbols.size()
@@ -203,6 +235,8 @@ private:
 
     const DocNode *buildCore(const AstNode *node)
     {
+        // Emit untouched source bytes for nodes marked
+        // verbatim outside the file root.
         if (node->preserveVerbatim
             && node->kind != AstNode::TranslationUnit
         ) {
@@ -214,6 +248,7 @@ private:
             );
         }
 
+        // Dispatch layout generation based on the parsed AST node kind.
         switch (node->kind) {
         case AstNode::TranslationUnit: {
             const DocNode *seq = this->buildSequence(node->children, node);
@@ -223,6 +258,7 @@ private:
             const DocNode *inner = node->children.isEmpty()
                 ? this->printDanglingComments(node)
                 : this->buildSequence(node->children, node);
+            // Print completely empty blocks as `{}` on one line.
             if (node->children.isEmpty() && node->comments.isEmpty()) {
                 return m_arena->text("{}");
             }
@@ -244,12 +280,14 @@ private:
             parts.append(m_arena->text(header));
             parts.append(m_arena->hardline());
             parts.append(m_arena->text("{"));
+            // Append non-empty namespace contents between braces.
             if (body && body != m_arena->text(QByteArray())) {
                 parts.append(m_arena->hardline());
                 parts.append(body);
             }
             parts.append(m_arena->hardline());
             parts.append(m_arena->text("}"));
+            // Attach a closing namespace marker comment when recorded.
             if ( ! node->transformedText.isEmpty()) {
                 parts.append(
                     m_arena->lineSuffix(
@@ -260,6 +298,7 @@ private:
             return m_arena->concat(parts);
         }
         case AstNode::ClassDecl: {
+            // Print forward declarations and bodyless records verbatim.
             if (node->isForward || ! node->body) {
                 return m_arena->verbatim(
                     m_source.mid(
@@ -287,6 +326,7 @@ private:
             );
         }
         case AstNode::FunctionDecl: {
+            // Keep declarations without a body as trimmed single-span text.
             if ( ! node->body) {
                 const QByteArray raw = m_source
                     .mid(
@@ -310,6 +350,8 @@ private:
             );
         }
         case AstNode::TemplateDecl: {
+            // Print malformed template declarations
+            // verbatim when inner is absent.
             if ( ! node->inner) {
                 return m_arena->verbatim(
                     m_source.mid(
@@ -332,6 +374,7 @@ private:
             );
         }
         case AstNode::LinkageSpec: {
+            // Emit raw bytes when a linkage specification has no attached body.
             if ( ! node->body) {
                 return m_arena->verbatim(
                     m_source.mid(
@@ -350,6 +393,7 @@ private:
                                                 : m_arena->text(QByteArray());
             const DocNode *bodyDoc = node->body ? this->build(node->body)
                                                 : m_arena->text(";");
+            // Wrap single-statement branches in braces when required by style.
             if (node->needsBraces && node->body && ! node->body->isBlock) {
                 bodyDoc = m_arena->concat(
                     m_arena->text("{"),
@@ -373,6 +417,8 @@ private:
                     )
                 )
             );
+            // Place braced bodies on the same line,
+            // else indent single statements below.
             if (node->body && (node->body->isBlock || node->needsBraces)) {
                 parts.append(m_arena->text(" "));
                 parts.append(bodyDoc);
@@ -383,6 +429,8 @@ private:
                     )
                 );
             }
+            // Append an `else` clause when the conditional
+            // has a fallback branch.
             if (node->elseBranch) {
                 parts.append(m_arena->text(" else "));
                 parts.append(this->build(node->elseBranch));
@@ -392,6 +440,7 @@ private:
         case AstNode::ForStmt:
         case AstNode::WhileStmt:
         case AstNode::SwitchStmt: {
+            // Print `do-while` loops and bodyless statements verbatim.
             if (node->isDoWhile || ! node->body) {
                 return m_arena->verbatim(
                     m_source.mid(
@@ -406,6 +455,7 @@ private:
             const DocNode *condDoc = node->cond ? this->build(node->cond)
                                                 : m_arena->text(QByteArray());
             const DocNode *bodyDoc = this->build(node->body);
+            // Wrap unbraced loop or switch bodies when braces are requested.
             if (node->needsBraces && ! node->body->isBlock) {
                 bodyDoc = m_arena->concat(
                     m_arena->text("{"),
@@ -429,6 +479,8 @@ private:
                     )
                 )
             );
+            // Separate braced bodies by one space,
+            // else indent the child statement.
             if (node->body->isBlock || node->needsBraces) {
                 parts.append(m_arena->text(" "));
                 parts.append(bodyDoc);
@@ -442,6 +494,7 @@ private:
             return m_arena->concat(parts);
         }
         case AstNode::ExprStmt: {
+            // Emit a standalone semicolon for empty expression statements.
             if ( ! node->inner) {
                 return m_arena->text(";");
             }
@@ -451,6 +504,7 @@ private:
             );
         }
         case AstNode::ReturnStmt: {
+            // Prints bare `return;` when no expression follows the keyword.
             if ( ! node->inner) {
                 return m_arena->text("return;");
             }
@@ -490,6 +544,7 @@ private:
         case AstNode::CallExpr: {
             QVector<const DocNode * > argDocs;
             argDocs.reserve(node->items.size());
+            // Lowers each call argument AST child into its own Doc node.
             for (int i = 0; i < node->items.size(); ++i) {
                 argDocs.append(this->build(node->items.at(i)));
             }
@@ -569,6 +624,7 @@ private:
 
 bool nodeStartLessThan(const AstNode *a, const AstNode *b)
 {
+    // Orders AST nodes by ascending start offset, then wider enclosing span.
     if (a->startOffset != b->startOffset) {
         return a->startOffset < b->startOffset;
     }
@@ -592,6 +648,7 @@ public:
 
     const DocNode *build(const AstNode *root)
     {
+        // Prints original text verbatim if no AST root was supplied.
         if ( ! root) {
             return m_arena->verbatim(m_source);
         }
@@ -607,22 +664,27 @@ private:
     {
         const QVector<AstTransformState::SpanRewrite > & spans =
             m_state.spanRewrites;
+        // Advances byte cursor to `limit` while splicing queued rewrites.
         while (m_cursor < limit) {
+            // Emits pure insertions anchored exactly at the current cursor.
             while (m_spanIndex < spans.size()
                 && spans.at(m_spanIndex).from == m_cursor
                 && spans.at(m_spanIndex).to == m_cursor
             ) {
                 const QByteArray & bytes = spans.at(m_spanIndex).bytes;
+                // Appends non-empty inserted text verbatim.
                 if ( ! bytes.isEmpty()) {
                     out->append(m_arena->verbatim(bytes));
                 }
                 ++m_spanIndex;
             }
+            // Emits replacement span when `spanRewrites[m_spanIndex]` begins.
             if (m_spanIndex < spans.size()
                 && spans.at(m_spanIndex).from == m_cursor
                 && spans.at(m_spanIndex).to > m_cursor
             ) {
                 const QByteArray & bytes = spans.at(m_spanIndex).bytes;
+                // Emits non-empty replacement bytes and skips replaced source.
                 if ( ! bytes.isEmpty()) {
                     out->append(m_arena->verbatim(bytes));
                 }
@@ -631,11 +693,13 @@ private:
                 continue;
             }
             int nextStop = limit;
+            // Clamps raw verbatim copy to the next queued rewrite offset.
             if (m_spanIndex < spans.size()
                 && spans.at(m_spanIndex).from < nextStop
             ) {
                 nextStop = spans.at(m_spanIndex).from;
             }
+            // Emits untouched source bytes between cursor and `nextStop`.
             if (nextStop > m_cursor) {
                 out->append(
                     m_arena->verbatim(
@@ -645,11 +709,13 @@ private:
                 m_cursor = nextStop;
             }
         }
+        // Emits zero-length insertions anchored right at `limit`.
         while (m_spanIndex < spans.size()
             && spans.at(m_spanIndex).from == m_cursor
             && spans.at(m_spanIndex).to == m_cursor
         ) {
             const QByteArray & bytes = spans.at(m_spanIndex).bytes;
+            // Appends non-empty point insertion at `limit`.
             if ( ! bytes.isEmpty()) {
                 out->append(m_arena->verbatim(bytes));
             }
@@ -666,17 +732,18 @@ private:
             const AstNode *node, int rangeStart, int rangeEnd) const
     {
         QVector<const AstNode * > children;
-        const AstNode *singles[] =
-            {
-                node->cond,
-                node->body,
-                node->elseBranch,
-                node->lhs,
-                node->rhs,
-                node->inner
-            };
+        const AstNode *singles[] = {
+            node->cond,
+            node->body,
+            node->elseBranch,
+            node->lhs,
+            node->rhs,
+            node->inner
+        };
+        // Collects named single-slot AST children lying inside `[range]`.
         for (int i = 0; i < 6; ++i) {
             const AstNode *c = singles[i];
+            // Includes non-null children strictly within `[rangeStart, End]`.
             if (c
                 && c->startOffset >= rangeStart
                 && c->endOffset <= rangeEnd
@@ -684,8 +751,10 @@ private:
                 children.append(c);
             }
         }
+        // Collects general container child nodes inside `[rangeStart, End]`.
         for (int i = 0; i < node->children.size(); ++i) {
             const AstNode *c = node->children.at(i);
+            // Appends child statements and decls inside range bounds.
             if (c
                 && c->startOffset >= rangeStart
                 && c->endOffset <= rangeEnd
@@ -693,8 +762,10 @@ private:
                 children.append(c);
             }
         }
+        // Collects argument and parameter list items inside range bounds.
         for (int i = 0; i < node->items.size(); ++i) {
             const AstNode *c = node->items.at(i);
+            // Appends list items falling inside `[rangeStart, rangeEnd]`.
             if (c
                 && c->startOffset >= rangeStart
                 && c->endOffset <= rangeEnd
@@ -702,8 +773,10 @@ private:
                 children.append(c);
             }
         }
+        // Collects constructor initializer nodes inside `[rangeStart, End]`.
         for (int i = 0; i < node->initializers.size(); ++i) {
             const AstNode *c = node->initializers.at(i);
+            // Appends initializer children falling inside the node span.
             if (c
                 && c->startOffset >= rangeStart
                 && c->endOffset <= rangeEnd
@@ -728,18 +801,23 @@ private:
         );
 
         QVector<const DocNode * > nodeParts;
+        // Lowers child subtrees in source order while emitting source gaps.
         for (int i = 0; i < children.size(); ++i) {
             const AstNode *child = children.at(i);
+            // Skips duplicate child slots already covered by an earlier slot.
             if (child->endOffset <= m_cursor) {
                 continue;
             }
+            // Advances past untouched text and rewrites preceding `child`.
             if (child->startOffset > m_cursor) {
                 this->advanceCursorTo(child->startOffset, &nodeParts);
             }
+            // Re-checks in case a rewrite span already consumed this child.
             if (child->endOffset <= m_cursor) {
                 continue;
             }
             const int childStart = qMax(child->startOffset, m_cursor);
+            // Recursively lowers full unconsumed child AST nodes.
             if (childStart == child->startOffset) {
                 this->lowerNode(
                     child,
@@ -748,14 +826,17 @@ private:
                     &nodeParts
                 );
             } else {
+                // Flushes partially overlapped child spans flat via cursor.
                 this->advanceCursorTo(child->endOffset, &nodeParts);
             }
         }
 
+        // Flushes any remaining bytes inside `[m_cursor, rangeEnd]` after kids.
         if (m_cursor < rangeEnd) {
             this->advanceCursorTo(rangeEnd, &nodeParts);
         }
 
+        // Emits rewritten closing namespace comment label when scheduled.
         if (node->kind == AstNode::NamespaceDecl
             && m_state.namespaceLabels.contains(node)
         ) {
@@ -765,8 +846,10 @@ private:
                 m_cursor
             );
             nodeParts.append(m_arena->text(label));
+            // Advances cursor past old namespace closing comment when replaced.
             if (replaceEnd > m_cursor) {
                 m_cursor = replaceEnd;
+                // Skips span rewrites already covered by the replaced tail.
                 while (m_spanIndex < m_state.spanRewrites.size()
                     && m_state.spanRewrites.at(m_spanIndex).to <= m_cursor
                 ) {
@@ -775,9 +858,11 @@ private:
             }
         }
 
+        // Unwraps single-part containers or concatenates multiple Doc parts.
         if (nodeParts.size() == 1) {
             out->append(nodeParts.first());
         } else if ( ! nodeParts.isEmpty()) {
+            // Concatenates multi-part lowered node output.
             out->append(m_arena->concat(nodeParts));
         }
     }
@@ -811,6 +896,7 @@ const DocNode *AstPrinter::buildDoc(
         const FormatFileConfig & config,
         DocArena *arena)
 {
+    // Returns null when missing root AST node or allocation arena.
     if ( ! root || ! arena) {
         return Q_NULLPTR;
     }
@@ -844,6 +930,14 @@ QByteArray AstPrinter::print(
 /*!
     Converts @a root and transform state @a state for @a document into a
     `DocNode` layout tree inside @a arena.
+
+    ```cpp
+    // Before: if(a&&b){return c;}
+    // After:
+    if (a && b) {
+        return c;
+    }
+    ```
 */
 const DocNode *AstPrinter::buildDoc(
         const AstNode *root,
@@ -851,6 +945,7 @@ const DocNode *AstPrinter::buildDoc(
         const FormatDocument & document,
         DocArena *arena)
 {
+    // Returns null when no `DocNode` allocation arena was provided.
     if ( ! arena) {
         return Q_NULLPTR;
     }

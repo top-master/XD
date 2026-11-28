@@ -10,6 +10,7 @@ namespace {
 FormatLanguage::Id languageFromExtension(const QString & suffix)
 {
     const QString lower = suffix.toLower();
+    // Recognizes C and C++ header, source, and template extensions.
     if (lower == QLL("c")
         || lower == QLL("cc")
         || lower == QLL("cpp")
@@ -26,12 +27,15 @@ FormatLanguage::Id languageFromExtension(const QString & suffix)
     ) {
         return FormatLanguage::Cpp;
     }
+    // Recognizes Objective-C and Objective-C++ source suffixes.
     if (lower == QLL("m") || lower == QLL("mm")) {
         return FormatLanguage::ObjectiveC;
     }
+    // Recognizes Python source, stub, and GUI script suffixes.
     if (lower == QLL("py") || lower == QLL("pyi") || lower == QLL("pyw")) {
         return FormatLanguage::Python;
     }
+    // Recognizes POSIX shell script file extensions.
     if (lower == QLL("sh")
         || lower == QLL("bash")
         || lower == QLL("zsh")
@@ -44,14 +48,17 @@ FormatLanguage::Id languageFromExtension(const QString & suffix)
 
 FormatLanguage::Id languageFromShebang(const QByteArray & text)
 {
+    // Skips interpreter sniffing when `text` has no `#!` shebang header.
     if ( ! text.startsWith("#!")) {
         return FormatLanguage::Unknown;
     }
     const int newline = text.indexOf('\n');
     const QByteArray line = (newline >= 0 ? text.left(newline) : text).toLower();
+    // Matches Python interpreter shebangs such as `#!/usr/bin/env python3`.
     if (line.contains("python")) {
         return FormatLanguage::Python;
     }
+    // Matches common Unix shell interpreter shebangs.
     if (line.contains("/sh")
         || line.contains("bash")
         || line.contains("zsh")
@@ -72,14 +79,17 @@ FormatLanguage::Id languageFromShebang(const QByteArray & text)
 FormatLanguage::Id FormatLanguageInfo::detect(
         const QString & path, const QByteArray & text)
 {
+    // Checks file suffix and well-known hash-comment filenames first.
     if ( ! path.isEmpty()) {
         const QFileInfo info(path);
         const FormatLanguage::Id bySuffix =
             languageFromExtension(info.suffix());
+        // Returns immediately when the extension maps to a known language.
         if (bySuffix != FormatLanguage::Unknown) {
             return bySuffix;
         }
         const QString fileName = info.fileName().toLower();
+        // Treats CMake, Makefile, and gitignore scripts as hash-commented.
         if (fileName == QLL("cmakelists.txt")
             || fileName.endsWith(QLL(".cmake"))
             || fileName == QLL("makefile")
@@ -89,6 +99,7 @@ FormatLanguage::Id FormatLanguageInfo::detect(
         }
     }
     const FormatLanguage::Id byShebang = languageFromShebang(text);
+    // Uses shebang-detected language when path suffix was absent or unknown.
     if (byShebang != FormatLanguage::Unknown) {
         return byShebang;
     }
@@ -100,6 +111,7 @@ FormatLanguage::Id FormatLanguageInfo::detect(
 */
 QString FormatLanguageInfo::name(FormatLanguage::Id language)
 {
+    // Maps each language enum to its display name string.
     switch (language) {
     case FormatLanguage::Cpp:
         return QString(QLL("C++"));
@@ -128,6 +140,7 @@ FormatCommentStyle FormatLanguageInfo::commentStyle(FormatLanguage::Id language)
     style.supportsHashLine = false;
     style.supportsTripleDocstring = false;
 
+    // Enables comment delimiter families supported by `language`.
     switch (language) {
     case FormatLanguage::Cpp:
     case FormatLanguage::ObjectiveC:

@@ -25,6 +25,11 @@ static const char regExpPrefix[] = "regexp/";
     matches nothing, such as `regexp/<pattern>/<replacement>/ | keep-as-is`;
     split() parts the two, and Config::Parser checks the fallback against the
     key's other matchers.
+
+    ```ini
+    [Types]
+    custom = regexp/^Foo(.*)$/Bar\1/ | keep-as-is
+    ```
 */
 
 /*!
@@ -44,13 +49,16 @@ QSharedPointer<const Config::ValueMatcher > Config::RegExp::create()
     value of any other form.
 */
 bool Config::RegExp::split(
-        const QString & value, QString *head, QString *fallback,
+        const QString & value,
+        QString *head,
+        QString *fallback,
         bool *hasFallback)
 {
     head->clear();
     fallback->clear();
     *hasFallback = false;
     const QString prefix = QString::fromLatin1(regExpPrefix);
+    // Reject values that do not begin with the required `regexp/` prefix.
     if ( ! value.startsWith(prefix)) {
         return false;
     }
@@ -59,18 +67,25 @@ bool Config::RegExp::split(
     // backslash takes the character after it along, a backslash included.
     int slashes = 0;
     int end = -1;
+    // Scan past pattern and replacement delimiters
+    // while skipping escaped characters.
     for (int i = prefix.size(); i < value.size(); ++i) {
+        // Advance past backslash escapes, else
+        // stop at the second unescaped slash.
         if (value.at(i) == QLatin1Char('\\') && i + 1 < value.size()) {
             ++i;
         } else if (value.at(i) == QLatin1Char('/') && ++slashes == 2) {
+            // Mark the byte offset just past the closing slash delimiter.
             end = i + 1;
             break;
         }
     }
+    // Fail when either the middle or closing unescaped slash is missing.
     if (end < 0) {
         return false;
     }
     const QString rest = value.mid(end).trimmed();
+    // Reject trailing text after the closing slash unless introduced by `|`.
     if ( ! rest.isEmpty() && ! rest.startsWith(QLatin1Char('|'))) {
         return false;
     }
@@ -87,7 +102,8 @@ bool Config::RegExp::split(
     expression, or for a replacement that names a group the pattern does not
     have (see Config::Replacement).
 */
-bool Config::RegExp::parse(const QString & value, QRegularExpression *pattern,
+bool Config::RegExp::parse(const QString & value,
+                           QRegularExpression *pattern,
                            Config::Replacement *replacement)
 {
     QString reason;
@@ -101,12 +117,16 @@ bool Config::RegExp::parse(const QString & value, QRegularExpression *pattern,
     is wrong, and where), or a replacement that names a group the pattern
     does not have.
 */
-bool Config::RegExp::read(const QString & value, QRegularExpression *pattern,
-                          Config::Replacement *replacement, QString *reason)
+bool Config::RegExp::read(
+        const QString & value,
+        QRegularExpression *pattern,
+        Config::Replacement *replacement,
+        QString *reason)
 {
     QString head;
     QString fallback;
     bool hasFallback = false;
+    // Split `value` into its `regexp/.../.../` body and any trailing fallback.
     if ( ! Config::RegExp::split(value, &head, &fallback, &hasFallback)) {
         *reason = QString(QLL("the regexp needs a closing `/`, and only a "
                               "`| <value>` after it."));
@@ -118,15 +138,22 @@ bool Config::RegExp::read(const QString & value, QRegularExpression *pattern,
     // backslash pair stays, for the pattern or the replacement to read.
     QStringList parts;
     QString part;
+    // Split head into pattern and replacement sections while unescaping `\/`.
     for (int i = int(sizeof(regExpPrefix) - 1); i < head.size() - 1; ++i) {
         const QChar c = head.at(i);
+        // Handle escaped chars, unescaped section
+        // separator slashes, else copy char.
         if (c == QLatin1Char('\\') && i + 1 < head.size() - 1) {
             const QChar next = head.at(++i);
+            // Keep the backslash unless it specifically
+            // escapes a slash separator.
             if (next != QLatin1Char('/')) {
                 part += c;
             }
             part += next;
         } else if (c == QLatin1Char('/')) {
+            // Finalize the current pattern segment
+            // before starting replacement text.
             parts << part;
             part.clear();
         } else {
@@ -134,27 +161,33 @@ bool Config::RegExp::read(const QString & value, QRegularExpression *pattern,
         }
     }
     parts << part;
+    // Require exactly two sections with a non-empty regular expression pattern.
     if (parts.size() != 2 || parts.at(0).isEmpty()) {
         *reason = QString(QLL("the regexp needs a pattern and a replacement."));
         return false;
     }
     *pattern = QRegularExpression(parts.at(0));
+    // Report syntax diagnostics if the compiled pattern is invalid.
     if ( ! pattern->isValid()) {
         *reason = QString(QLL("the pattern `%1` is no valid regular expression: "
-                              "%2 at offset %3."))
-            .arg(parts.at(0), pattern->errorString(),
-                 QString::number(pattern->patternErrorOffset()));
+                              "%2 at offset %3.")).arg(
+                                  parts.at(0),
+                                  pattern->errorString(),
+                                  QString::number(pattern->patternErrorOffset())
+                              );
         return false;
     }
+    // Validate that all replacement capture backreferences exist in `pattern`.
     if ( ! Config::Replacement::parse(
-            parts.at(1),
-            pattern->captureCount(),
-            replacement
-        )
-    ) {
+        parts.at(1),
+        pattern->captureCount(),
+        replacement
+    )) {
         *reason = QString(QLL("the replacement `%1` names a group that the "
-                              "pattern does not have (it has %2)."))
-            .arg(parts.at(1), QString::number(pattern->captureCount()));
+                              "pattern does not have (it has %2).")).arg(
+                                  parts.at(1),
+                                  QString::number(pattern->captureCount())
+                              );
         return false;
     }
     return true;
@@ -172,6 +205,7 @@ bool Config::RegExp::match(const QString & value, QString *matched) const
     bool hasFallback = false;
     QRegularExpression pattern;
     Config::Replacement replacement;
+    // Reject values that fail splitting, carry a fallback, or fail parsing.
     if ( ! Config::RegExp::split(value, &head, &fallback, &hasFallback)
         || hasFallback
         || ! Config::RegExp::parse(value, &pattern, &replacement)
@@ -195,17 +229,21 @@ QString Config::RegExp::explain(const QString & value) const
     QString fallback;
     bool hasFallback = false;
     const QString text = value.trimmed();
+    // Skip values that do not attempt `regexp/` syntax.
     if ( ! text.startsWith(QLatin1String(regExpPrefix))) {
         return QString();
     }
-    const QString pattern = Config::RegExp::split(text, &head, &fallback, &hasFallback)
+    const QString pattern =
+        Config::RegExp::split(text, &head, &fallback, &hasFallback)
         ? head : text;
     QRegularExpression parsed;
     Config::Replacement replacement;
     QString reason;
+    // Explain parse or regex compilation failures in the head expression first.
     if ( ! Config::RegExp::read(pattern, &parsed, &replacement, &reason)) {
         return reason;
     }
+    // Reject chained `regexp/` expressions supplied as a fallback clause.
     if (hasFallback && fallback.startsWith(QLatin1String(regExpPrefix))) {
         return QString(QLL("the fallback `%1` is a regexp, which no fallback "
                            "may be.")).arg(fallback);

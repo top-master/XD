@@ -31,13 +31,18 @@
     `<section>.<key>=<value>` assignments, each overriding what came before,
     checked against the tool's Config::Schema. readLevels() reads the files
     that Config::Scanner finds level by level.
+
+    ```ini
+    [Comments]
+    wrapMax = 80
+    ```
 */
 
 /*!
     Builds the parser of the settings @a schema lists, each at its default,
     and each key that extends another one following that key.
 */
-Config::Parser::Parser(const QRef<const Config::Schema> & schema)
+Config::Parser::Parser(const QRef<const Config::Schema > & schema)
     : m_schema(schema), m_context(Q_NULLPTR)
 {
     this->init();
@@ -45,12 +50,17 @@ Config::Parser::Parser(const QRef<const Config::Schema> & schema)
 
 void Config::Parser::init()
 {
+    // Skip default population when no schema descriptor was provided.
     if (this->m_schema.isNull()) {
         return;
     }
+    // Initialize every non-extending schema key to its static default value.
     for (int s = 0; s < this->m_schema->sections().size(); ++s) {
-        const QList<Config::Key > & keys = this->m_schema->sections().at(s).keys();
+        const QList<Config::Key > & keys =
+            this->m_schema->sections().at(s).keys();
+        // Seed defaults for standalone keys, leaving extending keys dynamic.
         for (int k = 0; k < keys.size(); ++k) {
+            // Insert root keys whose defaults do not inherit from another key.
             if (keys.at(k).extends.isEmpty()) {
                 this->m_settings.values.insert(
                     keys.at(k).name,
@@ -121,21 +131,29 @@ struct LineScan
 static LineScan scanLine(const QByteArray & line)
 {
     LineScan scan = { -1, int(line.size()), false, false };
+    // Scan bytes left to right for unquoted `=`, comments, and escapes.
     for (int i = 0; i < line.size(); ++i) {
         const char c = line.at(i);
+        // Handle escapes, quotes, first separator `=`, and `;` comments.
         if (c == '\\') {
+            // Detect trailing backslash line continuations
+            // before skipping escaped byte.
             if (i + 1 >= line.size()
-                || (line.at(i + 1) == '\n' && i + 2 >= line.size())
+                || (line.at(i + 1) == '\n'
+                    && i + 2 >= line.size())
             ) {
                 scan.escapedEnd = true;
                 break;
             }
             ++i;
         } else if (c == '"') {
+            // Toggle quoted-string tracking when crossing unescaped quotes.
             scan.inQuotes = ! scan.inQuotes;
         } else if (c == '=' && ! scan.inQuotes && scan.equals < 0) {
+            // Record the first unquoted assignment delimiter.
             scan.equals = i;
         } else if (c == ';' && ! scan.inQuotes) {
+            // Stop scanning where an inline comment starts outside quotes.
             scan.comment = i;
             break;
         }
@@ -152,12 +170,12 @@ static LineScan scanLine(const QByteArray & line)
 */
 static bool continuesOnNextLine(const QByteArray & line)
 {
+    // Blank lines and pure comment lines never splice onto subsequent lines.
     if (isBlankOrComment(line.trimmed())) {
         return false;
     }
     const LineScan scan = scanLine(line);
-    return scan.escapedEnd
-        || (scan.comment == line.size() && scan.inQuotes);
+    return scan.escapedEnd || (scan.comment == line.size() && scan.inQuotes);
 }
 
 /*!
@@ -169,12 +187,15 @@ static QString iniKey(const QByteArray & text)
 {
     QString key;
     QByteArray run;
+    // Decode INI section or key path separators and `%XX` / `%UXXXX` escapes.
     for (int i = 0; i < text.size(); ++i) {
         const char c = text.at(i);
+        // Normalize backslashes in section or key names into forward slashes.
         if (c == '\\') {
             run += '/';
             continue;
         }
+        // Copy non-escape bytes verbatim into the pending UTF-8 slice.
         if (c != '%' || i + 1 >= text.size()) {
             run += c;
             continue;
@@ -187,9 +208,14 @@ static QString iniKey(const QByteArray & text)
         const int first = i + (wide ? 2 : 1);
         uint code = 0;
         int read = 0;
+        // Keep `%` literal unless all expected hex digits parse cleanly.
         if ( ! Config::Escape::readDigits(
-            QString::fromLatin1(text.mid(first, digits)), 0, 16, digits,
-            &code, &read
+            QString::fromLatin1(text.mid(first, digits)),
+            0,
+            16,
+            digits,
+            &code,
+            &read
         )) {
             run += '%';
             continue;
@@ -219,36 +245,46 @@ static QString iniValue(const QByteArray & text)
     bool inQuotes = false;
     int chopLimit = 0;
     int i = 0;
+    // Skip leading horizontal spaces and tabs after `=`.
     while (i < text.size() && (text.at(i) == ' ' || text.at(i) == '\t')) {
         ++i;
     }
+    // Decode INI value escapes while preserving double-quoted spans verbatim.
     while (i < text.size()) {
         const char c = text.at(i++);
 
         // Keeps a quoted part as written, quotes and escapes included.
         if (inQuotes || c == '"') {
             run += c;
+            // Exit quotes on closing `"`, else keep
+            // escaped chars inside quotes intact.
             if (c == '"') {
                 inQuotes = ! inQuotes;
             } else if (c == '\\' && i < text.size()) {
+                // Copy the byte following `\` inside
+                // quotes without unescaping it.
                 run += text.at(i++);
             }
             continue;
         }
+        // Buffer ordinary unescaped characters before
+        // decoding any backslash escape.
         if (c != '\\') {
             run += c;
             continue;
         }
         value += QString::fromUtf8(run);
         run.clear();
+        // Drop a lone backslash trailing at the end of the line.
         if (i >= text.size()) {
             break;
         }
         const char escaped = text.at(i++);
 
-        // Drops the whole character that a `\` stands before, all of its
-        // UTF-8 bytes.
+        // Drops the UTF-8 character and continuation bytes after `\`.
         if (uchar(escaped) >= 0x80) {
+            // Skip any UTF-8 continuation bytes belonging
+            // to the dropped character.
             while (i < text.size() && (uchar(text.at(i)) & 0xC0) == 0x80) {
                 ++i;
             }
@@ -256,12 +292,14 @@ static QString iniValue(const QByteArray & text)
             continue;
         }
         char simple = 0;
+        // Decode single-character INI escapes such as `\n` or `\t`.
         if (Config::Escape::simple(escaped, &simple)) {
             value += QLatin1Char(simple);
             chopLimit = value.size();
             continue;
         }
         const bool isHex = escaped == 'x';
+        // Decode `\x...` hex or `\...` octal character escapes into UTF-16.
         if (isHex
             || Config::Escape::digitOf(QLatin1Char(escaped), 8) >= 0
         ) {
@@ -270,6 +308,8 @@ static QString iniValue(const QByteArray & text)
             const int from = isHex ? i : i - 1;
             uint codePoint = 0;
             int read = 0;
+            // Append the decoded scalar or replacement
+            // character when digits parse.
             if (Config::Escape::readDigits(
                 QString::fromLatin1(text),
                 from,
@@ -291,12 +331,15 @@ static QString iniValue(const QByteArray & text)
 
     // Drops the spaces at the end of the value.
     int end = value.size();
+    // Trim unescaped trailing spaces and tabs back to `chopLimit`.
     while (end > chopLimit
-        && (value.at(end - 1) == QLatin1Char(' ') || value.at(end - 1) == QLatin1Char('\t'))
+        && (value.at(end - 1) == QLatin1Char(' ')
+            || value.at(end - 1) == QLatin1Char('\t'))
     ) {
         --end;
     }
     value.truncate(end);
+    // Unescape doubled leading `@@` markers used for Qt INI compatibility.
     if (value.startsWith(QLL("@@"))) {
         value.remove(0, 1);
     }
@@ -314,10 +357,12 @@ bool Config::Parser::readFile(const QString & file, QString *error)
 {
     const QString origin = QDir::fromNativeSeparators(file);
     QFile input(file);
+    // Fail clearly when the named settings file does not exist on disk.
     if ( ! QFileInfo(file).isFile()) {
         *error = QString(QLL("%1: no such settings file")).arg(origin);
         return false;
     }
+    // Fail when an existing settings file cannot be opened for reading.
     if ( ! input.open(QIODevice::ReadOnly)) {
         *error = QString(QLL("%1: cannot read the settings file")).arg(origin);
         return false;
@@ -336,8 +381,8 @@ bool Config::Parser::readFile(const QString & file, QString *error)
     as plain characters, with the spaces after them, whether or not it
     stands in double quotes.
 */
-bool Config::Parser::readData(const QByteArray &data, const QString &origin,
-                              QString *error)
+bool Config::Parser::readData(
+        const QByteArray &data, const QString &origin, QString *error)
 {
     // Leaves out the byte order mark that some editors write first.
     QByteArray text = data.startsWith("\xEF\xBB\xBF") ? data.mid(3) : data;
@@ -346,15 +391,18 @@ bool Config::Parser::readData(const QByteArray &data, const QString &origin,
     QString section;
     QByteArray line;
     int from = 0;
+    // Assemble logical INI lines across continuations and parse each statement.
     while (from < text.size()) {
         // Takes the next line onto the ones the line before goes on in.
         int next = text.indexOf('\n', from);
         next = next < 0 ? text.size() : next + 1;
         line += text.mid(from, next - from);
         from = next;
+        // Wait for the next physical line if quotes or trailing `\` stay open.
         if (continuesOnNextLine(line) && from < text.size()) {
             continue;
         }
+        // Abort parsing immediately if any logical line fails validation.
         if ( ! this->readLine(line, &section, origin, error)) {
             return false;
         }
@@ -367,8 +415,8 @@ bool Config::Parser::readData(const QByteArray &data, const QString &origin,
     Reads the `.ini` text of @a device over the settings so far, as the
     readData() that reads a text does.
 */
-bool Config::Parser::readData(QIODevice *device, const QString &origin,
-                              QString *error)
+bool Config::Parser::readData(
+        QIODevice *device, const QString &origin, QString *error)
 {
     return this->readData(device->readAll(), origin, error);
 }
@@ -388,11 +436,15 @@ bool Config::Parser::readData(QIODevice *device, const QString &origin,
     double quotes starts one, for every key. Any other line that is no
     section line and has no `<key> = <value>` is an error.
 */
-bool Config::Parser::readLine(const QByteArray & line, QString *section,
-                              const QString & origin, QString *error)
+bool Config::Parser::readLine(
+        const QByteArray & line,
+        QString *section,
+        const QString & origin,
+        QString *error)
 {
     // Finds the line's `=` and its comment, outside double quotes.
     const QByteArray text = line.trimmed();
+    // Ignore whitespace-only and comment lines.
     if (isBlankOrComment(text)) {
         return true;
     }
@@ -405,10 +457,10 @@ bool Config::Parser::readLine(const QByteArray & line, QString *section,
     const bool isSection = text.startsWith('[');
     const int close = isSection ? text.indexOf(']') : -1;
     const bool isBad = isSection
-        ? close < 0
-            || close > end
+        ? close < 0 || close > end
             || ! text.mid(close + 1, end - close - 1).trimmed().isEmpty()
         : equals <= 0;
+    // Report malformed section headers or missing `=` delimiters.
     if (isBad) {
         *error = QString(QLL("%1: not a %2 line: ")).arg(
             origin,
@@ -421,6 +473,8 @@ bool Config::Parser::readLine(const QByteArray & line, QString *section,
     // Starts a section.
     if (isSection) {
         *section = iniKey(text.mid(1, close - 1).trimmed());
+        // Treat `[General]` symmetrically with
+        // top-level entries outside sections.
         if (section->compare(QLL("General"), Qt::CaseInsensitive) == 0) {
             section->clear();
         }
@@ -428,24 +482,27 @@ bool Config::Parser::readLine(const QByteArray & line, QString *section,
     }
 
     // Splits the key from its section, as a `/` in the key names a deeper one.
-    const QString path = (section->isEmpty() ? QString() : *section + QLatin1Char('/'))
+    const QString path = (section->isEmpty() ? QString()
+                                             : *section + QLatin1Char('/'))
         + iniKey(text.left(equals).trimmed());
     const int slash = path.lastIndexOf(QLatin1Char('/'));
-    const QString sectionName = slash < 0 ? QString(QLL("General")) : path.left(slash);
+    const QString sectionName = slash < 0 ? QString(QLL("General"))
+                                          : path.left(slash);
     const QString key = path.mid(slash + 1);
     const QString name = sectionName + QLatin1Char('.') + key;
     const QString shown = QString(QLL("[%1] %2")).arg(sectionName, key);
     const QByteArray valueText = text.mid(equals + 1, end - equals - 1);
     QString value = this->m_schema->key(name).open
-        ? QString::fromUtf8(valueText).trimmed()
-        : iniValue(valueText);
+        ? QString::fromUtf8(valueText).trimmed() : iniValue(valueText);
 
     // Decodes a value all in double quotes.
     QString reason;
+    // Unquote double-quoted string values and reject malformed C++ escapes.
     if ( ! Config::Escape::unquote(value, &value, &reason)) {
         *error = origin + QLL(": ") + shown + QLL(": ") + reason;
         return false;
     }
+    // Validate and store the parsed key-value entry against the schema.
     if ( ! this->set(name, shown, value, &reason)) {
         *error = origin + QLL(": ") + reason;
         return false;
@@ -472,7 +529,9 @@ bool Config::Parser::readLine(const QByteArray & line, QString *section,
 QByteArray Config::Lines::text() const
 {
     QByteArray result;
+    // Concatenate stored config lines separated by single LF characters.
     for (int i = 0; i < m_lines.size(); ++i) {
+        // Insert a newline separator before every line after the first.
         if (i > 0) {
             result += '\n';
         }
@@ -490,21 +549,29 @@ void Config::Lines::appendCompact(const QByteArray &line)
     QString compact;
     bool quoted = false;
     bool escaped = false;
+    // Strip unquoted spaces while keeping whitespace and escapes inside quotes.
     for (int i = 0; i < input.size(); ++i) {
         const QChar value = input.at(i);
+        // Track quotes and escapes, else drop whitespace outside double quotes.
         if (quoted) {
             compact += value;
+            // Clear escape flag, start a new escape,
+            // or close the active quote span.
             if (escaped) {
                 escaped = false;
             } else if (value == QLatin1Char('\\')) {
+                // Keep the backslash and mark the next character escaped.
                 escaped = true;
             } else if (value == QLatin1Char('"')) {
+                // Close the double-quoted literal region.
                 quoted = false;
             }
         } else if (value == QLatin1Char('"')) {
+            // Enter double-quoted literal preservation mode.
             quoted = true;
             compact += value;
         } else if ( ! value.isSpace()) {
+            // Preserve non-whitespace characters outside double quotes.
             compact += value;
         }
     }
@@ -522,10 +589,14 @@ Config::LayeredParser::LayeredParser(const Parser &base)
     Parser::store()); the index past m_layers stands for the innermost
     layer, Parser's own settings.
 */
-void Config::LayeredParser::store(const QString & name, const QString & section,
-                                  const QString & entry, const QString & value)
+void Config::LayeredParser::store(
+        const QString & name,
+        const QString & section,
+        const QString & entry,
+        const QString & value)
 {
     int layer = this->m_layerBegin;
+    // Apply the setting write across the configured contiguous slice of layers.
     do {
         Settings *target = layer < this->m_layers.size()
             ? &this->m_layers[layer] : &this->m_settings;
@@ -539,23 +610,29 @@ void Config::LayeredParser::store(const QString & name, const QString & section,
     first line that is no comment starts a section, else one
     `<section>.<key>=<value>` assignment per line, past its comments.
 */
-bool Config::LayeredParser::apply(const Lines &lines, const QString &origin,
-                                  QString *error)
+bool Config::LayeredParser::apply(
+        const Lines &lines, const QString &origin, QString *error)
 {
+    // Parse as full INI text if the first non-comment line opens a `[section]`.
     for (int i = 0; i < lines.m_lines.size(); ++i) {
         const QByteArray line = lines.m_lines.at(i).trimmed();
+        // Skip leading blank and comment lines when probing input syntax.
         if (isBlankOrComment(line)) {
             continue;
         }
+        // Dispatch to the section-aware INI parser when a bracket header opens.
         if (line.startsWith('[')) {
             return this->readData(lines.text(), origin, error);
         }
         break;
     }
+    // Otherwise apply each `<section>.<key>=<value>` assignment line in order.
     for (int i = 0; i < lines.m_lines.size(); ++i) {
         // Cuts the line at its comment, as `.ini` mode does.
         QByteArray line = lines.m_lines.at(i).trimmed();
         line = line.left(scanLine(line).comment).trimmed();
+        // Reject malformed or schema-invalid override
+        // assignments with origin info.
         if ( ! isBlankOrComment(line)
             && ! this->assign(QString::fromUtf8(line), error)
         ) {
@@ -575,14 +652,14 @@ bool Config::LayeredParser::apply(const Lines &lines, const QString &origin,
     an error.
 */
 bool Config::LayeredParser::addLines(
-        const Lines &lines,
-        const QString &origin, QString *error)
+        const Lines &lines, const QString &origin, QString *error)
 {
     const QList<Settings > layers = this->m_layers;
     const Settings settings = this->m_settings;
     this->m_layerBegin = 0;
     const bool applied = this->apply(lines, origin, error);
     this->m_layerBegin = this->m_layers.size();
+    // Roll back all layer mutations if applying permanent lines failed.
     if ( ! applied) {
         this->m_layers = layers;
         this->m_settings = settings;
@@ -596,12 +673,12 @@ bool Config::LayeredParser::addLines(
     layer reads the lines; the layers stay as they were on an error.
 */
 bool Config::LayeredParser::pushLines(
-        const Lines &lines,
-        const QString &origin, QString *error)
+        const Lines &lines, const QString &origin, QString *error)
 {
     this->m_layers.append(this->m_settings);
     this->m_layerBegin = this->m_layers.size();
     this->m_layerEnd = this->m_layerBegin + 1;
+    // Discard the pushed layer snapshot if reading scoped lines fails.
     if ( ! this->apply(lines, origin, error)) {
         this->m_settings = this->m_layers.takeLast();
         this->m_layerBegin = this->m_layers.size();
@@ -617,6 +694,7 @@ bool Config::LayeredParser::pushLines(
 */
 bool Config::LayeredParser::popLines(QString *error)
 {
+    // Guard against unbalanced pops when no scoped override layer is active.
     if (this->m_layers.isEmpty()) {
         *error = QString(QLL("no scoped settings layer"));
         return false;
@@ -632,11 +710,13 @@ bool Config::LayeredParser::popLines(QString *error)
     Config::Scanner::levelFiles()) over the settings so far, from the
     root's level down.
 */
-bool Config::Parser::readLevels(const QString & path, const QString & fileName,
-                                QString *error)
+bool Config::Parser::readLevels(
+        const QString & path, const QString & fileName, QString *error)
 {
     const QStringList files = Config::Scanner::levelFiles(path, fileName);
+    // Load discovered settings files from project root down to `path`.
     for (int i = 0; i < files.size(); ++i) {
+        // Abort cascading config load on the first failing file.
         if ( ! this->readFile(files.at(i), error)) {
             return false;
         }
@@ -656,6 +736,7 @@ bool Config::Parser::readLevels(const QString & path, const QString & fileName,
 bool Config::Parser::assign(const QString & assignment, QString *error)
 {
     const int equals = assignment.indexOf(QLatin1Char('='));
+    // Reject CLI-style assignments missing a non-empty key before `=`.
     if (equals <= 0) {
         *error = QString(QLL("%1: not a <section>.<key>=<value> setting"))
             .arg(assignment);
@@ -667,6 +748,7 @@ bool Config::Parser::assign(const QString & assignment, QString *error)
     // Reads a value in double quotes as a C++ string literal, and leaves any
     // other value as it is.
     QString reason;
+    // Unquote double-quoted assignment values and reject invalid escapes.
     if ( ! Config::Escape::unquote(value, &value, &reason)) {
         *error = name + QLL(": ") + reason;
         return false;
@@ -686,20 +768,26 @@ QString Config::Parser::value(const QString & name) const
     const QString value = this->m_settings.value(this->m_schema, name);
     const Config::Key key = this->m_schema->key(name);
     QString matched;
+    // Return direct literal matches before invoking
+    // the schema expression engine.
     if ( ! m_schema->isExpression(name, value, context)) {
+        // Test key matchers literally when the stored text needs no evaluation.
         for (int i = 0; i < key.matchers.size(); ++i) {
+            // Return literal value immediately once a matcher claims it.
             if (key.matchers.at(i)->matchLiteral(value, &matched)) {
                 context->markResolved();
                 return value;
             }
         }
         const QVariant literal = m_schema->convert(name, value);
+        // Apply literal schema conversion such as aliases before fallback eval.
         if (literal.isValid()) {
             context->markResolved();
             return literal.toString();
         }
     }
     const QVariant resolved = this->m_schema->eval(name, value, context);
+    // Return evaluated expression text on success.
     if (context->lastResolvePassed()) {
         return resolved.toString();
     }
@@ -722,10 +810,15 @@ const Config::Evaluator::Context *Config::Parser::setContext(
 /*!
     Builds @a name from these settings, following schema defaults and keys.
 */
-QString Config::Settings::value(const Config::Schema & schema, const QString & name) const
+QString Config::Settings::value(
+        const Config::Schema & schema, const QString & name) const
 {
     Config::Key key = schema.key(name);
-    QHash<QString, QString >::const_iterator found = values.constFind(name.toLower());
+    QHash<QString, QString >::const_iterator found = values.constFind(
+        name.toLower()
+    );
+    // Walk `key.extends` chains until an overridden
+    // value or root key is reached.
     while (found == values.constEnd() && ! key.extends.isEmpty()) {
         key = schema.key(key.extends);
         found = values.constFind(key.name);
@@ -734,7 +827,7 @@ QString Config::Settings::value(const Config::Schema & schema, const QString & n
 }
 
 QString Config::Settings::value(
-        const QRef<const Config::Schema> & schema, const QString & name) const
+        const QRef<const Config::Schema > & schema, const QString & name) const
 {
     return schema ? this->value(*schema, name) : QString();
 }
@@ -757,20 +850,34 @@ QList<QPair<QString, QString > > Config::Parser::openEntries(
     (see openEntries()); a Config::LayeredParser stores it in each layer a
     read aims at.
 */
-void Config::Parser::store(const QString & name, const QString & section,
-                           const QString & entry, const QString & value)
+void Config::Parser::store(
+        const QString & name,
+        const QString & section,
+        const QString & entry,
+        const QString & value)
 {
-    Config::Parser::storeInto(&this->m_settings, name, section, entry, value);
+    Config::Parser::storeInto(
+        &this->m_settings,
+        name,
+        section,
+        entry,
+        value
+    );
 }
 
 /*!
     Stores @a value into @a settings, the way store() does.
 */
-void Config::Parser::storeInto(Settings *settings, const QString & name,
-                               const QString & section, const QString & entry,
-                               const QString & value)
+void Config::Parser::storeInto(
+        Settings *settings,
+        const QString & name,
+        const QString & section,
+        const QString & entry,
+        const QString & value)
 {
     settings->values.insert(name, value);
+    // Record declaration-order entries for open sections such as
+    // `[Replace.types]`.
     if ( ! section.isEmpty()) {
         settings->openEntries[section].append(qMakePair(entry, value));
     }
@@ -782,11 +889,16 @@ void Config::Parser::storeInto(Settings *settings, const QString & name,
     the values it takes, for a name or a value the schema does not take.
 */
 bool Config::Parser::set(
-        const QString & name, const QString & shown, const QString & value,
+        const QString & name,
+        const QString & shown,
+        const QString & value,
         QString *error)
 {
     const Config::Key key = this->m_schema->key(name);
+    // Report unknown sections or keys before attempting value matching.
     if (key.isNull()) {
+        // Distinguish an unrecognized section from
+        // an unlisted key inside a valid one.
         if (this->m_schema->sectionOf(name).isNull()) {
             *error = QString(QLL("unknown section of setting %1")).arg(shown);
         } else {
@@ -795,21 +907,31 @@ bool Config::Parser::set(
         return false;
     }
     QString matched;
+    // Store validated values (tracking original key casing for open sections).
     if (this->matchValue(key, value, &matched)) {
         QString section;
+        // Preserve original key spelling within open-ended schema sections.
         if (key.open) {
             section = this->m_schema->sectionOf(name).name().toLower();
         }
-        this->store(key.name, section, name.mid(section.size() + 1), matched);
+        this->store(
+            key.name,
+            section,
+            name.mid(section.size() + 1),
+            matched
+        );
         return true;
     }
     QStringList choices;
     QString reason;
+    // Gather matcher descriptions and explanations to format a clear error.
     for (int i = 0; i < key.matchers.size(); ++i) {
         const QString description = key.matchers.at(i)->describe();
+        // Collect non-empty expected value descriptions.
         if ( ! description.isEmpty()) {
             choices << description;
         }
+        // Keep the first specific diagnostic explanation produced by a matcher.
         if (reason.isEmpty()) {
             reason = key.matchers.at(i)->explain(value);
         }
@@ -830,13 +952,15 @@ bool Config::Parser::set(
     matches and so does its fallback (which then keeps its matched spelling,
     and may be no `regexp/` itself).
 */
-bool Config::Parser::matchValue(const Config::Key & key, const QString & value,
-                                QString *matched) const
+bool Config::Parser::matchValue(
+        const Config::Key & key, const QString & value, QString *matched) const
 {
     const QString resolved = key.aliases.value(value.toLower(), value);
     QString head;
     QString fallback;
     bool hasFallback = false;
+    // Validate `regexp/.../ | fallback` pairs
+    // recursively while disallowing chaining.
     if (Config::RegExp::split(resolved, &head, &fallback, &hasFallback)
         && hasFallback
     ) {
@@ -845,31 +969,32 @@ bool Config::Parser::matchValue(const Config::Key & key, const QString & value,
         bool nested = false;
         QString matchedHead;
         QString matchedFallback;
+        // Reject regexp fallbacks and verify both
+        // head and fallback match independently.
         if (Config::RegExp::split(
                 fallback,
                 &nestedHead,
                 &nestedFallback,
-                &nested
-            )
+                &nested)
             || ! this->matchValue(key, head, &matchedHead)
-            || ! this->matchValue(
-                key,
-                fallback,
-                &matchedFallback
-            )
+            || ! this->matchValue(key, fallback, &matchedFallback)
         ) {
             *matched = QString();
             return false;
         }
         *matched = matchedHead + QLL(" |");
+        // Preserve a single space before non-empty normalized fallback values.
         if ( ! matchedFallback.isEmpty()) {
             *matched += QLatin1Char(' ') + matchedFallback;
         }
         return true;
     }
     const Config::Evaluator::Context context(false);
+    // Match multi-number pipe lists directly against literal key matchers.
     if (Config::Numbers::parse(resolved).size() > 1) {
+        // Test each key matcher for a literal numeric list acceptance.
         for (int i = 0; i < key.matchers.size(); ++i) {
+            // Return true once any key matcher validates the literal list.
             if (key.matchers.at(i)->matchLiteral(resolved, matched)) {
                 return true;
             }
@@ -877,20 +1002,33 @@ bool Config::Parser::matchValue(const Config::Key & key, const QString & value,
         *matched = QString();
         return false;
     }
+    // Try literal matching first when the value does not compile as code.
     if ( ! m_schema->isExpression(key.name, resolved, &context)) {
+        // Accept any key matcher that literally validates `resolved`.
         for (int i = 0; i < key.matchers.size(); ++i) {
+            // Return normalized match result on first literal match hit.
             if (key.matchers.at(i)->matchLiteral(resolved, matched)) {
                 return true;
             }
         }
     }
+    // Reject non-literal inputs when code evaluation is forbidden for `key`.
     if ( ! key.allowsCode()) {
         *matched = QString();
         return false;
     }
-    const QStringList program = this->m_schema->compile(key.name, resolved, &context);
+    const QStringList program = this->m_schema->compile(
+        key.name,
+        resolved,
+        &context
+    );
+    // Accept compiled expressions that reference
+    // runtime state or resolve validly.
     if (context.lastCompiled()) {
+        // Keep location-dependent or non-bool
+        // expressions without pre-evaluating.
         for (int i = 0; i < program.size(); ++i) {
+            // Defer evaluation for predicates, calls, and non-boolean values.
             if (program.at(i).startsWith(QLL("r:"))
                 || program.at(i).startsWith(QLL("f:"))
                 || (program.at(i).startsWith(QLL("v:"))
@@ -901,9 +1039,17 @@ bool Config::Parser::matchValue(const Config::Key & key, const QString & value,
                 return true;
             }
         }
-        const QVariant result = Config::Condition::resolve(program, QSet<QString >(), &context);
+        const QVariant result = Config::Condition::resolve(
+            program,
+            QSet<QString >(),
+            &context
+        );
+        // Accept constant expressions if any matcher
+        // converts the evaluated result.
         if (context.lastResolvePassed()) {
+            // Probe matchers in order to validate the constant expression type.
             for (int i = 0; i < key.matchers.size(); ++i) {
+                // Confirm the resolved constant produces a valid setting value.
                 if (key.matchers.at(i)->convert(result).isValid()) {
                     *matched = resolved;
                     return true;

@@ -70,11 +70,15 @@ IndentState rebuildIndent(
     int lastTabs = 0;
     int lastSpaces = 0;
 
+    // Replays alignment queue commands to materialize indent byte prefix.
     for (int i = 0; i < queue.size(); ++i) {
         const IndentCommand & cmd = queue.at(i);
+        // Emits tab, literal string, or accumulated space indentation.
         switch (cmd.type) {
         case IndentCommand::TabIndent: {
+            // Appends a tab stop using tabs or spaces matching `useTabs`.
             if (options.useTabs) {
+                // Flushes buffered width steps as leading tabs before step.
                 if (lastTabs > 0) {
                     next.value.append(QByteArray(lastTabs, '\t'));
                     next.length += options.tabWidth * lastTabs;
@@ -84,6 +88,7 @@ IndentState rebuildIndent(
                 next.value.append('\t');
                 next.length += options.tabWidth;
             } else {
+                // Flushes buffered alignment width spaces before tab step.
                 if (lastSpaces > 0) {
                     next.value.append(QByteArray(lastSpaces, ' '));
                     next.length += lastSpaces;
@@ -96,10 +101,12 @@ IndentState rebuildIndent(
             break;
         }
         case IndentCommand::LiteralString: {
+            // Flushes pending tabs or spaces before literal string anchor.
             if (options.useTabs && lastTabs > 0) {
                 next.value.append(QByteArray(lastTabs, '\t'));
                 next.length += options.tabWidth * lastTabs;
             } else if ( ! options.useTabs && lastSpaces > 0) {
+                // Flushes accumulated alignment spaces before literal string.
                 next.value.append(QByteArray(lastSpaces, ' '));
                 next.length += lastSpaces;
             }
@@ -116,6 +123,7 @@ IndentState rebuildIndent(
         }
     }
 
+    // Emits any trailing accumulated alignment spaces at end of prefix.
     if (lastSpaces > 0) {
         next.value.append(QByteArray(lastSpaces, ' '));
         next.length += lastSpaces;
@@ -135,6 +143,7 @@ IndentState makeAligned(const IndentState & state,
                         const DocNode *alignNode,
                         const DocPrinter::Options & options)
 {
+    // Saves a named root alignment snapshot for later `AlignResetRoot`.
     if (alignNode->alignKind == DocNode::AlignMarkRoot) {
         IndentState marked = state;
         marked.hasRoot = true;
@@ -143,7 +152,9 @@ IndentState makeAligned(const IndentState & state,
         marked.root.queue = state.queue;
         return marked;
     }
+    // Restores indentation back to the latest marked root snapshot.
     if (alignNode->alignKind == DocNode::AlignResetRoot) {
+        // Clears indentation when no alignment root was previously marked.
         if ( ! state.hasRoot) {
             return IndentState();
         }
@@ -155,13 +166,16 @@ IndentState makeAligned(const IndentState & state,
         restored.root = state.root;
         return restored;
     }
+    // Pops the innermost alignment command on `AlignDedent`.
     if (alignNode->alignKind == DocNode::AlignDedent) {
         QVector<IndentCommand > queue = state.queue;
+        // Avoids underflow when alignment queue is already empty.
         if ( ! queue.isEmpty()) {
             queue.remove(queue.size() - 1);
         }
         return rebuildIndent(queue, state.hasRoot, state.root, options);
     }
+    // Appends literal alignment prefix bytes for `AlignString`.
     if (alignNode->alignKind == DocNode::AlignString) {
         QVector<IndentCommand > queue = state.queue;
         queue.append(
@@ -202,10 +216,12 @@ int trimTrailingSpaces(QByteArray *out)
 {
     int removed = 0;
     int i = out->size() - 1;
+    // Counts contiguous trailing spaces and tabs at the end of `out`.
     while (i >= 0 && (out->at(i) == ' ' || out->at(i) == '\t')) {
         ++removed;
         --i;
     }
+    // Truncates counted trailing horizontal whitespace when non-zero.
     if (removed > 0) {
         out->chop(removed);
     }
@@ -234,6 +250,7 @@ bool fits(
         const QHash<QByteArray, PrintMode > & groupModeMap,
         bool mustBeFlat = false)
 {
+    // Retains zero remaining columns only if trailing nodes trim or stay empty.
     if (width == 0 && next.doc && next.doc->kind != DocNode::Line) {
         // Zero columns can still fit empty or whitespace-trimmable groups.
     }
@@ -245,8 +262,11 @@ bool fits(
 
     QByteArray out;
 
+    // Simulates printing while remaining width budget has not overflowed.
     while (width >= 0) {
+        // Pulls from pending outer commands once local command stack empties.
         if (cmds.isEmpty()) {
+            // Succeeds if all remaining commands fit without line overflow.
             if (restIdx == 0) {
                 return true;
             }
@@ -259,11 +279,13 @@ bool fits(
         const FitsEntry entry = cmds.last();
         cmds.pop_back();
         const DocNode *doc = entry.doc;
+        // Ignores null doc command placeholders during measurement.
         if ( ! doc) {
             continue;
         }
         const PrintMode mode = entry.mode;
 
+        // Evaluates printed width or break termination for `doc->kind`.
         switch (doc->kind) {
         case DocNode::Text: {
             out.append(doc->text);
@@ -271,6 +293,7 @@ bool fits(
             break;
         }
         case DocNode::Verbatim: {
+            // Multi-line verbatim blocks never fit inside a flat line check.
             if (doc->text.contains('\n') || doc->text.contains('\r')) {
                 return false;
             }
@@ -279,12 +302,14 @@ bool fits(
             break;
         }
         case DocNode::Concat: {
+            // Pushes concat parts in reverse order onto LIFO stack.
             for (int i = doc->parts.size() - 1; i >= 0; --i) {
                 cmds.append(FitsEntry(mode, doc->parts.at(i)));
             }
             break;
         }
         case DocNode::Fill: {
+            // Pushes remaining fill parts in reverse LIFO measurement order.
             for (int i = doc->parts.size() - 1; i >= entry.fillIndex; --i) {
                 cmds.append(FitsEntry(mode, doc->parts.at(i)));
             }
@@ -303,14 +328,15 @@ bool fits(
             break;
         }
         case DocNode::Group: {
+            // Rejects broken nested groups when flat fit is strictly required.
             if (mustBeFlat && doc->breakState != DocNode::BreakNone) {
                 return false;
             }
             const PrintMode groupMode =
                 doc->breakState != DocNode::BreakNone
                 ? ModeBreak : mode;
-            const DocNode *contents =
-                ( ! doc->expandedStates.isEmpty() && groupMode == ModeBreak)
+            const DocNode *contents = ( ! doc->expandedStates.isEmpty()
+                && groupMode == ModeBreak)
                 ? doc->expandedStates.last() : doc->contents;
             cmds.append(FitsEntry(groupMode, contents));
             break;
@@ -324,8 +350,11 @@ bool fits(
             break;
         }
         case DocNode::Line: {
+            // Handles line breaks based on flat mode, soft, and hard flags.
             if (mode == ModeFlat || doc->soft) {
+                // Measures flat breaks as one space unless marked soft or hard.
                 if ( ! doc->hard) {
+                    // Emits one space width only for non-soft line breaks.
                     if ( ! doc->soft) {
                         out.append(' ');
                         width -= 1;
@@ -341,6 +370,7 @@ bool fits(
             break;
         }
         case DocNode::LineSuffixBoundary: {
+            // Breaks line if deferred trailing comments precede boundary.
             if (hasLineSuffix) {
                 return false;
             }
@@ -355,8 +385,11 @@ bool fits(
 
 void breakParentGroup(QVector<const DocNode * > & groupStack)
 {
+    // Propagates broken state to innermost non-conditional parent group.
     if ( ! groupStack.isEmpty()) {
         const DocNode *parent = groupStack.last();
+        // Marks plain flat parent groups broken;
+        // conditional groups manage self.
         if (parent->expandedStates.isEmpty()
             && parent->breakState == DocNode::BreakNone
         ) {
@@ -378,6 +411,7 @@ struct TraverseFrame
 
 void pushChild(QVector<TraverseFrame > & stack, const DocNode *child)
 {
+    // Pushes non-null child nodes onto the break-propagation stack.
     if (child) {
         stack.append(TraverseFrame(child, false));
     }
@@ -400,6 +434,7 @@ void pushChild(QVector<TraverseFrame > & stack, const DocNode *child)
 */
 void DocPrinter::propagateBreaks(const DocNode *root)
 {
+    // Exits immediately when given an empty layout tree.
     if ( ! root) {
         return;
     }
@@ -409,18 +444,23 @@ void DocPrinter::propagateBreaks(const DocNode *root)
     stack.reserve(128);
     stack.append(TraverseFrame(root, false));
 
+    // Walks layout tree iteratively bubbling `BreakParent` up group stack.
     while ( ! stack.isEmpty()) {
         const TraverseFrame frame = stack.last();
         stack.pop_back();
         const DocNode *node = frame.node;
+        // Skips null child placeholders pushed onto traversal stack.
         if ( ! node) {
             continue;
         }
 
+        // Unwinds `groupStack` on exit frame and propagates broken state up.
         if (frame.exiting) {
+            // Pops closed group and propagates break state to its parent.
             if (node->kind == DocNode::Group && ! groupStack.isEmpty()) {
                 const DocNode *group = groupStack.last();
                 groupStack.pop_back();
+                // Marks enclosing group broken if child group ended up broken.
                 if (group->breakState != DocNode::BreakNone) {
                     breakParentGroup(groupStack);
                 }
@@ -428,23 +468,29 @@ void DocPrinter::propagateBreaks(const DocNode *root)
             continue;
         }
 
+        // Propagates break immediately to nearest
+        // enclosing group on `BreakParent`.
         if (node->kind == DocNode::BreakParent) {
             breakParentGroup(groupStack);
             continue;
         }
 
+        // Tracks active group nesting and deduplicates DAG-shared group nodes.
         if (node->kind == DocNode::Group) {
             stack.append(TraverseFrame(node, true));
             groupStack.append(node);
+            // Skips traversing children of an already propagated group node.
             if (visitedGroups.contains(node)) {
                 continue;
             }
             visitedGroups.insert(node);
         }
 
+        // Enqueues child layout subtrees in reverse stack order.
         switch (node->kind) {
         case DocNode::Concat:
         case DocNode::Fill:
+            // Pushes concat or fill children right-to-left for preorder walk.
             for (int i = node->parts.size() - 1; i >= 0; --i) {
                 pushChild(stack, node->parts.at(i));
             }
@@ -457,9 +503,11 @@ void DocPrinter::propagateBreaks(const DocNode *root)
             pushChild(stack, node->contents);
             break;
         case DocNode::Group:
+            // Pushes alternative expanded states right-to-left for checks.
             for (int i = node->expandedStates.size() - 1; i >= 0; --i) {
                 pushChild(stack, node->expandedStates.at(i));
             }
+            // Uses plain group contents when no conditional states are set.
             if (node->expandedStates.isEmpty()) {
                 pushChild(stack, node->contents);
             }
@@ -476,9 +524,15 @@ void DocPrinter::propagateBreaks(const DocNode *root)
 
 /*!
     Prints @a root using @a options and returns the formatted UTF-8/byte output.
+
+    ```cpp
+    // Flat fit (width 80): `foo(a, b);`
+    // Broken fit (width <): `foo(\n    a,\n    b\n);`
+    ```
 */
 QByteArray DocPrinter::print(const DocNode *root, const Options & options)
 {
+    // Returns empty byte array cleanly when root doc is null.
     if ( ! root) {
         return QByteArray();
     }
@@ -500,15 +554,18 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
     int pos = 0;
     bool shouldRemeasure = false;
 
+    // Executes Doc layout commands iteratively using explicit command stack.
     while ( ! cmds.isEmpty()) {
         const PrintCommand cmd = cmds.last();
         cmds.pop_back();
         const DocNode *doc = cmd.doc;
+        // Ignores null node entries on the printer command stack.
         if ( ! doc) {
             continue;
         }
         const PrintMode mode = cmd.mode;
 
+        // Dispatches printing, indentation, or line-fitting for `doc->kind`.
         switch (doc->kind) {
         case DocNode::Text: {
             out.append(doc->text);
@@ -520,14 +577,17 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             const int lastLf = doc->text.lastIndexOf('\n');
             const int lastCr = doc->text.lastIndexOf('\r');
             const int lastNl = qMax(lastLf, lastCr);
+            // Recomputes column offset after last newline of verbatim block.
             if (lastNl >= 0) {
                 pos = doc->text.size() - (lastNl + 1);
             } else {
+                // Advances column offset for single-line verbatim text.
                 pos += doc->text.size();
             }
             break;
         }
         case DocNode::Concat: {
+            // Pushes concat parts in reverse order for left-to-right printing.
             for (int i = doc->parts.size() - 1; i >= 0; --i) {
                 cmds.append(PrintCommand(
                     cmd.indent,
@@ -538,27 +598,24 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             break;
         }
         case DocNode::Indent: {
-            cmds.append(
-                PrintCommand(
-                    makeIndented(cmd.indent, options),
-                    mode,
-                    doc->contents
-                )
-            );
+            cmds.append(PrintCommand(
+                makeIndented(cmd.indent, options),
+                mode,
+                doc->contents
+            ));
             break;
         }
         case DocNode::Align: {
-            cmds.append(
-                PrintCommand(
-                    makeAligned(cmd.indent, doc, options),
-                    mode,
-                    doc->contents
-                )
-            );
+            cmds.append(PrintCommand(
+                makeAligned(cmd.indent, doc, options),
+                mode,
+                doc->contents
+            ));
             break;
         }
         case DocNode::Trim: {
             pos -= trimTrailingSpaces(&out);
+            // Clamps column offset at zero after trimming leading spaces.
             if (pos < 0) {
                 pos = 0;
             }
@@ -568,14 +625,18 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             PrintMode chosenMode = ModeBreak;
             const DocNode *chosenContents = doc->contents;
 
+            // Inherits flat mode when already flat and not remeasuring.
             if (mode == ModeFlat && ! shouldRemeasure) {
                 chosenMode = doc->breakState != DocNode::BreakNone ? ModeBreak
                                                                    : ModeFlat;
             } else {
+                // Tries fitting group flat or picks first fitting branch.
                 shouldRemeasure = false;
                 const PrintCommand flatCandidate(
                     cmd.indent, ModeFlat, doc->contents
                 );
+                // Uses flat mode when unbroken and
+                // `fits` passes remaining width.
                 if (doc->breakState == DocNode::BreakNone
                     && fits(
                         flatCandidate,
@@ -586,9 +647,11 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                 ) {
                     chosenMode = ModeFlat;
                 } else if ( ! doc->expandedStates.isEmpty()) {
+                    // Evaluates conditionalGroup states in priority order.
                     const int lastIdx = doc->expandedStates.size() - 1;
                     chosenContents = doc->expandedStates.at(lastIdx);
                     chosenMode = ModeBreak;
+                    // Picks earliest alternative state fitting `printWidth`.
                     for (int i = 0; i <= lastIdx; ++i) {
                         const PrintMode stateMode = (i == lastIdx) ? ModeBreak
                                                                    : ModeFlat;
@@ -596,6 +659,7 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                         const PrintCommand candidate(
                             cmd.indent, stateMode, stateDoc
                         );
+                        // Commits state when it fits or reached final fallback.
                         if (i == lastIdx
                             || fits(
                                 candidate,
@@ -610,10 +674,13 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                         }
                     }
                 } else {
+                    // Breaks group across lines when flat candidate overflows.
                     chosenMode = ModeBreak;
                 }
             }
 
+            // Stores chosen break mode for named
+            // `IfBreak`/`IndentIfBreak` refs.
             if ( ! doc->id.isEmpty()) {
                 groupModeMap[doc->id] = chosenMode;
             }
@@ -628,6 +695,7 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             const int idx = cmd.fillIndex;
             const QVector<const DocNode * > & parts = doc->parts;
             const int remainingCount = parts.size() - idx;
+            // Exits fill when no alternating parts remain to emit.
             if (remainingCount <= 0) {
                 break;
             }
@@ -636,7 +704,9 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             const PrintCommand contentFlat(cmd.indent, ModeFlat, content);
             const PrintCommand contentBreak(cmd.indent, ModeBreak, content);
 
+            // Prints final trailing content item flat or broken by fit check.
             if (remainingCount == 1) {
+                // Uses flat mode for the last item if it fits current line.
                 if (fits(
                     contentFlat,
                     cmds,
@@ -646,6 +716,7 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                 )) {
                     cmds.append(contentFlat);
                 } else {
+                    // Breaks inside the trailing fill item when too wide.
                     cmds.append(contentBreak);
                 }
                 break;
@@ -655,6 +726,7 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             const PrintCommand wsFlat(cmd.indent, ModeFlat, whitespace);
             const PrintCommand wsBreak(cmd.indent, ModeBreak, whitespace);
 
+            // Prints final content plus trailing whitespace pair.
             if (remainingCount == 2) {
                 QVector<PrintCommand > emptyRest;
                 const bool contentFits = fits(
@@ -664,10 +736,12 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                     ! lineSuffix.isEmpty(),
                     groupModeMap
                 );
+                // Uses flat separator if trailing item fits remaining width.
                 if (contentFits) {
                     cmds.append(wsFlat);
                     cmds.append(contentFlat);
                 } else {
+                    // Emits line break and broken layout when pair overflows.
                     cmds.append(wsBreak);
                     cmds.append(contentBreak);
                 }
@@ -702,13 +776,16 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             );
 
             cmds.append(PrintCommand(cmd.indent, mode, doc, idx + 2));
+            // Packs content+ws+next flat when all three fit; else breaks.
             if (nextPairFits) {
                 cmds.append(wsFlat);
                 cmds.append(contentFlat);
             } else if (contentAndWsFit) {
+                // Keeps `content` flat before inserting line break at `ws`.
                 cmds.append(wsBreak);
                 cmds.append(contentFlat);
             } else {
+                // Breaks both `content` and separator onto following line.
                 cmds.append(wsBreak);
                 cmds.append(contentBreak);
             }
@@ -739,6 +816,7 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             break;
         }
         case DocNode::LineSuffixBoundary: {
+            // Inserts hard line break if deferred trailing suffixes remain.
             if ( ! lineSuffix.isEmpty()) {
                 cmds.append(PrintCommand(
                     cmd.indent,
@@ -749,8 +827,11 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             break;
         }
         case DocNode::Line: {
+            // Emits inline space or triggers hard-line remeasurement in flat.
             if (mode == ModeFlat) {
+                // Emits space for regular lines in flat mode; elides softline.
                 if ( ! doc->hard) {
+                    // Emits single space when not marked zero-width soft.
                     if ( ! doc->soft) {
                         out.append(' ');
                         ++pos;
@@ -759,18 +840,22 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                 }
                 shouldRemeasure = true;
             }
+            // Flushes deferred end-of-line suffixes before writing newline.
             if ( ! lineSuffix.isEmpty()) {
                 cmds.append(cmd);
+                // Pushes suffixes right-to-left ahead of deferred line cmd.
                 for (int i = lineSuffix.size() - 1; i >= 0; --i) {
                     cmds.append(lineSuffix.at(i));
                 }
                 lineSuffix.clear();
                 break;
             }
+            // Emits raw unindented newline on literal breaks, else indents.
             if (doc->literal) {
                 out.append('\n');
                 pos = 0;
             } else {
+                // Trims trailing spaces, writes newline, and applies indent.
                 trimTrailingSpaces(&out);
                 out.append(options.endOfLine);
                 out.append(cmd.indent.value);
@@ -786,7 +871,9 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             break;
         }
 
+        // Flushes trailing deferred suffixes when command stack drains empty.
         if (cmds.isEmpty() && ! lineSuffix.isEmpty()) {
+            // Pushes final end-of-file line suffixes in print order.
             for (int i = lineSuffix.size() - 1; i >= 0; --i) {
                 cmds.append(lineSuffix.at(i));
             }

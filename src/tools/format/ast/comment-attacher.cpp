@@ -14,11 +14,14 @@ enum CommentLinePosition {
 bool hasNewlineBeforeOnLine(const QByteArray & source, int offset)
 {
     int i = qMin(offset, source.size()) - 1;
+    // Walks backward past spaces and tabs looking for a preceding line break.
     while (i >= 0) {
         const char ch = source.at(i);
+        // Confirms the comment started on its own line once a break is hit.
         if (ch == '\n' || ch == '\r') {
             return true;
         }
+        // Returns false as soon as non-whitespace code precedes the comment.
         if (ch != ' ' && ch != '\t') {
             return false;
         }
@@ -30,11 +33,14 @@ bool hasNewlineBeforeOnLine(const QByteArray & source, int offset)
 bool hasNewlineAfterOnLine(const QByteArray & source, int endOffset)
 {
     int i = qMax(0, endOffset);
+    // Walks forward past horizontal whitespace checking for an EOL break.
     while (i < source.size()) {
         const char ch = source.at(i);
+        // Confirms nothing follows the comment on this line past `\r` or `\n`.
         if (ch == '\n' || ch == '\r') {
             return true;
         }
+        // Rejects end-of-line classification when trailing code follows.
         if (ch != ' ' && ch != '\t') {
             return false;
         }
@@ -47,8 +53,10 @@ bool onlyTieBreakerCharsBetween(const QByteArray & source, int from, int to)
 {
     const int safeFrom = qMax(0, from);
     const int safeTo = qMin(to, source.size());
+    // Scans `[from, to)` permitting only whitespace and opening delimiters.
     for (int i = safeFrom; i < safeTo; ++i) {
         const char ch = source.at(i);
+        // Rejects the gap if any substantial punctuation or token lies inside.
         if (ch != ' '
             && ch != '\t'
             && ch != '\r'
@@ -68,9 +76,11 @@ CommentLinePosition classifyPosition(
 {
     const bool ownLine = ! comment->trailingHint
         && hasNewlineBeforeOnLine(source, comment->offset);
+    // Uses `OwnLine` when only indentation precedes the comment on its line.
     if (ownLine) {
         return OwnLine;
     }
+    // Uses `EndOfLine` when code precedes the comment and nothing follows it.
     if (hasNewlineAfterOnLine(source, comment->endOffset())) {
         return EndOfLine;
     }
@@ -91,6 +101,7 @@ void locateAstNeighborhood(
     const int commentStart = comment->offset;
     const int commentEnd = comment->endOffset();
 
+    // Descends binary-searching ordered children to find innermost host node.
     for (;;) {
         const QVector<AstNode * > & kids = enclosing->children;
         int low = 0;
@@ -99,30 +110,39 @@ void locateAstNeighborhood(
         preceding = Q_NULLPTR;
         following = Q_NULLPTR;
 
+        // Binary-searches `kids` for an enclosing span or adjacent neighbors.
         while (low < high) {
             const int mid = low + (high - low) / 2;
             AstNode *child = kids.at(mid);
+            // Descends when `child` strictly or fully wraps the comment span.
             if (child->startOffset <= commentStart
                 && commentEnd <= child->endOffset
             ) {
                 nextEnclosing = child;
                 break;
             }
+            // Advances lower bound when `child` ends at or before `comment`.
             if (child->endOffset <= commentStart) {
                 preceding = child;
                 low = mid + 1;
             } else {
+                // Shrinks upper bound when `child` starts after `comment`.
                 following = child;
                 high = mid;
             }
         }
 
+        // Fills missing immediate siblings around `nextEnclosing` and descends.
         if (nextEnclosing) {
+            // Looks up immediate left or right neighbors
+            // if binary search skipped.
             if (preceding == Q_NULLPTR || following == Q_NULLPTR) {
                 const int idx = kids.indexOf(nextEnclosing);
+                // Uses left sibling of `nextEnclosing` when not yet resolved.
                 if (idx > 0 && ! preceding) {
                     preceding = kids.at(idx - 1);
                 }
+                // Uses right sibling of `nextEnclosing` when not yet resolved.
                 if (idx >= 0 && idx + 1 < kids.size() && ! following) {
                     following = kids.at(idx + 1);
                 }
@@ -142,6 +162,7 @@ void assignComment(AstNode *target,
                    AstComment *comment,
                    AstComment::Placement placement)
 {
+    // Guards against missing AST targets or comment records.
     if ( ! target || ! comment) {
         return;
     }
@@ -151,9 +172,11 @@ void assignComment(AstNode *target,
 
 bool handleEmptyContainer(AstNode *enclosing, AstComment *comment)
 {
+    // Leaves non-empty containers for neighbor-based attachment rules.
     if ( ! enclosing || ! enclosing->children.isEmpty()) {
         return false;
     }
+    // Attaches comment as Dangling inside empty braces, classes, or units.
     if (enclosing->kind == AstNode::CompoundStmt
         || enclosing->kind == AstNode::ClassDecl
         || enclosing->kind == AstNode::NamespaceDecl
@@ -172,9 +195,11 @@ bool handleOwnLineSpecific(
         AstNode *following,
         AstComment *comment)
 {
+    // Handles empty container blocks before inspecting control siblings.
     if (handleEmptyContainer(enclosing, comment)) {
         return true;
     }
+    // Binds comments directly preceding `else` branch onto `elseBranch`.
     if (enclosing->kind == AstNode::IfStmt
         && following
         && following == enclosing->elseBranch
@@ -182,6 +207,7 @@ bool handleOwnLineSpecific(
         assignComment(following, comment, AstComment::Leading);
         return true;
     }
+    // Binds comments above control-statement bodies onto `enclosing->body`.
     if ((enclosing->kind == AstNode::IfStmt
             || enclosing->kind == AstNode::WhileStmt
             || enclosing->kind == AstNode::ForStmt)
@@ -201,9 +227,11 @@ bool handleEndOfLineSpecific(
         AstNode *following,
         AstComment *comment)
 {
+    // Handles empty containers first when no sibling nodes exist.
     if (handleEmptyContainer(enclosing, comment)) {
         return true;
     }
+    // Attaches end-of-line comments between `if` and `else` onto `if`.
     if (preceding
         && preceding->kind == AstNode::IfStmt
         && following
@@ -212,6 +240,7 @@ bool handleEndOfLineSpecific(
         assignComment(preceding, comment, AstComment::Trailing);
         return true;
     }
+    // Attaches end-of-line comments after `if`/`while`/`for` condition.
     if (preceding
         && (enclosing->kind == AstNode::IfStmt
             || enclosing->kind == AstNode::WhileStmt
@@ -231,9 +260,11 @@ bool handleInlineSpecific(
         const QByteArray & source,
         AstComment *comment)
 {
+    // Handles empty containers first before inline tie-breaking.
     if (handleEmptyContainer(enclosing, comment)) {
         return true;
     }
+    // Attaches inline comments right after `preceding` as Trailing.
     if (preceding
         && following
         && onlyTieBreakerCharsBetween(
@@ -267,12 +298,15 @@ void AstCommentAttacher::attach(
         QVector<AstComment * > *comments,
         const QByteArray & source)
 {
+    // Exits immediately when root AST or comment list is empty.
     if ( ! root || ! comments || comments->isEmpty()) {
         return;
     }
 
+    // Locates enclosing, preceding, or following AST nodes for each comment.
     for (int i = 0; i < comments->size(); ++i) {
         AstComment *comment = comments->at(i);
+        // Skips null placeholders inside the AST comment array.
         if ( ! comment) {
             continue;
         }
@@ -311,7 +345,11 @@ void AstCommentAttacher::attach(
             continue;
         }
 
+        // Dispatches `OwnLine`, `EndOfLine`, and
+        // `InlineRemaining` placement rules.
         if (linePos == OwnLine) {
+            // Applies control-flow-specific `OwnLine`
+            // placement overrides first.
             if (handleOwnLineSpecific(
                 enclosing,
                 preceding,
@@ -320,14 +358,19 @@ void AstCommentAttacher::attach(
             )) {
                 continue;
             }
+            // Prefers Leading on `following`, else Trailing, else Dangling.
             if (following) {
                 assignComment(following, comment, AstComment::Leading);
             } else if (preceding) {
+                // Attaches to preceding sibling when comment ends the block.
                 assignComment(preceding, comment, AstComment::Trailing);
             } else {
+                // Attaches as Dangling when container holds no sibling nodes.
                 assignComment(enclosing, comment, AstComment::Dangling);
             }
         } else if (linePos == EndOfLine) {
+            // Applies control-flow-specific `EndOfLine`
+            // overrides before fallback.
             if (handleEndOfLineSpecific(
                 enclosing,
                 preceding,
@@ -336,14 +379,18 @@ void AstCommentAttacher::attach(
             )) {
                 continue;
             }
+            // Prefers Trailing on `preceding`, else Leading, else Dangling.
             if (preceding) {
                 assignComment(preceding, comment, AstComment::Trailing);
             } else if (following) {
+                // Attaches Leading to `following` when nothing preceded EOL.
                 assignComment(following, comment, AstComment::Leading);
             } else {
+                // Attaches Dangling inside containers with no code nodes.
                 assignComment(enclosing, comment, AstComment::Dangling);
             }
         } else {
+            // Applies `InlineRemaining` rules for mid-line block comments.
             if (handleInlineSpecific(
                 enclosing,
                 preceding,
@@ -353,11 +400,14 @@ void AstCommentAttacher::attach(
             )) {
                 continue;
             }
+            // Defaults mid-line comments to Leading on the following AST node.
             if (following) {
                 assignComment(following, comment, AstComment::Leading);
             } else if (preceding) {
+                // Falls back to Trailing when no sibling node follows inline.
                 assignComment(preceding, comment, AstComment::Trailing);
             } else {
+                // Falls back to Dangling when inside a tokenless container.
                 assignComment(enclosing, comment, AstComment::Dangling);
             }
         }

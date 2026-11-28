@@ -12,6 +12,7 @@ class Word : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
+
     explicit Word(const QString & word);
 
     static QSharedPointer<const ValueMatcher > create(const QString & word);

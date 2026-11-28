@@ -16,13 +16,15 @@
 class IgnoreParser
 {
 public:
+
     IgnoreParser();
 
     inline const QVarLengthArray<QString, 5 > &ignoreFileNames() const { return m_fileNames; }
     void addIgnoreFileName(const QString & name);
     void addExplicitPath(const QString & path);
 
-    static bool parseRule(const QString & line, const QString & base,
+    static bool parseRule(const QString & line,
+                          const QString & base,
                           IgnoreRule *rule);
 
     bool isIgnored(const QString & path, bool isDirectory);
@@ -31,15 +33,21 @@ public:
                           const QStringList & nameFilters);
 
 private:
+
     bool matchesLast(
-            const QString & root, const QString & path, bool isDirectory,
+            const QString & root,
+            const QString & path,
+            bool isDirectory,
             const IgnoreRule **decider = Q_NULLPTR);
     QString rootOf(const QString & folder);
     const QList<IgnoreRule > &rulesOf(const QString & file);
     bool isOnExplicitPath(const QString & path) const;
     bool isInsideExplicitPath(const QString & path) const;
-    void collect(const QString & directory, const QStringList & nameFilters,
-                 QSet<QString > *visited, QStringList *files);
+    void collect(
+            const QString & directory,
+            const QStringList & nameFilters,
+            QSet<QString > *visited,
+            QStringList *files);
 
     QVarLengthArray<QString, 5 > m_fileNames;
     QStringList m_explicitPaths;

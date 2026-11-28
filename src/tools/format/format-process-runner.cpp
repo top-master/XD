@@ -35,6 +35,7 @@ FormatProcessRunner::FormatProcessRunner(
 QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
 {
     QString error;
+    // Aborts all workers cleanly if runner preflight preparation fails.
     if ( ! this->prepareRun(files, &error)) {
         return this->runFailure(files, error);
     }
@@ -48,12 +49,15 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
     // Starts one child per slice of the files.
     QList<QProcess * > processes;
     QList<QStringList > slices;
+    // Preallocates one file list bucket per worker process.
     for (int i = 0; i < jobs; ++i) {
         slices.append(QStringList());
     }
+    // Distributes files round-robin across worker slices for balance.
     for (int i = 0; i < files.size(); ++i) {
         slices[i % jobs].append(files.at(i));
     }
+    // Spawns each worker process with forwarded stderr and its file slice.
     for (int i = 0; i < jobs; ++i) {
         QProcess *process = new QProcess;
         process->setProcessChannelMode(QProcess::ForwardedErrorChannel);
@@ -69,6 +73,7 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
     // before it are done.
     QList<FormatFileResult > results;
     QList<bool > done;
+    // Seeds default missing-result failures for every scheduled file.
     for (int i = 0; i < files.size(); ++i) {
         FormatFileResult result;
         result.path = files.at(i);
@@ -78,18 +83,23 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
     }
     QList<QList<FormatFileResult > > partial;
     QList<bool > ended;
+    // Initializes per-worker line decode buffers and completion flags.
     for (int i = 0; i < processes.size(); ++i) {
         partial.append(QList<FormatFileResult >());
         ended.append(false);
     }
     int told = 0;
     int running = processes.size();
+    // Polls active worker pipes and flushes completed results in order.
     while (running > 0) {
+        // Visits every worker process that has not yet finished exiting.
         for (int i = 0; i < processes.size(); ++i) {
+            // Skips workers whose pipe and exit status were already retired.
             if (ended.at(i)) {
                 continue;
             }
             QProcess *process = processes.at(i);
+            // Waits briefly for stdout data if no full line is buffered yet.
             if ( ! process->canReadLine()) {
                 process->waitForReadyRead(100);
             }
@@ -102,22 +112,28 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
                     && process->bytesAvailable() > 0)
             ) {
                 QByteArray line = process->readLine();
+                // Strips trailing `\n` from the worker status record line.
                 if (line.endsWith('\n')) {
                     line.chop(1);
                 }
+                // Strips trailing `\r` from CRLF worker pipe output.
                 if (line.endsWith('\r')) {
                     line.chop(1);
                 }
                 QString path;
+                // Decodes `file`, `issue`, `request`, or `warning` until `end`.
                 if ( ! FormatProcessRunner::decodeEnd(line, &path)) {
                     FormatProcessRunner::decode(line, &partial[i]);
                     continue;
                 }
+                // Moves the finished record for `path` into `results`.
                 for (int p = 0; p < partial.at(i).size(); ++p) {
+                    // Searches partial records of worker `i` for `path`.
                     if (partial.at(i).at(p).path != path) {
                         continue;
                     }
                     const int index = files.indexOf(path);
+                    // Stores the first completed result into `results[index]`.
                     if (index >= 0 && ! done.at(index)) {
                         results[index] = partial.at(i).at(p);
                         done[index] = true;
@@ -135,11 +151,14 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
                     process->exitStatus() != QProcess::NormalExit
                     || process->error() == QProcess::FailedToStart;
                 const QStringList & slice = slices.at(i);
+                // Marks unfinished files from exited worker `i` as done.
                 for (int f = 0; f < slice.size(); ++f) {
                     const int index = files.indexOf(slice.at(f));
+                    // Ignores files already reported before process exit.
                     if (index < 0 || done.at(index)) {
                         continue;
                     }
+                    // Records process failure reason on crashed worker files.
                     if (failed) {
                         results[index].error = QString(QLL("worker failed: %1"))
                             .arg(process->errorString());
@@ -147,6 +166,7 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
                     done[index] = true;
                 }
             }
+            // Emits contiguous completed results in caller-supplied file order.
             while (told < files.size() && done.at(told)) {
                 this->tellFinished(results.at(told));
                 ++told;
@@ -165,9 +185,11 @@ QStringList FormatProcessRunner::workerArguments() const
 {
     QStringList arguments;
     arguments << QString(QLL("--worker")) << QString(QLL("--runner=serial"));
+    // Forwards each `-L` line-range specification to the child worker.
     for (int i = 0; i < this->m_options.lineSpecs.size(); ++i) {
         arguments << QString(QLL("-L")) << this->m_options.lineSpecs.at(i);
     }
+    // Forwards `--git` selection unless using a shared snapshot manifest.
     if ( ! this->m_options.git.isEmpty()
         && this->m_options.config.snapshotManifest.isEmpty()
     ) {
@@ -175,32 +197,41 @@ QStringList FormatProcessRunner::workerArguments() const
     }
     const QStringList checks = this->m_options.config.checks.isEmpty()
         ? this->m_options.rules : this->m_options.config.checks;
+    // Forwards explicit rule filter list when configured or requested.
     if ( ! checks.isEmpty()) {
         arguments << QString(QLL("--rules=")) + checks.join(QLatin1Char(','));
     }
+    // Forwards read-only `--check` verification mode flag.
     if (this->m_options.check) {
         arguments << QString(QLL("--check"));
     }
+    // Forwards `--ai` agent-mode prompt generation flag.
     if (this->m_options.agent) {
         arguments << QString(QLL("--ai"));
     }
+    // Forwards verbose warning output flag.
     if (this->m_options.config.verbose) {
         arguments << QString(QLL("--verbose"));
     }
     const FormatConfig & config = this->m_options.config;
+    // Forwards shared snapshot manifest path when prepared by parent.
     if ( ! config.snapshotManifest.isEmpty()) {
         arguments << QString(QLL("--snapshot-manifest"))
             << config.snapshotManifest;
     }
+    // Forwards explicit configuration file path when supplied.
     if ( ! config.file.isEmpty()) {
         arguments << QString(QLL("--config-file")) << config.file;
     }
+    // Forwards each `--config-add` snippet file path in order.
     for (int i = 0; i < config.adds.size(); ++i) {
         arguments << QString(QLL("--config-add")) << config.adds.at(i);
     }
+    // Forwards each inline `--config` assignment option in order.
     for (int i = 0; i < config.assignments.size(); ++i) {
         arguments << QString(QLL("--config")) << config.assignments.at(i);
     }
+    // Forwards each `-I` include search path to child workers.
     for (int i = 0; i < config.includePaths.size(); ++i) {
         arguments << QString(QLL("-I")) << config.includePaths.at(i);
     }
@@ -214,6 +245,12 @@ QStringList FormatProcessRunner::workerArguments() const
     and one `request` line per request, and
     last an `end` line that tells the result is complete (see decodeEnd());
     each field is separated by a tab, and each text is in percent-encoding.
+
+    ```text
+    file\tfoo.cpp\t1\t
+    issue\tfoo.cpp\t12\t12\tcomment-width\tWrap%20line\t80
+    end\tfoo.cpp
+    ```
 */
 QByteArray FormatProcessRunner::encode(const FormatFileResult & result)
 {
@@ -224,6 +261,7 @@ QByteArray FormatProcessRunner::encode(const FormatFileResult & result)
         + '\t'
         + result.error.toUtf8().toPercentEncoding()
         + '\n';
+    // Encodes every diagnostic issue or error emitted for this file.
     for (int i = 0; i < result.issues.size(); ++i) {
         text += FormatProcessRunner::encodeIssue(
             result.issues.at(i).isError ? "error" : "issue",
@@ -231,6 +269,7 @@ QByteArray FormatProcessRunner::encode(const FormatFileResult & result)
             result.issues.at(i)
         );
     }
+    // Encodes every deferred `--ai` agent rewrite request for this file.
     for (int i = 0; i < result.requests.size(); ++i) {
         text += FormatProcessRunner::encodeIssue(
             "request",
@@ -238,6 +277,7 @@ QByteArray FormatProcessRunner::encode(const FormatFileResult & result)
             result.requests.at(i)
         );
     }
+    // Encodes every warning record emitted for this file.
     for (int i = 0; i < result.warnings.size(); ++i) {
         text += FormatProcessRunner::encodeIssue(
             "warning",
@@ -256,6 +296,7 @@ QByteArray FormatProcessRunner::encode(const FormatFileResult & result)
 bool FormatProcessRunner::decodeEnd(const QByteArray & line, QString *path)
 {
     const QList<QByteArray > fields = line.split('\t');
+    // Requires a two-field tab record tagged with `"end"`.
     if (fields.size() != 2 || fields.at(0) != "end") {
         path->clear();
         return false;
@@ -273,6 +314,7 @@ bool FormatProcessRunner::decode(
         const QByteArray & line, QList<FormatFileResult > *results)
 {
     const QList<QByteArray > fields = line.split('\t');
+    // Starts a new file entry on a 4-field `"file"` header record.
     if (fields.size() == 4 && fields.at(0) == "file") {
         FormatFileResult result;
         result.path = QString::fromUtf8(
@@ -285,6 +327,7 @@ bool FormatProcessRunner::decode(
         results->append(result);
         return true;
     }
+    // Appends issue, error, request, or warning records onto matching file.
     if ((fields.size() == 6
             || fields.size() == 7)
         && (fields.at(0) == "issue"
@@ -295,7 +338,9 @@ bool FormatProcessRunner::decode(
         const QString path = QString::fromUtf8(
             QByteArray::fromPercentEncoding(fields.at(1))
         );
+        // Finds the most recent entry in `results` matching `path`.
         for (int i = results->size() - 1; i >= 0; --i) {
+            // Skips entries for other file paths.
             if (results->at(i).path != path) {
                 continue;
             }
@@ -308,12 +353,15 @@ bool FormatProcessRunner::decode(
                 fields.at(3).toInt(),
                 fields.size() == 7 ? fields.at(6).toInt() : 0
             );
+            // Routes the decoded record into issues, requests, or warnings.
             if (fields.at(0) == "issue" || fields.at(0) == "error") {
                 issue.isError = fields.at(0) == "error";
                 (*results)[i].issues.append(issue);
             } else if (fields.at(0) == "request") {
+                // Appends `--ai` agent rewrite requests separately.
                 (*results)[i].requests.append(issue);
             } else {
+                // Appends verbose configuration warnings to `warnings`.
                 (*results)[i].warnings.append(issue);
             }
             return true;

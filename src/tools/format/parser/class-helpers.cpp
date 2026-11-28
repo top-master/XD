@@ -13,6 +13,7 @@
 */
 bool endsType(Token token)
 {
+    // Matches identifiers, qualifiers, pointers, refs, and built-in types.
     switch (token) {
     case IDENTIFIER:
     case CONST:
@@ -45,11 +46,14 @@ bool endsType(Token token)
 */
 bool isMacroName(const QByteArray & name)
 {
+    // Rejects short template parameter identifiers under three characters.
     if (name.size() < 3) {
         return false;
     }
+    // Verifies every character is an uppercase ASCII letter, digit, or `_`.
     for (int i = 0; i < name.size(); ++i) {
         const char c = name.at(i);
+        // Fails immediately on lowercase letters or punctuation inside `name`.
         if ( ! (c >= 'A'
                 && c <= 'Z')
             && ! (c >= '0'
@@ -71,7 +75,9 @@ QList<int > classBodyTokens(const FormatDocument *document, int brace)
 {
     QList<int > tokens;
     const int close = document->match(brace);
+    // Collects top-level class tokens and jumps across nested `{...}` spans.
     for (int i = brace + 1; i < close; ++i) {
+        // Keeps nested `{` token index and skips past its balanced body.
         if (document->token(i) == LBRACE && document->match(i) > i) {
             tokens.append(i);
             i = document->match(i) - 1;
@@ -95,14 +101,18 @@ static void readClassHead(const FormatDocument *document,
 {
     const int start = document->headStart(brace);
     int colon = -1;
+    // Locates `template` prefix and the opening `:` of the base list.
     for (int k = start; k < brace; ++k) {
         const Token token = document->token(k);
+        // Marks template classes and captures the inheritance separator `:`.
         if (token == TEMPLATE) {
             members->isTemplate = true;
         } else if (token == COLON && colon < 0) {
+            // Records the first colon before `{` as the base-list starter.
             colon = k;
         }
     }
+    // Exits immediately when the class declares no base classes.
     if (colon < 0) {
         return;
     }
@@ -110,25 +120,32 @@ static void readClassHead(const FormatDocument *document,
     // Takes the name before each `,` or `<` at the head's own depth.
     int depth = 0;
     QByteArray last;
+    // Extracts each base class short name across template arguments.
     for (int k = colon + 1; k <= brace; ++k) {
         const Token token = document->token(k);
+        // Records unqualified identifier ahead of `<`, `,`, or `{` at depth 0.
         if (token == LANGLE) {
+            // Commits the base identifier right before template `<` opens.
             if (depth == 0 && ! last.isEmpty()) {
                 members->bases << last;
                 last.clear();
             }
             ++depth;
         } else if (token == RANGLE) {
+            // Decrements template argument nesting depth by one level.
             --depth;
         } else if (token == GTGT) {
+            // Decrements template argument nesting depth by two on `>>`.
             depth -= 2;
         } else if (depth == 0 && token == IDENTIFIER) {
+            // Tracks the rightmost identifier in the base specifier.
             last = document->lexem(k);
         } else if (depth == 0
             && (token == COMMA
                 || token == LBRACE)
             && ! last.isEmpty()
         ) {
+            // Commits the rightmost top-level base identifier at `,` or `{`.
             members->bases << last;
             last.clear();
         }
@@ -148,9 +165,11 @@ FormatClassMembers collectMembers(
     const QList<int > tokens = classBodyTokens(document, brace);
     bool isStatic = false;
     bool skip = false;
+    // Scans direct class tokens collecting member and static member names.
     for (int t = 0; t < tokens.size(); ++t) {
         const int i = tokens.at(t);
         const Token token = document->token(i);
+        // Resets per-declaration state at semicolons, braces, and labels.
         if (token == SEMIC
             || token == RBRACE
             || (token == LBRACE
@@ -161,6 +180,8 @@ FormatClassMembers collectMembers(
             skip = false;
             continue;
         }
+        // Records `static` linkage or flags nested type or
+        // friend specs to skip.
         if (token == STATIC) {
             isStatic = true;
         } else if (token == TYPEDEF
@@ -171,8 +192,10 @@ FormatClassMembers collectMembers(
             || token == STRUCT
             || token == UNION
         ) {
+            // Skips non-member declarations inside the class body.
             skip = true;
         }
+        // Continues past skipped declarations and non-identifier tokens.
         if (skip || token != IDENTIFIER) {
             continue;
         }
@@ -184,6 +207,7 @@ FormatClassMembers collectMembers(
             || after == LBRACK
             || after == COLON
             || after == COMMA;
+        // Ignores return-type names, ctors, dtors, macros, and non-members.
         if ( ! declares
             || name == className
             || isMacroName(name)
@@ -192,11 +216,14 @@ FormatClassMembers collectMembers(
         ) {
             continue;
         }
+        // Routes declared identifier to static or instance member set.
         if (isStatic) {
             members.statics.insert(name);
         } else {
+            // Inserts instance member or method name into `members.names`.
             members.names.insert(name);
         }
+        // Skips parameter declaration names inside method parameter lists.
         if (after == LPAREN && document->match(i + 1) > 0) {
             // Steps over the parameters, whose names are no members.
             while (t + 1 < tokens.size()
@@ -217,8 +244,10 @@ FormatClassMembers collectMembers(
 */
 bool isMacroArgument(const FormatDocument *document, int index)
 {
+    // Walks backward skipping nested balanced groups to an enclosing `(`.
     for (int k = index - 1; k >= 0; --k) {
         const Token token = document->token(k);
+        // Jumps backward over closed sibling parenthesized or indexed spans.
         if ((token == RPAREN
                 || token == RBRACK)
             && document->match(k) >= 0
@@ -226,9 +255,11 @@ bool isMacroArgument(const FormatDocument *document, int index)
             k = document->match(k);
             continue;
         }
+        // Stops upon hitting enclosing statement or block delimiters.
         if (token == SEMIC || token == LBRACE || token == RBRACE) {
             return false;
         }
+        // Accepts when the enclosing `(` is immediately named by a macro.
         if (token == LPAREN
             && k > 0
             && isMacroName(document->lexem(k - 1))
@@ -245,7 +276,9 @@ bool isMacroArgument(const FormatDocument *document, int index)
 */
 int findClassBody(const FormatDocument *document, const QByteArray & className)
 {
+    // Searches all `ClassScope` braces for the class matching `className`.
     for (int i = 0; i < document->symbols().size(); ++i) {
+        // Returns the opening brace token once `className` matches.
         if (document->token(i) == LBRACE
             && document->braceScope(i) == FormatDocument::ClassScope
             && classNameOf(document, i) == className
@@ -263,14 +296,18 @@ int findClassBody(const FormatDocument *document, const QByteArray & className)
 int enclosingClassBody(const FormatDocument *document, int index)
 {
     int depth = 0;
+    // Walks backward tracking brace nesting until hitting a `ClassScope` `{`.
     for (int k = index - 1; k >= 0; --k) {
         const Token token = document->token(k);
+        // Tracks brace depth and checks depth-0 `{` for `ClassScope`.
         if (token == RBRACE) {
             ++depth;
         } else if (token == LBRACE) {
+            // Pops nested brace depth or inspects enclosing scope kind.
             if (depth > 0) {
                 --depth;
             } else if (document->braceScope(k) == FormatDocument::ClassScope) {
+                // Returns the innermost enclosing class body opening brace.
                 return k;
             }
         }
@@ -286,20 +323,26 @@ int enclosingClassBody(const FormatDocument *document, int index)
 QByteArray classNameOf(const FormatDocument *document, int brace)
 {
     int templateDepth = 0;
+    // Scans the class header ahead of `{` for `class` or `struct` and name.
     for (int k = document->headStart(brace); k + 1 < brace; ++k) {
         const Token token = document->token(k);
+        // Skips template heads and picks the last identifier after `class`.
         if (token == LANGLE) {
             ++templateDepth;
         } else if (token == RANGLE) {
+            // Decrements template depth by one on closing `>`.
             --templateDepth;
         } else if (token == GTGT) {
+            // Decrements template depth by two on closing `>>`.
             templateDepth -= 2;
         } else if (templateDepth == 0
             && (token == CLASS
                 || token == STRUCT)
             && document->token(k + 1) == IDENTIFIER
         ) {
+            // Skips intermediate export macros to return the final identifier.
             int name = k + 1;
+            // Advances past leading export macros to the rightmost class name.
             while (document->token(name + 1) == IDENTIFIER) {
                 ++name;
             }
@@ -317,6 +360,7 @@ int contentEndOf(const FormatDocument *document, int index)
 {
     const int line = document->symbolEndLine(index);
     int end = document->lineEnd(line);
+    // Strips a preceding `\r` on CRLF lines so callers see content end.
     if (end > document->lineStart(line)
         && document->text().at(end - 1) == '\r'
     ) {
@@ -353,6 +397,7 @@ int functionDeclarationStart(
     // more does: access specifiers, template heads, and macros.
     for (;;) {
         const int before = start;
+        // Advances past access specifiers and `template <...>` clauses.
         for (;;) {
             const Token token = document->token(start);
             const bool isAccess = token == PUBLIC
@@ -360,6 +405,7 @@ int functionDeclarationStart(
                 || token == PROTECTED;
             int label = start + (isAccess ? 1 : 0);
             const Token kind = document->token(label);
+            // Accounts for optional Qt `slots` or `signals` label keywords.
             if (kind == SLOTS
                 || kind == SIGNALS
                 || kind == Q_SLOTS_TOKEN
@@ -367,22 +413,27 @@ int functionDeclarationStart(
             ) {
                 ++label;
             }
+            // Advances past `label:` or balanced `template<...>` heads.
             if (label > start && document->token(label) == COLON) {
                 start = label + 1;
             } else if (token == TEMPLATE
                 && document->token(start + 1) == LANGLE
             ) {
+                // Balances template angle brackets until depth returns to zero.
                 int depth = 0;
+                // Advances `start` past the closing `>` or `>>` of `template`.
                 for (++start; start < body; ++start) {
                     const Token inner = document->token(start);
                     depth += inner == LANGLE
                         ? 1 : (inner == RANGLE ? -1 : (inner == GTGT ? -2 : 0));
+                    // Stops once the template argument list balances cleanly.
                     if (depth <= 0) {
                         break;
                     }
                 }
                 ++start;
             } else {
+                // Exits inner prefix loop when neither label nor template sits.
                 break;
             }
         }
@@ -395,8 +446,10 @@ int functionDeclarationStart(
             && document->token(start + 1) != SCOPE
         ) {
             const QByteArray name = document->lexem(start);
+            // Skips function-like header macros ending their own source line.
             if (document->token(start + 1) == LPAREN) {
                 const int close = document->match(start + 1);
+                // Stops if call is unmatched or continues inline on same line.
                 if (close < 0
                     || close + 1 >= body
                     || document->symbolLine(close + 1)
@@ -407,27 +460,33 @@ int functionDeclarationStart(
                 start = close + 1;
                 continue;
             }
+            // Treats `INLINE` spelling inside leading macro names as inline.
             if (name.contains("INLINE")) {
                 *hasInline = true;
             }
             ++start;
         }
+        // Stops iterating once neither prefixes nor macros advance `start`.
         if (start == before) {
             break;
         }
     }
     int parameters = -1;
+    // Scans declaration head from `start` to `(` tracking inline and friend.
     for (int i = start; i < body; ++i) {
         const Token token = document->token(i);
+        // Stops at the opening parameter parenthesis `(` of the method.
         if (token == LPAREN) {
             parameters = i;
             break;
         }
         const QByteArray name = token == IDENTIFIER ? document->lexem(i)
                                                     : QByteArray();
+        // Marks explicit `inline` keyword or `INLINE` macro attributes.
         if (token == INLINE || name.contains("INLINE")) {
             *hasInline = true;
         }
+        // Exempts `friend` and `constexpr` declarations from inline rules.
         if (token == FRIEND
             || name == "constexpr"
             || name == "Q_DECL_CONSTEXPR"
@@ -439,8 +498,10 @@ int functionDeclarationStart(
 
     // Looks for `override` between the parameters and the body.
     const int close = parameters >= 0 ? document->match(parameters) : -1;
+    // Records any trailing `override` or `Q_DECL_OVERRIDE` specifier token.
     for (int i = close + 1; close > 0 && i < body; ++i) {
         const QByteArray name = document->lexem(i);
+        // Stores the specifier token index when matching override keywords.
         if (name == "override" || name == "Q_DECL_OVERRIDE") {
             *overrideToken = i;
         }
@@ -457,6 +518,7 @@ static bool capturesThis(const FormatDocument *document, int bracket)
 {
     const int close = document->match(bracket);
     const Token first = document->token(bracket + 1);
+    // Recognizes default `[=]`, `[&]`, and `[&, ...]` captures immediately.
     if (first == EQ
         || (first == AND
             && (bracket + 2 == close
@@ -465,12 +527,15 @@ static bool capturesThis(const FormatDocument *document, int bracket)
     ) {
         return true;
     }
+    // Scans explicit capture items inside `[...]` looking for `this`/`*this`.
     for (int k = bracket + 1; k < close; ++k) {
+        // Skips capture tokens other than explicit `this`.
         if (document->token(k) != THIS) {
             continue;
         }
         const int start = document->token(k - 1) == STAR ? k - 1 : k;
         const Token before = document->token(start - 1);
+        // Accepts `this` or `*this` standing directly after `[` or `,`.
         if (before == LBRACK || before == COMMA) {
             return true;
         }
@@ -484,13 +549,17 @@ static bool capturesThis(const FormatDocument *document, int bracket)
 */
 bool insideUncapturedLambda(const FormatDocument *document, int body, int index)
 {
+    // Scans forward from `body` checking lambda bodies wrapping `index`.
     for (int token = body + 1; token < index; ++token) {
         const int lambda = lambdaBody(document, token);
+        // Inspects the body range whenever a lambda omits `this` capture.
         if (lambda >= 0 && ! capturesThis(document, token)) {
             const int close = document->match(lambda);
+            // Returns true if `index` lies inside the uncaptured lambda body.
             if (close >= index) {
                 return true;
             }
+            // Jumps past disjoint earlier lambdas to avoid re-scanning them.
             if (close > token) {
                 token = close;
             }
@@ -509,13 +578,16 @@ QSet<QByteArray > declaredLocalNames(
         const FormatDocument *document, int from, int to)
 {
     QSet<QByteArray > names;
+    // Scans `from..to` collecting typed local or parameter identifiers.
     for (int i = from; i < to; ++i) {
+        // Requires an identifier immediately preceded by a type-ending token.
         if (document->token(i) != IDENTIFIER
             || ! endsType(document->token(i - 1))
         ) {
             continue;
         }
         const Token before = document->token(i - 2);
+        // Rejects member accesses like `obj.field` where `field` follows `.`.
         if (document->token(i - 1) == IDENTIFIER
             && (before == DOT
                 || before == ARROW)
@@ -523,6 +595,7 @@ QSet<QByteArray > declaredLocalNames(
             continue;
         }
         const Token after = document->token(i + 1);
+        // Requires declarator punctuation directly after the candidate name.
         if (after != SEMIC
             && after != EQ
             && after != COMMA
@@ -539,22 +612,27 @@ QSet<QByteArray > declaredLocalNames(
         // `m` and `d` of `int y, m, d;`.
         for (int k = i + 1; k < to; ++k) {
             const Token token = document->token(k);
+            // Skips over parenthesized initializers, subscripts, or braces.
             if (token == LPAREN || token == LBRACK || token == LBRACE) {
                 k = qMax(k, document->match(k));
                 continue;
             }
+            // Stops collecting sibling names when reaching `;`, `)`, or `}`.
             if (token == SEMIC || token == RPAREN || token == RBRACE) {
                 break;
             }
+            // Ignores non-comma tokens between declarator separators.
             if (token != COMMA) {
                 continue;
             }
             int name = k + 1;
+            // Steps past pointer `*` and reference `&` declarator prefixes.
             while (document->token(name) == STAR
                 || document->token(name) == AND
             ) {
                 ++name;
             }
+            // Inserts the trailing declared identifier if one follows `,`.
             if (document->token(name) == IDENTIFIER) {
                 names.insert(document->lexem(name));
             }

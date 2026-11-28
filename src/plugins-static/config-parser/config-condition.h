@@ -21,41 +21,51 @@ class Condition : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
+
     enum Result {
         ResultHolds,
         ResultNumber,
         ResultThreshold
     };
 
-    explicit Condition(const QStringList & names, bool takesPercents = false,
-                       Scopes::Setup setup = Q_NULLPTR,
-                       Result result = ResultHolds);
+    explicit Condition(
+            const QStringList & names,
+            bool takesPercents = false,
+            Scopes::Setup setup = Q_NULLPTR,
+            Result result = ResultHolds);
     static QSharedPointer<const ValueMatcher > create(
-            const QStringList & names, bool takesPercents = false,
-            Scopes::Setup setup = Q_NULLPTR, Result result = ResultHolds);
+            const QStringList & names,
+            bool takesPercents = false,
+            Scopes::Setup setup = Q_NULLPTR,
+            Result result = ResultHolds);
     bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
-    bool matchLiteral(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    bool matchLiteral(const QString & value,
+                      QString *matched) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QVariant convert(const QVariant & resolved) const Q_DECL_OVERRIDE;
-    QVariant settingValue(const QString & value, const Evaluator::Context *context) const Q_DECL_OVERRIDE;
+    QVariant settingValue(const QString & value,
+                          const Evaluator::Context *context) const Q_DECL_OVERRIDE;
 
-    static QStringList compile(const QString & text,
-                        const Evaluator::CompileContext *context);
+    static QStringList compile(
+            const QString & text, const Evaluator::CompileContext *context);
     static QVariant resolve(const QStringList & program,
                             const QSet<QString > & holding,
                             const Evaluator::Context *context);
     static QVariant eval(const QString & text,
                          const Evaluator::Context *context,
                          const ValueMatcher *fallback = Q_NULLPTR);
-    static bool value(const QStringList & program,
-                      const QSet<QString > & holding,
-                      const Evaluator::Context *context, qreal *number);
+    static bool value(
+            const QStringList & program,
+            const QSet<QString > & holding,
+            const Evaluator::Context *context,
+            qreal *number);
     static QString canonicalName(const QString & name);
     static NameMismatch nameMismatch(const QString & value);
 
 private:
-    static bool checkPercents(const QStringList & program,
-                              bool takesPercents, QString *error);
+
+    static bool checkPercents(
+            const QStringList & program, bool takesPercents, QString *error);
 
     QStringList m_names;
     bool m_takesPercents;
@@ -65,10 +75,13 @@ private:
 
 #ifndef Q_MOC_RUN
 Q_ALWAYS_INLINE bool Condition::value(
-        const QStringList & program, const QSet<QString > & holding,
-        const Evaluator::Context *context, qreal *number)
+        const QStringList & program,
+        const QSet<QString > & holding,
+        const Evaluator::Context *context,
+        qreal *number)
 {
     const Evaluator::Context empty(false);
+    // Substitute a stateless fallback context when callers pass null.
     if ( ! context) {
         context = &empty;
     }

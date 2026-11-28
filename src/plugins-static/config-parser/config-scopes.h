@@ -20,6 +20,7 @@ namespace Scopes {
 class Member
 {
 public:
+
     inline Member()
         : object(Q_NULLPTR), isProperty(false)
         , minimumArguments(0), maximumArguments(0)
@@ -38,6 +39,7 @@ public:
 class Scope
 {
 public:
+
     void add(Object *object);
     Member find(const QString & name) const;
     QStringList names() const;
@@ -56,12 +58,19 @@ int count();
 Member find(const QString & name);
 Member member(Object *object, const QString & name);
 QStringList names();
-QVariant resolve(const Member & member, const Evaluator::Context *context,
+QVariant resolve(const Member & member,
+                 const Evaluator::Context *context,
                  const QVariantList & arguments);
-bool call(const Member & member, const Evaluator::Context *context,
-          const QVariantList & arguments, qreal *result);
-QVariant invoke(Object *object, const QString & name,
-                const QVariantList & arguments, bool *invoked = Q_NULLPTR);
+bool call(
+        const Member & member,
+        const Evaluator::Context *context,
+        const QVariantList & arguments,
+        qreal *result);
+QVariant invoke(
+        Object *object,
+        const QString & name,
+        const QVariantList & arguments,
+        bool *invoked = Q_NULLPTR);
 
 } // Namespace `Scopes`.
 

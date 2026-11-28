@@ -41,6 +41,7 @@ static QString backtickNames(
     QString result;
     int from = 0;
     QRegularExpressionMatchIterator it = codeNamePattern()->globalMatch(text);
+    // Scan code-like tokens and wrap qualified names or known identifiers.
     while (it.hasNext()) {
         const QRegularExpressionMatch found = it.next();
         const QString name = found.captured(1);
@@ -49,6 +50,8 @@ static QString backtickNames(
             || name.contains(QLL("::"));
         const bool isKnown = names->contains(name)
             && codeLikePattern()->match(name).hasMatch();
+        // Skip plain prose words that are neither
+        // chains, calls, nor known symbols.
         if ( ! isChain && (chainsOnly || ( ! isCall && ! isKnown))) {
             continue;
         }
@@ -61,6 +64,7 @@ static QString backtickNames(
         int chunkEnd = text.indexOf(QLatin1Char(' '), found.capturedEnd());
         chunkEnd = chunkEnd < 0 ? text.size() : chunkEnd;
         const QString chunk = text.mid(chunkStart, chunkEnd - chunkStart);
+        // Leave URLs and filesystem paths unbackticked.
         if (chunk.contains(QLL("://"))
             || chunk.contains(QLatin1Char('/'))
             || chunk.contains(QLatin1Char('\\'))
@@ -82,7 +86,11 @@ static QString backtickNames(
 */
 static QString mapCodeNames(const QString & text, const void *context)
 {
-    return backtickNames(text, static_cast<const QSet<QString > * >(context), false);
+    return backtickNames(
+        text,
+        static_cast<const QSet<QString > * >(context),
+        false
+    );
 }
 
 /*!
@@ -92,7 +100,11 @@ static QString mapCodeNames(const QString & text, const void *context)
 */
 static QString mapAccessChains(const QString & text, const void *context)
 {
-    return backtickNames(text, static_cast<const QSet<QString > * >(context), true);
+    return backtickNames(
+        text,
+        static_cast<const QSet<QString > * >(context),
+        true
+    );
 }
 
 /*!
@@ -106,6 +118,11 @@ static QString mapAccessChains(const QString & text, const void *context)
     agent to name the member such a chain reaches by its class instead (see
     FormatDocument::request()): a doc-comment names a member that way, unless
     the chain shows an expression as an example.
+
+    ```cpp
+    // Before: Calls runTask().
+    // After:  Calls `runTask()`.
+    ```
 */
 
 /*!
@@ -117,17 +134,23 @@ void FormatCodeBackticksRule::runGroup(
 {
     const bool isDoc = document->comments().at(group.first()).isDoc();
     const QList<FormatCommentLine > lines = groupLines(document, group);
+    // Leave commented-out code blocks untouched.
     if (looksLikeCode(lines)) {
         return;
     }
     QSet<QString > names;
+    // Collect identifier tokens declared or
+    // used in the file for exact matching.
     for (int i = 0; i < document->symbols().size(); ++i) {
+        // Record every identifier lexem for lookup inside comment prose.
         if (document->token(i) == IDENTIFIER) {
             names.insert(QString::fromLatin1(document->lexem(i)));
         }
     }
     const QVector<bool > fenced = fencedLines(lines);
+    // Walk lines in reverse order so that span edits preserve earlier offsets.
     for (int i = lines.size() - 1; i >= 0; --i) {
+        // Skip fenced example lines and `MARK:` divider headers.
         if (fenced.at(i) || lines.at(i).text.startsWith("MARK:")) {
             continue;
         }
@@ -139,8 +162,11 @@ void FormatCodeBackticksRule::runGroup(
             const QString prose = proseOnly(text);
             QRegularExpressionMatchIterator chains = codeNamePattern()
                 ->globalMatch(prose);
+            // Inspect every code-like match on this doc line for arrow chains.
             while (chains.hasNext()) {
                 const QString chain = chains.next().captured(1);
+                // Report member chains so an AI pass
+                // can replace them with links.
                 if (chain.contains(QLL("->"))) {
                     document->request(
                         lines.at(i).offset,
@@ -160,6 +186,8 @@ void FormatCodeBackticksRule::runGroup(
             isDoc ? mapAccessChains : mapCodeNames,
             &names
         );
+        // Rewrite the comment line only when backtick
+        // wrapping changed its text.
         if (mapped != text) {
             document->rewriteCommentSpan(
                 lines.at(i).offset,
