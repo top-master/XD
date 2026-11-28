@@ -365,7 +365,7 @@ bh_build_candidate() {
         echo "$BH_BUILD_LABEL [$_bw_total/$_bw_count]: $_bc_rel"
         ( cd "$_bc_bd" && bh_project_progress 0 0 "$_bc_rel" "$_bc_makefile" \
             && BH_MAKEFILE=$_bc_makefile bh_make "$JOBS" ) \
-            || bh_error "--filter: build failed for $_bc_rel"
+            || bh_error_unless_canceled "--filter: build failed for $_bc_rel"
         return 0
     fi
     if [ "$BH_CANDIDATE" = rebuild ]; then
@@ -380,7 +380,7 @@ bh_build_candidate() {
     echo "--save-space build [$_bw_total/$_bw_count]: $_bc_rel"
     ( cd "$_bc_bd" && bh_project_progress 0 0 "$_bc_rel" "$_bc_makefile" \
         && BH_MAKEFILE=$_bc_makefile bh_make "$JOBS" ) \
-        || bh_error "--save-space: build failed for $_bc_rel"
+        || bh_error_unless_canceled "--save-space: build failed for $_bc_rel"
     bh_save_space_mark_finished "$_bc_pro" "$_bc_bd/$_bc_makefile"
 }
 
@@ -440,7 +440,7 @@ bh_build_alone() {
         && BH_MAKEFILE=$_ba_mf BH_FORCE_QMAKE=$_ba_force BH_QMAKE_CLEAN=$_ba_clean \
             bh_run_qmake qmake "$1" $_ba_order $BH_REMAINING_ARGS \
         && BH_MAKEFILE=$_ba_mf bh_make "$JOBS" ) \
-        || bh_error "--filter: build failed for $2"
+        || bh_error_unless_canceled "--filter: build failed for $2"
     if [ "${BH_SAVE_SPACE:-0}" -eq 1 ]; then
         bh_save_space_mark_finished "$1" "$_ba_bd/$_ba_mf"
     fi

@@ -2283,7 +2283,46 @@ _bh_spec_win_loop=$(
     printf '%s' "$_bh_spec_i"
 )
 expect 'repeated bh_hook_run calls stop their waiter without hanging' 25 "$_bh_spec_win_loop"
-unset _bh_spec_win_hook _bh_spec_win_exit _bh_spec_win_loop
+_bh_spec_sigint_out=$(
+    sh -s "$BH_TOOLS_DIR/build-handler.sh" <<'EOF'
+. "$1"
+BH_HOOKS_pre_exit= BH_HOOKS_on_exit= BH_HOOKS_post_exit=
+uname() { echo MINGW64_NT-10.0; }
+bh_hook on-exit <<'}'
+    kill "$_bh_spec_child" 2>/dev/null || true
+    echo exit-hook-ok
+}
+bh_strict_mode
+sleep 2 &
+_bh_spec_child=$!
+( sleep 0.1; kill -INT $$ ) 2>/dev/null &
+bh_wait_pid "$_bh_spec_child" || true
+EOF
+)
+expect 'bh_hook_run stops its waiter inside EXIT trap after SIGINT' 'exit-hook-ok' "$_bh_spec_sigint_out"
+unset _bh_spec_win_hook _bh_spec_win_exit _bh_spec_win_loop _bh_spec_sigint_out
+
+_bh_spec_standalone_hooks=$(
+    sh -s "$_spec_dir/shell-libs/bh-hooks.sh" <<'EOF'
+. "$1"
+BH_HOOKS_CACHE_TMP=1
+trap 'bh_hooks_cleanup' EXIT
+bh_hook custom-stage <<'}'
+    _standalone_seen=yes
+    echo one
+}
+bh_hook custom-stage <<'}'
+    echo "two:$BH_HOOK_RESULT"
+}
+bh_hook_run custom-stage
+BH_HOOK_STREAM=1 bh_hook_run custom-stage > /dev/null
+printf 'res=%s|var=%s|name=%s' "$BH_HOOK_RESULT" "$_standalone_seen" "$(bh_hook_variable 'a.b-c')"
+EOF
+)
+expect 'bh-hooks.sh runs standalone without build-handler.sh' \
+    'one|two:one|res=two:one|var=yes|name=BH_HOOKS_a_b_c' \
+    "$(printf '%s' "$_bh_spec_standalone_hooks" | tr '\n' '|')"
+unset _bh_spec_standalone_hooks
 
 
 test_section 'bh_wipe -- shows a spinner during rm -rf'
@@ -2572,6 +2611,70 @@ expect 'the ticker ends once its shell is gone' gone \
 rm -rf "$_bh_spec_sandbox"
 
 
+test_section 'exit 130 (Ctrl+C) -- renders [C] and skips bh_dump_fail / bh_error'
+
+_bh_spec_sandbox=$(mktemp -d)
+printf '%s\n' 'some log output' > "$_bh_spec_sandbox/dummy.log"
+mkdir -p "$_bh_spec_sandbox/logs"
+
+expect_returns 'bh_dump_fail exits 130 without printing failure banner' 130 sh -c '
+    . "'"$_spec_dir"'/build-handler.sh"
+    bh_dump_fail "'"$_bh_spec_sandbox"'/dummy.log" 130 2>"'"$_bh_spec_sandbox"'/dump.err"'
+expect 'bh_dump_fail produces empty stderr on exit 130' '' \
+    "$(cat "$_bh_spec_sandbox/dump.err")"
+
+expect_returns 'bh_make_step exits 130 on canceled make without Build step failed' 130 sh -c '
+    . "'"$_spec_dir"'/build-handler.sh"
+    LOGS="'"$_bh_spec_sandbox"'/logs"
+    _step=1
+    BH_VERBOSE=0
+    BH_HEADLESS=1
+    bh_progress_active() { return 0; }
+    bh_progress_plan_start() { BH_PROGRESS_MODE=spinner; }
+    bh_progress_settle() { :; }
+    bh_ticker_start() { :; }
+    bh_ticker_stop() { :; }
+    bh_progress_render() {
+        [ "${BH_PROGRESS_DONE:-0}" -eq 1 ] && printf "DONE=[%s]\n" "${BH_PROGRESS_DONE_GLYPH:-}" >&2
+    }
+    bh_make_run() { return 130; }
+    bh_make_step make "" 1 2>"'"$_bh_spec_sandbox"'/make.err"'
+expect 'bh_make_step renders [C] and never [X] or Build step failed on exit 130' \
+    'DONE=[C]' \
+    "$(tr -d '\r' < "$_bh_spec_sandbox/make.err")"
+
+expect_returns 'bh_run exits 130 on canceled command without Build step failed' 130 sh -c '
+    . "'"$_spec_dir"'/build-handler.sh"
+    LOGS="'"$_bh_spec_sandbox"'/logs"
+    _step=0
+    BH_VERBOSE=0
+    BH_HEADLESS=1
+    bh_progress_active() { return 0; }
+    bh_progress_settle() { :; }
+    bh_ticker_start() { :; }
+    bh_ticker_stop() { :; }
+    bh_progress_render() {
+        [ "${BH_PROGRESS_DONE:-0}" -eq 1 ] && printf "DONE=[%s]\n" "${BH_PROGRESS_DONE_GLYPH:-}" >&2
+    }
+    bh_run canceled sh -c "exit 130" 2>"'"$_bh_spec_sandbox"'/run.err"'
+expect 'bh_run renders [C] and never [X] or Build step failed on exit 130' \
+    'DONE=[C]' \
+    "$(tr -d '\r' < "$_bh_spec_sandbox/run.err")"
+
+expect_returns 'bh_error_unless_canceled propagates 130 quietly' 130 sh -c '
+    . "'"$_spec_dir"'/build-handler.sh"
+    ( exit 130 ) || bh_error_unless_canceled "step failed" 2>"'"$_bh_spec_sandbox"'/guard130.err"'
+expect 'bh_error_unless_canceled emits no error message on 130' '' \
+    "$(cat "$_bh_spec_sandbox/guard130.err")"
+expect_returns 'bh_error_unless_canceled still calls bh_error on non-130 failures' 1 sh -c '
+    . "'"$_spec_dir"'/build-handler.sh"
+    ( exit 2 ) || bh_error_unless_canceled "step failed" 2>"'"$_bh_spec_sandbox"'/guard2.err"'
+expect_int_gt 'bh_error_unless_canceled emits error text on non-130 failures' \
+    "$(grep -c "error: step failed" "$_bh_spec_sandbox/guard2.err")" 0
+
+rm -rf "$_bh_spec_sandbox"
+
+
 test_section 'bh_filter_errors -- shows the lines before each error line'
 
 # A jom log where flex fails: the jom line names only the target, and the
@@ -2601,6 +2704,9 @@ expect 'a long line before an error line is cut at 300 characters' \
 
 # Without an error line, the log's tail shows instead.
 printf '%s\n' 'all' 'fine' > "$_bh_spec_sandbox/log"
+expect 'a log without an error line notes said log file without repeating its path' \
+    '  (no recognizable error lines; hence showing last 40 of said log file)' \
+    "$(bh_filter_errors "$_bh_spec_sandbox/log" 2>&1 | head -n 1)"
 expect 'a log without an error line shows its tail' 'fine' \
     "$(bh_filter_errors "$_bh_spec_sandbox/log" 2>&1 | tail -n 1)"
 rm -rf "$_bh_spec_sandbox"
