@@ -339,7 +339,8 @@ bool IgnoreParser::matchesLast(
                 const IgnoreRule & rule = rules.at(r);
                 // Match directory-only patterns strictly against directories.
                 if (( ! rule.directoryOnly
-                        || isDirectory)
+                        || isDirectory
+                    )
                     && rule.pattern.match(relative).hasMatch()
                 ) {
                     ignored = ! rule.negated;

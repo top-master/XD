@@ -140,7 +140,8 @@ static LineScan scanLine(const QByteArray & line)
             // before skipping escaped byte.
             if (i + 1 >= line.size()
                 || (line.at(i + 1) == '\n'
-                    && i + 2 >= line.size())
+                    && i + 2 >= line.size()
+                )
             ) {
                 scan.escapedEnd = true;
                 break;
@@ -334,7 +335,8 @@ static QString iniValue(const QByteArray & text)
     // Trim unescaped trailing spaces and tabs back to `chopLimit`.
     while (end > chopLimit
         && (value.at(end - 1) == QLatin1Char(' ')
-            || value.at(end - 1) == QLatin1Char('\t'))
+            || value.at(end - 1) == QLatin1Char('\t')
+        )
     ) {
         --end;
     }
@@ -457,7 +459,8 @@ bool Config::Parser::readLine(
     const bool isSection = text.startsWith('[');
     const int close = isSection ? text.indexOf(']') : -1;
     const bool isBad = isSection
-        ? close < 0 || close > end
+        ? close < 0
+            || close > end
             || ! text.mid(close + 1, end - close - 1).trimmed().isEmpty()
         : equals <= 0;
     // Report malformed section headers or missing `=` delimiters.
@@ -988,10 +991,7 @@ Config::Match Config::Parser::matchValue(
             out.error = headMatch.error;
             return out;
         }
-        const Config::Match fallbackMatch = this->matchValue(
-            key,
-            fallback
-        );
+        const Config::Match fallbackMatch = this->matchValue(key, fallback);
         // Abort early when the fallback matcher rejects its branch.
         if ( ! fallbackMatch.isValid) {
             out.error = fallbackMatch.error;
@@ -1043,18 +1043,16 @@ Config::Match Config::Parser::matchValue(
                 || program.at(i).startsWith(QLL("f:"))
                 || (program.at(i).startsWith(QLL("v:"))
                     && program.at(i) != QLL("v:true")
-                    && program.at(i) != QLL("v:false"))
+                    && program.at(i) != QLL("v:false")
+                )
             ) {
                 out.result = resolved;
                 out.isValid = true;
                 return out;
             }
         }
-        const QVariant resolvedValue = Config::Condition::resolve(
-            program,
-            QSet<QString >(),
-            &context
-        );
+        const QVariant resolvedValue =
+            Config::Condition::resolve(program, QSet<QString >(), &context);
         // Accept constant expressions if any matcher
         // converts the evaluated result.
         if (context.lastResolvePassed()) {

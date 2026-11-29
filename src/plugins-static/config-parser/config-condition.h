@@ -40,14 +40,12 @@ public:
             Result result = ResultHolds);
     Match match(const QString & value,
                 const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
-    Match matchLiteral(
-            const QString & value,
-            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Match matchLiteral(const QString & value,
+                       const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QVariant convert(const QVariant & resolved) const Q_DECL_OVERRIDE;
-    QVariant settingValue(
-            const QString & value,
-            const Evaluator::Context *context) const Q_DECL_OVERRIDE;
+    QVariant settingValue(const QString & value,
+                          const Evaluator::Context *context) const Q_DECL_OVERRIDE;
 
     static QStringList compile(
             const QString & text, const Evaluator::CompileContext *context);

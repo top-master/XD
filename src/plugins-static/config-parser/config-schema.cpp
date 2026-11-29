@@ -142,7 +142,8 @@ bool Config::Schema::isExpression(
             || item.startsWith(QLL("jelse:"))
             || (item.startsWith(QLL("v:"))
                 && item != QLL("v:true")
-                && item != QLL("v:false"))
+                && item != QLL("v:false")
+            )
         ) {
             return true;
         }
@@ -178,10 +179,8 @@ QStringList Config::Schema::compile(
     for (int i = 0; i < found.matchers.size(); ++i) {
         words += found.matchers.at(i)->enumKeys();
     }
-    const Evaluator::CompileContext compiler(
-        context == &m_context
-            ? m_context.names()
-            : context->names() + m_context.names(),
+    const Evaluator::CompileContext compiler(context == &m_context
+            ? m_context.names() : context->names() + m_context.names(),
         words.isEmpty() ? Q_NULLPTR : &words,
         context->mismatchMode()
     );

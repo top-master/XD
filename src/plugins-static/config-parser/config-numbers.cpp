@@ -35,11 +35,9 @@ Config::Numbers::Numbers(qint64 minimum, qint64 maximum, int maximumCount)
 QSharedPointer<const Config::ValueMatcher > Config::Numbers::create(
         qint64 minimum, qint64 maximum, int maximumCount)
 {
-    return QSharedPointer<const Config::ValueMatcher >(new Config::Numbers(
-        minimum,
-        maximum,
-        maximumCount
-    ));
+    return QSharedPointer<const Config::ValueMatcher >(
+        new Config::Numbers(minimum, maximum, maximumCount)
+    );
 }
 
 /*!
@@ -68,8 +66,7 @@ QList<qint64 > Config::Numbers::parse(const QString & value)
     and it has no more parts than the count allows.
 */
 Config::Match Config::Numbers::match(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -78,7 +75,8 @@ Config::Match Config::Numbers::match(
     // Fail when parsing failed or the list exceeds the allowed number count.
     if (numbers.isEmpty()
         || (this->m_maximumCount > 0
-            && numbers.size() > this->m_maximumCount)
+            && numbers.size() > this->m_maximumCount
+        )
     ) {
         return out;
     }

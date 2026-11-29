@@ -199,8 +199,7 @@ bool Config::RegExp::read(
     own), and keeps it as it is.
 */
 Config::Match Config::RegExp::match(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -229,8 +228,7 @@ Config::Match Config::RegExp::match(
     matchers of the key describe.
 */
 QString Config::RegExp::explain(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);

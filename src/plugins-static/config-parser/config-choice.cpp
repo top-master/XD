@@ -49,15 +49,12 @@ QStringList Config::Choice::enumKeys() const
     Validates @a value and preserves it in @a matched.
 */
 Config::Match Config::Choice::match(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
     const Evaluator::CompileContext compiler(
-        context->names(),
-        &this->m_values,
-        context->mismatchMode()
+        context->names(), &this->m_values, context->mismatchMode()
     );
     const QStringList program = Condition::compile(value, &compiler);
     // Reject expressions that fail compilation
@@ -77,8 +74,7 @@ Config::Match Config::Choice::match(
 }
 
 Config::Match Config::Choice::matchLiteral(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -123,8 +119,7 @@ Config::Match Config::Choice::matchLiteral(
     (see Condition::compile()); empty when it takes it, or no reason is known.
 */
 QString Config::Choice::explain(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     return this->match(value, context).error;
 }
@@ -186,9 +181,7 @@ QVariant Config::Choice::settingValue(
 {
     Q_ASSERT(context != Q_NULLPTR);
     const Evaluator::CompileContext compiler(
-        context->names(),
-        &m_values,
-        context->mismatchMode()
+        context->names(), &m_values, context->mismatchMode()
     );
     const QStringList program = Config::Condition::compile(
         value,

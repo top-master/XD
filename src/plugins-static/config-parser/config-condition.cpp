@@ -194,7 +194,8 @@ private:
                         == 0
                     && (end == m_text.size()
                         || ( ! m_text.at(end).isLetterOrNumber()
-                            && m_text.at(end) != QLatin1Char('_'))
+                            && m_text.at(end) != QLatin1Char('_')
+                        )
                     )
                 ) {
                     known = m_text.mid(m_at, name.size());
@@ -209,7 +210,8 @@ private:
             // Read the leading alphanumeric or underscore identifier segment.
             while (end < m_text.size()
                 && (m_text.at(end).isLetterOrNumber()
-                    || m_text.at(end) == QLatin1Char('_'))
+                    || m_text.at(end) == QLatin1Char('_')
+                )
             ) {
                 ++end;
             }
@@ -217,7 +219,8 @@ private:
             // Extend unknown `is-...` and `has-...`
             // names across hyphens for suggestions.
             if ((first == QLL("is")
-                    || first == QLL("has"))
+                    || first == QLL("has")
+                )
                 && end < m_text.size()
                 && m_text.at(end) == QLatin1Char('-')
                 && end + 1 < m_text.size()
@@ -229,7 +232,8 @@ private:
                 while (end < m_text.size()
                     && (m_text.at(end).isLetterOrNumber()
                         || m_text.at(end) == QLatin1Char('_')
-                        || m_text.at(end) == QLatin1Char('-'))
+                        || m_text.at(end) == QLatin1Char('-')
+                    )
                 ) {
                     ++end;
                 }
@@ -240,14 +244,16 @@ private:
         if (c.isDigit()
             || (c == QLatin1Char('.')
                 && m_at + 1 < m_text.size()
-                && m_text.at(m_at + 1).isDigit())
+                && m_text.at(m_at + 1).isDigit()
+            )
         ) {
             int end = m_at + 1;
             // Consume digits and decimal points
             // belonging to the numeric literal.
             while (end < m_text.size()
                 && (m_text.at(end).isDigit()
-                    || m_text.at(end) == QLatin1Char('.'))
+                    || m_text.at(end) == QLatin1Char('.')
+                )
             ) {
                 ++end;
             }
@@ -375,7 +381,8 @@ private:
                     || lead == QLatin1Char('"')
                     || lead == QLatin1Char('.')
                     || lead == QLatin1Char(':')
-                    || lead == QLatin1Char('$'))
+                    || lead == QLatin1Char('$')
+                )
             ) {
                 // Populate contextual missing-operand
                 // or bad-operator syntax message.
@@ -746,7 +753,8 @@ bool ExpressionCompiler::bareWord()
     // Only letter- or underscore-leading tokens can act as bare word arguments.
     if (token.isEmpty()
         || ! (token.at(0).isLetter()
-            || token.at(0) == QLatin1Char('_'))
+            || token.at(0) == QLatin1Char('_')
+        )
     ) {
         return false;
     }
@@ -784,7 +792,8 @@ QString ExpressionCompiler::wordAt() const
                 == 0
             && (end == this->m_text.size()
                 || ! (this->m_text.at(end).isLetterOrNumber()
-                    || this->m_text.at(end) == QLatin1Char('_'))
+                    || this->m_text.at(end) == QLatin1Char('_')
+                )
             )
         ) {
             word = this->m_text.mid(this->m_at, listed.size());
@@ -807,9 +816,11 @@ QString ExpressionCompiler::wordAt() const
         const QChar first = this->m_text.at(end);
         // Break unless the current position starts a C++ identifier segment.
         if ( ! ((first >= QLatin1Char('A')
-                && first <= QLatin1Char('Z'))
+                && first <= QLatin1Char('Z')
+            )
             || (first >= QLatin1Char('a')
-                && first <= QLatin1Char('z'))
+                && first <= QLatin1Char('z')
+            )
             || first == QLatin1Char('_')
         )) {
             break;
@@ -822,11 +833,14 @@ QString ExpressionCompiler::wordAt() const
             // Stop at the first non-identifier character
             // after the segment start.
             if ( ! ((c >= QLatin1Char('A')
-                    && c <= QLatin1Char('Z'))
+                    && c <= QLatin1Char('Z')
+                )
                 || (c >= QLatin1Char('a')
-                    && c <= QLatin1Char('z'))
+                    && c <= QLatin1Char('z')
+                )
                 || (c >= QLatin1Char('0')
-                    && c <= QLatin1Char('9'))
+                    && c <= QLatin1Char('9')
+                )
                 || c == QLatin1Char('_')
             )) {
                 break;
@@ -843,9 +857,11 @@ QString ExpressionCompiler::wordAt() const
         const QChar next = this->m_text.at(end + 2);
         // Verify another valid identifier starts after `::` before advancing.
         if ( ! ((next >= QLatin1Char('A')
-                && next <= QLatin1Char('Z'))
+                && next <= QLatin1Char('Z')
+            )
             || (next >= QLatin1Char('a')
-                && next <= QLatin1Char('z'))
+                && next <= QLatin1Char('z')
+            )
             || next == QLatin1Char('_')
         )) {
             break;
@@ -936,11 +952,8 @@ QString ExpressionCompiler::undefinedReason(const QString &token)
         this->take(sign);
         const QString right = this->peek();
         this->m_at = at;
-        return QString(QLL("can't %1 `%2` since `%3` is undefined.")).arg(
-            QLatin1String(verbs[v][1]),
-            right,
-            token
-        );
+        return QString(QLL("can't %1 `%2` since `%3` is undefined."))
+            .arg(QLatin1String(verbs[v][1]), right, token);
     }
     this->m_at = at;
     return QString(QLL("unknown name %1")).arg(token);
@@ -1011,7 +1024,8 @@ bool ExpressionCompiler::call(const QString &name)
         // Require a valid member identifier token after `.`.
         if (step.isEmpty()
             || ! (step.at(0).isLetter()
-                || step.at(0) == QLatin1Char('_'))
+                || step.at(0) == QLatin1Char('_')
+            )
         ) {
             return false;
         }
@@ -1064,7 +1078,7 @@ bool ExpressionCompiler::call(const QString &name)
         || count > function.maximumArguments
     ) {
         const QString wanted = function.minimumArguments
-            == function.maximumArguments
+                == function.maximumArguments
             ? QString::number(function.minimumArguments)
             : QString(QLL("%1 to %2")).arg(function.minimumArguments).arg(
                 function.maximumArguments
@@ -1073,8 +1087,10 @@ bool ExpressionCompiler::call(const QString &name)
             .arg(path, wanted, QString::number(count));
         return false;
     }
-    this->m_program
-        << QString(QLL("r:%1:%2")).arg(path, QString::number(count));
+    this->m_program << QString(QLL("r:%1:%2")).arg(
+        path,
+        QString::number(count)
+    );
     return true;
 }
 
@@ -1148,12 +1164,9 @@ QSharedPointer<const Config::ValueMatcher > Config::Condition::create(
         Scopes::Setup setup,
         Result result)
 {
-    return QSharedPointer<const Config::ValueMatcher >(new Config::Condition(
-        names,
-        takesPercents,
-        setup,
-        result
-    ));
+    return QSharedPointer<const Config::ValueMatcher >(
+        new Config::Condition(names, takesPercents, setup, result)
+    );
 }
 
 /*!
@@ -1231,8 +1244,7 @@ QVariant Config::Condition::settingValue(
     reports it, as its own mode of name mismatches says (see NameMismatch).
 */
 Config::Match Config::Condition::matchLiteral(
-        const QString &,
-        const Evaluator::CompileContext *context) const
+        const QString &, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -1240,8 +1252,7 @@ Config::Match Config::Condition::matchLiteral(
 }
 
 Config::Match Config::Condition::match(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -1700,7 +1711,8 @@ static bool operandNumber(const Operand &operand, qreal *result)
         // Consume an optional leading unary sign.
         if (length < text.size()
             && (text.at(length) == QLatin1Char('+')
-                || text.at(length) == QLatin1Char('-'))
+                || text.at(length) == QLatin1Char('-')
+            )
         ) {
             ++length;
         }
@@ -1732,13 +1744,15 @@ static bool operandNumber(const Operand &operand, qreal *result)
         // Parse an optional signed scientific exponent suffix.
         if (length < text.size()
             && (text.at(length) == QLatin1Char('e')
-                || text.at(length) == QLatin1Char('E'))
+                || text.at(length) == QLatin1Char('E')
+            )
         ) {
             int exponent = length + 1;
             // Accept an optional exponent sign after `e` or `E`.
             if (exponent < text.size()
                 && (text.at(exponent) == QLatin1Char('+')
-                    || text.at(exponent) == QLatin1Char('-'))
+                    || text.at(exponent) == QLatin1Char('-')
+                )
             ) {
                 ++exponent;
             }
@@ -2052,7 +2066,8 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
             // Require numeric conversion unless comparing two text strings.
             if ( ! textComparison
                 && ( ! operandNumber(left, &left.number)
-                    || ! operandNumber(right, &right.number))
+                    || ! operandNumber(right, &right.number)
+                )
             ) {
                 return false;
             }

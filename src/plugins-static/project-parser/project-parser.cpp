@@ -140,7 +140,9 @@ bool Project::Parser::runOne(
                 }
                 file = sub.endsWith(QLL(".pro"))
                     ? sub
-                    : sub + QLatin1Char('/') + QFileInfo(sub).fileName() + QLL(".pro");
+                    : sub + QLatin1Char('/')
+                        + QFileInfo(sub).fileName()
+                        + QLL(".pro");
             }
             // Propagate errors if any nested subproject fails qmake evaluation.
             if ( ! this->runOne(

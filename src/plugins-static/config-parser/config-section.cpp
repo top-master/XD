@@ -105,7 +105,8 @@ void Config::Section::extend(
             if (key.name != baseName) {
                 continue;
             }
-            key.name = (this->m_name + QLatin1Char('.') + names.at(n)).toLower();
+            key.name = (this->m_name + QLatin1Char('.') + names.at(n))
+                .toLower();
             key.extends = baseName;
             this->m_keys.append(key);
         }

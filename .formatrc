@@ -13,6 +13,7 @@ QLatin1String = isLiteral($1) ? "QLL(%1)" : null
 # Closes a condition that ends in a broken call right after the call's `)`.
 #compact = is-root ? always : (is-complex ? never : always)
 compact = is-root ? always : never
+wrapArgsOver = 1
 
 [Code]
 # The compilers XD builds with, which conditions ask about through
@@ -42,7 +43,7 @@ wrapMax = 80
 wrapChainAt = spaceUsed > 40%
 wrapArgsAt = spaceUsed > 40%
 wrapSignatureAt = spaceUsed > cfg.wrapArgsAt * 0.875
-wrapArgsOver = 3
+# wrapArgsOver = 3
 wrapConditionsOver = spaceRemaining < 20% || count(cfg.wrapConditionsPer) > 2 ? 1 : 2
 wrapConditionsPer = pair-bundle
 joinArgs = 1

@@ -211,10 +211,8 @@ bool Config::Escape::decode(const QString & text,
         // Reject unrecognized backslash escape letters outside
         // octal and Unicode.
         if (count < 0) {
-            *error = QString(QLL("%1: \\%2 is not a C++ escape")).arg(
-                text,
-                QString(next)
-            );
+            *error = QString(QLL("%1: \\%2 is not a C++ escape"))
+                .arg(text, QString(next));
             return false;
         }
         uint value = 0;
@@ -230,20 +228,14 @@ bool Config::Escape::decode(const QString & text,
         )) {
             *error = count == 0
                 ? QString(QLL("%1: \\x needs hexadecimal digits")).arg(text)
-                : QString(QLL("%1: \\%2 needs %3 hexadecimal digits")).arg(
-                    text,
-                    QString(next),
-                    QString::number(count)
-                );
+                : QString(QLL("%1: \\%2 needs %3 hexadecimal digits"))
+                    .arg(text, QString(next), QString::number(count));
             return false;
         }
         // Reject decoded values outside valid Unicode scalar bounds.
         if ( ! Config::Escape::isCodePoint(value)) {
-            *error = QString(QLL("%1: \\%2%3 is past U+10FFFF")).arg(
-                text,
-                QString(next),
-                text.mid(i + 1, read)
-            );
+            *error = QString(QLL("%1: \\%2%3 is past U+10FFFF"))
+                .arg(text, QString(next), text.mid(i + 1, read));
             return false;
         }
         appendCodePoint(&out, value);

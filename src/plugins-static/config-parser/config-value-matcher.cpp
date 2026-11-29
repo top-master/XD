@@ -22,8 +22,7 @@ Config::ValueMatcher::~ValueMatcher()
 }
 
 Config::Match Config::ValueMatcher::matchLiteral(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     return this->match(value, context);
 }
@@ -52,9 +51,8 @@ class NoCode : public Config::ValueMatcher
 {
 public:
 
-    Config::Match match(
-            const QString &,
-            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
+    Config::Match match(const QString &,
+                        const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
     {
         Q_ASSERT(context != Q_NULLPTR);
         Q_UNUSED(context);
@@ -142,8 +140,7 @@ QSharedPointer<const Config::ValueMatcher > Config::Boolean::create()
 }
 
 Config::Match Config::Boolean::match(
-        const QString & value,
-        const Evaluator::CompileContext *context) const
+        const QString & value, const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);

@@ -73,8 +73,14 @@ inline void Section::addKey(
         Key::Setup setup,
         bool referenceThreshold)
 {
-    this->addKey(name, Matchers() << Choice::create(choices),
-                 defaultValue, aliases, setup, referenceThreshold);
+    this->addKey(
+        name,
+        Matchers() << Choice::create(choices),
+        defaultValue,
+        aliases,
+        setup,
+        referenceThreshold
+    );
 }
 
 } // Namespace `Config`.
