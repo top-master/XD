@@ -1648,6 +1648,7 @@ void move(const Edit &edit, int end, int offset, bool isStart)
 // ```
 // [Structure]
 // wrapConditionsPer = pair-bundle
+// compact = is-complex || is-root ? never : always
 // ```
 void move(const Edit &edit, int end, int offset, bool isStart)
 {

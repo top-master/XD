@@ -333,10 +333,8 @@ static bool runGit(const QStringList & arguments,
     ) {
         const QString diagnostics =
             QString::fromLocal8Bit(process.readAllStandardError());
-        *error = QString(QLL("--git: git %1 failed: %2")).arg(
-            arguments.join(QLatin1Char(' ')),
-            diagnostics.trimmed()
-        );
+        *error = QString(QLL("--git: git %1 failed: %2"))
+            .arg(arguments.join(QLatin1Char(' ')), diagnostics.trimmed());
         output->clear();
         return false;
     }
@@ -428,9 +426,8 @@ static bool readGitChanges(const QStringList & arguments,
     )) {
         return false;
     }
-    const QString root = QDir::fromNativeSeparators(QString::fromLocal8Bit(
-            topLevel
-        ).trimmed()
+    const QString root = QDir::fromNativeSeparators(
+        QString::fromLocal8Bit(topLevel).trimmed()
     );
     QByteArray diff;
     // Captures unified=0 git diff output for changed hunk extraction.
@@ -489,8 +486,9 @@ static bool readGitChanges(const QStringList & arguments,
             ? 1 : found.captured(2).toInt();
         // Records non-empty post-change line intervals as `<first>,<last>`.
         if (count > 0) {
-            (*lineSpecs)[file]
-                << QString(QLL("%1,%2")).arg(first).arg(first + count - 1);
+            (*lineSpecs)[file] << QString(QLL("%1,%2")).arg(first).arg(
+                first + count - 1
+            );
         }
     }
     return true;
@@ -933,9 +931,9 @@ int main(int argc, char *argv[])
         if ( ! parser.isSet(workerOption)
             || ! manifest.open(QIODevice::ReadOnly)
         ) {
-            logger.logError(
-                QString(QLL("cannot read the formatting snapshot manifest"))
-            );
+            logger.logError(QString(
+                QLL("cannot read the formatting snapshot manifest")
+            ));
             return ExitError;
         }
         QDataStream input(&manifest);
@@ -945,9 +943,9 @@ int main(int argc, char *argv[])
             >> config.lineSpecs;
         // Aborts on corrupt or truncated serialized manifest data.
         if (input.status() != QDataStream::Ok) {
-            logger.logError(
-                QString(QLL("invalid formatting snapshot manifest"))
-            );
+            logger.logError(QString(
+                QLL("invalid formatting snapshot manifest")
+            ));
             return ExitError;
         }
         config.snapshotManifest = parser.value(snapshotOption);
@@ -957,8 +955,8 @@ int main(int argc, char *argv[])
     const QStringList includes = logicalPaths(parser.values(includeOption));
     // Normalizes each `-I` include directory to an absolute cleaned path.
     for (int i = 0; i < includes.size(); ++i) {
-        config.includePaths
-            << QDir::cleanPath(QFileInfo(includes.at(i)).absoluteFilePath());
+        config.includePaths << QDir::cleanPath(QFileInfo(includes.at(i))
+            .absoluteFilePath());
     }
 
     // Learns the files and include folders of each project from qmake.
@@ -1036,7 +1034,8 @@ int main(int argc, char *argv[])
     Config::Parser configCheck(FormatFileConfig::schema());
     // Validates explicit config files and `-c` overrides before discovery.
     if (( ! config.file.isEmpty()
-            && ! configCheck.readFile(config.file, &error))
+            && ! configCheck.readFile(config.file, &error)
+        )
         || ! FormatFileConfig::readConfig(&configCheck, config, &error)
     ) {
         logger.logError(error);
@@ -1053,10 +1052,8 @@ int main(int argc, char *argv[])
     for (int i = 0; i < dirs.size(); ++i) {
         // Aborts if an explicit `--dir` argument does not name a directory.
         if ( ! QFileInfo(dirs.at(i)).isDir()) {
-            logger.logError(
-                QString(QLL("not a directory: %1"))
-                    .arg(QDir::fromNativeSeparators(dirs.at(i)))
-            );
+            logger.logError(QString(QLL("not a directory: %1"))
+                .arg(QDir::fromNativeSeparators(dirs.at(i))));
             return ExitError;
         }
         folders << dirs.at(i);
@@ -1072,10 +1069,8 @@ int main(int argc, char *argv[])
             dir.chop(1);
             // Fails when a trailing-slash directory argument does not exist.
             if ( ! QFileInfo(dir.isEmpty() ? path : dir).isDir()) {
-                logger.logError(
-                    QString(QLL("not a directory: %1"))
-                        .arg(QDir::fromNativeSeparators(path))
-                );
+                logger.logError(QString(QLL("not a directory: %1"))
+                    .arg(QDir::fromNativeSeparators(path)));
                 return ExitError;
             }
             folders << (dir.isEmpty() ? path : dir);
@@ -1312,10 +1307,8 @@ int main(int argc, char *argv[])
         options.jobs = parser.value(jobsOption).toInt(&ok);
         // Rejects non-numeric or non-positive worker concurrency values.
         if ( ! ok || options.jobs < 1) {
-            logger.logError(
-                QString(QLL("not a job count: %1"))
-                    .arg(parser.value(jobsOption))
-            );
+            logger.logError(QString(QLL("not a job count: %1"))
+                .arg(parser.value(jobsOption)));
             return ExitError;
         }
     }

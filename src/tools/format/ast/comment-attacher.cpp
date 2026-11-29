@@ -210,7 +210,8 @@ bool handleOwnLineSpecific(
     // Binds comments above control-statement bodies onto `enclosing->body`.
     if ((enclosing->kind == AstNode::IfStmt
             || enclosing->kind == AstNode::WhileStmt
-            || enclosing->kind == AstNode::ForStmt)
+            || enclosing->kind == AstNode::ForStmt
+        )
         && following
         && following == enclosing->body
     ) {
@@ -244,7 +245,8 @@ bool handleEndOfLineSpecific(
     if (preceding
         && (enclosing->kind == AstNode::IfStmt
             || enclosing->kind == AstNode::WhileStmt
-            || enclosing->kind == AstNode::ForStmt)
+            || enclosing->kind == AstNode::ForStmt
+        )
         && preceding == enclosing->cond
     ) {
         assignComment(preceding, comment, AstComment::Trailing);

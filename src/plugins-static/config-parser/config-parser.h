@@ -96,9 +96,7 @@ private:
             const QString & shown,
             const QString & value,
             QString *error);
-    bool matchValue(const Key & key,
-                    const QString & value,
-                    QString *matched) const;
+    Match matchValue(const Key & key, const QString & value) const;
 
     QRef<const Schema > m_schema;
     mutable const Evaluator::Context *m_context;

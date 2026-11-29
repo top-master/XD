@@ -767,14 +767,13 @@ QString Config::Parser::value(const QString & name) const
     const Config::Evaluator::Context *context = m_context ? m_context : &empty;
     const QString value = this->m_settings.value(this->m_schema, name);
     const Config::Key key = this->m_schema->key(name);
-    QString matched;
     // Return direct literal matches before invoking
     // the schema expression engine.
     if ( ! m_schema->isExpression(name, value, context)) {
         // Test key matchers literally when the stored text needs no evaluation.
         for (int i = 0; i < key.matchers.size(); ++i) {
             // Return literal value immediately once a matcher claims it.
-            if (key.matchers.at(i)->matchLiteral(value, &matched)) {
+            if (key.matchers.at(i)->matchLiteral(value, context).isValid) {
                 context->markResolved();
                 return value;
             }
@@ -906,9 +905,9 @@ bool Config::Parser::set(
         }
         return false;
     }
-    QString matched;
+    const Config::Match match = this->matchValue(key, value);
     // Store validated values (tracking original key casing for open sections).
-    if (this->matchValue(key, value, &matched)) {
+    if (match.isValid) {
         QString section;
         // Preserve original key spelling within open-ended schema sections.
         if (key.open) {
@@ -918,23 +917,29 @@ bool Config::Parser::set(
             key.name,
             section,
             name.mid(section.size() + 1),
-            matched
+            match.result
         );
         return true;
     }
     QStringList choices;
     QString reason;
-    // Gather matcher descriptions and explanations to format a clear error.
+    // Gather matcher descriptions and explanations in a single pass.
     for (int i = 0; i < key.matchers.size(); ++i) {
-        const QString description = key.matchers.at(i)->describe();
+        const QSharedPointer<const Config::ValueMatcher > & matcher =
+            key.matchers.at(i);
+        const QString description = matcher->describe();
         // Collect non-empty expected value descriptions.
         if ( ! description.isEmpty()) {
             choices << description;
         }
         // Keep the first specific diagnostic explanation produced by a matcher.
         if (reason.isEmpty()) {
-            reason = key.matchers.at(i)->explain(value);
+            reason = matcher->explain(value, this->m_schema->context());
         }
+    }
+    // Fall back to `matchValue()`'s error if no matcher provided one directly.
+    if (reason.isEmpty()) {
+        reason = match.error;
     }
     *error = QString(QLL("%1 = %2: use %3%4")).arg(
         shown,
@@ -947,14 +952,15 @@ bool Config::Parser::set(
 
 /*!
     Matches @a value (in any of its alias spellings) against the matchers of
-    @a key, and gives @a matched the value to keep; a
-    `regexp/<pattern>/<replacement>/ | <fallback>` matches when its head
-    matches and so does its fallback (which then keeps its matched spelling,
-    and may be no `regexp/` itself).
+    @a key, and answers a Config::Match carrying the matched value and
+    any error reason; a `regexp/<pattern>/<replacement>/ | <fallback>` matches
+    when its head matches and so does its fallback (which then keeps its matched
+    spelling, and may be no `regexp/` itself).
 */
-bool Config::Parser::matchValue(
-        const Config::Key & key, const QString & value, QString *matched) const
+Config::Match Config::Parser::matchValue(
+        const Config::Key & key, const QString & value) const
 {
+    Config::Match out;
     const QString resolved = key.aliases.value(value.toLower(), value);
     QString head;
     QString fallback;
@@ -967,55 +973,59 @@ bool Config::Parser::matchValue(
         QString nestedHead;
         QString nestedFallback;
         bool nested = false;
-        QString matchedHead;
-        QString matchedFallback;
-        // Reject regexp fallbacks and verify both
-        // head and fallback match independently.
+        // Disallow nested regexp fallbacks inside split values.
         if (Config::RegExp::split(
-                fallback,
-                &nestedHead,
-                &nestedFallback,
-                &nested)
-            || ! this->matchValue(key, head, &matchedHead)
-            || ! this->matchValue(key, fallback, &matchedFallback)
-        ) {
-            *matched = QString();
-            return false;
+            fallback,
+            &nestedHead,
+            &nestedFallback,
+            &nested
+        )) {
+            return out;
         }
-        *matched = matchedHead + QLL(" |");
+        const Config::Match headMatch = this->matchValue(key, head);
+        // Abort early when the head regexp fails so its error stays intact.
+        if ( ! headMatch.isValid) {
+            out.error = headMatch.error;
+            return out;
+        }
+        const Config::Match fallbackMatch = this->matchValue(
+            key,
+            fallback
+        );
+        // Abort early when the fallback matcher rejects its branch.
+        if ( ! fallbackMatch.isValid) {
+            out.error = fallbackMatch.error;
+            return out;
+        }
+        out.result = headMatch.result + QLL(" |");
         // Preserve a single space before non-empty normalized fallback values.
-        if ( ! matchedFallback.isEmpty()) {
-            *matched += QLatin1Char(' ') + matchedFallback;
+        if ( ! fallbackMatch.result.isEmpty()) {
+            out.result += QLatin1Char(' ') + fallbackMatch.result;
         }
-        return true;
+        out.isValid = true;
+        return out;
     }
     const Config::Evaluator::Context context(false);
-    // Match multi-number pipe lists directly against literal key matchers.
-    if (Config::Numbers::parse(resolved).size() > 1) {
-        // Test each key matcher for a literal numeric list acceptance.
+    const bool multiNumber = Config::Numbers::parse(resolved).size() > 1;
+    // Try literal matching first for multi-number lists and non-expressions.
+    if (multiNumber
+        || ! m_schema->isExpression(key.name, resolved, &context)
+    ) {
+        // Test each key matcher for a literal match hit.
         for (int i = 0; i < key.matchers.size(); ++i) {
-            // Return true once any key matcher validates the literal list.
-            if (key.matchers.at(i)->matchLiteral(resolved, matched)) {
-                return true;
-            }
-        }
-        *matched = QString();
-        return false;
-    }
-    // Try literal matching first when the value does not compile as code.
-    if ( ! m_schema->isExpression(key.name, resolved, &context)) {
-        // Accept any key matcher that literally validates `resolved`.
-        for (int i = 0; i < key.matchers.size(); ++i) {
+            const Config::Match matched = key.matchers.at(i)->matchLiteral(
+                resolved,
+                this->m_schema->context()
+            );
             // Return normalized match result on first literal match hit.
-            if (key.matchers.at(i)->matchLiteral(resolved, matched)) {
-                return true;
+            if (matched.isValid) {
+                return matched;
             }
         }
     }
-    // Reject non-literal inputs when code evaluation is forbidden for `key`.
-    if ( ! key.allowsCode()) {
-        *matched = QString();
-        return false;
+    // Reject unmatched pipe-joined lists and keys that forbid evaluated code.
+    if (multiNumber || ! key.allowsCode()) {
+        return out;
     }
     const QStringList program = this->m_schema->compile(
         key.name,
@@ -1035,11 +1045,12 @@ bool Config::Parser::matchValue(
                     && program.at(i) != QLL("v:true")
                     && program.at(i) != QLL("v:false"))
             ) {
-                *matched = resolved;
-                return true;
+                out.result = resolved;
+                out.isValid = true;
+                return out;
             }
         }
-        const QVariant result = Config::Condition::resolve(
+        const QVariant resolvedValue = Config::Condition::resolve(
             program,
             QSet<QString >(),
             &context
@@ -1050,13 +1061,16 @@ bool Config::Parser::matchValue(
             // Probe matchers in order to validate the constant expression type.
             for (int i = 0; i < key.matchers.size(); ++i) {
                 // Confirm the resolved constant produces a valid setting value.
-                if (key.matchers.at(i)->convert(result).isValid()) {
-                    *matched = resolved;
-                    return true;
+                if (key.matchers.at(i)->convert(resolvedValue).isValid()) {
+                    out.result = resolved;
+                    out.isValid = true;
+                    return out;
                 }
             }
         }
+    } else {
+        // Record schema compilation errors for callers formatting diagnostics.
+        out.error = context.lastErrorForCompile();
     }
-    *matched = QString();
-    return false;
+    return out;
 }

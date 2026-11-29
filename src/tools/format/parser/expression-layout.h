@@ -67,8 +67,6 @@ private:
         bool wrapItems;
     };
     QList<int > chainOperators(int first, int last) const;
-    bool isBuilderMemberChain(
-            int first, int last, const QList<int > & operators) const;
     bool logicalGroupNeedsBreak(int first, int last, int column) const;
     int bundleForceLimit(int first,
                          const QList<int > & operators,

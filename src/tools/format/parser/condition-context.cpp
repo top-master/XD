@@ -125,6 +125,15 @@ bool FormatConditionContext::conditionCount(const QString &, qreal *) const
 }
 
 /*!
+    Builds in @a length the content width inside delimiters of chain segment
+    @a index; returns false when the place is not a chain.
+*/
+bool FormatConditionContext::chainContents(int, qreal *) const
+{
+    return false;
+}
+
+/*!
     Builds in @a percent the share of `[Structure] wrapMax`, from 0 to 100,
     that is left on the line after the place; returns false when the place
     has no line to measure.

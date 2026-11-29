@@ -35,7 +35,8 @@ QList<FormatCommentLine > commentLines(
             while (start < text.size()
                 && (text.at(start) == '/'
                     || text.at(start) == '!'
-                    || text.at(start) == '<')
+                    || text.at(start) == '<'
+                )
                 && start < 4
             ) {
                 ++start;
@@ -44,7 +45,8 @@ QList<FormatCommentLine > commentLines(
         // Skips horizontal spaces or tabs immediately following the opener.
         while (start < text.size()
             && (text.at(start) == ' '
-                || text.at(start) == '\t')
+                || text.at(start) == '\t'
+            )
         ) {
             ++start;
         }
@@ -65,7 +67,8 @@ QList<FormatCommentLine > commentLines(
     int close = text.size();
     // Locates opening and closing bounds for triple quotes or `/* ... */`.
     if ((text.startsWith("\"\"\"")
-            || text.startsWith("'''"))
+            || text.startsWith("'''")
+        )
         && text.size() >= 3
     ) {
         open = 3;
@@ -76,7 +79,8 @@ QList<FormatCommentLine > commentLines(
         // Consumes optional `*` or `!` doc marker after `/*`.
         while (open < text.size()
             && (text.at(open) == '*'
-                || text.at(open) == '!')
+                || text.at(open) == '!'
+            )
             && open < 3
         ) {
             ++open;
@@ -95,7 +99,8 @@ QList<FormatCommentLine > commentLines(
         // Skips leading spaces and tabs at the start of the line.
         while (start < end
             && (text.at(start) == ' '
-                || text.at(start) == '\t')
+                || text.at(start) == '\t'
+            )
         ) {
             ++start;
         }
@@ -104,7 +109,8 @@ QList<FormatCommentLine > commentLines(
             && start < end
             && text.at(start) == '*'
             && (start + 1 >= end
-                || text.at(start + 1) == ' ')
+                || text.at(start + 1) == ' '
+            )
         ) {
             ++start;
             // Skips horizontal spaces right after the continuation `*`.
@@ -290,7 +296,8 @@ QList<QList<int > > commentGroups(
                 && before.kind == comment.kind
                 && ( ! splitProtected
                     || ( ! document->isInlineConfigComment(i)
-                        && ! document->isInlineConfigComment(previous))
+                        && ! document->isInlineConfigComment(previous)
+                    )
                 )
                 && document->commentLine(previous) == line - 1
                 && comment.offset - document->lineStart(line)
@@ -374,7 +381,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
                 // Handles standalone `@formatter.pop` and `.end` terminators.
                 if (colon < 0
                     && (name == "@formatter.pop"
-                        || name == "@formatter.end")
+                        || name == "@formatter.end"
+                    )
                 ) {
                     directive.kind = FormatConfigDirective::End;
                     directives.append(directive);
@@ -459,7 +467,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
                 if (formatterAlias
                     && directive.kind == FormatConfigDirective::Add
                     && (command == "off"
-                        || command == "on")
+                        || command == "on"
+                    )
                 ) {
                     directive.kind = command == "off"
                         ? FormatConfigDirective::Off

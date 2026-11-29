@@ -55,7 +55,8 @@ void FormatCommentCaseRule::runGroup(
     // Scan the leading identifier-like word to inspect casing and punctuation.
     while (end < text.size()
         && (QChar::isLetterOrNumber(uchar(text.at(end)))
-            || text.at(end) == '_')
+            || text.at(end) == '_'
+        )
     ) {
         ++end;
     }

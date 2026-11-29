@@ -20,6 +20,7 @@ public:
     virtual bool value(qreal *value) const;
     virtual bool argumentCount(int depth, int argument, qreal *count) const;
     virtual bool conditionCount(const QString & per, qreal *count) const;
+    virtual bool chainContents(int index, qreal *length) const;
     virtual bool spaceRemaining(qreal *percent) const;
     virtual bool hasMoreArgs(bool *value) const;
     virtual bool isWrapping(bool *value) const;

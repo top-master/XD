@@ -32,7 +32,8 @@ public:
         : refSuffix(" "), moveSuffix(FormatSpacing::keep())
         , wrapMax(80), wrapArgsOver(3), wrapConditionsOver(1), joinArgs(1), commentWrapMax(80), wrapExtendsForKeywords(20), wrapEmptyLimit(8)
         , wrapComma(WrapCommaSoft), commentTarget(CommentTargetLong), codeTarget(CodeTargetLong)
-        , compact(CompactNever)
+        , compact(CompactNever), reusePadding(CompactNever)
+        , joinChain(CompactNever)
         , docTagSign('@'), nameMismatch(Config::NameMismatchWarn)
         , byRefVariable(LintWarn)
     {
@@ -51,6 +52,12 @@ public:
         bodyBraces << QString::fromLatin1("always");
         wrapMistakes = FormatFileConfig::schema()
             ->programFor(QString::fromLatin1("structure.wrapMistakes"));
+        compactCondition = FormatFileConfig::schema()
+            ->programFor(QString::fromLatin1("structure.compact"));
+        reusePaddingCondition = FormatFileConfig::schema()
+            ->programFor(QString::fromLatin1("structure.reusePadding"));
+        joinChainCondition = FormatFileConfig::schema()
+            ->programFor(QString::fromLatin1("structure.joinChain"));
         extensions = FormatFileConfig::defaultExtensions();
         typedefSuper = FormatFileConfig::defaultTypedefSuper();
         replaceSuperSites = FormatFileConfig::defaultReplaceSuperSites();
@@ -73,6 +80,7 @@ public:
     static QStringList superChoices();
     static QStringList lintLevels();
     static QStringList wrapMistakesWords();
+    static QStringList compactChoices();
     static LintLevel lintLevel(
             const QString & value, const FormatFileConfig & config);
     static QString inlineMarker(
@@ -137,6 +145,11 @@ public:
     CodeTarget codeTarget;
     QStringList wrapMistakes;
     Compact compact;
+    QStringList compactCondition;
+    Compact reusePadding;
+    QStringList reusePaddingCondition;
+    Compact joinChain;
+    QStringList joinChainCondition;
     QStringList bodyBraces;
     char docTagSign;
     QStringList thisMode;

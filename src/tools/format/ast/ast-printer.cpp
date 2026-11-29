@@ -405,29 +405,25 @@ private:
                 );
             }
             QVector<const DocNode * > parts;
-            parts.append(
-                m_arena->group(
-                    m_arena->concat(
-                        m_arena->text("if ("),
-                        m_arena->indent(
-                            m_arena->concat(m_arena->softline(), condDoc)
-                        ),
-                        m_arena->softline(),
-                        m_arena->text(")")
-                    )
+            parts.append(m_arena->group(
+                m_arena->concat(
+                    m_arena->text("if ("),
+                    m_arena->indent(
+                        m_arena->concat(m_arena->softline(), condDoc)
+                    ),
+                    m_arena->softline(),
+                    m_arena->text(")")
                 )
-            );
+            ));
             // Place braced bodies on the same line,
             // else indent single statements below.
             if (node->body && (node->body->isBlock || node->needsBraces)) {
                 parts.append(m_arena->text(" "));
                 parts.append(bodyDoc);
             } else {
-                parts.append(
-                    m_arena->indent(
-                        m_arena->concat(m_arena->hardline(), bodyDoc)
-                    )
-                );
+                parts.append(m_arena->indent(
+                    m_arena->concat(m_arena->hardline(), bodyDoc)
+                ));
             }
             // Append an `else` clause when the conditional
             // has a fallback branch.
@@ -451,7 +447,8 @@ private:
             }
             const QByteArray kw = node->kind == AstNode::ForStmt
                 ? QByteArray("for (")
-                : (node->kind == AstNode::SwitchStmt ? QByteArray("switch (") : QByteArray("while ("));
+                : (node->kind == AstNode::SwitchStmt ? QByteArray("switch (")
+                                                     : QByteArray("while ("));
             const DocNode *condDoc = node->cond ? this->build(node->cond)
                                                 : m_arena->text(QByteArray());
             const DocNode *bodyDoc = this->build(node->body);
@@ -467,29 +464,25 @@ private:
                 );
             }
             QVector<const DocNode * > parts;
-            parts.append(
-                m_arena->group(
-                    m_arena->concat(
-                        m_arena->text(kw),
-                        m_arena->indent(
-                            m_arena->concat(m_arena->softline(), condDoc)
-                        ),
-                        m_arena->softline(),
-                        m_arena->text(")")
-                    )
+            parts.append(m_arena->group(
+                m_arena->concat(
+                    m_arena->text(kw),
+                    m_arena->indent(
+                        m_arena->concat(m_arena->softline(), condDoc)
+                    ),
+                    m_arena->softline(),
+                    m_arena->text(")")
                 )
-            );
+            ));
             // Separate braced bodies by one space,
             // else indent the child statement.
             if (node->body->isBlock || node->needsBraces) {
                 parts.append(m_arena->text(" "));
                 parts.append(bodyDoc);
             } else {
-                parts.append(
-                    m_arena->indent(
-                        m_arena->concat(m_arena->hardline(), bodyDoc)
-                    )
-                );
+                parts.append(m_arena->indent(
+                    m_arena->concat(m_arena->hardline(), bodyDoc)
+                ));
             }
             return m_arena->concat(parts);
         }
@@ -579,9 +572,10 @@ private:
         }
         case AstNode::UnaryExpr: {
             return m_arena->concat(
-                m_arena->text(
-                    this->joinedTokenSlice(node->opToken, node->opToken)
-                ),
+                m_arena->text(this->joinedTokenSlice(
+                    node->opToken,
+                    node->opToken
+                )),
                 node->opToken >= 0
                     && m_symbols.at(node->opToken).token == NOT
                     ? m_arena->text(" ") : m_arena->text(QByteArray()),

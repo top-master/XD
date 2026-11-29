@@ -4,6 +4,7 @@
 #ifndef CONFIG_SECTION_H
 #define CONFIG_SECTION_H
 
+#include "./config-choice.h"
 #include "./config-key.h"
 #include "./config-code.h"
 
@@ -43,6 +44,13 @@ public:
             const QStringList & words,
             const QString & defaultValue,
             const QHash<QString, QString > & aliases = QHash<QString, QString >());
+    inline void addKey(
+            const QString & name,
+            const QStringList & choices,
+            const Code & defaultValue,
+            const QHash<QString, QString > & aliases = QHash<QString, QString >(),
+            Key::Setup setup = Q_NULLPTR,
+            bool referenceThreshold = false);
     void extend(const Section & base, const QStringList & names);
     void extendPrefixed(const Section & base, const QString & prefix);
     void addFollower(const QString & name, const QString & baseName);
@@ -56,6 +64,18 @@ private:
     QList<Key > m_keys;
     Matchers m_openMatchers;
 };
+
+inline void Section::addKey(
+        const QString & name,
+        const QStringList & choices,
+        const Code & defaultValue,
+        const QHash<QString, QString > & aliases,
+        Key::Setup setup,
+        bool referenceThreshold)
+{
+    this->addKey(name, Matchers() << Choice::create(choices),
+                 defaultValue, aliases, setup, referenceThreshold);
+}
 
 } // Namespace `Config`.
 

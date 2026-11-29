@@ -21,6 +21,7 @@ int lambdaBody(const FormatDocument *document, int bracket);
 bool isLeadingOperator(Token token);
 bool isAssignmentOperator(Token token);
 bool isOperandEnd(Token token);
+bool isMemberAccess(Token token);
 int operatorPrecedence(Token token);
 int textWidth(const QByteArray & text);
 

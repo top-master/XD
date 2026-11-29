@@ -13,8 +13,19 @@
 namespace Config {
 
 namespace Evaluator {
+class CompileContext;
 class Context;
 } // Namespace `Evaluator`.
+
+struct Match
+{
+    inline Match() : isValid(false) {}
+
+    QString result;
+    /// The reason the matcher failed.
+    QString error;
+    bool isValid;
+};
 
 class ValueMatcher
 {
@@ -23,11 +34,15 @@ public:
     virtual ~ValueMatcher();
 
     /*!
-        Tells whether @a value is one this matcher takes; when it is, it gives
-        @a matched the value to keep, such as a word in its own spelling.
+        Tells whether @a value is one this matcher takes under @a context,
+        keeping a word's canonical spelling in Match::result when valid.
     */
-    virtual bool match(const QString & value, QString *matched) const = 0;
-    virtual bool matchLiteral(const QString & value, QString *matched) const;
+    virtual Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context) const = 0;
+    virtual Match matchLiteral(
+            const QString & value,
+            const Evaluator::CompileContext *context) const;
 
     /*!
         Builds the description of the values this matcher takes, for the
@@ -35,7 +50,9 @@ public:
     */
     virtual QString describe() const = 0;
 
-    virtual QString explain(const QString & value) const;
+    virtual QString explain(
+            const QString & value,
+            const Evaluator::CompileContext *context) const;
     virtual bool allowsCode() const;
 
     /*!
@@ -67,11 +84,13 @@ class Boolean : public ValueMatcher
 public:
 
     static QSharedPointer<const ValueMatcher > create();
-    bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    Match match(const QString & value,
+                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QVariant convert(const QVariant & resolved) const Q_DECL_OVERRIDE;
-    QVariant settingValue(const QString & value,
-                          const Evaluator::Context *context) const Q_DECL_OVERRIDE;
+    QVariant settingValue(
+            const QString & value,
+            const Evaluator::Context *context) const Q_DECL_OVERRIDE;
 };
 
 } // Namespace `Config`.

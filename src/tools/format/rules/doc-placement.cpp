@@ -192,8 +192,12 @@ void FormatDocPlacementRule::runGroup(
         // Report header member docs only when
         // an out-of-line source file exists.
         if ( ! source.isEmpty()) {
-            document->report(first.offset, "doc-placement", QString(QLL("move the documentation to the definition in %1"))
-                             .arg(QFileInfo(source).fileName()));
+            document->report(
+                first.offset,
+                "doc-placement",
+                QString(QLL("move the documentation to the definition in %1"))
+                    .arg(QFileInfo(source).fileName())
+            );
             return;
         }
     }
@@ -205,8 +209,12 @@ void FormatDocPlacementRule::runGroup(
         && isMember
         && attached
     ) {
-        document->report(first.offset, "doc-placement", QString(QLL("document the symbol with a /*! or /// doc-comment, "
-                                     "not a // block")));
+        document->report(
+            first.offset,
+            "doc-placement",
+            QString(QLL("document the symbol with a /*! or /// doc-comment, "
+                "not a // block"))
+        );
         return;
     }
     // Remaining placement and opener checks apply
@@ -235,8 +243,12 @@ void FormatDocPlacementRule::runGroup(
         && document->comments().at(nextComment).offset
             < document->symbols().at(next).from
     ) {
-        document->report(first.offset, "doc-placement", QString(QLL("drop or move the doc-comment: another one follows it "
-                                     "with no code in between")));
+        document->report(
+            first.offset,
+            "doc-placement",
+            QString(QLL("drop or move the doc-comment: another one follows it "
+                "with no code in between"))
+        );
         return;
     }
     // Require declaration doc comments to touch the documented symbol line.
@@ -247,8 +259,12 @@ void FormatDocPlacementRule::runGroup(
             end,
             document->symbols().at(next).from)
     ) {
-        document->report(first.offset, "doc-placement", QString(QLL("keep the doc-comment right above its symbol, "
-                                     "with no blank line")));
+        document->report(
+            first.offset,
+            "doc-placement",
+            QString(QLL("keep the doc-comment right above its symbol, "
+                "with no blank line"))
+        );
         return;
     }
 
@@ -260,11 +276,19 @@ void FormatDocPlacementRule::runGroup(
         && atDeclarationScope
         && boxOpenerPattern()->match(opener).hasMatch()
     ) {
-        document->report(first.offset, "doc-placement", QString(QLL("say what the value is good for, not that it stores "
-                                     "something")));
+        document->report(
+            first.offset,
+            "doc-placement",
+            QString(QLL("say what the value is good for, not that it stores "
+                "something"))
+        );
     } else if (vagueOpenerPattern()->match(opener).hasMatch()) {
         // Flag vague verbs such as Returns or Gets in favor of action verbs.
-        document->report(first.offset, "doc-placement", QString(QLL("open with the exact action, such as Builds, not "
-                                     "Returns or Gets")));
+        document->report(
+            first.offset,
+            "doc-placement",
+            QString(QLL("open with the exact action, such as Builds, not "
+                "Returns or Gets"))
+        );
     }
 }

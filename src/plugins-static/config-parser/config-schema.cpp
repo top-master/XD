@@ -115,10 +115,9 @@ bool Config::Schema::isExpression(
         // Return false if any key matcher claims
         // the pipe-joined numeric literal.
         for (int i = 0; i < field.matchers.size(); ++i) {
-            QString matched;
             // Let literal matchers intercept multi-number
             // settings like `75 | 51`.
-            if (field.matchers.at(i)->matchLiteral(text, &matched)) {
+            if (field.matchers.at(i)->matchLiteral(text, context).isValid) {
                 return false;
             }
         }
@@ -152,20 +151,20 @@ bool Config::Schema::isExpression(
 }
 
 /*!
-    Compiles @a text for @a name, using its matchers' choice words and the
+    Compiles @a text for @a found, using its matchers' choice words and the
     names at @a context.
 */
 QStringList Config::Schema::compile(
-        const QString & name,
+        const Config::Key & found,
         const QString & text,
         const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context);
-    const Config::Key found = this->key(name);
     // Fail compilation immediately for settings marked literal-only.
     if ( ! found.allowsCode()) {
         context->m_lastCompile = CompileRes();
-        context->m_lastCE = QString(QLL("code is forbidden for %1")).arg(name);
+        context->m_lastCE = QString(QLL("code is forbidden for %1"))
+            .arg(found.name);
         return QStringList();
     }
     QSharedPointer<Scopes::Scope > scope;
@@ -180,7 +179,9 @@ QStringList Config::Schema::compile(
         words += found.matchers.at(i)->enumKeys();
     }
     const Evaluator::CompileContext compiler(
-        context->names() + m_names,
+        context == &m_context
+            ? m_context.names()
+            : context->names() + m_context.names(),
         words.isEmpty() ? Q_NULLPTR : &words,
         context->mismatchMode()
     );
@@ -308,7 +309,25 @@ QVariant Config::Schema::resolve(
 */
 QStringList Config::Schema::programFor(const QString & name) const
 {
-    return this->key(name).programFor(&this->m_context);
+    const Config::Key found = this->key(name);
+    // Skip compilation for missing keys or plain literal defaults.
+    if (found.code.isEmpty()) {
+        return QStringList();
+    }
+    const QStringList program = this->compile(
+        found,
+        found.code,
+        &this->m_context
+    );
+    // Log a warning if a built-in schema default expression fails compilation.
+    if (program.isEmpty()) {
+        qWarning(
+            "The default %s does not compile: %s",
+            qPrintable(found.code),
+            qPrintable(this->m_context.lastErrorForCompile())
+        );
+    }
+    return program;
 }
 
 /*!

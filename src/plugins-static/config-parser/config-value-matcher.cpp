@@ -21,20 +21,23 @@ Config::ValueMatcher::~ValueMatcher()
 {
 }
 
-bool Config::ValueMatcher::matchLiteral(
-        const QString & value, QString *matched) const
+Config::Match Config::ValueMatcher::matchLiteral(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
-    return this->match(value, matched);
+    return this->match(value, context);
 }
 
 /*!
-    Builds why this matcher does not take @a value, for the error of a value
-    no matcher of the key takes, such as an undefined name a sign follows;
-    empty when the description of the values it takes says enough (see
-    describe()).
+    Builds why this matcher does not take @a value, for the error of a value no
+    matcher of the key takes, such as an undefined name a sign follows; empty
+    when the description of the values it takes says enough (see describe()).
 */
-QString Config::ValueMatcher::explain(const QString &) const
+QString Config::ValueMatcher::explain(
+        const QString &, const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
     return QString();
 }
 
@@ -49,7 +52,14 @@ class NoCode : public Config::ValueMatcher
 {
 public:
 
-    bool match(const QString &, QString *) const Q_DECL_OVERRIDE { return false; }
+    Config::Match match(
+            const QString &,
+            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
+    {
+        Q_ASSERT(context != Q_NULLPTR);
+        Q_UNUSED(context);
+        return Config::Match();
+    }
     QString describe() const Q_DECL_OVERRIDE { return QString(); }
     bool allowsCode() const Q_DECL_OVERRIDE { return false; }
 };
@@ -109,9 +119,12 @@ QVariant Config::ValueMatcher::convert(const QVariant & resolved) const
     ) {
         return QVariant();
     }
-    QString matched;
-    return this->matchLiteral(resolved.toString(), &matched) ? QVariant(matched)
-                                                             : QVariant();
+    const Evaluator::CompileContext empty;
+    const Config::Match matched = this->matchLiteral(
+        resolved.toString(),
+        &empty
+    );
+    return matched.isValid ? QVariant(matched.result) : QVariant();
 }
 
 /*!
@@ -128,20 +141,26 @@ QSharedPointer<const Config::ValueMatcher > Config::Boolean::create()
     return QSharedPointer<const Config::ValueMatcher >(new Config::Boolean);
 }
 
-bool Config::Boolean::match(const QString & value, QString *matched) const
+Config::Match Config::Boolean::match(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
+    Config::Match out;
     // Accept `"true"` in any letter case and normalize to lowercase.
     if (value.compare(QLL("true"), Qt::CaseInsensitive) == 0) {
-        *matched = QString(QLL("true"));
-        return true;
+        out.result = QString(QLL("true"));
+        out.isValid = true;
+        return out;
     }
     // Accept `"false"` in any letter case and normalize to lowercase.
     if (value.compare(QLL("false"), Qt::CaseInsensitive) == 0) {
-        *matched = QString(QLL("false"));
-        return true;
+        out.result = QString(QLL("false"));
+        out.isValid = true;
+        return out;
     }
-    *matched = QString();
-    return false;
+    return out;
 }
 
 QString Config::Boolean::describe() const
@@ -166,12 +185,18 @@ QVariant Config::Boolean::convert(const QVariant & resolved) const
         const double number = resolved.toDouble();
         return number == 0 || number == 1 ? QVariant(number != 0) : QVariant();
     }
-    QString matched;
     // Parse `"true"` or `"false"` string literals as boolean values.
-    if (resolved.type() == QVariant::String
-        && this->match(resolved.toString(), &matched)
-    ) {
-        return QVariant(matched == QLL("true"));
+    if (resolved.type() == QVariant::String) {
+        const Evaluator::CompileContext empty;
+        const Config::Match matched = this->match(
+            resolved.toString(),
+            &empty
+        );
+        // Convert valid normalized boolean strings into
+        // `QVariant` boolean values.
+        if (matched.isValid) {
+            return QVariant(matched.result == QLL("true"));
+        }
     }
     return QVariant();
 }

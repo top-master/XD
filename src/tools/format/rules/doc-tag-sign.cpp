@@ -245,9 +245,11 @@ QList<int > FormatDocTagSignRule::tags(
         // Consume lowercase command characters and digits after the sigil.
         while (end < entry.offset + entry.length
             && ((text.at(end) >= 'a'
-                && text.at(end) <= 'z')
+                    && text.at(end) <= 'z'
+                )
                 || (text.at(end) >= '0'
-                    && text.at(end) <= '9')
+                    && text.at(end) <= '9'
+                )
             )
         ) {
             ++end;

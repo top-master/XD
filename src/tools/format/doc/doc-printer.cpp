@@ -178,9 +178,11 @@ IndentState makeAligned(const IndentState & state,
     // Appends literal alignment prefix bytes for `AlignString`.
     if (alignNode->alignKind == DocNode::AlignString) {
         QVector<IndentCommand > queue = state.queue;
-        queue.append(
-            IndentCommand(IndentCommand::LiteralString, 0, alignNode->text)
-        );
+        queue.append(IndentCommand(
+            IndentCommand::LiteralString,
+            0,
+            alignNode->text
+        ));
         return rebuildIndent(queue, state.hasRoot, state.root, options);
     }
     QVector<IndentCommand > queue = state.queue;

@@ -227,6 +227,14 @@ bool isOperandEnd(Token token)
 }
 
 /*!
+    Tells whether @p token reaches a member: a `.` or a `->`.
+*/
+bool isMemberAccess(Token token)
+{
+    return token == DOT || token == ARROW;
+}
+
+/*!
     Builds how tightly the binary operator @a token binds its operands, as
     C++ ranks it: 1 for `||`, up to 10 for `*`, `/` and `%`; 0 for a token
     that is no operator a chain or a continuation line breaks at.
@@ -435,7 +443,8 @@ bool isStaticVariable(const FormatDocument *document, int index)
                     || next == EQ
                     || next == LBRACK
                     || next == LBRACE
-                    || next == LPAREN)
+                    || next == LPAREN
+                )
             ) {
                 return true;
             }
@@ -485,7 +494,8 @@ void reportStatementShapes(FormatDocument *document, int start)
         // Advances across member-access chain segments `obj.sub->call`.
         while (document->token(k) == IDENTIFIER
             && (document->token(k + 1) == DOT
-                || document->token(k + 1) == ARROW)
+                || document->token(k + 1) == ARROW
+            )
         ) {
             k += 2;
         }
@@ -614,10 +624,13 @@ void reportStatementShapes(FormatDocument *document, int start)
     if (isMemberCall
         && document->token(document->match(last) - 1) == IDENTIFIER
     ) {
-        document->report(document->symbols().at(start).from, "code-shape", QString(QLL("when the call returns the local's type, copy-initialize "
-                                     "it: <Type> %1 = qMove(...);")).arg(
-                                         QString::fromLatin1(document->lexem(k))
-                                     ));
+        document->report(
+            document->symbols().at(start).from,
+            "code-shape",
+            QString(QLL("when the call returns the local's type, copy-initialize "
+                "it: <Type> %1 = qMove(...);"))
+            .arg(QString::fromLatin1(document->lexem(k)))
+        );
     }
 }
 
@@ -651,7 +664,11 @@ void reportLongInlineBody(FormatDocument *document, int brace)
     }
     // Reports inline bodies exceeding the 5-line cap.
     if (lines > 5) {
-        document->report(document->symbols().at(brace).from, "code-shape", QString(QLL("define the function in its source file: the inline "
-                                     "body has %1 lines (at most 5)")).arg(lines));
+        document->report(
+            document->symbols().at(brace).from,
+            "code-shape",
+            QString(QLL("define the function in its source file: the inline "
+                "body has %1 lines (at most 5)")).arg(lines)
+        );
     }
 }

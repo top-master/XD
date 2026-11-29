@@ -36,15 +36,20 @@ QStringList Config::Word::enumKeys() const
 /*!
     Matches @a value when it is the word, in any case.
 */
-bool Config::Word::match(const QString & value, QString *matched) const
+Config::Match Config::Word::match(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
+    Config::Match out;
     // Compare case-insensitively against the fixed schema word.
     if (value.compare(this->m_word, Qt::CaseInsensitive) != 0) {
-        *matched = QString();
-        return false;
+        return out;
     }
-    *matched = this->m_word;
-    return true;
+    out.result = this->m_word;
+    out.isValid = true;
+    return out;
 }
 
 /*!

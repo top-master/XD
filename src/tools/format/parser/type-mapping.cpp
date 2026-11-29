@@ -163,7 +163,8 @@ QStringList visibleScopes(const FormatDocument *document, int index)
         if (token == NAMESPACE
             && k + 1 < index
             && (k == 0
-                || document->token(k - 1) != USING)
+                || document->token(k - 1) != USING
+            )
         ) {
             int end = k;
             const QString name = document->token(k + 1) == IDENTIFIER
@@ -172,7 +173,8 @@ QStringList visibleScopes(const FormatDocument *document, int index)
             if (end + 1 < index && document->token(end + 1) == LBRACE) {
                 pending = name.isEmpty()
                     ? names.last()
-                    : (names.last().isEmpty() ? name : names.last() + QLL("::") + name);
+                    : (names.last().isEmpty()
+                        ? name : names.last() + QLL("::") + name);
                 hasPending = true;
                 k = end;
             }
@@ -368,7 +370,8 @@ static bool isTernaryElse(const FormatDocument *document, int index)
         // Jumps across matched closing brackets to stay at the same depth.
         if ((token == RPAREN
                 || token == RBRACK
-                || token == RBRACE)
+                || token == RBRACE
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -405,7 +408,8 @@ static bool inFunctionBody(const FormatDocument *document, int index)
         // Skips matched closed groups at deeper nesting levels.
         if ((token == RBRACE
                 || token == RPAREN
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -493,7 +497,8 @@ QStringList callArguments(const FormatDocument *document, int open, int close)
         // Jumps past balanced nested `( )`, `[ ]`, or `{ }` groups.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && document->match(k) > k
             && k < close
         ) {
@@ -818,7 +823,8 @@ static bool fillTemplate(const QString & pattern,
         // Expands unquoted `$*` and `$@` via `args.join(", ")`.
         if ( ! quoted
             && (rest.startsWith(QLL("$*"))
-                || rest.startsWith(QLL("$@")))
+                || rest.startsWith(QLL("$@"))
+            )
         ) {
             shorthand = QString(QLL(".join(\", \")"));
             ++k;
@@ -877,7 +883,8 @@ static bool fillTemplate(const QString & pattern,
         // Resolves `name` as a scope object when `[` or `.` steps follow it.
         if (position < pattern.size()
             && (pattern.at(position) == QLatin1Char('[')
-                || pattern.at(position) == QLatin1Char('.'))
+                || pattern.at(position) == QLatin1Char('.')
+            )
         ) {
             object = scopeObject(name, &context);
         }
@@ -1012,7 +1019,8 @@ bool replacement(
                 // Substitutes `*` when not preceded by `$`.
                 if (value.at(k) == QLatin1Char('*')
                     && (k == 0
-                        || value.at(k - 1) != QLatin1Char('$'))
+                        || value.at(k - 1) != QLatin1Char('$')
+                    )
                 ) {
                     expanded += capture;
                 } else {
@@ -1054,9 +1062,9 @@ bool replacement(
         }
         // Validates that expression-evaluated replacements form a valid call.
         if ( ! literal) {
-            QString matched;
+            const Config::Evaluator::CompileContext empty;
             // Requires a valid qualified callee name and closing parenthesis.
-            if ( ! Config::Name().match(*head, &matched)
+            if ( ! Config::Name().match(*head, &empty).isValid
                 || ! call->endsWith(QLatin1Char(')'))
             ) {
                 *error = QString(

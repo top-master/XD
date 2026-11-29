@@ -184,7 +184,8 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
         if (token == LBRACE && m_document->match(k) > k) {
             k = m_document->match(k);
         } else if ((token == LPAREN
-                || token == LBRACK)
+                || token == LBRACK
+            )
             && m_document->match(k) > k
         ) {
             // Pushes a nested bracket scope and
@@ -192,7 +193,8 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
             brackets << k;
             arguments << 0;
         } else if ((token == RPAREN
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && ! brackets.isEmpty()
             && m_document->match(k) == brackets.last()
         ) {
@@ -330,7 +332,8 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
     // Tries breaking the right-hand side instead of an early single compare.
     if (found.size() == 1
         && (rank == 3
-            || rank == 4)
+            || rank == 4
+        )
         && comparisonColumn < wrapColumn(m_document, offset)
     ) {
         const QList<int > tighter = loosestOperators(
@@ -424,7 +427,8 @@ QList<int > FormatConditionLayout::operators(int open, int close) const
         const Token token = m_document->token(k);
         // Jumps past nested `(...)` or `[...]` spans to skip inner operators.
         if ((token == LPAREN
-                || token == LBRACK)
+                || token == LBRACK
+            )
             && m_document->match(k) > k
         ) {
             k = m_document->match(k);
@@ -450,13 +454,14 @@ QList<int > FormatConditionLayout::operators(int open, int close) const
     the line's last operand (see FormatScopeConditions::conditionsLimit()).
 
     ```
-    // `compact = always` keeps wrapped condition closers together:
+    // `compact = never` gives each broken group its own closing line:
     if ( ! ((first >= A
-                && first <= Z)
-            || first == '_')
+                    && first <= Z)
+                || first == '_'
+        )
     ) {
 
-    // `compact = never` gives the unwrapped group its own closing line:
+    // `compact = always` keeps wrapped condition closers together:
     if ( ! ((first >= A
                 && first <= Z)
             || first == '_'
@@ -494,7 +499,7 @@ QByteArray FormatConditionLayout::group(
                 effOpen,
                 effClose
             );
-            // Keeps stacked closing parens grouped under `compact = always`.
+            // Keeps stacked closing parens grouped when root is compact.
             if (compactAlwaysAt(m_document, offset)) {
                 return prefix + this->group(
                         effOpen,
@@ -514,8 +519,7 @@ QByteArray FormatConditionLayout::group(
                     column + textWidth(prefix),
                     false,
                     innerForced,
-                    extraParens - 1,
-                    true)
+                    extraParens - 1)
                 + QByteArray(extraParens - 1, ')')
                 + '\n'
                 + QByteArray(indent, ' ')
@@ -544,7 +548,7 @@ QByteArray FormatConditionLayout::group(
         QString(QLL("structure.wrapConditionsPer")),
         fileConfig.wrapConditionsPer
     ).toString()
-        == QLL("line");
+            == QLL("line");
     // Counts the operands that the current line holds; an operand that
     // takes more than one line ends its last line.
     int onLine = 0;
@@ -633,10 +637,17 @@ QByteArray FormatConditionLayout::group(
                     m_document->symbols().at(first).from,
                     m_document->symbols().at(start).from)
                 : QByteArray();
+            const bool reusesParent = ! isCondition
+                && k == ops.size()
+                && ! text.contains('\n')
+                && reusePaddingAt(
+                    m_document,
+                    m_document->symbols().at(start).from
+                );
             text += signs + this->group(
                 start,
                 last,
-                continuationIndent(indent),
+                reusesParent ? indent : continuationIndent(indent),
                 operandColumn + signs.size(),
                 false,
                 forced,
@@ -660,11 +671,17 @@ QByteArray FormatConditionLayout::group(
         endsLine = lineStart != lineBefore;
         ++onLine;
     }
-    // A group that stayed on one line closes there, as it moved nothing.
+    const bool compact = compactAlwaysAt(
+        m_document,
+        m_document->symbols().at(open).from,
+        &isComplex
+    );
+    // A group that stayed on one line or compacts at its closer stays inline.
     if ( ! inlineClose
         && (isCondition
-            || (isComplex
-                && text.contains('\n'))
+            || ( ! compact
+                && text.contains('\n')
+            )
         )
     ) {
         text += '\n' + QByteArray(indent, ' ') + ')';
@@ -895,7 +912,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
             QString(QLL("structure.wrapConditionsPer")),
             config.wrapConditionsPer
         ).toString()
-            == QLL("line");
+                == QLL("line");
         QList<QByteArray > lines;
         QByteArray line;
         int start = m_document->symbols().at(first).from;
@@ -1096,12 +1113,14 @@ QList<QByteArray > FormatConditionLayout::headLines(
         // operand when width and limit allow.
         if ( ! isFirst
             && (kind == ANDAND
-                || kind == OROR)
+                || kind == OROR
+            )
             && ! lines.isEmpty()
             && grouped > 0
             && partLines.size() == 1
             && (limit == 0
-                || grouped < limit)
+                || grouped < limit
+            )
             && textWidth(lines.last()) + 1 + textWidth(partLines.first().trimmed())
                 <= wrap
         ) {

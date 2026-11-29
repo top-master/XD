@@ -29,6 +29,7 @@ public slots:
 
     QVariant argCount(int depth, int argument = 0);
     QVariant count(const QString & per);
+    QVariant chainContents(int index);
     QVariant hasStd(const QString & standard);
     QVariant hasCompiler(const QString & compiler);
     QVariant is(const QString & kind);

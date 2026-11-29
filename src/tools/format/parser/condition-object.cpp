@@ -19,6 +19,9 @@
     * `argCount(<depth>)` and `argCount(<depth>, <argument>)`: the
       arguments of the calls at that depth (see
       FormatConditionContext::argumentCount());
+    * `chainContents(<index>)`: the width of the contents inside the
+      delimiters of the `<index>`-th chain segment (see
+      FormatConditionContext::chainContents());
     * `spaceRemaining`: the share of `[Structure] wrapMax` that is left on
       the line, from 0 to 1, as a percent reads (`20%` is 0.2); hence
       `spaceRemaining * cfg.wrapMax` gives its columns;
@@ -144,6 +147,23 @@ QVariant FormatConditionObject::count(const QString & per)
         return QVariant();
     }
     return operands;
+}
+
+/*!
+    Builds the width of the contents inside delimiters of chain segment
+    @a index, or an invalid value where the place is not a chain.
+*/
+QVariant FormatConditionObject::chainContents(int index)
+{
+    Config::Cache::skip();
+    const FormatConditionContext *format =
+        static_cast<const FormatConditionContext * >(this->context());
+    qreal length = 0;
+    // Returns invalid `QVariant` when the place is not a member chain.
+    if ( ! format || ! format->chainContents(index, &length)) {
+        return QVariant();
+    }
+    return length;
 }
 
 /*!

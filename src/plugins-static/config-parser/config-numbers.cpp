@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "./config-numbers.h"
+#include "./config-evaluator-context.h"
 
 #include <QtCore/QStringList>
 #include <QtCore/qmath.h>
@@ -66,16 +67,20 @@ QList<qint64 > Config::Numbers::parse(const QString & value)
     Matches @a value when each of its parts is a number within the range,
     and it has no more parts than the count allows.
 */
-bool Config::Numbers::match(const QString & value, QString *matched) const
+Config::Match Config::Numbers::match(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
+    Config::Match out;
     const QList<qint64 > numbers = Config::Numbers::parse(value);
     // Fail when parsing failed or the list exceeds the allowed number count.
     if (numbers.isEmpty()
         || (this->m_maximumCount > 0
             && numbers.size() > this->m_maximumCount)
     ) {
-        *matched = QString();
-        return false;
+        return out;
     }
     QStringList parts;
     // Validate bounds for each parsed integer
@@ -85,13 +90,13 @@ bool Config::Numbers::match(const QString & value, QString *matched) const
         if (numbers.at(i) < this->m_minimum
             || numbers.at(i) > this->m_maximum
         ) {
-            *matched = QString();
-            return false;
+            return out;
         }
         parts << QString::number(numbers.at(i));
     }
-    *matched = parts.join(QString(QLL(" | ")));
-    return true;
+    out.result = parts.join(QString(QLL(" | ")));
+    out.isValid = true;
+    return out;
 }
 
 /*!
@@ -104,11 +109,15 @@ QVariant Config::Numbers::convert(const QVariant & resolved) const
 {
     // Re-validate and resolve pipe-separated integer lists returned as text.
     if (resolved.type() == QVariant::String) {
-        QString matched;
+        const Evaluator::CompileContext empty;
+        const Config::Match matched = this->match(
+            resolved.toString(),
+            &empty
+        );
         // Convert only text values that match the
         // configured numeric list constraints.
-        if (this->match(resolved.toString(), &matched)) {
-            return this->settingValue(matched, Q_NULLPTR);
+        if (matched.isValid) {
+            return this->settingValue(matched.result, Q_NULLPTR);
         }
         return QVariant();
     }

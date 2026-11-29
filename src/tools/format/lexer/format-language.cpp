@@ -53,7 +53,8 @@ FormatLanguage::Id languageFromShebang(const QByteArray & text)
         return FormatLanguage::Unknown;
     }
     const int newline = text.indexOf('\n');
-    const QByteArray line = (newline >= 0 ? text.left(newline) : text).toLower();
+    const QByteArray line = (newline >= 0 ? text.left(newline) : text)
+        .toLower();
     // Matches Python interpreter shebangs such as `#!/usr/bin/env python3`.
     if (line.contains("python")) {
         return FormatLanguage::Python;

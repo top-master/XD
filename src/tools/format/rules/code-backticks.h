@@ -14,8 +14,11 @@ class FormatCodeBackticksRule : public FormatCommentRule
 public:
 
     inline FormatCodeBackticksRule()
-        : super("code-backticks", "Wraps each code name of a plain comment, and each access chain of "
-                "a doc-comment, in backticks.")
+        : super(
+            "code-backticks",
+            "Wraps each code name of a plain comment, and each access chain of "
+                "a doc-comment, in backticks."
+        )
     {
     }
 

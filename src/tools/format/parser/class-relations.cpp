@@ -152,7 +152,8 @@ QStringList relatedFiles(const FormatDocument *document,
         const QFileInfo entry = entries.at(i);
         // Appends matching stem or `_p` sibling other than `document` itself.
         if ((entry.completeBaseName() == stem
-                || entry.completeBaseName() == stem + QLL("_p"))
+                || entry.completeBaseName() == stem + QLL("_p")
+            )
             && fileConfig.acceptsFile(entry.fileName())
             && cleanPath(entry.filePath()) != cleanPath(document->path())
         ) {
@@ -208,7 +209,8 @@ FormatDocument *readRelated(const QString &path,
     document->setConfig(fileConfig);
     // Evaluates inline `@Format rule` blocks when present in `text`.
     if ((text.contains("Format rule")
-            || text.contains('@'))
+            || text.contains('@')
+        )
         && ! document->setInlineConfiguration(config, &error)
     ) {
         return Q_NULLPTR;
@@ -255,14 +257,17 @@ int matchBase(
 {
     // Ensures `first` starts at a valid qualifier root, never mid-chain.
     if ((document->token(first) != IDENTIFIER
-            && document->token(first) != SCOPE)
+            && document->token(first) != SCOPE
+        )
         || (document->token(first) == IDENTIFIER
             && first > 0
-            && document->token(first - 1) == SCOPE)
+            && document->token(first - 1) == SCOPE
+        )
         || (document->token(first) == SCOPE
             && (document->token(first - 1) == IDENTIFIER
                 || document->token(first - 1) == RANGLE
-                || document->token(first - 1) == GTGT)
+                || document->token(first - 1) == GTGT
+            )
         )
     ) {
         return -1;
@@ -374,7 +379,8 @@ QByteArray baseName(const FormatDocument *document, int brace, bool *isStruct)
             templateDepth -= 2;
         } else if (templateDepth == 0
             && (token == CLASS
-                || token == STRUCT)
+                || token == STRUCT
+            )
         ) {
             // Records keyword token index and whether the record is a struct.
             key = i;
@@ -461,7 +467,8 @@ bool hasSuper(const FormatDocument *document, int brace)
         if (document->token(i) == IDENTIFIER
             && document->lexem(i) == "super"
             && (document->token(i + 1) == SEMIC
-                || document->token(i + 1) == EQ)
+                || document->token(i + 1) == EQ
+            )
         ) {
             return true;
         }
@@ -855,7 +862,8 @@ bool isShadowed(
                 && kind == IDENTIFIER
                 && document->lexem(i) == name
                 && (document->token(i - 1) == CLASS
-                    || document->lexem(i - 1) == "typename")
+                    || document->lexem(i - 1) == "typename"
+                )
             ) {
                 // Reports shadowed once a template
                 // type parameter reuses `name`.
@@ -930,19 +938,23 @@ static bool usesBase(const FormatDocument *document,
     for (int i = 0; i < document->symbols().size(); ++i) {
         // Pre-filters to non-directive `Name::` / `Name<` / `::Name` tokens.
         if ((document->token(i) != IDENTIFIER
-                && document->token(i) != SCOPE)
+                && document->token(i) != SCOPE
+            )
             || (document->token(i) == IDENTIFIER
                 && document->token(i + 1) != SCOPE
-                && document->token(i + 1) != LANGLE)
+                && document->token(i + 1) != LANGLE
+            )
             || (document->token(i) == SCOPE
-                && document->token(i + 1) != IDENTIFIER)
+                && document->token(i + 1) != IDENTIFIER
+            )
             || document->isDirectiveLine(document->symbolLine(i))
         ) {
             continue;
         }
         // Requires either explicit `super::` or a valid `matchBase()` hit.
         if ((document->lexem(i) != "super"
-                || document->token(i + 1) != SCOPE)
+                || document->token(i + 1) != SCOPE
+            )
             && matchBase(document, i, base, ! className.contains("::")) < 0
         ) {
             continue;
@@ -1000,11 +1012,13 @@ bool wantsTypedef(const FormatDocument *document,
     const int offset = document->symbols().at(brace).from;
     const FormatFileConfig &fileConfig = document->configAt(offset);
     const FormatSuperContext context(document, brace, base);
-    const QString choice = fileConfig.resolveCached(
-        QString(QLL("structure.typedefSuper")),
-        fileConfig.typedefSuperProgram,
-        &context
-    ).toString();
+    const QString choice = fileConfig
+        .resolveCached(
+            QString(QLL("structure.typedefSuper")),
+            fileConfig.typedefSuperProgram,
+            &context
+        )
+        .toString();
     return choice == QLL("always") || (choice == QLL("if-needed")
         && isNeeded(document, brace, base));
 }

@@ -156,7 +156,8 @@ FormatResult Formatter::format(
     document.setConfig(fileConfig);
     // Applies comment-embedded inline configuration directives if present.
     if ((text.contains("Format rule")
-            || text.contains('@'))
+            || text.contains('@')
+        )
         && ! document.setInlineConfiguration(config, &result.error)
     ) {
         return result;

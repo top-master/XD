@@ -75,7 +75,8 @@ int lineIndentLength(const QByteArray & text, int offset)
     // Advances across leading whitespace bytes from `start`.
     while (start + width < text.size()
         && (text.at(start + width) == ' '
-            || text.at(start + width) == '\t')
+            || text.at(start + width) == '\t'
+        )
     ) {
         ++width;
     }
@@ -475,7 +476,7 @@ QByteArray restoreCommentsInReplacement(
                 for (int a = midAfter - 1; a >= 0; --a) {
                     shared[b][a] =
                         beforeTokens.at(prefix + b)
-                        == afterTokens.at(prefix + a)
+                            == afterTokens.at(prefix + a)
                         ? shared.at(b + 1).at(a + 1) + 1
                         : qMax(
                             shared.at(b + 1).at(a),
@@ -612,7 +613,7 @@ QByteArray restoreCommentsInReplacement(
                 ? "\r\n" : "\n";
 
             const bool ownLine = attachedEntry.placement
-                == AttachedComment::OwnLine;
+                    == AttachedComment::OwnLine;
             const bool leadsInline =
                 attachedEntry.placement == AttachedComment::Inline
                 && attachedEntry.role == AttachedComment::Leading;
@@ -655,7 +656,8 @@ QByteArray restoreCommentsInReplacement(
                 }
             } else if ( ! leadsInline
                 && (replacement.isEmpty()
-                    || ! replacement.endsWith(' '))
+                    || ! replacement.endsWith(' ')
+                )
             ) {
                 // Ensures a single separating space before inline or EOL text.
                 replacement += ' ';
@@ -673,7 +675,8 @@ QByteArray restoreCommentsInReplacement(
                 || (lineEnd < original.size() && original.at(lineEnd) == '\n');
             // Terminates line or `OwnLine` comments or pads inline block text.
             if ((comment.isLine()
-                    || ownLine)
+                    || ownLine
+                )
                 && needsNewline
                 && ! newlineOutside
             ) {
@@ -710,7 +713,8 @@ QByteArray restoreCommentsInReplacement(
             && ! replacement.contains('\n')
             && (after.at(gap.key()).token == COMMA
                 || after.at(gap.key()).token == RPAREN
-                || after.at(gap.key()).token == SEMIC)
+                || after.at(gap.key()).token == SEMIC
+            )
         ) {
             // Strips trailing spaces ahead of punctuation like `,`, `)`, `;`.
             while (replacement.endsWith(' ')) {

@@ -114,7 +114,8 @@ void FormatTrailingCommentRule::runGroup(
     // Rewind over horizontal whitespace separating the code from the comment.
     while (from > document->lineStart(line)
         && (document->text().at(from - 1) == ' '
-            || document->text().at(from - 1) == '\t')
+            || document->text().at(from - 1) == '\t'
+        )
     ) {
         --from;
     }

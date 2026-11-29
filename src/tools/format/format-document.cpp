@@ -565,7 +565,8 @@ void FormatDocument::analyze()
             const char q = this->m_text.at(symbol.from);
             // Records matching `"""` or `'''` literals as docstring comments.
             if ((q == '"'
-                    || q == '\'')
+                    || q == '\''
+                )
                 && this->m_text.mid(symbol.from, 3) == QByteArray(3, q)
             ) {
                 FormatComment docComment;
@@ -1380,7 +1381,8 @@ bool FormatDocument::isCodeWhitespace(
             && c != '\t'
             && ( ! allowNewlines
                 || (c != '\r'
-                    && c != '\n')
+                    && c != '\n'
+                )
             )
         ) {
             return false;
@@ -1498,12 +1500,14 @@ QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
         if ( ! internalNewline
             && ! result.isEmpty()
             && (result.endsWith(' ')
-                || result.endsWith('\t'))
+                || result.endsWith('\t')
+            )
         ) {
             // Consumes horizontal whitespace trailing an inline block comment.
             while (offset < to
                 && (this->m_text.at(offset) == ' '
-                    || this->m_text.at(offset) == '\t')
+                    || this->m_text.at(offset) == '\t'
+                )
             ) {
                 ++offset;
             }
@@ -1602,10 +1606,12 @@ bool FormatDocument::isOffsetEditable(int offset, int length) const
         // Rejects zero-length insertions inside or spans crossing the range.
         if ((length == 0
                 && offset > range.first
-                && offset < range.second)
+                && offset < range.second
+            )
             || (length > 0
                 && offset < range.second
-                && offset + length > range.first)
+                && offset + length > range.first
+            )
         ) {
             return false;
         }
@@ -1626,7 +1632,8 @@ bool FormatDocument::isSpanEditable(int offset, int length) const
     // Rejects spans whose start or inclusive end sits in a disabled block.
     if (this->isFormattingDisabled(offset)
         || (length > 0
-            && this->isFormattingDisabled(offset + length - 1))
+            && this->isFormattingDisabled(offset + length - 1)
+        )
     ) {
         return false;
     }
@@ -1763,7 +1770,8 @@ void FormatDocument::spliceTextKeepTokens(
         // Shifts later comments or adjusts the length of an edited comment.
         if (comment->offset >= oldEnd
             || (length == 0
-                && comment->offset >= offset)
+                && comment->offset >= offset
+            )
         ) {
             comment->offset += deltaBytes;
         } else if (comment->offset <= offset
@@ -1779,7 +1787,8 @@ void FormatDocument::spliceTextKeepTokens(
         // Moves boundary offsets that fall at or after the edit end.
         if (m_fileConfigRegions.at(i).first >= oldEnd
             || (length == 0
-                && m_fileConfigRegions.at(i).first >= offset)
+                && m_fileConfigRegions.at(i).first >= offset
+            )
         ) {
             m_fileConfigRegions[i].first += deltaBytes;
         }
@@ -1796,7 +1805,8 @@ void FormatDocument::spliceTextKeepTokens(
             // Shifts range starts strictly after the insertion point.
             if (range->first > offset
                 || (range->first == offset
-                    && length == 0)
+                    && length == 0
+                )
             ) {
                 range->first += deltaBytes;
             }
@@ -1882,7 +1892,8 @@ bool FormatDocument::promoteTrailingComment(
     // Measures leading indentation bytes on the inserted comment line.
     while (ws < leadingLine.size()
         && (leadingLine.at(ws) == ' '
-            || leadingLine.at(ws) == '\t')
+            || leadingLine.at(ws) == '\t'
+        )
     ) {
         ++ws;
     }
@@ -1890,7 +1901,8 @@ bool FormatDocument::promoteTrailingComment(
     // Strips trailing newline bytes so `length` covers comment text only.
     while (cleanLen > 0
         && (leadingLine.at(ws + cleanLen - 1) == '\n'
-            || leadingLine.at(ws + cleanLen - 1) == '\r')
+            || leadingLine.at(ws + cleanLen - 1) == '\r'
+        )
     ) {
         --cleanLen;
     }

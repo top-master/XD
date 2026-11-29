@@ -27,9 +27,12 @@ public:
                       QRegularExpression *pattern,
                       Replacement *replacement);
 
-    bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    Match match(const QString & value,
+                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
-    QString explain(const QString & value) const Q_DECL_OVERRIDE;
+    QString explain(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
 
 private:
 

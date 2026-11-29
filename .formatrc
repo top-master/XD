@@ -11,7 +11,8 @@ QLatin1String = isLiteral($1) ? "QLL(%1)" : null
 
 [Structure]
 # Closes a condition that ends in a broken call right after the call's `)`.
-compact = always
+#compact = is-root ? always : (is-complex ? never : always)
+compact = is-root ? always : never
 
 [Code]
 # The compilers XD builds with, which conditions ask about through
@@ -23,12 +24,13 @@ compilers = win32-msvc2010
 # takes XD's Q_DECL_OVERRIDE_IL, which expands to nothing on that compiler.
 inlineOverride = hasCompiler("win32-msvc2010") ? "Q_DECL_OVERRIDE_IL" : "override"
 
+
 # MARK: defaults.
-
-[General]
-extensions = h,hh,hpp,hxx,h++,c,cc,cpp,cxx,c++,m,mm
-
-[Types]
+# ```
+# [General]
+# extensions = h,hh,hpp,hxx,h++,c,cc,cpp,cxx,c++,m,mm
+#
+# [Types]
 # refSuffix = " "
 # moveSuffix = keep-as-is
 
@@ -47,8 +49,10 @@ joinArgs = 1
 operatorPadding = cfg.operatorPlacement == "middle" ? 0 : 1
 operatorPlacement = start
 wrapSubChain = always
+joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never
 target = long
-# compact = never
+# compact = is-complex || is-root ? never : always
+#reusePadding = cfg.compact == "always" ? always : never
 wrapMistakes = is(array) ? "average" : "never"
 bodyBraces = true
 

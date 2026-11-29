@@ -21,7 +21,12 @@ QVariant settingValueAt(
         const QVariant & fallback);
 bool operatorsInMiddleAt(const FormatDocument *document, int offset);
 bool codeTargetAnyAt(const FormatDocument *document, int offset);
-bool compactAlwaysAt(const FormatDocument *document, int offset);
+bool compactAlwaysAt(const FormatDocument *document,
+                     int offset,
+                     const bool *isComplex = Q_NULLPTR);
+bool reusePaddingAt(const FormatDocument *document,
+                    int offset,
+                    const bool *isComplex = Q_NULLPTR);
 int continuationIndent(int indent, int steps = 1);
 QByteArray continuationPad(int indent, int steps = 1);
 bool isBinaryOperator(Token token);
@@ -138,5 +143,7 @@ QList<QByteArray > ternaryLines(
         int column,
         int trailing,
         int wrap);
+QByteArray oneLineTokens(const FormatDocument *document, int first, int last);
+bool isListOpenToken(const FormatDocument *document, int open);
 
 #endif // PARSER_LAYOUT_HELPERS_H

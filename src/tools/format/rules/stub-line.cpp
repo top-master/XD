@@ -56,15 +56,21 @@ void FormatStubLineRule::runGroup(
             || above.endsWith(':')
             || (text.size() > 1
                 && QChar::isDigit(uchar(text.at(0)))
-                && text.at(1) == '.')
+                && text.at(1) == '.'
+            )
         ) {
             continue;
         }
         const int length = QString::fromUtf8(text).size();
         // Warn when a continuing wrapped line is 17 characters or shorter.
         if (length <= 17) {
-            document->report(lines.at(i).offset, "stub-line", QString(QLL("rewrap the comment: this line has only %1 characters"))
-                             .arg(length));
+            document->report(
+                lines.at(i).offset,
+                "stub-line",
+                QString(
+                    QLL("rewrap the comment: this line has only %1 characters")
+                ).arg(length)
+            );
         }
     }
 }

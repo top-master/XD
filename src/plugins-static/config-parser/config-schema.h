@@ -23,11 +23,9 @@ public:
         : m_context(context) {}
 
     void addSection(const Section & section);
-    inline void setNames(const QStringList & names)
-    {
-        m_names = names;
-        m_context = Evaluator::CompileContext(names);
-    }
+    inline void setNames(const QStringList & names) { this->context()->setNames(names); }
+    inline const Evaluator::CompileContext *context() const { return &m_context; }
+    inline Evaluator::CompileContext *context() { return &m_context; }
     Section section(const QString & name) const;
     Section sectionOf(const QString & name) const;
     inline const QList<Section > &sections() const { return m_sections; }
@@ -35,7 +33,14 @@ public:
     bool isExpression(const QString & name,
                       const QString & text,
                       const Evaluator::CompileContext *context) const;
-    QStringList compile(const QString & name,
+    inline QStringList compile(
+            const QString & name,
+            const QString & text,
+            const Evaluator::CompileContext *context) const
+    {
+        return this->compile(this->key(name), text, context);
+    }
+    QStringList compile(const Key & found,
                         const QString & text,
                         const Evaluator::CompileContext *context) const;
     QVariant eval(const QString & name,
@@ -61,7 +66,6 @@ public:
 private:
     Q_DISABLE_COPY(Schema)
     QList<Section > m_sections;
-    QStringList m_names;
     /// The context that the schema's defaults compile over (see
     /// programFor()).
     Evaluator::CompileContext m_context;

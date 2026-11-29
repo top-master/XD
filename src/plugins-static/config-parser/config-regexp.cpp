@@ -198,8 +198,12 @@ bool Config::RegExp::read(
     valid pattern and no fallback (Config::Parser matches a fallback on its
     own), and keeps it as it is.
 */
-bool Config::RegExp::match(const QString & value, QString *matched) const
+Config::Match Config::RegExp::match(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Config::Match out;
     QString head;
     QString fallback;
     bool hasFallback = false;
@@ -210,11 +214,12 @@ bool Config::RegExp::match(const QString & value, QString *matched) const
         || hasFallback
         || ! Config::RegExp::parse(value, &pattern, &replacement)
     ) {
-        *matched = QString();
-        return false;
+        out.error = this->explain(value, context);
+        return out;
     }
-    *matched = value;
-    return true;
+    out.result = value;
+    out.isValid = true;
+    return out;
 }
 
 /*!
@@ -223,8 +228,12 @@ bool Config::RegExp::match(const QString & value, QString *matched) const
     more such replacement; empty for any other value, which the other
     matchers of the key describe.
 */
-QString Config::RegExp::explain(const QString & value) const
+QString Config::RegExp::explain(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
     QString head;
     QString fallback;
     bool hasFallback = false;

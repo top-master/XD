@@ -65,12 +65,14 @@ class CountingConditionContext : public FormatConditionContext
 {
     typedef FormatConditionContext super;
 public:
+
     inline CountingConditionContext() : isNew(false), calls(0) {}
     inline QStringList onNames() const Q_DECL_OVERRIDE_IL
     { return QStringList() << QString(QLL("isNewClass")) << QString(QLL("isNeeded")); }
     inline QStringList onEnumKeys() const Q_DECL_OVERRIDE_IL
     { return FormatFileConfig::superChoices(); }
-    bool predicate(const QString &name, bool *value) const Q_DECL_OVERRIDE
+    inline bool predicate(const QString &name,
+                          bool *value) const Q_DECL_OVERRIDE_IL
     {
         if (name == QLL("isNewClass")) {
             *value = isNew;
@@ -222,6 +224,7 @@ private slots:
     void testFixtures_shouldMatchAfter();
 
 private:
+
     Symbols tokenize(const QByteArray & text, bool keepComments) const;
     FormatResult formatWith(const QString & rule, const QByteArray & text,
                             const QString & path = QString()) const;
@@ -268,10 +271,19 @@ void tst_FormatRules::testConfigDirectives_shouldReadCommentForms()
     QCOMPARE(int(directives.at(0).kind), int(FormatConfigDirective::Add));
     QCOMPARE(directives.at(0).lines.text(), QByteArray("structure.wrapMax=70"));
     QCOMPARE(int(directives.at(1).kind), int(FormatConfigDirective::Begin));
-    QCOMPARE(directives.at(1).lines.text(), QByteArray("[Structure]\nwrapMax = 50"));
+    QCOMPARE(
+        directives.at(1).lines.text(),
+        QByteArray("[Structure]\nwrapMax = 50")
+    );
     QCOMPARE(directives.at(2).lines.text(), QByteArray("structure.target=any"));
-    QCOMPARE(directives.at(3).lines.text(), QByteArray("structure.wrapBegin=45"));
-    QCOMPARE(directives.at(4).lines.text(), QByteArray("[Structure]\nwrapMax = 55"));
+    QCOMPARE(
+        directives.at(3).lines.text(),
+        QByteArray("structure.wrapBegin=45")
+    );
+    QCOMPARE(
+        directives.at(4).lines.text(),
+        QByteArray("[Structure]\nwrapMax = 55")
+    );
     QCOMPARE(int(directives.at(5).kind), int(FormatConfigDirective::End));
 }
 
@@ -292,17 +304,29 @@ void tst_FormatRules::testInlineSettings_shouldFollowNestedRegions()
     );
     FormatDocument document(text);
     QString error;
-    QVERIFY2(document.setInlineConfiguration(FormatConfig(), &error), qPrintable(error));
+    QVERIFY2(
+        document.setInlineConfiguration(FormatConfig(), &error),
+        qPrintable(error)
+    );
     QCOMPARE(document.configAt(text.indexOf("int before")).wrapMax, 80);
     QCOMPARE(document.configAt(text.indexOf("int outside")).wrapMax, 70);
     QCOMPARE(document.configAt(text.indexOf("int inside")).wrapMax, 50);
     QCOMPARE(document.configAt(text.indexOf("int after")).wrapMax, 70);
-    QCOMPARE(document.configAt(text.indexOf("int after")).wrapBegin.first(), 40);
+    QCOMPARE(
+        document.configAt(text.indexOf("int after")).wrapBegin.first(),
+        40
+    );
     QCOMPARE(document.configAt(text.indexOf("int unclosed")).wrapMax, 70);
     document.resetTextAndAnalyze("int inserted;\n" + text, true);
     QVERIFY(document.inlineConfigurationError().isEmpty());
-    QCOMPARE(document.configAt(document.text().indexOf("int inside")).wrapMax, 50);
-    QCOMPARE(document.configAt(document.text().indexOf("int after")).wrapMax, 70);
+    QCOMPARE(
+        document.configAt(document.text().indexOf("int inside")).wrapMax,
+        50
+    );
+    QCOMPARE(
+        document.configAt(document.text().indexOf("int after")).wrapMax,
+        70
+    );
 }
 
 void tst_FormatRules::testInlineSettings_shouldApplyAtRuleLocation()
@@ -343,7 +367,9 @@ void tst_FormatRules::testInlineSettings_shouldWarnAboutUnmatchedMarkers()
         formatter.format(text, QString(), QStringList(), config);
     QVERIFY(ordinary.error.isEmpty());
     QCOMPARE(ordinary.warnings.size(), 1);
-    QVERIFY(ordinary.warnings.first().message.contains(QLL("Format rule end.")));
+    QVERIFY(ordinary.warnings.first()
+        .message
+        .contains(QLL("Format rule end.")));
     config.verbose = true;
     const FormatResult verbose = formatter.format(
         text,
@@ -353,9 +379,11 @@ void tst_FormatRules::testInlineSettings_shouldWarnAboutUnmatchedMarkers()
     );
     QVERIFY(verbose.error.isEmpty());
     QCOMPARE(verbose.warnings.size(), 2);
-    QCOMPARE(verbose.warnings.last().message,
+    QCOMPARE(
+        verbose.warnings.last().message,
         QString(QLL("#: format warning: consider replacing \"Format rule begin:\" with "
-                    "\"Format rule:\" at line 2 (since it has no \"Format rule end.\" comment).")));
+            "\"Format rule:\" at line 2 (since it has no \"Format rule end.\" comment)."))
+    );
 }
 
 void tst_FormatRules::testInlineSettings_shouldWrapOnlyInConfiguredRegion()
@@ -407,11 +435,15 @@ void tst_FormatRules::testInlineSettings_shouldIsolateConcurrentFiles()
     const QByteArray code("int result = (first\n    + second);\n");
     QFile first(firstPath);
     QVERIFY(first.open(QIODevice::WriteOnly));
-    QVERIFY(first.write("// Format rule: structure.target=any\n" + code) > 0);
+    QVERIFY(
+        first.write("// Format rule: structure.target=any\n" + code) > 0
+    );
     first.close();
     QFile second(secondPath);
     QVERIFY(second.open(QIODevice::WriteOnly));
-    QVERIFY(second.write("// Format rule: structure.target=long\n" + code) > 0);
+    QVERIFY(
+        second.write("// Format rule: structure.target=long\n" + code) > 0
+    );
     second.close();
     Formatter formatter;
     FormatOptions options;
@@ -452,7 +484,10 @@ void tst_FormatRules::testInlineWarnings_shouldRoundTripThroughWorker()
     QCOMPARE(decoded.size(), 1);
     QCOMPARE(decoded.first().warnings.size(), 1);
     QCOMPARE(decoded.first().warnings.first().line, 3);
-    QCOMPARE(decoded.first().warnings.first().message, source.warnings.first().message);
+    QCOMPARE(
+        decoded.first().warnings.first().message,
+        source.warnings.first().message
+    );
 #endif
 }
 
@@ -518,15 +553,24 @@ void tst_FormatRules::testFormatterAliases_shouldApplyScopesAndWhitespace()
     );
     FormatDocument document(text);
     QString error;
-    QVERIFY2(document.setInlineConfiguration(FormatConfig(), &error), qPrintable(error));
+    QVERIFY2(
+        document.setInlineConfiguration(FormatConfig(), &error),
+        qPrintable(error)
+    );
     QCOMPARE(document.configAt(text.indexOf("int before")).wrapMax, 80);
     QCOMPARE(document.configAt(text.indexOf("int permanent")).wrapMax, 66);
     QCOMPARE(document.configAt(text.indexOf("int pushed")).wrapMax, 50);
     QCOMPARE(document.configAt(text.indexOf("int popped")).wrapMax, 66);
     QCOMPARE(document.configAt(text.indexOf("int begun")).wrapMax, 40);
     QCOMPARE(document.configAt(text.indexOf("int ended")).wrapMax, 66);
-    QCOMPARE(document.configAt(text.indexOf("int quoted")).refSuffix.text, QByteArray("  "));
-    QCOMPARE(document.configAt(text.indexOf("int fenced")).wrapBegin.first(), 41);
+    QCOMPARE(
+        document.configAt(text.indexOf("int quoted")).refSuffix.text,
+        QByteArray("  ")
+    );
+    QCOMPARE(
+        document.configAt(text.indexOf("int fenced")).wrapBegin.first(),
+        41
+    );
     Config::Lines quoted;
     quoted.appendCompact("sample.name = \"left  \\\"  right\"");
     QCOMPARE(quoted.text(), QByteArray("sample.name=\"left  \\\"  right\""));
@@ -585,10 +629,16 @@ void tst_FormatRules::testFormatterAliases_shouldProtectDisabledText()
     QVERIFY(result.text.contains("// Changes lowercase.\n"));
     QVERIFY(result.text.contains("int second = (three + four);"));
     FormatDocument document(text);
-    QVERIFY2(document.setInlineConfiguration(FormatConfig(), &error), qPrintable(error));
+    QVERIFY2(
+        document.setInlineConfiguration(FormatConfig(), &error),
+        qPrintable(error)
+    );
     QCOMPARE(document.configAt(text.indexOf("int second")).wrapMax, 50);
     QCOMPARE(document.configAt(text.indexOf("int after")).wrapMax, 80);
-    QCOMPARE(document.configAt(text.indexOf("int after")).wrapBegin.first(), 35);
+    QCOMPARE(
+        document.configAt(text.indexOf("int after")).wrapBegin.first(),
+        35
+    );
     const FormatResult again = formatter.format(
         result.text,
         QString(),
@@ -702,18 +752,24 @@ void tst_FormatRules::testSettings_shouldReadInlineIni()
 {
     Config::Parser parser(FormatFileConfig::schema());
     QString error;
-    QVERIFY2(parser.readData("[Structure]\ntarget = any\n", QLL("inline"), &error),
-             qPrintable(error));
+    QVERIFY2(
+        parser.readData("[Structure]\ntarget = any\n", QLL("inline"), &error),
+        qPrintable(error)
+    );
     QCOMPARE(parser.value(QLL("structure.target")), QString(QLL("any")));
-    QVERIFY( ! parser.readData("[Structure]\ntarget = invalid\n", QLL("inline"), &error));
+    QVERIFY( ! parser.readData(
+        "[Structure]\ntarget = invalid\n",
+        QLL("inline"),
+        &error
+    ));
     QVERIFY(error.startsWith(QLL("inline:")));
     Config::Parser defaults(FormatFileConfig::schema());
     Config::LayeredParser inlineParser(defaults);
     QVERIFY(inlineParser.addLines(
         Config::Lines() << "[Structure]" << "target = any"
-        << "wrapMax = 90",
-        QLL("inline"),
-        &error
+            << "wrapMax = 90",
+            QLL("inline"),
+            &error
     ));
     QVERIFY(inlineParser.addLines(
         Config::Lines() << "structure.wrapMax=60",
@@ -729,27 +785,39 @@ void tst_FormatRules::testSettings_shouldReadInlineIni()
     Config::LayeredParser layers(base);
     const QString origin(QLL("inline"));
     QVERIFY(
-        layers
-            .addLines(Config::Lines() << "structure.wrapMax=90", origin, &error)
+        layers.addLines(
+            Config::Lines() << "structure.wrapMax=90",
+            origin,
+            &error
+        )
     );
     QVERIFY(layers.pushLines(Config::Lines() << "[Structure]" << "wrapMax = 50",
                              origin, &error));
     QVERIFY(
-        layers
-            .addLines(Config::Lines() << "structure.wrapMax=70", origin, &error)
+        layers.addLines(
+            Config::Lines() << "structure.wrapMax=70",
+            origin,
+            &error
+        )
     );
 
     // A permanent line comes after the open scope; hence it changes that
     // scope's layer too.
     QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("70")));
     QVERIFY(
-        layers
-            .pushLines(Config::Lines() << "structure.wrapMax=40", origin, &error)
+        layers.pushLines(
+            Config::Lines() << "structure.wrapMax=40",
+            origin,
+            &error
+        )
     );
     QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("40")));
     QVERIFY(
-        ! layers
-            .pushLines(Config::Lines() << "structure.wrapMax=bad", origin, &error)
+        ! layers.pushLines(
+            Config::Lines() << "structure.wrapMax=bad",
+            origin,
+            &error
+        )
     );
     QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("40")));
     QVERIFY(layers.popLines(&error));
@@ -795,40 +863,62 @@ FormatResult tst_FormatRules::formatWith(
     }
     if (rule == QLL("replace-types")) {
         config.assignments << QString(QLL("lint.standards=C++11"));
-        config.assignments << QString(QLL(
-            "replace.types.QLatin1String="
-            "isLiteral($1) ? \"QLL(%1)\" : null"
-        ))
+        config.assignments << QString(
+                QLL("replace.types.QLatin1String="
+                    "isLiteral($1) ? \"QLL(%1)\" : null"))
             << QString(QLL("replace.types.::QLatin1Literal=::QLL"))
-            << QString(QLL("replace.types.::Dynamic($1)="
-                           "isLiteral($1) ? \"::Changed(\" + $1 + \")\" : null"))
-            << QString(QLL("replace.types.::Swap($2,$1)="
-                           "isLiteral($1) ? \"::Changed(%2, %1)\" : null"))
-            << QString(QLL("replace.types.::Fallback($1)="
-                           "isLiteral($1) ? \"::Changed(\" + $1 + \")\""
-                           " : \"::Other(\" + $1 + \")\""))
-            << QString(QLL("replace.types.::Any*($1)="
-                           "isLiteral($1) ? \"::New*(\" + $1 + \")\" : null"))
+            << QString(
+                QLL("replace.types.::Dynamic($1)="
+                    "isLiteral($1) ? \"::Changed(\" + $1 + \")\" : null"))
+            << QString(
+                QLL("replace.types.::Swap($2,$1)="
+                    "isLiteral($1) ? \"::Changed(%2, %1)\" : null"))
+            << QString(
+                QLL("replace.types.::Fallback($1)="
+                    "isLiteral($1) ? \"::Changed(\" + $1 + \")\""
+                    " : \"::Other(\" + $1 + \")\""))
+            << QString(
+                QLL("replace.types.::Any*($1)="
+                    "isLiteral($1) ? \"::New*(\" + $1 + \")\" : null"))
             << QString(QLL("replace.types.::Chain($1)=::Dynamic($1)"))
-            << QString(QLL("replace.types.::Lazy($1)="
-                           "isLiteral($1) ? \"::Changed(\" + $1 + \")\" : $2"))
-            << QString(QLL("replace.types.::Selected($1)="
-                           "isNew ? \"::Changed(\" + $1 + \")\" : null"))
-            << QString(QLL("replace.types.::Standard($1)="
-                           "hasStd(\"C++11\") ? \"::Changed(\" + $1 + \")\" : null"))
-            << QString(QLL("replace.types.::Unconditional($1)=\"::Changed(\" + $1 + \")\""))
+            << QString(
+                QLL("replace.types.::Lazy($1)="
+                    "isLiteral($1) ? \"::Changed(\" + $1 + \")\" : $2"))
+            << QString(
+                QLL("replace.types.::Selected($1)="
+                    "isNew ? \"::Changed(\" + $1 + \")\" : null"))
+            << QString(
+                QLL("replace.types.::Standard($1)="
+                    "hasStd(\"C++11\") ? \"::Changed(\" + $1 + \")\" : null")
+            )
+            << QString(
+                QLL("replace.types.::Unconditional($1)=\"::Changed(\" + $1 + \")\"")
+            )
             << QString(QLL("replace.types.::Pass=$1"))
             << QString(QLL("replace.types.::Leave=null"))
-            << QString(QLL("replace.types.::std::x::y::z::Old=::std::x::y::z::New"))
-            << QString(QLL("replace.types.::OldClass=::MyClass::create($1)"))
+            << QString(
+                QLL("replace.types.::std::x::y::z::Old=::std::x::y::z::New")
+            )
+            << QString(
+                QLL("replace.types.::OldClass=::MyClass::create($1)"))
             << QString(QLL("replace.types.::Legacy=::OldClass($2, $1)"))
-            << QString(QLL("replace.types.::Wide=::Narrow::make(args.join(\", \"))"))
-            << QString(QLL("replace.types.::Tall=::Short::from(args[1], $1)"))
-            << QString(QLL("replace.types.::Echo=::Out::print(\"$* $@ $1\", $@)"))
+            << QString(
+                QLL("replace.types.::Wide=::Narrow::make(args.join(\", \"))")
+            )
+            << QString(
+                QLL("replace.types.::Tall=::Short::from(args[1], $1)"))
+            << QString(
+                QLL("replace.types.::Echo=::Out::print(\"$* $@ $1\", $@)"))
             << QString(QLL("replace.types.::Long=::Many::of($*)"))
-            << QString(QLL("replace.types.::Sized=::Count::of(args.size, args.at(0))"))
-            << QString(QLL("replace.types.::std::x::y::Gadget=::NewClass::create(args.join(\", \"))"))
-            << QString(QLL("replace.types.&::destroy*=::NewClass::dispose*"));
+            << QString(
+                QLL("replace.types.::Sized=::Count::of(args.size, args.at(0))")
+            )
+            << QString(
+                QLL("replace.types.::std::x::y::Gadget=::NewClass::create(args.join(\", \"))")
+            )
+            << QString(
+                QLL("replace.types.&::destroy*=::NewClass::dispose*")
+            );
     }
     return formatter.format(text, path, QStringList(), config);
 }
@@ -880,7 +970,12 @@ void tst_FormatRules::testByRefVariable_shouldFollowLintSetting()
     Formatter formatter;
     FormatConfig config;
     config.checks << QLL("reference-local");
-    FormatResult result = qMove(formatter.format(text, QString(), QStringList(), config));
+    FormatResult result = qMove(formatter.format(
+        text,
+        QString(),
+        QStringList(),
+        config
+    ));
     qExpect(result.issues.size())->toEqual(1);
     qExpect(result.issues.at(0).isError)->toBeFalsy();
 
@@ -893,7 +988,12 @@ void tst_FormatRules::testByRefVariable_shouldFollowLintSetting()
 
     FormatConfig ignored = config;
     ignored.assignments << QString(QLL("lint.byRefVariable=ignore"));
-    result = qMove(formatter.format(text, QString(), QStringList(), ignored));
+    result = qMove(formatter.format(
+        text,
+        QString(),
+        QStringList(),
+        ignored
+    ));
     qExpect(result.issues.size())->toEqual(0);
 
     // Without C++11, the default reports nothing.
@@ -906,7 +1006,9 @@ void tst_FormatRules::testByRefVariable_shouldFollowLintSetting()
     // A condition picks the level by the standards, in any case.
     FormatConfig chosen = config;
     chosen.assignments << QString(QLL("lint.standards=[c++11, C++17]"))
-        << QString(QLL("lint.byRefVariable=hasStd(\"c++17\") ? error : ignore"));
+        << QString(
+            QLL("lint.byRefVariable=hasStd(\"c++17\") ? error : ignore")
+        );
     result = qMove(formatter.format(text, QString(), QStringList(), chosen));
     qExpect(result.error)->toBeEmpty();
     qExpect(result.issues.size())->toEqual(1);
@@ -935,8 +1037,10 @@ void tst_FormatRules::testTokenize_shouldDropCommentsByDefault()
         false
     ));
     for (int i = 0; i < symbols.size(); ++i) {
-        qExpect(symbols.at(i).token != CPP_COMMENT && symbols.at(i).token != C_COMMENT)
-                ->toBeTruthy();
+        qExpect(
+            symbols.at(i).token != CPP_COMMENT
+                && symbols.at(i).token != C_COMMENT
+        )->toBeTruthy();
     }
 }
 
@@ -951,7 +1055,8 @@ void tst_FormatRules::testTokenize_shouldEmitCommentsWhenKept()
             comments << text.mid(symbol.from, symbol.len);
         }
     }
-    const QList<QByteArray > expected = QList<QByteArray >() << "// one" << "/* two\n */"
+    const QList<QByteArray > expected = QList<QByteArray >()
+        << "// one" << "/* two\n */"
         << "// three";
     QCOMPARE(comments, expected);
 }
@@ -1035,7 +1140,9 @@ void tst_FormatRules::testDocPrinter_shouldPackFillAndConditionalGroups()
 
     QVector<const DocNode * > states;
     states.append(doc.text("oneLineVeryLongCall()"));
-    states.append(doc.concat(doc.text("splitLine("), doc.hardline(), doc.text(")")));
+    states.append(
+        doc.concat(doc.text("splitLine("), doc.hardline(), doc.text(")"))
+    );
     const DocNode *cond = doc.conditionalGroup(states);
     opts.printWidth = 15;
     QCOMPARE(DocPrinter::print(cond, opts), QByteArray("splitLine(\n)"));
@@ -1177,7 +1284,8 @@ void tst_FormatRules::testComments_shouldTellEachKind()
 void tst_FormatRules::testComments_shouldTellTrailingFromOwnLine()
 {
     Formatter formatter;
-    const FormatDocument document("// own\nint a; // trailing\n    /* own */ int b;\n");
+    const FormatDocument document(
+            "// own\nint a; // trailing\n    /* own */ int b;\n");
     qExpect(document.comments().size())->toEqual(3);
     qExpect(document.comments().at(0).trailing)->toBeFalsy();
     qExpect(document.comments().at(1).trailing)->toBeTruthy();
@@ -1199,10 +1307,12 @@ void tst_FormatRules::testSymbols_shouldLeaveOutCommentsAndWhitespace()
 
 void tst_FormatRules::testReplace_shouldDropEditOutsideRanges()
 {
-    FormatDocument document("int a=1;\nvoid f()\n{\n    if(!x)\n        return;\n}\n");
+    FormatDocument document(
+            "int a=1;\nvoid f()\n{\n    if(!x)\n        return;\n}\n");
     document.setLineRanges(LineRanges() << qMakePair(4, 4));
     qExpect(document.isSpanEditable(0, 8))->toBeFalsy();
-    qExpect(document.isSpanEditable(document.text().indexOf('!'), 1))->toBeTruthy();
+    qExpect(document.isSpanEditable(document.text().indexOf('!'), 1))
+        ->toBeTruthy();
 
     Formatter formatter;
     FormatConfig config;
@@ -1229,15 +1339,16 @@ void tst_FormatRules::testReplace_shouldDropOverlappingEdit()
     const QByteArray out = AstPrinter::print(ast.root, state, document);
     qExpect(out)->toEqual(QByteArray("aXZef\n"));
 
-    // Multi-language Python comment formatting works via single-pass comment buffer.
+    // Multi-language Python comment formatting works via
+    // single-pass comment buffer.
     Formatter formatter;
     FormatConfig config;
     config.checks << QLL("comment-case") << QLL("comment-period");
     const FormatResult pyResult = formatter.format(
         "#!/usr/bin/env python3\n"
-        "def run():\n"
-        "    # normalize this note\n"
-        "    return 0\n",
+            "def run():\n"
+            "    # normalize this note\n"
+            "    return 0\n",
         QString(QLL("tool.py")),
         QStringList(),
         config
@@ -1266,7 +1377,8 @@ void tst_FormatRules::testReplace_shouldQueueBothEditsOrNeither()
     );
     qExpect(headOnly.text)->toEqual(src);
 
-    // Selecting both head and body lines braces the control statement atomically.
+    // Selecting both head and body lines braces the control
+    // statement atomically.
     const FormatResult whole = formatter.format(
         src, QString(QLL("sample.cpp")),
         QStringList() << QString(QLL("3,4")), config
@@ -1284,8 +1396,14 @@ void tst_FormatRules::testApplyEdits_shouldMoveRangesAndIssues()
         "    return;\n"
         "}\n"
     );
-    document.setLineRanges(LineRanges() << qMakePair(1, 1) << qMakePair(5, 5));
-    document.report(document.lineStart(5), "test-rule", QString(QLL("on return")));
+    document.setLineRanges(
+        LineRanges() << qMakePair(1, 1) << qMakePair(5, 5)
+    );
+    document.report(
+        document.lineStart(5),
+        "test-rule",
+        QString(QLL("on return"))
+    );
     const int offset = document.comments().at(0).offset;
     QVERIFY(document.promoteTrailingComment(
         offset, document.comments().at(0).length,
@@ -1314,19 +1432,25 @@ void tst_FormatRules::testResolve_shouldFollowGitBlame_data()
         << (LineRanges() << qMakePair(3, 4));
     QTest::newRow("end before start") << (QStringList() << QString(QLL("4,2")))
         << (LineRanges() << qMakePair(2, 4));
-    QTest::newRow("regex,+count") << (QStringList() << QString(QLL("/return/,+1")))
+    QTest::newRow("regex,+count")
+        << (QStringList() << QString(QLL("/return/,+1")))
         << (LineRanges() << qMakePair(3, 3));
     QTest::newRow("regex from previous range")
         << (QStringList() << QString(QLL("1,4")) << QString(QLL("/return/")))
         << (LineRanges() << qMakePair(1, 4) << qMakePair(8, 9));
     QTest::newRow("anchored regex")
-        << (QStringList() << QString(QLL("6,7")) << QString(QLL("^/return/,+1")))
+        << (QStringList()
+            << QString(QLL("6,7"))
+            << QString(QLL("^/return/,+1"))
+        )
         << (LineRanges() << qMakePair(6, 7) << qMakePair(3, 3));
-    QTest::newRow("comma in regex") << (QStringList() << QString(QLL("/a,b/,+1")))
+    QTest::newRow("comma in regex")
+        << (QStringList() << QString(QLL("/a,b/,+1")))
         << (LineRanges() << qMakePair(5, 5));
     QTest::newRow("funcname") << (QStringList() << QString(QLL(":other")))
         << (LineRanges() << qMakePair(6, 9));
-    QTest::newRow("funcname to next") << (QStringList() << QString(QLL(":main")))
+    QTest::newRow("funcname to next")
+        << (QStringList() << QString(QLL(":main")))
         << (LineRanges() << qMakePair(1, 5));
 }
 
@@ -1338,7 +1462,8 @@ void tst_FormatRules::testResolve_shouldFollowGitBlame()
                                                 "int other()\n{\n    return 0;\n}").split('\n');
     LineRanges resolved;
     QString error;
-    qExpect(FormatLineSpec::resolveAll(specs, lines, &resolved, &error))->toBeTruthy();
+    qExpect(FormatLineSpec::resolveAll(specs, lines, &resolved, &error))
+        ->toBeTruthy();
     qExpect(error)->toBeEmpty();
     QCOMPARE(resolved, ranges);
 }
@@ -1360,11 +1485,13 @@ void tst_FormatRules::testFormat_shouldKeepTextWithoutRules()
 void tst_FormatRules::testFormat_shouldRejectBadRange()
 {
     Formatter formatter;
-    const FormatResult result = qMove(formatter.format(
-        "a\nb\n",
-        QString(),
-        QStringList() << QString(QLL("3"))
-    ));
+    const FormatResult result = qMove(
+        formatter.format(
+            "a\nb\n",
+            QString(),
+            QStringList() << QString(QLL("3"))
+        )
+    );
     qExpect(result.error)->toEqualString(QLL("-L 3: file has only 2 lines"));
 }
 
@@ -1422,62 +1549,74 @@ void tst_FormatRules::testFix_shouldRewrite_data()
     // Types that `[Replace.types]` maps.
     QTest::newRow("replace-types")
         << QString(QLL("replace-types"))
-        << QByteArray("QString s = QLatin1String(\"a\") + QLatin1Literal(\"b\") + QLatin1String(p);\n"
-                      "bool k = key == QLatin1String(\"c\") || key.startsWith(QLatin1String(\"d\"));\n"
-                      "QString t = c ? QLatin1String(\"x\") : QLatin1String(\"y\");\n")
-        << QByteArray("QString s = QLL(\"a\") + QLL(\"b\") + QLatin1String(p);\n"
-                      "bool k = key == QLL(\"c\") || key.startsWith(QLL(\"d\"));\n"
-                      "QString t = c ? QLL(\"x\") : QLL(\"y\");\n");
+        << QByteArray(
+            "QString s = QLatin1String(\"a\") + QLatin1Literal(\"b\") + QLatin1String(p);\n"
+                "bool k = key == QLatin1String(\"c\") || key.startsWith(QLatin1String(\"d\"));\n"
+                "QString t = c ? QLatin1String(\"x\") : QLatin1String(\"y\");\n"
+        )
+        << QByteArray(
+            "QString s = QLL(\"a\") + QLL(\"b\") + QLatin1String(p);\n"
+                "bool k = key == QLL(\"c\") || key.startsWith(QLL(\"d\"));\n"
+                "QString t = c ? QLL(\"x\") : QLL(\"y\");\n"
+        );
     QTest::newRow("replace-types conditional expressions")
         << QString(QLL("replace-types"))
-        << QByteArray("auto a = Dynamic(\"a\") + Dynamic(variable);\n"
-                      "auto b = Swap(value, \"x\") + Swap(\"x\", value);\n"
-                      "auto c = QLatin1String(\"one\" \"two\") + QLatin1String(words[i]);\n"
-                      "auto d = Fallback(x) + AnyThing(\"x\") + Chain(value);\n"
-                      "auto e = Unconditional(variable) + Selected(variable) + Standard(variable);\n"
-                      "auto f = Lazy(\"x\") + Lazy(variable);\n"
-                      "auto g = Chain(/*,*/ \"x\") + Chain(R\"tag(a\",b)tag\");\n"
-                      "auto h = Pass(Other(value)) + Leave(value);\n"
-                      "auto i = Pass(Other(\"%1\"));\n")
-        << QByteArray("auto a = Changed(\"a\") + Dynamic(variable);\n"
-                      "auto b = Changed(value, \"x\") + Swap(\"x\", value);\n"
-                      "auto c = QLL(\"one\" \"two\") + QLatin1String(words[i]);\n"
-                      "auto d = Other(x) + NewThing(\"x\") + Dynamic(value);\n"
-                      "auto e = Changed(variable) + Changed(variable) + Changed(variable);\n"
-                      "auto f = Changed(\"x\") + Lazy(variable);\n"
-                      "auto g = Dynamic(/*,*/ \"x\") + Dynamic(R\"tag(a\",b)tag\");\n"
-                      "auto h = Other(value) + Leave(value);\n"
-                      "auto i = Other(\"%1\");\n");
+        << QByteArray(
+            "auto a = Dynamic(\"a\") + Dynamic(variable);\n"
+                "auto b = Swap(value, \"x\") + Swap(\"x\", value);\n"
+                "auto c = QLatin1String(\"one\" \"two\") + QLatin1String(words[i]);\n"
+                "auto d = Fallback(x) + AnyThing(\"x\") + Chain(value);\n"
+                "auto e = Unconditional(variable) + Selected(variable) + Standard(variable);\n"
+                "auto f = Lazy(\"x\") + Lazy(variable);\n"
+                "auto g = Chain(/*,*/ \"x\") + Chain(R\"tag(a\",b)tag\");\n"
+                "auto h = Pass(Other(value)) + Leave(value);\n"
+                "auto i = Pass(Other(\"%1\"));\n")
+        << QByteArray(
+            "auto a = Changed(\"a\") + Dynamic(variable);\n"
+                "auto b = Changed(value, \"x\") + Swap(\"x\", value);\n"
+                "auto c = QLL(\"one\" \"two\") + QLatin1String(words[i]);\n"
+                "auto d = Other(x) + NewThing(\"x\") + Dynamic(value);\n"
+                "auto e = Changed(variable) + Changed(variable) + Changed(variable);\n"
+                "auto f = Changed(\"x\") + Lazy(variable);\n"
+                "auto g = Dynamic(/*,*/ \"x\") + Dynamic(R\"tag(a\",b)tag\");\n"
+                "auto h = Other(value) + Leave(value);\n"
+                "auto i = Other(\"%1\");\n"
+        );
     QTest::newRow("replace-types trailing line comment")
         << QString(QLL("replace-types"))
-        << QByteArray("auto a = QLatin1String(\"x\" // comment\n);\n"
-                      "auto b = Chain(\"x\" // comment\n);\n")
+        << QByteArray(
+            "auto a = QLatin1String(\"x\" // comment\n);\n"
+                "auto b = Chain(\"x\" // comment\n);\n")
         << QByteArray("auto a = QLL(\"x\" // comment\n);\n"
                       "auto b = Changed(\"x\" // comment\n);\n");
     QTest::newRow("replace-types templates")
         << QString(QLL("replace-types"))
-        << QByteArray("Foo *f = OldClass(x + 1);\n"
-                      "Foo *g = Legacy(p, q);\n"
-                      "auto w = Wide(1, f(2, 3));\n"
-                      "auto t = Tall(a, b);\n"
-                      "auto e = Echo(a, b) + Long(c, d);\n"
-                      "auto n = Sized(a, b);\n"
-                      "class OldClass { OldClass(int a); };\n")
-        << QByteArray("Foo *f = MyClass::create(x + 1);\n"
-                      "Foo *g = MyClass::create(q);\n"
-                      "auto w = Narrow::make(1, f(2, 3));\n"
-                      "auto t = Short::from(b, a);\n"
-                      "auto e = Out::print(\"$* $@ a\", a, b) + Many::of(c, d);\n"
-                      "auto n = Count::of(2, a);\n"
-                      "class OldClass { OldClass(int a); };\n");
+        << QByteArray(
+            "Foo *f = OldClass(x + 1);\n"
+                "Foo *g = Legacy(p, q);\n"
+                "auto w = Wide(1, f(2, 3));\n"
+                "auto t = Tall(a, b);\n"
+                "auto e = Echo(a, b) + Long(c, d);\n"
+                "auto n = Sized(a, b);\n"
+                "class OldClass { OldClass(int a); };\n")
+        << QByteArray(
+            "Foo *f = MyClass::create(x + 1);\n"
+                "Foo *g = MyClass::create(q);\n"
+                "auto w = Narrow::make(1, f(2, 3));\n"
+                "auto t = Short::from(b, a);\n"
+                "auto e = Out::print(\"$* $@ a\", a, b) + Many::of(c, d);\n"
+                "auto n = Count::of(2, a);\n"
+                "class OldClass { OldClass(int a); };\n"
+        );
     QTest::newRow("replace-types chained lines")
         << QString(QLL("replace-types"))
-        << QByteArray("using namespace std::x::y;\n"
-                      "void f()\n{\n"
-                      "    Foo *o = Gadget(1, 2);\n"
-                      "    Gadget::destroyAll(o);\n"
-                      "    other::Gadget::destroyAll(o);\n"
-                      "}\n")
+        << QByteArray(
+            "using namespace std::x::y;\n"
+                "void f()\n{\n"
+                "    Foo *o = Gadget(1, 2);\n"
+                "    Gadget::destroyAll(o);\n"
+                "    other::Gadget::destroyAll(o);\n"
+                "}\n")
         << QByteArray("using namespace std::x::y;\n"
                       "void f()\n{\n"
                       "    Foo *o = NewClass::create(1, 2);\n"
@@ -1486,18 +1625,21 @@ void tst_FormatRules::testFix_shouldRewrite_data()
                       "}\n");
     QTest::newRow("replace-types scopes")
         << QString(QLL("replace-types"))
-        << QByteArray("using namespace std::x::y;\n"
-                      "QString a = z::Old(\"a\") + ::std::x::y::z::Old(\"b\");\n"
-                      "namespace std { namespace x { namespace y { namespace z {\n"
-                      "QString b = Old(\"c\");\n"
-                      "} } } }\n"
-                      "QString c = other::Old(\"d\");\n")
-        << QByteArray("using namespace std::x::y;\n"
-                      "QString a = z::New(\"a\") + z::New(\"b\");\n"
-                      "namespace std { namespace x { namespace y { namespace z {\n"
-                      "QString b = New(\"c\");\n"
-                      "} } } }\n"
-                      "QString c = other::Old(\"d\");\n");
+        << QByteArray(
+            "using namespace std::x::y;\n"
+                "QString a = z::Old(\"a\") + ::std::x::y::z::Old(\"b\");\n"
+                "namespace std { namespace x { namespace y { namespace z {\n"
+                "QString b = Old(\"c\");\n"
+                "} } } }\n"
+                "QString c = other::Old(\"d\");\n")
+        << QByteArray(
+            "using namespace std::x::y;\n"
+                "QString a = z::New(\"a\") + z::New(\"b\");\n"
+                "namespace std { namespace x { namespace y { namespace z {\n"
+                "QString b = New(\"c\");\n"
+                "} } } }\n"
+                "QString c = other::Old(\"d\");\n"
+        );
 
     // Macro spelling.
     QTest::newRow("moc-run-macro")
@@ -1512,32 +1654,55 @@ void tst_FormatRules::testFix_shouldRewrite_data()
     QTest::newRow("control-braces body below")
         << QString(QLL("control-braces"))
         << QByteArray("void f()\n{\n    if (x)\n        a();\n}\n")
-        << QByteArray("void f()\n{\n    if (x) {\n        a();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (x) {\n        a();\n    }\n}\n"
+        );
     QTest::newRow("control-braces else")
         << QString(QLL("control-braces"))
-        << QByteArray("void f()\n{\n    if (x)\n        a();\n    else\n        b();\n}\n")
-        << QByteArray("void f()\n{\n    if (x) {\n        a();\n    } else {\n        b();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (x)\n        a();\n    else\n        b();\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (x) {\n        a();\n    } else {\n        b();\n    }\n}\n"
+        );
     QTest::newRow("control-braces else if")
         << QString(QLL("control-braces"))
-        << QByteArray("void f()\n{\n    if (x)\n        a();\n    else if (y)\n        b();\n}\n")
-        << QByteArray("void f()\n{\n    if (x) {\n        a();\n    } else if (y) {\n        b();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (x)\n        a();\n    else if (y)\n        b();\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (x) {\n        a();\n    } else if (y) {\n        b();\n    }\n}\n"
+        );
     QTest::newRow("control-braces for")
         << QString(QLL("control-braces"))
-        << QByteArray("void f()\n{\n    for (int i = 0; i < n; ++i)\n        a(i);\n}\n")
-        << QByteArray("void f()\n{\n    for (int i = 0; i < n; ++i) {\n        a(i);\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    for (int i = 0; i < n; ++i)\n        a(i);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    for (int i = 0; i < n; ++i) {\n        a(i);\n    }\n}\n"
+        );
     QTest::newRow("control-braces do")
         << QString(QLL("control-braces"))
-        << QByteArray("void f()\n{\n    do\n        a();\n    while (x);\n}\n")
-        << QByteArray("void f()\n{\n    do {\n        a();\n    } while (x);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    do\n        a();\n    while (x);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    do {\n        a();\n    } while (x);\n}\n"
+        );
     QTest::newRow("control-braces trailing comment")
         << QString(QLL("control-braces"))
-        << QByteArray("void f()\n{\n    while (x)\n        a(); // Why.\n}\n")
-        << QByteArray("void f()\n{\n    while (x) {\n        a(); // Why.\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    while (x)\n        a(); // Why.\n}\n")
+        << QByteArray(
+            "void f()\n{\n    while (x) {\n        a(); // Why.\n    }\n}\n"
+        );
     // Logical not.
     QTest::newRow("not-space")
         << QString(QLL("not-space"))
-        << QByteArray("void f()\n{\n    if (!x) {\n        a();\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if ( ! x) {\n        a();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (!x) {\n        a();\n    }\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if ( ! x) {\n        a();\n    }\n}\n"
+        );
     QTest::newRow("not-space after an operator")
         << QString(QLL("not-space"))
         << QByteArray("bool b = a &&!c;\n")
@@ -1560,8 +1725,11 @@ void tst_FormatRules::testFix_shouldRewrite_data()
         << QByteArray("#if !defined(X) && !Y\nint a;\n#endif\n");
     QTest::newRow("not-space leaves signs that have their spaces")
         << QString(QLL("not-space"))
-        << QByteArray("void f()\n{\n    if ( ! x) {\n        a();\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if ( ! x) {\n        a();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if ( ! x) {\n        a();\n    }\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if ( ! x) {\n        a();\n    }\n}\n"
+        );
     QTest::newRow("not-space takes the indent as the space in front")
         << QString(QLL("not-space"))
         << QByteArray("bool b =\n    !y;\n")
@@ -1572,12 +1740,20 @@ void tst_FormatRules::testFix_shouldRewrite_data()
         << QByteArray("bool operator!() const;\n");
     QTest::newRow("condition-close same line")
         << QString(QLL("condition-close"))
-        << QByteArray("void f()\n{\n    if (a\n        && b) {\n        c();\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if (a\n        && b\n    ) {\n        c();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (a\n        && b) {\n        c();\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (a\n        && b\n    ) {\n        c();\n    }\n}\n"
+        );
     QTest::newRow("condition-close brace below")
         << QString(QLL("condition-close"))
-        << QByteArray("void f()\n{\n    while (a\n        || b)\n    {\n        c();\n    }\n}\n")
-        << QByteArray("void f()\n{\n    while (a\n        || b\n    ) {\n        c();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    while (a\n        || b)\n    {\n        c();\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    while (a\n        || b\n    ) {\n        c();\n    }\n}\n"
+        );
 
     // Operators.
     QTest::newRow("operator-first and")
@@ -1590,12 +1766,20 @@ void tst_FormatRules::testFix_shouldRewrite_data()
         << QByteArray("void f()\n{\n    out << a\n        << b;\n}\n");
     QTest::newRow("operator-first leaves member access")
         << QString(QLL("operator-first"))
-        << QByteArray("void f()\n{\n    value = call(\n        x\n    )\n        .member;\n}\n")
-        << QByteArray("void f()\n{\n    value = call(\n        x\n    )\n        .member;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    value = call(\n        x\n    )\n        .member;\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    value = call(\n        x\n    )\n        .member;\n}\n"
+        );
     QTest::newRow("chain-members-first joins member access")
         << QString(QLL("chain-members-first"))
-        << QByteArray("void f()\n{\n    value = call(\n        x\n    )\n        .member;\n}\n")
-        << QByteArray("void f()\n{\n    value = call(\n        x\n    ).member;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    value = call(\n        x\n    )\n        .member;\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    value = call(\n        x\n    ).member;\n}\n"
+        );
     QTest::newRow("init-list-lead")
         << QString(QLL("init-list-lead"))
         << QByteArray("Foo::Foo() :\n    a(0),\n    b(0)\n{\n}\n")
@@ -1604,527 +1788,683 @@ void tst_FormatRules::testFix_shouldRewrite_data()
     // Spacing.
     QTest::newRow("template-close-space")
         << QString(QLL("template-close-space"))
-        << QByteArray("QList<QPair<int, int>> a;\nQMap<QString, int> m;\n"
-                          "void f()\n{\n    int x = static_cast<int>(y);\n    if (a < b) {\n    }\n}\n")
-        << QByteArray("QList<QPair<int, int > > a;\nQMap<QString, int > m;\n"
-                          "void f()\n{\n    int x = static_cast<int >(y);\n    if (a < b) {\n    }\n}\n");
+        << QByteArray(
+            "QList<QPair<int, int>> a;\nQMap<QString, int> m;\n"
+                "void f()\n{\n    int x = static_cast<int>(y);\n    if (a < b) {\n    }\n}\n"
+        )
+        << QByteArray(
+            "QList<QPair<int, int > > a;\nQMap<QString, int > m;\n"
+                "void f()\n{\n    int x = static_cast<int >(y);\n    if (a < b) {\n    }\n}\n"
+        );
     QTest::newRow("reference-space")
         << QString(QLL("reference-space"))
-        << QByteArray("void f(const QString &name, QString& out, int &count);\n"
-                          "void g()\n{\n    int x = a &b;\n    foo(&c);\n}\n")
-        << QByteArray("void f(const QString & name, QString & out, int & count);\n"
-                          "void g()\n{\n    int x = a &b;\n    foo(&c);\n}\n");
+        << QByteArray(
+            "void f(const QString &name, QString& out, int &count);\n"
+                "void g()\n{\n    int x = a &b;\n    foo(&c);\n}\n")
+        << QByteArray(
+            "void f(const QString & name, QString & out, int & count);\n"
+                "void g()\n{\n    int x = a &b;\n    foo(&c);\n}\n"
+        );
     QTest::newRow("reference-space with block comments")
         << QString(QLL("reference-space"))
         << QByteArray("void f(const int/* Type. */&/* Name. */value);\n")
-        << QByteArray("void f(const int /* Type. */ & /* Name. */ value);\n");
+        << QByteArray(
+            "void f(const int /* Type. */ & /* Name. */ value);\n"
+        );
     QTest::newRow("param-wrap")
         << QString(QLL("param-wrap"))
-        << QByteArray("void Widget::reload(const QString & name, int id, const QObject *receiver, int x);\nQSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(const QString & name, int id);\n")
-        << QByteArray("void Widget::reload(\n        const QString & name,\n        int id,\n        const QObject *receiver,\n        int x);\nQSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(\n        const QString & name, int id);\n");
+        << QByteArray(
+            "void Widget::reload(const QString & name, int id, const QObject *receiver, int x);\nQSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(const QString & name, int id);\n"
+        )
+        << QByteArray(
+            "void Widget::reload(\n        const QString & name,\n        int id,\n        const QObject *receiver,\n        int x);\nQSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(\n        const QString & name, int id);\n"
+        );
     QTest::newRow("param-wrap breaks at the ( before splitting a line group")
         << QString(QLL("param-wrap"))
-        << QByteArray("bool Config::Condition::compile(const QString & text, const QStringList & names,\n"
-                      "                                QStringList *program, QString *error, bool takesPercents)\n"
-                      "{\n"
-                      "}\n")
-        << QByteArray("bool Config::Condition::compile(\n"
-                      "        const QString & text, const QStringList & names,\n"
-                      "        QStringList *program, QString *error, bool takesPercents)\n"
-                      "{\n"
-                      "}\n");
+        << QByteArray(
+            "bool Config::Condition::compile(const QString & text, const QStringList & names,\n"
+                "                                QStringList *program, QString *error, bool takesPercents)\n"
+                "{\n"
+                "}\n")
+        << QByteArray(
+            "bool Config::Condition::compile(\n"
+                "        const QString & text, const QStringList & names,\n"
+                "        QStringList *program, QString *error, bool takesPercents)\n"
+                "{\n"
+                "}\n"
+        );
     QTest::newRow("param-wrap applies joinArgs after a group does not fit")
         << QString(QLL("param-wrap"))
-        << QByteArray("void f(const QString & text, const QStringList & names,\n"
-                      "       QStringList *program, QString *errorMessage, bool takesPercents, int extra);\n")
-        << QByteArray("void f(const QString & text, const QStringList & names,\n"
-                      "       QStringList *program,\n"
-                      "       QString *errorMessage,\n"
-                      "       bool takesPercents,\n"
-                      "       int extra);\n");
+        << QByteArray(
+            "void f(const QString & text, const QStringList & names,\n"
+                "       QStringList *program, QString *errorMessage, bool takesPercents, int extra);\n"
+        )
+        << QByteArray(
+            "void f(const QString & text, const QStringList & names,\n"
+                "       QStringList *program,\n"
+                "       QString *errorMessage,\n"
+                "       bool takesPercents,\n"
+                "       int extra);\n"
+        );
     QTest::newRow("param-wrap splits every argument of an ungrouped list")
         << QString(QLL("param-wrap"))
-        << QByteArray("void f()\n{\n"
-                      "    const Config::Evaluator::CompileContext context(\n"
-                      "        FormatReplaceTypesContext().names(), &words, Config::NameMismatchError\n"
-                      "    );\n}\n")
-        << QByteArray("void f()\n{\n"
-                      "    const Config::Evaluator::CompileContext context(\n"
-                      "            FormatReplaceTypesContext().names(),\n"
-                      "            &words,\n"
-                      "            Config::NameMismatchError);\n}\n");
+        << QByteArray(
+            "void f()\n{\n"
+                "    const Config::Evaluator::CompileContext context(\n"
+                "        FormatReplaceTypesContext().names(), &words, Config::NameMismatchError\n"
+                "    );\n}\n")
+        << QByteArray(
+            "void f()\n{\n"
+                "    const Config::Evaluator::CompileContext context(\n"
+                "            FormatReplaceTypesContext().names(),\n"
+                "            &words,\n"
+                "            Config::NameMismatchError);\n}\n"
+        );
     QTest::newRow("param-wrap honors joinArgs when a group splits")
         << QString(QLL("param-wrap"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// joinArgs = 2\n// ```\n"
-                      "void f()\n{\n"
-                      "    const Config::Evaluator::CompileContext context(\n"
-                      "        FormatReplaceTypesContext().names(), &words, Config::NameMismatchError\n"
-                      "    );\n}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// joinArgs = 2\n// ```\n"
-                      "void f()\n{\n"
-                      "    const Config::Evaluator::CompileContext context(\n"
-                      "            FormatReplaceTypesContext().names(), &words,\n"
-                      "            Config::NameMismatchError);\n}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// joinArgs = 2\n// ```\n"
+                "void f()\n{\n"
+                "    const Config::Evaluator::CompileContext context(\n"
+                "        FormatReplaceTypesContext().names(), &words, Config::NameMismatchError\n"
+                "    );\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// joinArgs = 2\n// ```\n"
+                "void f()\n{\n"
+                "    const Config::Evaluator::CompileContext context(\n"
+                "            FormatReplaceTypesContext().names(), &words,\n"
+                "            Config::NameMismatchError);\n}\n"
+        );
     QTest::newRow("param-wrap retains custom groups before an overflowing group")
         << QString(QLL("param-wrap"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMax = 72\n// joinArgs = 2\n// ```\n"
-                      "void f()\n{\n    const Config::Evaluator::CompileContext context(\n"
-                      "        FirstArg(), SecondArg(),\n"
-                      "        FormatReplaceTypesContext().names(), &words, Config::NameMismatchError\n"
-                      "    );\n}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMax = 72\n// joinArgs = 2\n// ```\n"
-                      "void f()\n{\n    const Config::Evaluator::CompileContext context(\n"
-                      "            FirstArg(), SecondArg(),\n"
-                      "            FormatReplaceTypesContext().names(), &words,\n"
-                      "            Config::NameMismatchError);\n}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMax = 72\n// joinArgs = 2\n// ```\n"
+                "void f()\n{\n    const Config::Evaluator::CompileContext context(\n"
+                "        FirstArg(), SecondArg(),\n"
+                "        FormatReplaceTypesContext().names(), &words, Config::NameMismatchError\n"
+                "    );\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMax = 72\n// joinArgs = 2\n// ```\n"
+                "void f()\n{\n    const Config::Evaluator::CompileContext context(\n"
+                "            FirstArg(), SecondArg(),\n"
+                "            FormatReplaceTypesContext().names(), &words,\n"
+                "            Config::NameMismatchError);\n}\n"
+        );
     QTest::newRow("param-wrap gives each parameter of a one-line list of more than 3 a line")
         << QString(QLL("param-wrap"))
-        << QByteArray("bool Config::Condition::compile(const QString & text, const QStringList & names, QStringList *program, QString *error, bool takesPercents);\n")
-        << QByteArray("bool Config::Condition::compile(\n"
-                      "        const QString & text,\n"
-                      "        const QStringList & names,\n"
-                      "        QStringList *program,\n"
-                      "        QString *error,\n"
-                      "        bool takesPercents);\n");
+        << QByteArray(
+            "bool Config::Condition::compile(const QString & text, const QStringList & names, QStringList *program, QString *error, bool takesPercents);\n"
+        )
+        << QByteArray(
+            "bool Config::Condition::compile(\n"
+                "        const QString & text,\n"
+                "        const QStringList & names,\n"
+                "        QStringList *program,\n"
+                "        QString *error,\n"
+                "        bool takesPercents);\n"
+        );
     QTest::newRow("param-wrap one parameter")
         << QString(QLL("param-wrap"))
-        << QByteArray("QSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(const QString & name);\n")
-        << QByteArray("QSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(\n        const QString & name);\n");
+        << QByteArray(
+            "QSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(const QString & name);\n"
+        )
+        << QByteArray(
+            "QSharedPointer<DocumentRepositoryEntry > DocumentRepository::findEntryByName(\n        const QString & name);\n"
+        );
     QTest::newRow("param-wrap past wrapArgsAt")
         << QString(QLL("param-wrap"))
-        << QByteArray("void Widget::reloadEverythingNow(const QString & name, int id, const QObject *receiver);\n")
-        << QByteArray("void Widget::reloadEverythingNow(\n        const QString & name, int id, const QObject *receiver);\n");
+        << QByteArray(
+            "void Widget::reloadEverythingNow(const QString & name, int id, const QObject *receiver);\n"
+        )
+        << QByteArray(
+            "void Widget::reloadEverythingNow(\n        const QString & name, int id, const QObject *receiver);\n"
+        );
     QTest::newRow("param-wrap operator")
         << QString(QLL("param-wrap"))
-        << QByteArray("bool DocumentRepositoryEntryHandle::operator==(const DocumentRepositoryEntryHandle & other) const;\n")
-        << QByteArray("bool DocumentRepositoryEntryHandle::operator==(\n        const DocumentRepositoryEntryHandle & other) const;\n");
+        << QByteArray(
+            "bool DocumentRepositoryEntryHandle::operator==(const DocumentRepositoryEntryHandle & other) const;\n"
+        )
+        << QByteArray(
+            "bool DocumentRepositoryEntryHandle::operator==(\n        const DocumentRepositoryEntryHandle & other) const;\n"
+        );
     QTest::newRow("param-wrap call operator in a class")
         << QString(QLL("param-wrap"))
-        << QByteArray("class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(const QString & name, int id) const;\n};\n")
-        << QByteArray("class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(\n            const QString & name, int id) const;\n};\n");
+        << QByteArray(
+            "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(const QString & name, int id) const;\n};\n"
+        )
+        << QByteArray(
+            "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(\n            const QString & name, int id) const;\n};\n"
+        );
     QTest::newRow("param-wrap conversion operator")
         << QString(QLL("param-wrap"))
-        << QByteArray("DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(int id, int count) const;\n")
-        << QByteArray("DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(\n        int id, int count) const;\n");
+        << QByteArray(
+            "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(int id, int count) const;\n"
+        )
+        << QByteArray(
+            "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(\n        int id, int count) const;\n"
+        );
     QTest::newRow("param-wrap init list")
         << QString(QLL("param-wrap"))
-        << QByteArray("class A : public B\n{\n    inline A()\n        : super(\"name-of-the-rule\", \"A long summary text that runs past eighty columns.\")\n    {\n    }\n    inline A(const char *name, const char *summary, int count) : super(name, summary) {}\n};\n")
-        << QByteArray("class A : public B\n{\n    inline A()\n        : super(\"name-of-the-rule\", \"A long summary text that runs past eighty columns.\")\n    {\n    }\n    inline A(const char *name, const char *summary, int count) : super(name, summary) {}\n};\n");
+        << QByteArray(
+            "class A : public B\n{\n    inline A()\n        : super(\"name-of-the-rule\", \"A long summary text that runs past eighty columns.\")\n    {\n    }\n    inline A(const char *name, const char *summary, int count) : super(name, summary) {}\n};\n"
+        )
+        << QByteArray(
+            "class A : public B\n{\n    inline A()\n        : super(\"name-of-the-rule\", \"A long summary text that runs past eighty columns.\")\n    {\n    }\n    inline A(const char *name, const char *summary, int count) : super(name, summary) {}\n};\n"
+        );
     QTest::newRow("param-wrap one-line body")
         << QString(QLL("param-wrap"))
-        << QByteArray("class A\n{\n    static QByteArray absName(const char *name) { return encodeName(QByteArray(name).split('.')); }\n};\n")
-        << QByteArray("class A\n{\n    static QByteArray absName(const char *name) { return encodeName(QByteArray(name).split('.')); }\n};\n");
+        << QByteArray(
+            "class A\n{\n    static QByteArray absName(const char *name) { return encodeName(QByteArray(name).split('.')); }\n};\n"
+        )
+        << QByteArray(
+            "class A\n{\n    static QByteArray absName(const char *name) { return encodeName(QByteArray(name).split('.')); }\n};\n"
+        );
     QTest::newRow("args-wrap moves a one-line body that then fits")
         << QString(QLL("args-wrap"))
-        << QByteArray("class Sheet\n{\npublic:\n"
-                      "    inline bool canAppend(int offset) const { return this->canPlace(offset, 0); }\n"
-                      "    inline bool canPrepend(int offset) const { return this->canPlaceWithin(offset, 0, this->columnCount(), this->rowCount()); }\n"
-                      "};\n")
-        << QByteArray("class Sheet\n{\npublic:\n"
-                      "    inline bool canAppend(int offset) const\n"
-                      "    { return this->canPlace(offset, 0); }\n"
-                      "    inline bool canPrepend(int offset) const { return this->canPlaceWithin(\n"
-                      "        offset,\n"
-                      "        0,\n"
-                      "        this->columnCount(),\n"
-                      "        this->rowCount()\n"
-                      "    ); }\n"
-                      "};\n");
+        << QByteArray(
+            "class Sheet\n{\npublic:\n"
+                "    inline bool canAppend(int offset) const { return this->canPlace(offset, 0); }\n"
+                "    inline bool canPrepend(int offset) const { return this->canPlaceWithin(offset, 0, this->columnCount(), this->rowCount()); }\n"
+                "};\n")
+        << QByteArray(
+            "class Sheet\n{\npublic:\n"
+                "    inline bool canAppend(int offset) const\n"
+                "    { return this->canPlace(offset, 0); }\n"
+                "    inline bool canPrepend(int offset) const { return this->canPlaceWithin(\n"
+                "        offset,\n"
+                "        0,\n"
+                "        this->columnCount(),\n"
+                "        this->rowCount()\n"
+                "    ); }\n"
+                "};\n"
+        );
     QTest::newRow("args-wrap call in a control head")
         << QString(QLL("args-wrap,condition-close"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    if ( ! this->matchesLast(rootFolder, currentFolder, isLast ? isDirectory : true, &decider)) {\n"
-                      "        g();\n"
-                      "    }\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    if ( ! this->matchesLast(\n"
-                      "            rootFolder,\n"
-                      "            currentFolder,\n"
-                      "            isLast ? isDirectory : true,\n"
-                      "            &decider\n"
-                      "        )\n"
-                      "    ) {\n"
-                      "        g();\n"
-                      "    }\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    if ( ! this->matchesLast(rootFolder, currentFolder, isLast ? isDirectory : true, &decider)) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    if ( ! this->matchesLast(\n"
+                "            rootFolder,\n"
+                "            currentFolder,\n"
+                "            isLast ? isDirectory : true,\n"
+                "            &decider\n"
+                "        )\n"
+                "    ) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n"
+        );
     QTest::newRow("operator-wrap chain before arguments")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    document.setLineRanges(LineRanges() << qMakePair(firstLine, firstLine) << qMakePair(lastLine, lastLine));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    document.setLineRanges(\n"
-                      "        LineRanges() << qMakePair(firstLine, firstLine)\n"
-                      "            << qMakePair(lastLine, lastLine)\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    document.setLineRanges(LineRanges() << qMakePair(firstLine, firstLine) << qMakePair(lastLine, lastLine));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    document.setLineRanges(\n"
+                "        LineRanges() << qMakePair(firstLine, firstLine)\n"
+                "            << qMakePair(lastLine, lastLine)\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("operator-wrap chain then arguments")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    document.setLineRanges(LineRanges() << qMakePair(1, 1) << qMakePairWhichIsForSomeReasonVeryVeryLong(firstArgumentName, secondArgumentName));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    document.setLineRanges(\n"
-                      "        LineRanges() << qMakePair(1, 1)\n"
-                      "            << qMakePairWhichIsForSomeReasonVeryVeryLong(\n"
-                      "                firstArgumentName,\n"
-                      "                secondArgumentName\n"
-                      "            )\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    document.setLineRanges(LineRanges() << qMakePair(1, 1) << qMakePairWhichIsForSomeReasonVeryVeryLong(firstArgumentName, secondArgumentName));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    document.setLineRanges(\n"
+                "        LineRanges() << qMakePair(1, 1)\n"
+                "            << qMakePairWhichIsForSomeReasonVeryVeryLong(\n"
+                "                firstArgumentName,\n"
+                "                secondArgumentName\n"
+                "            )\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("operator-wrap inner level only")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\") << (QStringList() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\")) << QString(QLL(\"types.refsuffix=none\")));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\") << (QStringList()\n"
-                      "        << QString(QLL(\"--runner=process\"))\n"
-                      "        << QString(QLL(\"--config\"))\n"
-                      "        << QString(QLL(\"types.refsuffix=none\"))\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\") << (QStringList() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\")) << QString(QLL(\"types.refsuffix=none\")));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\") << (QStringList()\n"
+                "        << QString(QLL(\"--runner=process\"))\n"
+                "        << QString(QLL(\"--config\"))\n"
+                "        << QString(QLL(\"types.refsuffix=none\"))\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("operator-wrap outer level too")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\") << (SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\")));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\")\n"
-                      "        << (SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine()\n"
-                      "            << QString(QLL(\"--runner=process\"))\n"
-                      "            << QString(QLL(\"--config\"))\n"
-                      "        );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\") << (SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\")));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\")\n"
+                "        << (SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine()\n"
+                "            << QString(QLL(\"--runner=process\"))\n"
+                "            << QString(QLL(\"--config\"))\n"
+                "        );\n"
+                "}\n"
+        );
     QTest::newRow("operator-wrap two outer groups")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\") << (QStringList() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\"))) << (QStringList() << QString(QLL(\"--runner=thread\")) << QString(QLL(\"--config\")));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\")\n"
-                      "        << (QStringList()\n"
-                      "            << QString(QLL(\"--runner=process\"))\n"
-                      "            << QString(QLL(\"--config\"))\n"
-                      "        )\n"
-                      "        << (QStringList()\n"
-                      "            << QString(QLL(\"--runner=thread\"))\n"
-                      "            << QString(QLL(\"--config\"))\n"
-                      "        );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\") << (QStringList() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\"))) << (QStringList() << QString(QLL(\"--runner=thread\")) << QString(QLL(\"--config\")));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\")\n"
+                "        << (QStringList()\n"
+                "            << QString(QLL(\"--runner=process\"))\n"
+                "            << QString(QLL(\"--config\"))\n"
+                "        )\n"
+                "        << (QStringList()\n"
+                "            << QString(QLL(\"--runner=thread\"))\n"
+                "            << QString(QLL(\"--config\"))\n"
+                "        );\n"
+                "}\n"
+        );
     QTest::newRow("operator-wrap flat chain")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\") << SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\"));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QTest::newRow(\"process runner\")\n"
-                      "        << SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine()\n"
-                      "        << QString(QLL(\"--runner=process\"))\n"
-                      "        << QString(QLL(\"--config\"));\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\") << SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine() << QString(QLL(\"--runner=process\")) << QString(QLL(\"--config\"));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QTest::newRow(\"process runner\")\n"
+                "        << SomeOperatorContentThatIsVeryVeryLongAndHenceGetsANewLine()\n"
+                "        << QString(QLL(\"--runner=process\"))\n"
+                "        << QString(QLL(\"--config\"));\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap chain keeps its line groups")
         << QString(QLL("operator-wrap,args-wrap,continuation-indent"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    process.start(QString(QLL(\"git\")), QStringList()\n"
-                      "                  << QString(QLL(\"-c\")) << QString(QLL(\"user.name=format-test\"))\n"
-                      "                  << QString(QLL(\"-c\")) << QString(QLL(\"commit.gpgsign=false\"))\n"
-                      "                  << arguments);\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    process.start(QString(QLL(\"git\")), QStringList()\n"
-                      "                  << QString(QLL(\"-c\")) << QString(QLL(\"user.name=format-test\"))\n"
-                      "                  << QString(QLL(\"-c\")) << QString(QLL(\"commit.gpgsign=false\"))\n"
-                      "                  << arguments);\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    process.start(QString(QLL(\"git\")), QStringList()\n"
+                "                  << QString(QLL(\"-c\")) << QString(QLL(\"user.name=format-test\"))\n"
+                "                  << QString(QLL(\"-c\")) << QString(QLL(\"commit.gpgsign=false\"))\n"
+                "                  << arguments);\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    process.start(QString(QLL(\"git\")), QStringList()\n"
+                "                  << QString(QLL(\"-c\")) << QString(QLL(\"user.name=format-test\"))\n"
+                "                  << QString(QLL(\"-c\")) << QString(QLL(\"commit.gpgsign=false\"))\n"
+                "                  << arguments);\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap call after an operator steps one level past its line")
         << QString(QLL("operator-wrap,args-wrap,continuation-indent"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const bool ok = first(parser)\n"
-                      "                    && read(\n"
-                      "                        parser,\n"
-                      "                        first,\n"
-                      "                        second\n"
-                      "                    );\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const bool ok = first(parser)\n"
-                      "        && read(\n"
-                      "            parser,\n"
-                      "            first,\n"
-                      "            second\n"
-                      "        );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const bool ok = first(parser)\n"
+                "                    && read(\n"
+                "                        parser,\n"
+                "                        first,\n"
+                "                        second\n"
+                "                    );\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const bool ok = first(parser)\n"
+                "        && read(\n"
+                "            parser,\n"
+                "            first,\n"
+                "            second\n"
+                "        );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap brace list gets an item per line")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const char *options[] = { \"-L, --range <range>\", \"--dir <path>\", \"--check\",\n"
-                      "                              \"--config <setting>\", \"--config-file <file>\",\n"
-                      "                              \"--qmake <path>\", \"--any-comment\" };\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const char *options[] = {\n"
-                      "        \"-L, --range <range>\",\n"
-                      "        \"--dir <path>\",\n"
-                      "        \"--check\",\n"
-                      "        \"--config <setting>\",\n"
-                      "        \"--config-file <file>\",\n"
-                      "        \"--qmake <path>\",\n"
-                      "        \"--any-comment\"\n"
-                      "    };\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const char *options[] = { \"-L, --range <range>\", \"--dir <path>\", \"--check\",\n"
+                "                              \"--config <setting>\", \"--config-file <file>\",\n"
+                "                              \"--qmake <path>\", \"--any-comment\" };\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const char *options[] = {\n"
+                "        \"-L, --range <range>\",\n"
+                "        \"--dir <path>\",\n"
+                "        \"--check\",\n"
+                "        \"--config <setting>\",\n"
+                "        \"--config-file <file>\",\n"
+                "        \"--qmake <path>\",\n"
+                "        \"--any-comment\"\n"
+                "    };\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap wrapMistakes never keeps a brace list's stray pair")
         << QString(QLL("args-wrap"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = never\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    const char *options[] = { \"-L, --range <range>\",\n"
-                      "                              \"--dir <path>\", \"--check\",\n"
-                      "                              \"--qmake <path>\" };\n"
-                      "}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = never\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    const char *options[] = { \"-L, --range <range>\",\n"
-                      "                              \"--dir <path>\", \"--check\",\n"
-                      "                              \"--qmake <path>\" };\n"
-                      "}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const char *options[] = { \"-L, --range <range>\",\n"
+                "                              \"--dir <path>\", \"--check\",\n"
+                "                              \"--qmake <path>\" };\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const char *options[] = { \"-L, --range <range>\",\n"
+                "                              \"--dir <path>\", \"--check\",\n"
+                "                              \"--qmake <path>\" };\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap keeps a call's stray count")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    report(firstArgumentValue, secondArgumentValue,\n"
-                      "           thirdArgumentValue, fourthArgumentValue,\n"
-                      "           aVeryLongFifthArgumentValueName,\n"
-                      "           sixth, seventh);\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    report(firstArgumentValue, secondArgumentValue,\n"
-                      "           thirdArgumentValue, fourthArgumentValue,\n"
-                      "           aVeryLongFifthArgumentValueName,\n"
-                      "           sixth, seventh);\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    report(firstArgumentValue, secondArgumentValue,\n"
+                "           thirdArgumentValue, fourthArgumentValue,\n"
+                "           aVeryLongFifthArgumentValueName,\n"
+                "           sixth, seventh);\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    report(firstArgumentValue, secondArgumentValue,\n"
+                "           thirdArgumentValue, fourthArgumentValue,\n"
+                "           aVeryLongFifthArgumentValueName,\n"
+                "           sixth, seventh);\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap wrapMistakes cfg.joinArgs wraps a call's stray count")
         << QString(QLL("args-wrap"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = cfg.joinArgs\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    report(firstArgumentValue, secondArgumentValue,\n"
-                      "           thirdArgumentValue, fourthArgumentValue,\n"
-                      "           aVeryLongFifthArgumentValueName,\n"
-                      "           sixth, seventh);\n"
-                      "}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = cfg.joinArgs\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    report(\n"
-                      "        firstArgumentValue,\n"
-                      "        secondArgumentValue,\n"
-                      "        thirdArgumentValue,\n"
-                      "        fourthArgumentValue,\n"
-                      "        aVeryLongFifthArgumentValueName,\n"
-                      "        sixth,\n"
-                      "        seventh\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = cfg.joinArgs\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    report(firstArgumentValue, secondArgumentValue,\n"
+                "           thirdArgumentValue, fourthArgumentValue,\n"
+                "           aVeryLongFifthArgumentValueName,\n"
+                "           sixth, seventh);\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = cfg.joinArgs\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    report(\n"
+                "        firstArgumentValue,\n"
+                "        secondArgumentValue,\n"
+                "        thirdArgumentValue,\n"
+                "        fourthArgumentValue,\n"
+                "        aVeryLongFifthArgumentValueName,\n"
+                "        sixth,\n"
+                "        seventh\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap wrapMistakes average lays a call's stray count out evenly")
         << QString(QLL("args-wrap"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = is(call) ? average : never\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    report(firstArgumentValue, secondArgumentValue,\n"
-                      "           thirdArgumentValue, fourthArgumentValue,\n"
-                      "           aVeryLongFifthArgumentValueName,\n"
-                      "           sixth, seventh);\n"
-                      "}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = is(call) ? average : never\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    report(\n"
-                      "        firstArgumentValue, secondArgumentValue,\n"
-                      "        thirdArgumentValue, fourthArgumentValue,\n"
-                      "        aVeryLongFifthArgumentValueName, sixth,\n"
-                      "        seventh\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = is(call) ? average : never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    report(firstArgumentValue, secondArgumentValue,\n"
+                "           thirdArgumentValue, fourthArgumentValue,\n"
+                "           aVeryLongFifthArgumentValueName,\n"
+                "           sixth, seventh);\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapMistakes = is(call) ? average : never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    report(\n"
+                "        firstArgumentValue, secondArgumentValue,\n"
+                "        thirdArgumentValue, fourthArgumentValue,\n"
+                "        aVeryLongFifthArgumentValueName, sixth,\n"
+                "        seventh\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap brace list with a stray pair gets an item per line")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const char *options[] = { \"-L, --range <range>\",\n"
-                      "                              \"--dir <path>\", \"--check\",\n"
-                      "                              \"--config <setting>\",\n"
-                      "                  \"--config-file <file>\",\n"
-                      "                              \"--qmake <path>\",\n"
-                      "                              \"--any-comment\" };\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const char *options[] = {\n"
-                      "        \"-L, --range <range>\",\n"
-                      "        \"--dir <path>\",\n"
-                      "        \"--check\",\n"
-                      "        \"--config <setting>\",\n"
-                      "        \"--config-file <file>\",\n"
-                      "        \"--qmake <path>\",\n"
-                      "        \"--any-comment\"\n"
-                      "    };\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const char *options[] = { \"-L, --range <range>\",\n"
+                "                              \"--dir <path>\", \"--check\",\n"
+                "                              \"--config <setting>\",\n"
+                "                  \"--config-file <file>\",\n"
+                "                              \"--qmake <path>\",\n"
+                "                              \"--any-comment\" };\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const char *options[] = {\n"
+                "        \"-L, --range <range>\",\n"
+                "        \"--dir <path>\",\n"
+                "        \"--check\",\n"
+                "        \"--config <setting>\",\n"
+                "        \"--config-file <file>\",\n"
+                "        \"--qmake <path>\",\n"
+                "        \"--any-comment\"\n"
+                "    };\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap keeps the breaks between string literals")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QCommandLineOption option(\n"
-                      "        QStringList() << QString(QLL(\"git\")),\n"
-                      "        QString(QLL(\"Formats only the lines that the git range changed, in each \"\n"
-                      "            \"source file it changed.\")),\n"
-                      "        QString(QLL(\"range\"))\n"
-                      "    );\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QCommandLineOption option(\n"
-                      "        QStringList() << QString(QLL(\"git\")),\n"
-                      "        QString(QLL(\"Formats only the lines that the git range changed, in each \"\n"
-                      "            \"source file it changed.\")),\n"
-                      "        QString(QLL(\"range\"))\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QCommandLineOption option(\n"
+                "        QStringList() << QString(QLL(\"git\")),\n"
+                "        QString(QLL(\"Formats only the lines that the git range changed, in each \"\n"
+                "            \"source file it changed.\")),\n"
+                "        QString(QLL(\"range\"))\n"
+                "    );\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QCommandLineOption option(\n"
+                "        QStringList() << QString(QLL(\"git\")),\n"
+                "        QString(QLL(\"Formats only the lines that the git range changed, in each \"\n"
+                "            \"source file it changed.\")),\n"
+                "        QString(QLL(\"range\"))\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap one-line call of four")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    run(firstArgumentName, secondArgumentName, thirdArgumentName, fourthArgumentNameLong);\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    run(\n"
-                      "        firstArgumentName,\n"
-                      "        secondArgumentName,\n"
-                      "        thirdArgumentName,\n"
-                      "        fourthArgumentNameLong\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    run(firstArgumentName, secondArgumentName, thirdArgumentName, fourthArgumentNameLong);\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    run(\n"
+                "        firstArgumentName,\n"
+                "        secondArgumentName,\n"
+                "        thirdArgumentName,\n"
+                "        fourthArgumentNameLong\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap gives each argument a line of its own")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    total = combine(firstArgumentName, secondArgumentName, thirdArgumentName, fourthArgumentName,\n"
-                      "                    fifth, sixth);\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    total = combine(\n"
-                      "        firstArgumentName,\n"
-                      "        secondArgumentName,\n"
-                      "        thirdArgumentName,\n"
-                      "        fourthArgumentName,\n"
-                      "        fifth,\n"
-                      "        sixth\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    total = combine(firstArgumentName, secondArgumentName, thirdArgumentName, fourthArgumentName,\n"
+                "                    fifth, sixth);\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    total = combine(\n"
+                "        firstArgumentName,\n"
+                "        secondArgumentName,\n"
+                "        thirdArgumentName,\n"
+                "        fourthArgumentName,\n"
+                "        fifth,\n"
+                "        sixth\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("param-wrap keeps line groups past wrapArgsAt")
         << QString(QLL("param-wrap"))
-        << QByteArray("void Widget::reloadEverythingNow(const QString & name, int id,\n"
-                      "                                 const QObject *receiver, const char *member);\n")
-        << QByteArray("void Widget::reloadEverythingNow(\n"
-                      "        const QString & name, int id,\n"
-                      "        const QObject *receiver, const char *member);\n");
+        << QByteArray(
+            "void Widget::reloadEverythingNow(const QString & name, int id,\n"
+                "                                 const QObject *receiver, const char *member);\n"
+        )
+        << QByteArray(
+            "void Widget::reloadEverythingNow(\n"
+                "        const QString & name, int id,\n"
+                "        const QObject *receiver, const char *member);\n"
+        );
     QTest::newRow("param-wrap breaks a misplaced line group list at its (")
         << QString(QLL("param-wrap"))
-        << QByteArray("void Widget::reload(const QString & name, int id,\n"
-                      "        const QObject *receiver, const char *member);\n")
-        << QByteArray("void Widget::reload(\n        const QString & name, int id,\n"
-                      "        const QObject *receiver, const char *member);\n");
+        << QByteArray(
+            "void Widget::reload(const QString & name, int id,\n"
+                "        const QObject *receiver, const char *member);\n")
+        << QByteArray(
+            "void Widget::reload(\n        const QString & name, int id,\n"
+                "        const QObject *receiver, const char *member);\n"
+        );
     QTest::newRow("param-wrap keeps aligned line groups that fit")
         << QString(QLL("param-wrap"))
-        << QByteArray("void Widget::reload(const QString & name, int id,\n"
-                      "                    const QObject *receiver, const char *member);\n")
-        << QByteArray("void Widget::reload(const QString & name, int id,\n"
-                      "                    const QObject *receiver, const char *member);\n");
+        << QByteArray(
+            "void Widget::reload(const QString & name, int id,\n"
+                "                    const QObject *receiver, const char *member);\n"
+        )
+        << QByteArray(
+            "void Widget::reload(const QString & name, int id,\n"
+                "                    const QObject *receiver, const char *member);\n"
+        );
     QTest::newRow("continuation-indent nested operand")
         << QString(QLL("continuation-indent"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    if (shellFolder.isEmpty() || ! QFileInfo(shellFolder).isAbsolute()\n"
-                      "        || shellFolder == workingFolder\n"
-                      "        || QFileInfo(shellFolder).canonicalFilePath()\n"
-                      "        != QFileInfo(workingFolder).canonicalFilePath()\n"
-                      "    ) {\n"
-                      "        g();\n"
-                      "    }\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    if (shellFolder.isEmpty() || ! QFileInfo(shellFolder).isAbsolute()\n"
-                      "        || shellFolder == workingFolder\n"
-                      "        || QFileInfo(shellFolder).canonicalFilePath()\n"
-                      "            != QFileInfo(workingFolder).canonicalFilePath()\n"
-                      "    ) {\n"
-                      "        g();\n"
-                      "    }\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    if (shellFolder.isEmpty() || ! QFileInfo(shellFolder).isAbsolute()\n"
+                "        || shellFolder == workingFolder\n"
+                "        || QFileInfo(shellFolder).canonicalFilePath()\n"
+                "        != QFileInfo(workingFolder).canonicalFilePath()\n"
+                "    ) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    if (shellFolder.isEmpty() || ! QFileInfo(shellFolder).isAbsolute()\n"
+                "        || shellFolder == workingFolder\n"
+                "        || QFileInfo(shellFolder).canonicalFilePath()\n"
+                "            != QFileInfo(workingFolder).canonicalFilePath()\n"
+                "    ) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap indents adjacent string fragments")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    send(\n        one,\n        two,\n"
-                      "        \"alpha\"\n        \"beta\",\n        four\n    );\n}\n")
-        << QByteArray("void f()\n{\n    send(\n        one,\n        two,\n"
-                      "        \"alpha\"\n            \"beta\",\n        four\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    send(\n        one,\n        two,\n"
+                "        \"alpha\"\n        \"beta\",\n        four\n    );\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    send(\n        one,\n        two,\n"
+                "        \"alpha\"\n            \"beta\",\n        four\n    );\n}\n"
+        );
     QTest::newRow("args-wrap indents prefixed string fragments")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    send(\n        one,\n        two,\n"
-                      "        u8\"alpha\"\n        u8\"beta\",\n        four\n    );\n}\n")
-        << QByteArray("void f()\n{\n    send(\n        one,\n        two,\n"
-                      "        u8\"alpha\"\n            u8\"beta\",\n        four\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    send(\n        one,\n        two,\n"
+                "        u8\"alpha\"\n        u8\"beta\",\n        four\n    );\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    send(\n        one,\n        two,\n"
+                "        u8\"alpha\"\n            u8\"beta\",\n        four\n    );\n}\n"
+        );
     QTest::newRow("operator-wrap keeps a member call head")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    service.dispatchMessage(firstVeryLongArgumentName, secondVeryLongArgumentName, thirdVeryLongArgumentName, fourthVeryLongArgumentName);\n}\n")
-        << QByteArray("void f()\n{\n    service.dispatchMessage(\n"
-                      "        firstVeryLongArgumentName,\n"
-                      "        secondVeryLongArgumentName,\n"
-                      "        thirdVeryLongArgumentName,\n"
-                      "        fourthVeryLongArgumentName\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    service.dispatchMessage(firstVeryLongArgumentName, secondVeryLongArgumentName, thirdVeryLongArgumentName, fourthVeryLongArgumentName);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    service.dispatchMessage(\n"
+                "        firstVeryLongArgumentName,\n"
+                "        secondVeryLongArgumentName,\n"
+                "        thirdVeryLongArgumentName,\n"
+                "        fourthVeryLongArgumentName\n    );\n}\n"
+        );
     QTest::newRow("operator-wrap keeps a pointer member call head")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    this->broker->publish(firstVeryLongArgumentName, secondVeryLongArgumentName, thirdVeryLongArgumentName, fourthVeryLongArgumentName);\n}\n")
-        << QByteArray("void f()\n{\n    this->broker->publish(\n"
-                      "        firstVeryLongArgumentName,\n"
-                      "        secondVeryLongArgumentName,\n"
-                      "        thirdVeryLongArgumentName,\n"
-                      "        fourthVeryLongArgumentName\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    this->broker->publish(firstVeryLongArgumentName, secondVeryLongArgumentName, thirdVeryLongArgumentName, fourthVeryLongArgumentName);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    this->broker->publish(\n"
+                "        firstVeryLongArgumentName,\n"
+                "        secondVeryLongArgumentName,\n"
+                "        thirdVeryLongArgumentName,\n"
+                "        fourthVeryLongArgumentName\n    );\n}\n"
+        );
     QTest::newRow("operator-wrap keeps a pointer call head with one argument")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    this->courier->deliver(widget->readLongIdentifierForQueuedNotificationAndStatus());\n}\n")
-        << QByteArray("void f()\n{\n    this->courier->deliver(\n"
-                      "        widget->readLongIdentifierForQueuedNotificationAndStatus()\n"
-                      "    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    this->courier->deliver(widget->readLongIdentifierForQueuedNotificationAndStatus());\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    this->courier->deliver(\n"
+                "        widget->readLongIdentifierForQueuedNotificationAndStatus()\n"
+                "    );\n}\n"
+        );
     QTest::newRow("operator-wrap breaks an oversized member call head")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    registryForSynchronizationAcrossIndependentClientsAndServices.publishMessageForEachObserver(item);\n}\n")
-        << QByteArray("void f()\n{\n    registryForSynchronizationAcrossIndependentClientsAndServices\n"
-                      "        .publishMessageForEachObserver(item);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    registryForSynchronizationAcrossIndependentClientsAndServices.publishMessageForEachObserver(item);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    registryForSynchronizationAcrossIndependentClientsAndServices\n"
+                "        .publishMessageForEachObserver(item);\n}\n"
+        );
     const QByteArray chainWidths =
         "// @formatter:\n// ```\n// [Structure]\n// wrapBegin = 60\n// wrapMax = 110\n// operatorPlacement = start\n// operatorPadding = 0\n// ```\n";
     QTest::newRow("operator-first wraps a middle call at wrapBegin")
@@ -2149,12 +2489,16 @@ void tst_FormatRules::testFix_shouldRewrite_data()
         << QString(QLL("operator-first"))
         << (chainWidths + "void f()\n{\n    result = prefix + read(\n"
             "        document, index\n    ) + suffix;\n}\n")
-        << (chainWidths + "void f()\n{\n    result = prefix + read(document, index)\n    + suffix;\n}\n");
+        << (chainWidths
+            + "void f()\n{\n    result = prefix + read(document, index)\n    + suffix;\n}\n"
+        );
     QTest::newRow("operator-first keeps a fitting middle call with extra operator padding")
         << QString(QLL("operator-first"))
         << (paddedChainWidths + "void f()\n{\n    result = prefix + read(\n"
             "        document, index\n    ) + suffix;\n}\n")
-        << (paddedChainWidths + "void f()\n{\n    result = prefix + read(document, index)\n        + suffix;\n}\n");
+        << (paddedChainWidths
+            + "void f()\n{\n    result = prefix + read(document, index)\n        + suffix;\n}\n"
+        );
     QTest::newRow("operator-first aligns a stream chain after a multiline call")
         << QString(QLL("operator-first"))
         << (chainWidths + "void f()\n{\n    stream << Record(\n"
@@ -2173,12 +2517,15 @@ void tst_FormatRules::testFix_shouldRewrite_data()
             "        << end;\n}\n");
     QTest::newRow("operator-first keeps ternary branches aligned with middle placement")
         << QString(QLL("operator-first"))
-        << QByteArray("// Format rule: structure.operatorPlacement=middle\n"
-                      "void f()\n{\n    result = condition ? read(\n"
-                      "        value\n    ) : other;\n}\n")
-        << QByteArray("// Format rule: structure.operatorPlacement=middle\n"
-                      "void f()\n{\n    result = condition\n"
-                      "        ? read(value)\n        : other;\n}\n");
+        << QByteArray(
+            "// Format rule: structure.operatorPlacement=middle\n"
+                "void f()\n{\n    result = condition ? read(\n"
+                "        value\n    ) : other;\n}\n")
+        << QByteArray(
+            "// Format rule: structure.operatorPlacement=middle\n"
+                "void f()\n{\n    result = condition\n"
+                "        ? read(value)\n        : other;\n}\n"
+        );
     QTest::newRow("operator-first keeps arguments without extra padding when operator starts line")
         << QString(QLL("operator-first"))
         << QByteArray(
@@ -2208,507 +2555,834 @@ void tst_FormatRules::testFix_shouldRewrite_data()
         );
     QTest::newRow("operator-first keeps nested conditional and additive chains aligned")
         << QString(QLL("operator-first"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    result += prefix\n"
-                      "        + (first\n"
-                      "            ? read(\n"
-                      "                firstLengthyParameterName,\n"
-                      "                secondLengthyParameterName,\n"
-                      "                thirdLengthyParameterName\n"
-                      "            ) : write(\n"
-                      "                input,\n"
-                      "                options\n"
-                      "            )) + (second\n"
-                      "            ? read(\n"
-                      "                firstLengthyParameterName,\n"
-                      "                secondLengthyParameterName,\n"
-                      "                thirdLengthyParameterName\n"
-                      "            ) : write(\n"
-                      "                input,\n"
-                      "                options\n"
-                      "            ));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    result += prefix\n"
-                      "        + (first\n"
-                      "            ? read(\n"
-                      "                firstLengthyParameterName,\n"
-                      "                secondLengthyParameterName,\n"
-                      "                thirdLengthyParameterName)\n"
-                      "            : write(\n"
-                      "                input,\n"
-                      "                options\n"
-                      "            ))\n"
-                      "        + (second\n"
-                      "            ? read(\n"
-                      "                firstLengthyParameterName,\n"
-                      "                secondLengthyParameterName,\n"
-                      "                thirdLengthyParameterName)\n"
-                      "            : write(\n"
-                      "                input,\n"
-                      "                options\n"
-                      "            ));\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    result += prefix\n"
+                "        + (first\n"
+                "            ? read(\n"
+                "                firstLengthyParameterName,\n"
+                "                secondLengthyParameterName,\n"
+                "                thirdLengthyParameterName\n"
+                "            ) : write(\n"
+                "                input,\n"
+                "                options\n"
+                "            )) + (second\n"
+                "            ? read(\n"
+                "                firstLengthyParameterName,\n"
+                "                secondLengthyParameterName,\n"
+                "                thirdLengthyParameterName\n"
+                "            ) : write(\n"
+                "                input,\n"
+                "                options\n"
+                "            ));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    result += prefix\n"
+                "        + (first\n"
+                "            ? read(\n"
+                "                firstLengthyParameterName,\n"
+                "                secondLengthyParameterName,\n"
+                "                thirdLengthyParameterName)\n"
+                "            : write(\n"
+                "                input,\n"
+                "                options\n"
+                "            ))\n"
+                "        + (second\n"
+                "            ? read(\n"
+                "                firstLengthyParameterName,\n"
+                "                secondLengthyParameterName,\n"
+                "                thirdLengthyParameterName)\n"
+                "            : write(\n"
+                "                input,\n"
+                "                options\n"
+                "            ));\n"
+                "}\n"
+        );
     QTest::newRow("operator-first keeps logical operators below closing brackets")
         << QString(QLL("operator-first"))
-        << QByteArray("void f()\n{\n    if ((check(\n        item\n    ))\n"
-                      "        || ready\n    ) {}\n}\n")
-        << QByteArray("void f()\n{\n    if ((check(\n        item\n    ))\n"
-                      "        || ready\n    ) {}\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if ((check(\n        item\n    ))\n"
+                "        || ready\n    ) {}\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if ((check(\n        item\n    ))\n"
+                "        || ready\n    ) {}\n}\n"
+        );
     QTest::newRow("operator-first keeps logical operators below other closing brackets")
         << QString(QLL("operator-first"))
-        << QByteArray("void f()\n{\n    if (items[\n        index\n    ]\n"
-                      "        || ready) {}\n    if (Check{\n        item\n    }\n"
-                      "        && ready) {}\n}\n")
-        << QByteArray("void f()\n{\n    if (items[\n        index\n    ]\n"
-                      "        || ready) {}\n    if (Check{\n        item\n    }\n"
-                      "        && ready) {}\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (items[\n        index\n    ]\n"
+                "        || ready) {}\n    if (Check{\n        item\n    }\n"
+                "        && ready) {}\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if (items[\n        index\n    ]\n"
+                "        || ready) {}\n    if (Check{\n        item\n    }\n"
+                "        && ready) {}\n}\n"
+        );
     QTest::newRow("args-wrap keeps a short call head with one chain argument")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    view.show(message\n"
-                      "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n")
-        << QByteArray("void f()\n{\n    view.show(message\n"
-                      "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    view.show(message\n"
+                "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    view.show(message\n"
+                "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n"
+        );
     QTest::newRow("args-wrap keeps a short call head with two arguments")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    view.show(title, message\n"
-                      "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n")
-        << QByteArray("void f()\n{\n    view.show(title, message\n"
-                      "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    view.show(title, message\n"
+                "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    view.show(title, message\n"
+                "        + veryLongSuffixForAnExtendedMessageThatKeepsItsOwnLine\n    );\n}\n"
+        );
     QTest::newRow("operator-wrap keeps an assigned member call head")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    const int value = store->measure(firstExtremelyLongArgumentNameForMeasurement, secondExtremelyLongArgumentNameForMeasurement);\n}\n")
-        << QByteArray("void f()\n{\n    const int value = store->measure(\n"
-                      "        firstExtremelyLongArgumentNameForMeasurement,\n"
-                      "        secondExtremelyLongArgumentNameForMeasurement\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const int value = store->measure(firstExtremelyLongArgumentNameForMeasurement, secondExtremelyLongArgumentNameForMeasurement);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    const int value = store->measure(\n"
+                "        firstExtremelyLongArgumentNameForMeasurement,\n"
+                "        secondExtremelyLongArgumentNameForMeasurement\n    );\n}\n"
+        );
     QTest::newRow("operator-wrap keeps an assigned pointer call head with one argument")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    const int value = store->measure(widget->readLongIdentifierForQueuedNotificationAndStatus());\n}\n")
-        << QByteArray("void f()\n{\n    const int value = store->measure(\n"
-                      "        widget->readLongIdentifierForQueuedNotificationAndStatus()\n"
-                      "    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const int value = store->measure(widget->readLongIdentifierForQueuedNotificationAndStatus());\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    const int value = store->measure(\n"
+                "        widget->readLongIdentifierForQueuedNotificationAndStatus()\n"
+                "    );\n}\n"
+        );
     QTest::newRow("operator-wrap breaks an assigned call head past wrapBegin")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    const int value = registryForSynchronizationAcrossIndependentClients->evaluate(item);\n}\n")
-        << QByteArray("void f()\n{\n    const int value = registryForSynchronizationAcrossIndependentClients\n"
-                      "        ->evaluate(item);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const int value = registryForSynchronizationAcrossIndependentClients->evaluate(item);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    const int value = registryForSynchronizationAcrossIndependentClients\n"
+                "        ->evaluate(item);\n}\n"
+        );
     QTest::newRow("operator-wrap keeps chained calls as a chain")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    const auto value = store->measure(firstMeasurementRecord, secondMeasurementRecord)->finish();\n}\n")
-        << QByteArray("void f()\n{\n    const auto value = store\n"
-                      "        ->measure(firstMeasurementRecord, secondMeasurementRecord)\n"
-                      "        ->finish();\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const auto value = store->measure(firstMeasurementRecord, secondMeasurementRecord)->finish();\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    const auto value = store\n"
+                "        ->measure(firstMeasurementRecord, secondMeasurementRecord)\n"
+                "        ->finish();\n}\n"
+        );
     QTest::newRow("condition-wrap aligns comment lines with their operator")
         << QString(QLL("condition-wrap"))
-        << QByteArray("void f()\n{\n    if (a && b\n  // First line.\n"
-                      "  // Second line.\n || c && d) {\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if (a\n        && b\n        // First line.\n"
-                      "        // Second line.\n        || c\n        && d\n    ) {\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (a && b\n  // First line.\n"
+                "  // Second line.\n || c && d) {\n    }\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if (a\n        && b\n        // First line.\n"
+                "        // Second line.\n        || c\n        && d\n    ) {\n    }\n}\n"
+        );
     QTest::newRow("condition-wrap prefers arithmetic after an early comparison")
         << QString(QLL("condition-wrap"))
-        << QByteArray("void f()\n{\n    if (packet.size() > limits.maximumMessageLength + limits.allowedHeaderLength) {\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if (packet.size() > limits.maximumMessageLength\n"
-                      "            + limits.allowedHeaderLength\n    ) {\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (packet.size() > limits.maximumMessageLength + limits.allowedHeaderLength) {\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (packet.size() > limits.maximumMessageLength\n"
+                "            + limits.allowedHeaderLength\n    ) {\n    }\n}\n"
+        );
     QTest::newRow("condition-wrap breaks a comparison past wrapBegin")
         << QString(QLL("condition-wrap"))
-        << QByteArray("void f()\n{\n    if (veryLongCounterNameForTheCurrentNetworkConnectionAndIncomingMessages > limit + extra) {\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if (veryLongCounterNameForTheCurrentNetworkConnectionAndIncomingMessages\n"
-                      "            > limit + extra\n    ) {\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (veryLongCounterNameForTheCurrentNetworkConnectionAndIncomingMessages > limit + extra) {\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (veryLongCounterNameForTheCurrentNetworkConnectionAndIncomingMessages\n"
+                "            > limit + extra\n    ) {\n    }\n}\n"
+        );
     QTest::newRow("continuation-indent condition across directive")
         << QString(QLL("continuation-indent"))
-        << QByteArray("void f()\n{\n    if (\n#ifdef FEATURE\n"
-                      "        ! (a && (first()\n"
-                      "            || second()))\n"
-                      "            &&\n#endif\n"
-                      "        ready\n    ) {}\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if (\n#ifdef FEATURE\n"
+                "        ! (a && (first()\n"
+                "            || second()))\n"
+                "            &&\n#endif\n"
+                "        ready\n    ) {}\n}\n")
         << QByteArray("void f()\n{\n    if (\n#ifdef FEATURE\n"
                       "        ! (a && (first()\n"
                       "            || second()))\n"
                       "        &&\n#endif\n"
                       "        ready\n    ) {}\n}\n");
+    QTest::newRow("continuation-indent reuses parent padding when sub-group ends it")
+        << QString(QLL("continuation-indent"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? always : never\n// reusePadding = always\n// ```\n"
+                "void f()\n{\n    if (\n#ifdef FEATURE\n"
+                "        ! (a && (first()\n"
+                "                || second()))\n"
+                "            &&\n#endif\n"
+                "        ready\n    ) {}\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? always : never\n// reusePadding = always\n// ```\n"
+                "void f()\n{\n    if (\n#ifdef FEATURE\n"
+                "        ! (a && (first()\n"
+                "            || second()))\n"
+                "        &&\n#endif\n"
+                "        ready\n    ) {}\n}\n"
+        );
+    QTest::newRow("continuation-indent keeps nested step when parent goes on after sub-group")
+        << QString(QLL("continuation-indent"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? always : never\n// reusePadding = always\n// ```\n"
+                "void f()\n{\n    if (\n#ifdef FEATURE\n"
+                "        ! (a && (first()\n"
+                "            || second())\n"
+                "            && theParentIsGoingOn)\n"
+                "            &&\n#endif\n"
+                "        ready\n    ) {}\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? always : never\n// reusePadding = always\n// ```\n"
+                "void f()\n{\n    if (\n#ifdef FEATURE\n"
+                "        ! (a && (first()\n"
+                "                || second())\n"
+                "            && theParentIsGoingOn)\n"
+                "        &&\n#endif\n"
+                "        ready\n    ) {}\n}\n"
+        );
     QTest::newRow("continuation-indent for condition across directive")
         << QString(QLL("continuation-indent"))
-        << QByteArray("void f()\n{\n    for (int i = 0;\n#ifdef FEATURE\n"
-                      "        (first() || second())\n"
-                      "            &&\n#endif\n"
-                      "        ready; ++i) {}\n}\n")
+        << QByteArray(
+            "void f()\n{\n    for (int i = 0;\n#ifdef FEATURE\n"
+                "        (first() || second())\n"
+                "            &&\n#endif\n"
+                "        ready; ++i) {}\n}\n")
         << QByteArray("void f()\n{\n    for (int i = 0;\n#ifdef FEATURE\n"
                       "        (first() || second())\n"
                       "        &&\n#endif\n"
                       "        ready; ++i) {}\n}\n");
     QTest::newRow("continuation-indent expression in call across directive")
         << QString(QLL("continuation-indent"))
-        << QByteArray("void f()\n{\n    use(\n#ifdef FEATURE\n"
-                      "        (first() || second())\n"
-                      "        &&\n#endif\n"
-                      "        ready ? one : two);\n}\n")
-        << QByteArray("void f()\n{\n    use(\n#ifdef FEATURE\n"
-                      "        (first() || second())\n"
-                      "        &&\n#endif\n"
-                      "        ready ? one : two);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    use(\n#ifdef FEATURE\n"
+                "        (first() || second())\n"
+                "        &&\n#endif\n"
+                "        ready ? one : two);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    use(\n#ifdef FEATURE\n"
+                "        (first() || second())\n"
+                "        &&\n#endif\n"
+                "        ready ? one : two);\n}\n"
+        );
     QTest::newRow("operator-wrap plus chain in a call")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    log(QString(QLL(\"first part of the message\")) + someVariableName + QString(QLL(\" and more text\")));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    log(\n"
-                      "        QString(QLL(\"first part of the message\"))\n"
-                      "            + someVariableName\n"
-                      "            + QString(QLL(\" and more text\"))\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    log(QString(QLL(\"first part of the message\")) + someVariableName + QString(QLL(\" and more text\")));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    log(\n"
+                "        QString(QLL(\"first part of the message\"))\n"
+                "            + someVariableName\n"
+                "            + QString(QLL(\" and more text\"))\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("operator-wrap moves a whole chain argument of a nested call to its own line")
         << QString(QLL("operator-wrap,args-wrap"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QVERIFY(this->runGit(root, QStringList() << QString(QLL(\"add\")) << QString(QLL(\".\"))));\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    QVERIFY(\n"
-                      "        this->runGit(\n"
-                      "            root,\n"
-                      "            QStringList() << QString(QLL(\"add\")) << QString(QLL(\".\"))\n"
-                      "        )\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QVERIFY(this->runGit(root, QStringList() << QString(QLL(\"add\")) << QString(QLL(\".\"))));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QVERIFY(\n"
+                "        this->runGit(\n"
+                "            root,\n"
+                "            QStringList() << QString(QLL(\"add\")) << QString(QLL(\".\"))\n"
+                "        )\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap keeps the line groups of a chain argument")
         << QString(QLL("args-wrap,continuation-indent"))
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const QFileInfoList entries = dir.entryInfoList(\n"
-                      "        QDir::AllEntries | QDir::Hidden\n"
-                      "            | QDir::System | QDir::NoDotAndDotDot,\n"
-                      "        QDir::Name\n"
-                      "    );\n"
-                      "}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const QFileInfoList entries = dir.entryInfoList(\n"
-                      "        QDir::AllEntries | QDir::Hidden\n"
-                      "            | QDir::System | QDir::NoDotAndDotDot,\n"
-                      "        QDir::Name\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const QFileInfoList entries = dir.entryInfoList(\n"
+                "        QDir::AllEntries | QDir::Hidden\n"
+                "            | QDir::System | QDir::NoDotAndDotDot,\n"
+                "        QDir::Name\n"
+                "    );\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const QFileInfoList entries = dir.entryInfoList(\n"
+                "        QDir::AllEntries | QDir::Hidden\n"
+                "            | QDir::System | QDir::NoDotAndDotDot,\n"
+                "        QDir::Name\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap far column")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    const QByteArray input = makeFile(\"firstArgumentText\",\n"
-                      "                                      \"secondArgumentText\" \"more\");\n}\n")
-        << QByteArray("void f()\n{\n    const QByteArray input = makeFile(\n"
-                      "        \"firstArgumentText\",\n        \"secondArgumentText\" \"more\"\n"
-                      "    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const QByteArray input = makeFile(\"firstArgumentText\",\n"
+                "                                      \"secondArgumentText\" \"more\");\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    const QByteArray input = makeFile(\n"
+                "        \"firstArgumentText\",\n        \"secondArgumentText\" \"more\"\n"
+                "    );\n}\n"
+        );
     QTest::newRow("args-wrap four arguments")
         << QString(QLL("args-wrap"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapBegin = 45\n// ```\n"
-                      "void f()\n{\n    run(firstArgumentName, secondArgumentName,\n"
-                      "        thirdArgumentName, fourthArgumentName);\n}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// wrapBegin = 45\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    run(\n"
-                      "        firstArgumentName,\n"
-                      "        secondArgumentName,\n"
-                      "        thirdArgumentName,\n"
-                      "        fourthArgumentName\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapBegin = 45\n// ```\n"
+                "void f()\n{\n    run(firstArgumentName, secondArgumentName,\n"
+                "        thirdArgumentName, fourthArgumentName);\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// wrapBegin = 45\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    run(\n"
+                "        firstArgumentName,\n"
+                "        secondArgumentName,\n"
+                "        thirdArgumentName,\n"
+                "        fourthArgumentName\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap argument lines")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    const QByteArray input = makeFile(\"firstArgumentText\"\n"
-                      "                                      \"more\", i < n, count);\n}\n")
-        << QByteArray("void f()\n{\n    const QByteArray input = makeFile(\n"
-                      "        \"firstArgumentText\"\n            \"more\",\n        i < n,\n"
-                      "        count\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const QByteArray input = makeFile(\"firstArgumentText\"\n"
+                "                                      \"more\", i < n, count);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    const QByteArray input = makeFile(\n"
+                "        \"firstArgumentText\"\n            \"more\",\n        i < n,\n"
+                "        count\n    );\n}\n"
+        );
     QTest::newRow("args-wrap fits one line")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    const QByteArray input = makeFile(\"first\",\n"
-                      "                                      \"second\", third, fourth);\n}\n")
-        << QByteArray("void f()\n"
-                      "{\n"
-                      "    const QByteArray input = makeFile(\n"
-                      "        \"first\",\n"
-                      "        \"second\",\n"
-                      "        third,\n"
-                      "        fourth\n"
-                      "    );\n"
-                      "}\n");
+        << QByteArray(
+            "void f()\n{\n    const QByteArray input = makeFile(\"first\",\n"
+                "                                      \"second\", third, fourth);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    const QByteArray input = makeFile(\n"
+                "        \"first\",\n"
+                "        \"second\",\n"
+                "        third,\n"
+                "        fourth\n"
+                "    );\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap regrouped")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    run(\n        firstArgumentName, secondArgumentName,\n"
-                      "        thirdArgumentName, fourthArgumentName\n    );\n}\n")
-        << QByteArray("void f()\n{\n    run(\n        firstArgumentName, secondArgumentName,\n"
-                      "        thirdArgumentName, fourthArgumentName\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    run(\n        firstArgumentName, secondArgumentName,\n"
+                "        thirdArgumentName, fourthArgumentName\n    );\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    run(\n        firstArgumentName, secondArgumentName,\n"
+                "        thirdArgumentName, fourthArgumentName\n    );\n}\n"
+        );
     QTest::newRow("args-wrap near column")
         << QString(QLL("args-wrap"))
         << QByteArray("void f()\n{\n    run(first,\n        second);\n}\n")
-        << QByteArray("void f()\n{\n    run(first,\n        second);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    run(first,\n        second);\n}\n"
+        );
     QTest::newRow("args-wrap one line")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    run(first, second, third, fourth);\n}\n")
-        << QByteArray("void f()\n{\n    run(first, second, third, fourth);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    run(first, second, third, fourth);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    run(first, second, third, fourth);\n}\n"
+        );
     QTest::newRow("args-wrap one argument")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    const QString text = QString(QLL(\"one\"\n"
-                      "                                     \"two\"));\n}\n")
-        << QByteArray("void f()\n{\n    const QString text = QString(QLL(\"one\"\n"
-                      "                                     \"two\"));\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const QString text = QString(QLL(\"one\"\n"
+                "                                     \"two\"));\n}\n")
+        << QByteArray(
+            "void f()\n{\n    const QString text = QString(QLL(\"one\"\n"
+                "                                     \"two\"));\n}\n"
+        );
     QTest::newRow("args-wrap long line, short call")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    const int total = sum(first, second) + aVeryLongNameThatRunsOn"
-                      " + another;\n}\n")
-        << QByteArray("void f()\n{\n    const int total = sum(first, second) + aVeryLongNameThatRunsOn"
-                      " + another;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const int total = sum(first, second) + aVeryLongNameThatRunsOn"
+                " + another;\n}\n")
+        << QByteArray(
+            "void f()\n{\n    const int total = sum(first, second) + aVeryLongNameThatRunsOn"
+                " + another;\n}\n"
+        );
     QTest::newRow("args-wrap long one-line call")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    const QByteArray input = makeFile(firstArgumentName,"
-                      " secondArgumentName);\n}\n")
-        << QByteArray("void f()\n{\n    const QByteArray input = makeFile(\n"
-                      "        firstArgumentName,\n        secondArgumentName\n    );\n}\n");
+        << QByteArray(
+            "void f()\n{\n    const QByteArray input = makeFile(firstArgumentName,"
+                " secondArgumentName);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    const QByteArray input = makeFile(\n"
+                "        firstArgumentName,\n        secondArgumentName\n    );\n}\n"
+        );
     QTest::newRow("args-wrap four arguments keeps the user's lines")
         << QString(QLL("args-wrap"))
-        << QByteArray("void f()\n{\n    run(firstArgumentName, secondArgumentName,\n"
-                      "        thirdArgumentName, fourthArgumentName);\n}\n")
-        << QByteArray("void f()\n{\n    run(firstArgumentName, secondArgumentName,\n"
-                      "        thirdArgumentName, fourthArgumentName);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    run(firstArgumentName, secondArgumentName,\n"
+                "        thirdArgumentName, fourthArgumentName);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    run(firstArgumentName, secondArgumentName,\n"
+                "        thirdArgumentName, fourthArgumentName);\n}\n"
+        );
     QTest::newRow("args-wrap control head")
         << QString(QLL("args-wrap,condition-close"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-                      "void f()\n{\n    if (check(first, second,\n              third, fourth)) {\n"
-                      "    }\n}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    if (check(\n"
-                      "            first,\n"
-                      "            second,\n"
-                      "            third,\n"
-                      "            fourth\n"
-                      "        )\n"
-                      "    ) {\n"
-                      "    }\n"
-                      "}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if (check(first, second,\n              third, fourth)) {\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if (check(\n"
+                "            first,\n"
+                "            second,\n"
+                "            third,\n"
+                "            fourth\n"
+                "        )\n"
+                "    ) {\n"
+                "    }\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap control head, compact")
         << QString(QLL("args-wrap,condition-close"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = always\n// ```\n"
-                      "void f()\n{\n    if (check(first, second,\n              third, fourth)) {\n"
-                      "    }\n}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = always\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    if (check(\n"
-                      "        first,\n"
-                      "        second,\n"
-                      "        third,\n"
-                      "        fourth\n"
-                      "    )) {\n"
-                      "    }\n"
-                      "}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = always\n// ```\n"
+                "void f()\n{\n    if (check(first, second,\n              third, fourth)) {\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = always\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if (check(\n"
+                "        first,\n"
+                "        second,\n"
+                "        third,\n"
+                "        fourth\n"
+                "    )) {\n"
+                "    }\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap call in a control head, compact")
         << QString(QLL("args-wrap,condition-close"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    if ( ! this->matchesLast(rootFolder, currentFolder, isLast ? isDirectory : true, &decider)) {\n"
-                      "        g();\n"
-                      "    }\n"
-                      "}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
-                      "void f()\n"
-                      "{\n"
-                      "    if ( ! this->matchesLast(\n"
-                      "        rootFolder,\n"
-                      "        currentFolder,\n"
-                      "        isLast ? isDirectory : true,\n"
-                      "        &decider\n"
-                      "    )) {\n"
-                      "        g();\n"
-                      "    }\n"
-                      "}\n");
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if ( ! this->matchesLast(rootFolder, currentFolder, isLast ? isDirectory : true, &decider)) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if ( ! this->matchesLast(\n"
+                "        rootFolder,\n"
+                "        currentFolder,\n"
+                "        isLast ? isDirectory : true,\n"
+                "        &decider\n"
+                "    )) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n"
+        );
+    QTest::newRow("args-wrap call in a control head, compact unless complex")
+        << QString(QLL("args-wrap,condition-close"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = ! is-complex ? always : never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if ( ! FormatTypeMapping::replacement(\n"
+                "        config.replaceTypes,\n"
+                "        mapping,\n"
+                "        capture,\n"
+                "        arguments,\n"
+                "        bound,\n"
+                "        &context,\n"
+                "        &head,\n"
+                "        &call,\n"
+                "        &error\n"
+                "    )) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = ! is-complex ? always : never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if ( ! FormatTypeMapping::replacement(\n"
+                "        config.replaceTypes,\n"
+                "        mapping,\n"
+                "        capture,\n"
+                "        arguments,\n"
+                "        bound,\n"
+                "        &context,\n"
+                "        &head,\n"
+                "        &call,\n"
+                "        &error\n"
+                "    )) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n"
+        );
+    QTest::newRow("condition-wrap overflowing comparison is complex under ! is-complex")
+        << QString(QLL("condition-wrap,condition-close"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = ! is-complex ? always : never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if (ok && (ready && veryLongLeftOperandExpression(firstArg, secondArg) == veryLongRightOperandExpression())) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = ! is-complex ? always : never\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    if (ok\n"
+                "        && (ready\n"
+                "            && veryLongLeftOperandExpression(firstArg, secondArg)\n"
+                "                == veryLongRightOperandExpression()\n"
+                "        )\n"
+                "    ) {\n"
+                "        g();\n"
+                "    }\n"
+                "}\n"
+        );
     QTest::newRow("args-wrap declaration")
         << QString(QLL("args-wrap"))
-        << QByteArray("void run(int first, int second,\n         int third, int fourth);\n")
-        << QByteArray("void run(int first, int second,\n         int third, int fourth);\n");
+        << QByteArray(
+            "void run(int first, int second,\n         int third, int fourth);\n"
+        )
+        << QByteArray(
+            "void run(int first, int second,\n         int third, int fourth);\n"
+        );
     QTest::newRow("comment-period bare rule")
         << QString(QLL("comment-period"))
-        << QByteArray("// ---------------------------------------------------------------------------\nint a;\n")
-        << QByteArray("// ---------------------------------------------------------------------------\nint a;\n");
+        << QByteArray(
+            "// ---------------------------------------------------------------------------\nint a;\n"
+        )
+        << QByteArray(
+            "// ---------------------------------------------------------------------------\nint a;\n"
+        );
     QTest::newRow("comment-period inline label")
         << QString(QLL("comment-period"))
-        << QByteArray("void f()\n{\n    write(data, /*endStream*/ true);\n}\n")
-        << QByteArray("void f()\n{\n    write(data, /*endStream*/ true);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    write(data, /*endStream*/ true);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    write(data, /*endStream*/ true);\n}\n"
+        );
     QTest::newRow("continuation-indent")
         << QString(QLL("continuation-indent"))
-        << QByteArray("void f()\n{\n    out << a\n      << b;\n    if (x\n            || (y\n        && z)\n    ) {\n    }\n    call(a,\n         b\n         + c);\n    int t[] = { 1,\n                -2 };\n}\n")
-        << QByteArray("void f()\n{\n    out << a\n        << b;\n    if (x\n        || (y\n            && z)\n    ) {\n    }\n    call(a,\n         b\n         + c);\n    int t[] = { 1,\n                -2 };\n}\n");
+        << QByteArray(
+            "void f()\n{\n    out << a\n      << b;\n    if (x\n            || (y\n        && z)\n    ) {\n    }\n    call(a,\n         b\n         + c);\n    int t[] = { 1,\n                -2 };\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    out << a\n        << b;\n    if (x\n        || (y\n            && z)\n    ) {\n    }\n    call(a,\n         b\n         + c);\n    int t[] = { 1,\n                -2 };\n}\n"
+        );
     QTest::newRow("comment-case one word")
         << QString(QLL("comment-case"))
-        << QByteArray("static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n")
-        << QByteArray("static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n");
+        << QByteArray(
+            "static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n"
+        )
+        << QByteArray(
+            "static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n"
+        );
     QTest::newRow("comment-period one word")
         << QString(QLL("comment-period"))
-        << QByteArray("static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n")
-        << QByteArray("static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n");
+        << QByteArray(
+            "static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n"
+        )
+        << QByteArray(
+            "static const char t[] = {\n    // ....opti\n    0x01,\n    // ons....h\n    0x02\n};\n"
+        );
     QTest::newRow("trailing-comment table marker")
         << QString(QLL("trailing-comment"))
-        << QByteArray("// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n")
-        << QByteArray("// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n");
+        << QByteArray(
+            "// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n"
+        )
+        << QByteArray(
+            "// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n"
+        );
     QTest::newRow("comment-period table marker")
         << QString(QLL("comment-period"))
-        << QByteArray("// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n")
-        << QByteArray("// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n");
+        << QByteArray(
+            "// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n"
+        )
+        << QByteArray(
+            "// The rows of the table; format: table.\nstatic const char *t[] = {\n    \"a\", // first entry here\n    \"b\" // second one\n};\n"
+        );
     QTest::newRow("outline-this realigns arguments")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\n    void report(int a, int b);\n};\nvoid W::f()\n{\n    report(1,\n           2);\n}\n")
-        << QByteArray("class W\n{\n    void report(int a, int b);\n};\nvoid W::f()\n{\n    this->report(1,\n                 2);\n}\n");
+        << QByteArray(
+            "class W\n{\n    void report(int a, int b);\n};\nvoid W::f()\n{\n    report(1,\n           2);\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\n    void report(int a, int b);\n};\nvoid W::f()\n{\n    this->report(1,\n                 2);\n}\n"
+        );
     QTest::newRow("init-list-lead aligns commas")
         << QString(QLL("init-list-lead"))
         << QByteArray("Foo::Foo()\n    : a(0),\n      b(0)\n{\n}\n")
         << QByteArray("Foo::Foo()\n    : a(0)\n    , b(0)\n{\n}\n");
     QTest::newRow("operator-first keeps directives")
         << QString(QLL("operator-first"))
-        << QByteArray("template <class T> struct is_pod\n : integral_constant<bool, (is_integral<T>::value ||\n                            is_floating_point<T>::value ||\n#if !defined(_MSC_VER)\n                            is_enum<T>::value ||\n#endif\n                            is_pointer<T>::value)> { };\n")
-        << QByteArray("template <class T> struct is_pod\n : integral_constant<bool, (is_integral<T>::value\n                            || is_floating_point<T>::value ||\n#if !defined(_MSC_VER)\n                            is_enum<T>::value ||\n#endif\n                            is_pointer<T>::value)> { };\n");
+        << QByteArray(
+            "template <class T> struct is_pod\n : integral_constant<bool, (is_integral<T>::value ||\n                            is_floating_point<T>::value ||\n#if !defined(_MSC_VER)\n                            is_enum<T>::value ||\n#endif\n                            is_pointer<T>::value)> { };\n"
+        )
+        << QByteArray(
+            "template <class T> struct is_pod\n : integral_constant<bool, (is_integral<T>::value\n                            || is_floating_point<T>::value ||\n#if !defined(_MSC_VER)\n                            is_enum<T>::value ||\n#endif\n                            is_pointer<T>::value)> { };\n"
+        );
     QTest::newRow("code-backticks leaves templates")
         << QString(QLL("code-backticks"))
         << QByteArray("// Note that std::pair<T,U> is no POD.\nint a;\n")
         << QByteArray("// Note that std::pair<T,U> is no POD.\nint a;\n");
     QTest::newRow("inline-keyword after macros")
         << QString(QLL("inline-keyword"))
-        << QByteArray("class A\n{\n    inline int a() const { return 1; }\n    Q_SKIP_UNUSED\n    Q_ALWAYS_INLINE_T void b() { }\n    Q_SKIP_UNUSED\n    void c() { }\n};\n")
-        << QByteArray("class A\n{\n    inline int a() const { return 1; }\n    Q_SKIP_UNUSED\n    Q_ALWAYS_INLINE_T void b() { }\n    Q_SKIP_UNUSED\n    inline void c() { }\n};\n");
+        << QByteArray(
+            "class A\n{\n    inline int a() const { return 1; }\n    Q_SKIP_UNUSED\n    Q_ALWAYS_INLINE_T void b() { }\n    Q_SKIP_UNUSED\n    void c() { }\n};\n"
+        )
+        << QByteArray(
+            "class A\n{\n    inline int a() const { return 1; }\n    Q_SKIP_UNUSED\n    Q_ALWAYS_INLINE_T void b() { }\n    Q_SKIP_UNUSED\n    inline void c() { }\n};\n"
+        );
     QTest::newRow("outline-this keeps locals and macro arguments")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\n    int y;\n    int m;\n    int end() const;\n    void f();\n};\nvoid W::f()\n{\n    int a, y, m;\n    y = m;\n    for (int i = 0, end = 2; i < end; ++i) {\n    }\n    g(QT_PREPEND_NAMESPACE(end)(1));\n    connect(a, SIGNAL(end()), b, SLOT(end()));\n}\n")
-        << QByteArray("class W\n{\n    int y;\n    int m;\n    int end() const;\n    void f();\n};\nvoid W::f()\n{\n    int a, y, m;\n    y = m;\n    for (int i = 0, end = 2; i < end; ++i) {\n    }\n    g(QT_PREPEND_NAMESPACE(end)(1));\n    connect(a, SIGNAL(end()), b, SLOT(end()));\n}\n");
+        << QByteArray(
+            "class W\n{\n    int y;\n    int m;\n    int end() const;\n    void f();\n};\nvoid W::f()\n{\n    int a, y, m;\n    y = m;\n    for (int i = 0, end = 2; i < end; ++i) {\n    }\n    g(QT_PREPEND_NAMESPACE(end)(1));\n    connect(a, SIGNAL(end()), b, SLOT(end()));\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\n    int y;\n    int m;\n    int end() const;\n    void f();\n};\nvoid W::f()\n{\n    int a, y, m;\n    y = m;\n    for (int i = 0, end = 2; i < end; ++i) {\n    }\n    g(QT_PREPEND_NAMESPACE(end)(1));\n    connect(a, SIGNAL(end()), b, SLOT(end()));\n}\n"
+        );
     QTest::newRow("outline-this leaves a lambda without captures")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    m_x = 0;\n    auto f = [](int a) { return size(a); };\n}\n")
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    this->m_x = 0;\n    auto f = [](int a) { return size(a); };\n}\n");
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    m_x = 0;\n    auto f = [](int a) { return size(a); };\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    this->m_x = 0;\n    auto f = [](int a) { return size(a); };\n}\n"
+        );
     QTest::newRow("outline-this reaches through a lambda that captures this")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    m_x = 0;\n    auto f = [this](int a) { return size(a); };\n}\n")
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    this->m_x = 0;\n    auto f = [this](int a) { return this->size(a); };\n}\n");
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    m_x = 0;\n    auto f = [this](int a) { return size(a); };\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    this->m_x = 0;\n    auto f = [this](int a) { return this->size(a); };\n}\n"
+        );
     QTest::newRow("outline-this reaches through a lambda that captures by copy")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    m_x = 0;\n    auto f = [=](int a) { return size(a); };\n}\n")
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    this->m_x = 0;\n    auto f = [=](int a) { return this->size(a); };\n}\n");
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    m_x = 0;\n    auto f = [=](int a) { return size(a); };\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    this->m_x = 0;\n    auto f = [=](int a) { return this->size(a); };\n}\n"
+        );
     QTest::newRow("outline-this reaches through a lambda that captures by reference")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    m_x = 0;\n    auto f = [&](int a) { return size(a); };\n}\n")
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    this->m_x = 0;\n    auto f = [&](int a) { return this->size(a); };\n}\n");
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    m_x = 0;\n    auto f = [&](int a) { return size(a); };\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    this->m_x = 0;\n    auto f = [&](int a) { return this->size(a); };\n}\n"
+        );
     QTest::newRow("outline-this leaves a lambda that captures a variable by reference")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    m_x = 0;\n    auto f = [&n](int a) { return size(a); };\n}\n")
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
-                      "void W::run()\n{\n    this->m_x = 0;\n    auto f = [&n](int a) { return size(a); };\n}\n");
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    m_x = 0;\n    auto f = [&n](int a) { return size(a); };\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size(int a) const;\nprivate:\n    int m_x;\n};\n"
+                "void W::run()\n{\n    this->m_x = 0;\n    auto f = [&n](int a) { return size(a); };\n}\n"
+        );
     QTest::newRow("inline-keyword after a flags macro")
         << QString(QLL("inline-keyword"))
-        << QByteArray("class A\n{\n    enum F { X = 1 };\n    Q_DECLARE_FLAGS(Fs, F)\n    inline int a() const { return 1; }\n    int b() const { return 2; }\n};\n")
-        << QByteArray("class A\n{\n    enum F { X = 1 };\n    Q_DECLARE_FLAGS(Fs, F)\n    inline int a() const { return 1; }\n    inline int b() const { return 2; }\n};\n");
+        << QByteArray(
+            "class A\n{\n    enum F { X = 1 };\n    Q_DECLARE_FLAGS(Fs, F)\n    inline int a() const { return 1; }\n    int b() const { return 2; }\n};\n"
+        )
+        << QByteArray(
+            "class A\n{\n    enum F { X = 1 };\n    Q_DECLARE_FLAGS(Fs, F)\n    inline int a() const { return 1; }\n    inline int b() const { return 2; }\n};\n"
+        );
     QTest::newRow("inline-keyword head cut by a directive")
         << QString(QLL("inline-keyword"))
-        << QByteArray("class A\n{\n    inline A()\n        : a(0),\n#ifdef X\n        b(1),\n#endif\n        c(2) {}\n    int a, b, c;\n};\n")
-        << QByteArray("class A\n{\n    inline A()\n        : a(0),\n#ifdef X\n        b(1),\n#endif\n        c(2) {}\n    int a, b, c;\n};\n");
+        << QByteArray(
+            "class A\n{\n    inline A()\n        : a(0),\n#ifdef X\n        b(1),\n#endif\n        c(2) {}\n    int a, b, c;\n};\n"
+        )
+        << QByteArray(
+            "class A\n{\n    inline A()\n        : a(0),\n#ifdef X\n        b(1),\n#endif\n        c(2) {}\n    int a, b, c;\n};\n"
+        );
     QTest::newRow("inline-keyword after a macro and an access specifier")
         << QString(QLL("inline-keyword"))
-        << QByteArray("class P : public QObjectPrivate\n{\n    Q_DECLARE_PUBLIC(Model)\n\npublic:\n    P() : x(0) {}\n    inline int y() const { return 1; }\n    int x;\n};\n")
-        << QByteArray("class P : public QObjectPrivate\n{\n    Q_DECLARE_PUBLIC(Model)\n\npublic:\n    inline P() : x(0) {}\n    inline int y() const { return 1; }\n    int x;\n};\n");
+        << QByteArray(
+            "class P : public QObjectPrivate\n{\n    Q_DECLARE_PUBLIC(Model)\n\npublic:\n    P() : x(0) {}\n    inline int y() const { return 1; }\n    int x;\n};\n"
+        )
+        << QByteArray(
+            "class P : public QObjectPrivate\n{\n    Q_DECLARE_PUBLIC(Model)\n\npublic:\n    inline P() : x(0) {}\n    inline int y() const { return 1; }\n    int x;\n};\n"
+        );
     QTest::newRow("inline-keyword treats an override like any function by default")
         << QString(QLL("inline-keyword"))
-        << QByteArray("class A\n{\n    inline int a() const { return 1; }\n    inline bool b() const Q_DECL_OVERRIDE { return true; }\n    void c() override { }\n};\n")
-        << QByteArray("class A\n{\n    inline int a() const { return 1; }\n    inline bool b() const Q_DECL_OVERRIDE { return true; }\n    inline void c() override { }\n};\n");
+        << QByteArray(
+            "class A\n{\n    inline int a() const { return 1; }\n    inline bool b() const Q_DECL_OVERRIDE { return true; }\n    void c() override { }\n};\n"
+        )
+        << QByteArray(
+            "class A\n{\n    inline int a() const { return 1; }\n    inline bool b() const Q_DECL_OVERRIDE { return true; }\n    inline void c() override { }\n};\n"
+        );
     QTest::newRow("inline-keyword keeps the parameters lined up as it adds inline")
         << QString(QLL("inline-keyword"))
-        << QByteArray("class D\n{\n    inline int a() const { return 1; }\n    bool check(const QString &name,\n               bool *value) const\n    {\n        return true;\n    }\n};\n")
-        << QByteArray("class D\n{\n    inline int a() const { return 1; }\n    inline bool check(const QString &name,\n                      bool *value) const\n    {\n        return true;\n    }\n};\n");
+        << QByteArray(
+            "class D\n{\n    inline int a() const { return 1; }\n    bool check(const QString &name,\n               bool *value) const\n    {\n        return true;\n    }\n};\n"
+        )
+        << QByteArray(
+            "class D\n{\n    inline int a() const { return 1; }\n    inline bool check(const QString &name,\n                      bool *value) const\n    {\n        return true;\n    }\n};\n"
+        );
     QTest::newRow("one-statement")
         << QString(QLL("one-statement"))
-        << QByteArray("void f()\n{\n    a(); b();\n    for (i = 0; i < n; ++i) {\n    }\n}\n")
-        << QByteArray("void f()\n{\n    a();\n    b();\n    for (i = 0; i < n; ++i) {\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    a(); b();\n    for (i = 0; i < n; ++i) {\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    a();\n    b();\n    for (i = 0; i < n; ++i) {\n    }\n}\n"
+        );
     QTest::newRow("one-statement with a block comment")
         << QString(QLL("one-statement"))
         << QByteArray("void f()\n{\n    a(); /* Note. */ b();\n}\n")
         << QByteArray("void f()\n{\n    a(); /* Note. */\n    b();\n}\n");
     QTest::newRow("super-typedef access first")
         << QString(QLL("super-typedef"))
-        << QByteArray("class Foo : public Bar\n{\npublic:\n    void f();\n};\n")
-        << QByteArray("class Foo : public Bar\n{\n    typedef Bar super;\npublic:\n    void f();\n};\n");
+        << QByteArray(
+            "class Foo : public Bar\n{\npublic:\n    void f();\n};\n")
+        << QByteArray(
+            "class Foo : public Bar\n{\n    typedef Bar super;\npublic:\n    void f();\n};\n"
+        );
     QTest::newRow("super-typedef no base")
         << QString(QLL("super-typedef"))
-        << QByteArray("class A\n{\nprivate:\n    class B\n    {\n        int b;\n    };\n};\n")
-        << QByteArray("class A\n{\nprivate:\n    class B\n    {\n        int b;\n    };\n};\n");
+        << QByteArray(
+            "class A\n{\nprivate:\n    class B\n    {\n        int b;\n    };\n};\n"
+        )
+        << QByteArray(
+            "class A\n{\nprivate:\n    class B\n    {\n        int b;\n    };\n};\n"
+        );
     QTest::newRow("super-typedef empty class")
         << QString(QLL("super-typedef"))
         << QByteArray("class Petal : public Seed\n{\n};\n")
-        << QByteArray("class Petal : public Seed\n{\n    typedef Seed super;\n};\n");
+        << QByteArray(
+            "class Petal : public Seed\n{\n    typedef Seed super;\n};\n"
+        );
     QTest::newRow("super-typedef inline class")
         << QString(QLL("super-typedef"))
         << QByteArray("class Petal : public Seed {};\n")
-        << QByteArray("class Petal : public Seed { typedef Seed super; };\n");
+        << QByteArray(
+            "class Petal : public Seed { typedef Seed super; };\n"
+        );
     QTest::newRow("super-typedef multiline base")
         << QString(QLL("super-typedef"))
-        << QByteArray("class Petal : public Box<\n    Seed\n>\n{\npublic:\n};\n")
-        << QByteArray("class Petal : public Box<\n    Seed\n>\n{\n"
-                      "    typedef Box< Seed > super;\npublic:\n};\n");
+        << QByteArray(
+            "class Petal : public Box<\n    Seed\n>\n{\npublic:\n};\n")
+        << QByteArray(
+            "class Petal : public Box<\n    Seed\n>\n{\n"
+                "    typedef Box< Seed > super;\npublic:\n};\n"
+        );
     QTest::newRow("super-typedef base comment")
         << QString(QLL("super-typedef"))
-        << QByteArray("class Petal : public Box< // A seed.\n    Seed>\n{\npublic:\n};\n")
-        << QByteArray("class Petal : public Box< // A seed.\n    Seed>\n{\n"
-                      "    typedef Box< Seed> super;\npublic:\n};\n");
+        << QByteArray(
+            "class Petal : public Box< // A seed.\n    Seed>\n{\npublic:\n};\n"
+        )
+        << QByteArray(
+            "class Petal : public Box< // A seed.\n    Seed>\n{\n"
+                "    typedef Box< Seed> super;\npublic:\n};\n"
+        );
     QTest::newRow("super-typedef after Q_OBJECT")
         << QString(QLL("super-typedef"))
-        << QByteArray("class Foo : public QObject\n{\n    Q_OBJECT\npublic:\n};\n")
-        << QByteArray("class Foo : public QObject\n{\n    Q_OBJECT\n    typedef QObject super;\npublic:\n};\n");
+        << QByteArray(
+            "class Foo : public QObject\n{\n    Q_OBJECT\npublic:\n};\n")
+        << QByteArray(
+            "class Foo : public QObject\n{\n    Q_OBJECT\n    typedef QObject super;\npublic:\n};\n"
+        );
 
     // Classes.
     QTest::newRow("outline-this")
         << QString(QLL("outline-this"))
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size() const;\n    static int count();\n"
-                          "private:\n    int m_x;\n};\nvoid W::run()\n{\n    m_x = size() + count();\n"
-                          "    int y = 0;\n    other.m_x = y;\n}\nint W::count()\n{\n    return size();\n}\n")
-        << QByteArray("class W\n{\npublic:\n    void run();\n    int size() const;\n    static int count();\n"
-                          "private:\n    int m_x;\n};\nvoid W::run()\n{\n    this->m_x = this->size() + count();\n"
-                          "    int y = 0;\n    other.m_x = y;\n}\nint W::count()\n{\n    return size();\n}\n");
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size() const;\n    static int count();\n"
+                "private:\n    int m_x;\n};\nvoid W::run()\n{\n    m_x = size() + count();\n"
+                "    int y = 0;\n    other.m_x = y;\n}\nint W::count()\n{\n    return size();\n}\n"
+        )
+        << QByteArray(
+            "class W\n{\npublic:\n    void run();\n    int size() const;\n    static int count();\n"
+                "private:\n    int m_x;\n};\nvoid W::run()\n{\n    this->m_x = this->size() + count();\n"
+                "    int y = 0;\n    other.m_x = y;\n}\nint W::count()\n{\n    return size();\n}\n"
+        );
     QTest::newRow("inline-keyword")
         << QString(QLL("inline-keyword"))
-        << QByteArray("class A\n{\npublic:\n    inline int a() const { return 1; }\n"
-                          "    int b() const { return 2; }\n    friend bool f() { return true; }\n};\n"
-                          "class B\n{\n    int c() { return 3; }\n};\n")
-        << QByteArray("class A\n{\npublic:\n    inline int a() const { return 1; }\n"
-                          "    inline int b() const { return 2; }\n    friend bool f() { return true; }\n};\n"
-                          "class B\n{\n    int c() { return 3; }\n};\n");
+        << QByteArray(
+            "class A\n{\npublic:\n    inline int a() const { return 1; }\n"
+                "    int b() const { return 2; }\n    friend bool f() { return true; }\n};\n"
+                "class B\n{\n    int c() { return 3; }\n};\n")
+        << QByteArray(
+            "class A\n{\npublic:\n    inline int a() const { return 1; }\n"
+                "    inline int b() const { return 2; }\n    friend bool f() { return true; }\n};\n"
+                "class B\n{\n    int c() { return 3; }\n};\n"
+        );
     QTest::newRow("connect-layout")
         << QString(QLL("connect-layout"))
-        << QByteArray("void W::run()\n{\n    QObject::connect(sender, SIGNAL(ready()), receiver, "
-                          "SLOT(onReady()), Qt::QueuedConnection);\n    connect(a,\n            SIGNAL(x()), "
-                          "b, SLOT(y()));\n}\n")
-        << QByteArray("void W::run()\n{\n    QObject::connect(sender, SIGNAL(ready()),\n"
-                          "                     receiver, SLOT(onReady()),\n"
-                          "                     Qt::QueuedConnection);\n"
-                          "    connect(a, SIGNAL(x()), b, SLOT(y()));\n}\n");
+        << QByteArray(
+            "void W::run()\n{\n    QObject::connect(sender, SIGNAL(ready()), receiver, "
+                "SLOT(onReady()), Qt::QueuedConnection);\n    connect(a,\n            SIGNAL(x()), "
+                "b, SLOT(y()));\n}\n")
+        << QByteArray(
+            "void W::run()\n{\n    QObject::connect(sender, SIGNAL(ready()),\n"
+                "                     receiver, SLOT(onReady()),\n"
+                "                     Qt::QueuedConnection);\n"
+                "    connect(a, SIGNAL(x()), b, SLOT(y()));\n}\n"
+        );
     QTest::newRow("connect-layout CRLF")
         << QString(QLL("connect-layout"))
-        << QByteArray("void W::run()\r\n{\r\n    QObject::connect(sender, SIGNAL(ready()), receiver, "
-                          "SLOT(onReady()), Qt::QueuedConnection);\r\n    connect(a,\r\n            "
-                          "SIGNAL(x()), b, SLOT(y()));\r\n}\r\n")
-        << QByteArray("void W::run()\r\n{\r\n    QObject::connect(sender, SIGNAL(ready()),\r\n"
-                          "                     receiver, SLOT(onReady()),\r\n"
-                          "                     Qt::QueuedConnection);\r\n"
-                          "    connect(a, SIGNAL(x()), b, SLOT(y()));\r\n}\r\n");
+        << QByteArray(
+            "void W::run()\r\n{\r\n    QObject::connect(sender, SIGNAL(ready()), receiver, "
+                "SLOT(onReady()), Qt::QueuedConnection);\r\n    connect(a,\r\n            "
+                "SIGNAL(x()), b, SLOT(y()));\r\n}\r\n")
+        << QByteArray(
+            "void W::run()\r\n{\r\n    QObject::connect(sender, SIGNAL(ready()),\r\n"
+                "                     receiver, SLOT(onReady()),\r\n"
+                "                     Qt::QueuedConnection);\r\n"
+                "    connect(a, SIGNAL(x()), b, SLOT(y()));\r\n}\r\n"
+        );
 
     // Comments.
     QTest::newRow("mark-banner line")
@@ -2721,53 +3395,85 @@ void tst_FormatRules::testFix_shouldRewrite_data()
         << QByteArray("// MARK: Setup.\nint a;\n");
     QTest::newRow("trailing-comment")
         << QString(QLL("trailing-comment"))
-        << QByteArray("class A\n{\n    int a; // The count.\n    int b; ///< The size.\n};"
-                          "  // Ends A.\n#endif // X\n")
-        << QByteArray("class A\n{\n    // The count.\n    int a;\n    /// The size.\n    int b;\n};"
-                          "  // Ends A.\n#endif // X\n");
+        << QByteArray(
+            "class A\n{\n    int a; // The count.\n    int b; ///< The size.\n};"
+                "  // Ends A.\n#endif // X\n")
+        << QByteArray(
+            "class A\n{\n    // The count.\n    int a;\n    /// The size.\n    int b;\n};"
+                "  // Ends A.\n#endif // X\n"
+        );
     QTest::newRow("as-with")
         << QString(QLL("as-with"))
-        << QByteArray("// As with the cache, it loads `as with`.\nint a;\n")
-        << QByteArray("// Just like the cache, it loads `as with`.\nint a;\n");
+        << QByteArray(
+            "// As with the cache, it loads `as with`.\nint a;\n")
+        << QByteArray(
+            "// Just like the cache, it loads `as with`.\nint a;\n"
+        );
     QTest::newRow("us-spelling")
         << QString(QLL("us-spelling"))
-        << QByteArray("// The colour and behaviour are Cancelled.\nint a;\n")
+        << QByteArray(
+            "// The colour and behaviour are Cancelled.\nint a;\n")
         << QByteArray("// The color and behavior are Canceled.\nint a;\n");
     QTest::newRow("code-backticks")
         << QString(QLL("code-backticks"))
-        << QByteArray("int retryCount;\n// Calls run() and Cache::clear() as retryCount grows; see src/run().\n"
-                          "/// Calls run().\nvoid f();\n")
-        << QByteArray("int retryCount;\n// Calls `run()` and `Cache::clear()` as `retryCount` grows; see src/run().\n"
-                          "/// Calls run().\nvoid f();\n");
+        << QByteArray(
+            "int retryCount;\n// Calls run() and Cache::clear() as retryCount grows; see src/run().\n"
+                "/// Calls run().\nvoid f();\n")
+        << QByteArray(
+            "int retryCount;\n// Calls `run()` and `Cache::clear()` as `retryCount` grows; see src/run().\n"
+                "/// Calls run().\nvoid f();\n"
+        );
     QTest::newRow("code-backticks access chains")
         << QString(QLL("code-backticks"))
-        << QByteArray("// Calls watcher()->load() first.\n/// Reads it through watcher()->load(), as run() does.\n"
-                          "void f();\n")
-        << QByteArray("// Calls `watcher()->load()` first.\n"
-                          "/// Reads it through `watcher()->load()`, as run() does.\nvoid f();\n");
+        << QByteArray(
+            "// Calls watcher()->load() first.\n/// Reads it through watcher()->load(), as run() does.\n"
+                "void f();\n")
+        << QByteArray(
+            "// Calls `watcher()->load()` first.\n"
+                "/// Reads it through `watcher()->load()`, as run() does.\nvoid f();\n"
+        );
     QTest::newRow("operator-wrap")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    out << \"label\" << firstValue << secondValue << thirdValue << fourthValue"
-                          " << fifthValue << sixthValue;\n}\n")
-        << QByteArray("void f()\n{\n    out << \"label\" << firstValue\n"
-                          "        << secondValue\n        << thirdValue\n        << fourthValue\n"
-                          "        << fifthValue\n        << sixthValue;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    out << \"label\" << firstValue << secondValue << thirdValue << fourthValue"
+                " << fifthValue << sixthValue;\n}\n")
+        << QByteArray(
+            "void f()\n{\n    out << \"label\" << firstValue\n"
+                "        << secondValue\n        << thirdValue\n        << fourthValue\n"
+                "        << fifthValue\n        << sixthValue;\n}\n"
+        );
     QTest::newRow("operator-wrap leaves an unbreakable line")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    call(aVeryLongArgumentName, anotherVeryLongArgumentName, aThirdVeryLongOne);\n}\n")
-        << QByteArray("void f()\n{\n    call(aVeryLongArgumentName, anotherVeryLongArgumentName, aThirdVeryLongOne);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    call(aVeryLongArgumentName, anotherVeryLongArgumentName, aThirdVeryLongOne);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    call(aVeryLongArgumentName, anotherVeryLongArgumentName, aThirdVeryLongOne);\n}\n"
+        );
     QTest::newRow("operator-wrap leaves a compact braced line")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    if (any || qtype == firstValue) { addA(firstValue); addA(secondValue); addA(thirdValue); }\n}\n")
-        << QByteArray("void f()\n{\n    if (any || qtype == firstValue) { addA(firstValue); addA(secondValue); addA(thirdValue); }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (any || qtype == firstValue) { addA(firstValue); addA(secondValue); addA(thirdValue); }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (any || qtype == firstValue) { addA(firstValue); addA(secondValue); addA(thirdValue); }\n}\n"
+        );
     QTest::newRow("operator-wrap leaves a wrapped statement")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    logWarning(QLL(\"blackhole: cannot listen on \") + m_host.toString() + QLL(\":\") + port\n               + QString::number(m_wantPort));\n}\n")
-        << QByteArray("void f()\n{\n    logWarning(QLL(\"blackhole: cannot listen on \") + m_host.toString() + QLL(\":\") + port\n               + QString::number(m_wantPort));\n}\n");
+        << QByteArray(
+            "void f()\n{\n    logWarning(QLL(\"blackhole: cannot listen on \") + m_host.toString() + QLL(\":\") + port\n               + QString::number(m_wantPort));\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    logWarning(QLL(\"blackhole: cannot listen on \") + m_host.toString() + QLL(\":\") + port\n               + QString::number(m_wantPort));\n}\n"
+        );
     QTest::newRow("operator-wrap leaves argument operators")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY, more);\n}\n")
-        << QByteArray("void f()\n{\n    deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY, more);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY, more);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY, more);\n}\n"
+        );
     const QByteArray nestedBreaks =
         "void f()\n{\n"
         "                const QString end = QLatin1Char(')') + inner.mid(\n"
@@ -2781,39 +3487,54 @@ void tst_FormatRules::testFix_shouldRewrite_data()
     QTest::newRow("operator-wrap moves nested argument breaks to the outer operators")
         << QString(QLL("operator-wrap"))
         << (anyCode + nestedBreaks)
-        << (anyCode
-            + "void f()\n{\n"
-              "                const QString end = QLatin1Char(')')\n"
-              "                    + inner.mid(k + 2, open - k - 2)\n"
-              "                    + QLatin1Char('\"');\n}\n");
+        << (anyCode + "void f()\n{\n"
+            "                const QString end = QLatin1Char(')')\n"
+            "                    + inner.mid(k + 2, open - k - 2)\n"
+            "                    + QLatin1Char('\"');\n}\n");
     QTest::newRow("operator-wrap leaves a conditional expression")
         << QString(QLL("operator-wrap"))
-        << QByteArray("void f()\n{\n    QString ftp = p.startsWith(QLatin1Char(\x27/\x27)) ? p : cwd + QLatin1Char(\x27/\x27) + p + more;\n}\n")
-        << QByteArray("void f()\n{\n    QString ftp = p.startsWith(QLatin1Char(\x27/\x27)) ? p : cwd + QLatin1Char(\x27/\x27) + p + more;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    QString ftp = p.startsWith(QLatin1Char(\x27/\x27)) ? p : cwd + QLatin1Char(\x27/\x27) + p + more;\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    QString ftp = p.startsWith(QLatin1Char(\x27/\x27)) ? p : cwd + QLatin1Char(\x27/\x27) + p + more;\n}\n"
+        );
     QTest::newRow("code-backticks prose semicolon")
         << QString(QLL("code-backticks"))
-        << QByteArray("// Wraps run() first (it already wires both directions;\n"
-                          "// the other path was missing this).\nint a;\n")
-        << QByteArray("// Wraps `run()` first (it already wires both directions;\n"
-                          "// the other path was missing this).\nint a;\n");
+        << QByteArray(
+            "// Wraps run() first (it already wires both directions;\n"
+                "// the other path was missing this).\nint a;\n")
+        << QByteArray(
+            "// Wraps `run()` first (it already wires both directions;\n"
+                "// the other path was missing this).\nint a;\n"
+        );
     QTest::newRow("code-backticks leaves code put out of use")
         << QString(QLL("code-backticks"))
         << QByteArray("// x = run();\n// y = stop();\nint a;\n")
         << QByteArray("// x = run();\n// y = stop();\nint a;\n");
     QTest::newRow("comment-period leaves an SPDX header")
         << QString(QLL("comment-period"))
-        << QByteArray("// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: Apache-2.0\n\nint a;\n")
-        << QByteArray("// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: Apache-2.0\n\nint a;\n");
+        << QByteArray(
+            "// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: Apache-2.0\n\nint a;\n"
+        )
+        << QByteArray(
+            "// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: Apache-2.0\n\nint a;\n"
+        );
     QTest::newRow("comment-case")
         << QString(QLL("comment-case"))
         << QByteArray("void f()\n{\n    // loads the file.\n    a();\n}\n")
-        << QByteArray("void f()\n{\n    // Loads the file.\n    a();\n}\n");
+        << QByteArray(
+            "void f()\n{\n    // Loads the file.\n    a();\n}\n"
+        );
     QTest::newRow("comment-period")
         << QString(QLL("comment-period"))
-        << QByteArray("void f()\n{\n    // Loads the\n    // file\n    a();\n    /* Saves it */\n"
-                          "    // x = y;\n}\n")
-        << QByteArray("void f()\n{\n    // Loads the\n    // file.\n    a();\n    /* Saves it. */\n"
-                          "    // x = y;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    // Loads the\n    // file\n    a();\n    /* Saves it */\n"
+                "    // x = y;\n}\n")
+        << QByteArray(
+            "void f()\n{\n    // Loads the\n    // file.\n    a();\n    /* Saves it. */\n"
+                "    // x = y;\n}\n"
+        );
 }
 
 void tst_FormatRules::testFix_shouldRewrite()
@@ -2894,30 +3615,36 @@ void tst_FormatRules::testReport_shouldFlagLines_data()
 
     QTest::newRow("control-braces nested")
         << QString(QLL("control-braces"))
-        << QByteArray("void f()\n{\n    if (x)\n        if (y)\n            a();\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if (x)\n        if (y)\n            a();\n}\n"
+        )
         << (IssueLines() << 3);
     QTest::newRow("super-typedef struct")
         << QString(QLL("super-typedef"))
-        << QByteArray("struct Foo : Bar\n{\n    int a;\n};\nclass Baz : public Bar\n{\n"
-                          "    typedef Bar super;\n};\n")
+        << QByteArray(
+            "struct Foo : Bar\n{\n    int a;\n};\nclass Baz : public Bar\n{\n"
+                "    typedef Bar super;\n};\n")
         << (IssueLines() << 2);
     QTest::newRow("no-lambda nested")
         << QString(QLL("no-lambda"))
-        << QByteArray("void f()\n{\n    auto a = [=]() {\n        auto b = [=]() {\n"
-                          "        };\n    };\n}\n")
+        << QByteArray(
+            "void f()\n{\n    auto a = [=]() {\n        auto b = [=]() {\n"
+                "        };\n    };\n}\n")
         << (IssueLines() << 4);
     QTest::newRow("member-init")
         << QString(QLL("member-init"))
-        << QByteArray("class A\n{\n    int a = 0;\n    static const int b = 1;\n"
-                          "    void f() = delete;\n    virtual void g() = 0;\n};\n")
+        << QByteArray(
+            "class A\n{\n    int a = 0;\n    static const int b = 1;\n"
+                "    void f() = delete;\n    virtual void g() = 0;\n};\n")
         << (IssueLines() << 3);
     QTest::newRow("global-static")
         << QString(QLL("global-static"))
-        << QByteArray("void f()\n{\n    static QString s;\n    static int n;\n}\n"
-                          "static QHash<int, int > cache;\nstatic QString helper(int x);\n"
-                          "static const char table[][2] = { { 'a', 'b' } };\n"
-                          "void g()\n{\n    static const char codes[][2] = { { 'a', 'b' } };\n"
-                          "    int x = static_cast<int >(n);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    static QString s;\n    static int n;\n}\n"
+                "static QHash<int, int > cache;\nstatic QString helper(int x);\n"
+                "static const char table[][2] = { { 'a', 'b' } };\n"
+                "void g()\n{\n    static const char codes[][2] = { { 'a', 'b' } };\n"
+                "    int x = static_cast<int >(n);\n}\n")
         << (IssueLines() << 3 << 4 << 6 << 11);
     QTest::newRow("q-d-macro")
         << QString(QLL("q-d-macro"))
@@ -2925,40 +3652,46 @@ void tst_FormatRules::testReport_shouldFlagLines_data()
         << (IssueLines() << 3);
     QTest::newRow("excludes")
         << QString(QLL("excludes"))
-        << QByteArray("void f()\n{\n    if (!flags.includes(A)) {\n    }\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if (!flags.includes(A)) {\n    }\n}\n")
         << (IssueLines() << 3);
     QTest::newRow("code-shape")
         << QString(QLL("code-shape"))
-        << QByteArray("void f()\n{\n    *buf.reserve(1) = c;\n    QUrl url(server->url(x));\n"
-                          "    QMutexLocker locker(&mutex);\n}\n"
-                          "class A\n{\n    inline void g()\n    {\n        a();\n        b();\n        c();\n"
-                          "        d();\n        e();\n        f();\n    }\n};\n")
+        << QByteArray(
+            "void f()\n{\n    *buf.reserve(1) = c;\n    QUrl url(server->url(x));\n"
+                "    QMutexLocker locker(&mutex);\n}\n"
+                "class A\n{\n    inline void g()\n    {\n        a();\n        b();\n        c();\n"
+                "        d();\n        e();\n        f();\n    }\n};\n")
         << (IssueLines() << 3 << 4 << 10);
     QTest::newRow("const-overload-order")
         << QString(QLL("const-overload-order"))
-        << QByteArray("class A\n{\n    T &value(int i);\n    const T &value(int i) const;\n"
-                          "    const T &at(int i) const;\n    T &at(int i);\n};\n")
+        << QByteArray(
+            "class A\n{\n    T &value(int i);\n    const T &value(int i) const;\n"
+                "    const T &at(int i) const;\n    T &at(int i);\n};\n")
         << (IssueLines() << 3);
     QTest::newRow("reference-local")
         << QString(QLL("reference-local"))
-        << QByteArray("void f(QList<int > & list, int & out = g())\n{\n"
-                      "    int & first = list[0];\n"
-                      "    const QString & name = text();\n"
-                      "    QPair<int, int > &range = ranges[1];\n"
-                      "    for (int & item : list) {\n"
-                      "        item = 0;\n"
-                      "    }\n"
-                      "    int both = a & b;\n"
-                      "}\n")
+        << QByteArray(
+            "void f(QList<int > & list, int & out = g())\n{\n"
+                "    int & first = list[0];\n"
+                "    const QString & name = text();\n"
+                "    QPair<int, int > &range = ranges[1];\n"
+                "    for (int & item : list) {\n"
+                "        item = 0;\n"
+                "    }\n"
+                "    int both = a & b;\n"
+                "}\n")
         << (IssueLines() << 3 << 5);
     QTest::newRow("qpointer-getter")
         << QString(QLL("qpointer-getter"))
-        << QByteArray("class A\n{\n    QPointer<QObject > m_o;\npublic:\n"
-                          "    QObject *o() const { return m_o.data(); }\n};\n")
+        << QByteArray(
+            "class A\n{\n    QPointer<QObject > m_o;\npublic:\n"
+                "    QObject *o() const { return m_o.data(); }\n};\n")
         << (IssueLines() << 5);
     QTest::newRow("mark-banner empty comments")
         << QString(QLL("mark-banner"))
-        << QByteArray("/**/\nint a; /**/\nint t[] = {\n    /**/ 0, 1,\n};\n/* */\n")
+        << QByteArray(
+            "/**/\nint a; /**/\nint t[] = {\n    /**/ 0, 1,\n};\n/* */\n")
         << IssueLines();
     QTest::newRow("replace-types missing argument")
         << QString(QLL("replace-types"))
@@ -2970,24 +3703,30 @@ void tst_FormatRules::testReport_shouldFlagLines_data()
         << (IssueLines() << 1);
     QTest::newRow("comment-case code name")
         << QString(QLL("comment-case"))
-        << QByteArray("void f()\n{\n    // retryCount grows.\n    a();\n}\n")
+        << QByteArray(
+            "void f()\n{\n    // retryCount grows.\n    a();\n}\n")
         << (IssueLines() << 3);
     QTest::newRow("comment-case file pattern")
         << QString(QLL("comment-case"))
-        << QByteArray("void f()\n{\n    // expires*.cgi answers fresh.\n    a();\n}\n")
+        << QByteArray(
+            "void f()\n{\n    // expires*.cgi answers fresh.\n    a();\n}\n"
+        )
         << (IssueLines() << 3);
     QTest::newRow("comment-period comma")
         << QString(QLL("comment-period"))
-        << QByteArray("void f()\n{\n    // Ends with a comma,\n    a();\n}\n")
+        << QByteArray(
+            "void f()\n{\n    // Ends with a comma,\n    a();\n}\n")
         << (IssueLines() << 3);
     QTest::newRow("comment-width")
         << QString(QLL("comment-width"))
-        << QByteArray("// `ThisCodeSpanIsLongEnoughToRunWellPastTheEightiethColumnOfThisFileWithNoSpaceAndPastItsExtensionToo`.\n"
-                          "// Short.\n")
+        << QByteArray(
+            "// `ThisCodeSpanIsLongEnoughToRunWellPastTheEightiethColumnOfThisFileWithNoSpaceAndPastItsExtensionToo`.\n"
+                "// Short.\n")
         << (IssueLines() << 1);
     QTest::newRow("stub-line")
         << QString(QLL("stub-line"))
-        << QByteArray("// This comment wraps at a place that\n// is too soon.\n")
+        << QByteArray(
+            "// This comment wraps at a place that\n// is too soon.\n")
         << (IssueLines() << 2);
     QTest::newRow("doc-placement plain block")
         << QString(QLL("doc-placement"))
@@ -3003,18 +3742,22 @@ void tst_FormatRules::testReport_shouldFlagLines_data()
         << (IssueLines() << 1);
     QTest::newRow("doc-placement stores field")
         << QString(QLL("doc-placement"))
-        << QByteArray("class A\n{\n    /// Stores the count.\n    int count;\n"
-                          "    /// Returns the size.\n    int size() const;\n};\n")
+        << QByteArray(
+            "class A\n{\n    /// Stores the count.\n    int count;\n"
+                "    /// Returns the size.\n    int size() const;\n};\n")
         << (IssueLines() << 3 << 5);
     QTest::newRow("so-hence")
         << QString(QLL("so-hence"))
-        << QByteArray("// It fails, so it retries.\n// So many tries.\n"
-                          "// It leaves the port unbound so that the test skips.\n"
-                          "// It waits, so that the reply lands.\nint a;\n")
+        << QByteArray(
+            "// It fails, so it retries.\n// So many tries.\n"
+                "// It leaves the port unbound so that the test skips.\n"
+                "// It waits, so that the reply lands.\nint a;\n")
         << (IssueLines() << 1);
     QTest::newRow("slash-and-or")
         << QString(QLL("slash-and-or"))
-        << QByteArray("// Reads stdout/stderr.\n// Reads and/or writes `a/b`.\nint a;\n")
+        << QByteArray(
+            "// Reads stdout/stderr.\n// Reads and/or writes `a/b`.\nint a;\n"
+        )
         << (IssueLines() << 1);
     QTest::newRow("will-may")
         << QString(QLL("will-may"))
@@ -3022,7 +3765,8 @@ void tst_FormatRules::testReport_shouldFlagLines_data()
         << (IssueLines() << 1);
     QTest::newRow("mapping")
         << QString(QLL("mapping"))
-        << QByteArray("// The key, i.e. the id.\n// However small it is.\nint a;\n")
+        << QByteArray(
+            "// The key, i.e. the id.\n// However small it is.\nint a;\n")
         << (IssueLines() << 1 << 2);
     QTest::newRow("plain-words")
         << QString(QLL("plain-words"))
@@ -3030,21 +3774,23 @@ void tst_FormatRules::testReport_shouldFlagLines_data()
         << (IssueLines() << 1);
     QTest::newRow("module-name")
         << QString(QLL("module-name"))
-        << QByteArray("// Compiled into Qt5Core.\n// Links Qt5Core.dll and QtCore.\nint a;\n")
+        << QByteArray(
+            "// Compiled into Qt5Core.\n// Links Qt5Core.dll and QtCore.\nint a;\n"
+        )
         << (IssueLines() << 1);
     QTest::newRow("em-dash")
         << QString(QLL("em-dash"))
-        << QByteArray("// A \xe2\x80\x94 B.\nconst char *s = \"x \xe2\x80\x93 y\";\nint a;\n")
+        << QByteArray(
+            "// A \xe2\x80\x94 B.\nconst char *s = \"x \xe2\x80\x93 y\";\nint a;\n"
+        )
         << (IssueLines() << 1 << 2);
     QTest::newRow("host-mention")
         << QString(QLL("host-mention"))
-        << QByteArray("// Slow on a single-"
-                      "core box.\nint a;\n")
+        << QByteArray("// Slow on a single-" "core box.\nint a;\n")
         << (IssueLines() << 1);
     QTest::newRow("agents-md")
         << QString(QLL("agents-md"))
-        << QByteArray("// See AGENTS"
-                      ".md for this.\nint a;\n")
+        << QByteArray("// See AGENTS" ".md for this.\nint a;\n")
         << (IssueLines() << 1);
 }
 
@@ -3067,13 +3813,18 @@ void tst_FormatRules::testRelativeInclude_shouldPinSiblingHeader()
     header.close();
     const QByteArray input = "#include \"sibling.h\"\n#include \"./sibling.h\"\n"
                              "#include \"missing.h\"\n#include <QtCore/QList>\n";
-    const FormatResult result = qMove(this->formatWith(
-        QString(QLL("relative-include")),
-        input,
-        dir.path() + QLL("/a.cpp")
-    ));
-    QCOMPARE(result.text, QByteArray("#include \"./sibling.h\"\n#include \"./sibling.h\"\n"
-                                     "#include \"missing.h\"\n#include <QtCore/QList>\n"));
+    const FormatResult result = qMove(
+        this->formatWith(
+            QString(QLL("relative-include")),
+            input,
+            dir.path() + QLL("/a.cpp")
+        )
+    );
+    QCOMPARE(
+        result.text,
+        QByteArray("#include \"./sibling.h\"\n#include \"./sibling.h\"\n"
+            "#include \"missing.h\"\n#include <QtCore/QList>\n")
+    );
 }
 
 void tst_FormatRules::testDocPlacement_shouldMoveHeaderDocsToSource()
@@ -3085,11 +3836,13 @@ void tst_FormatRules::testDocPlacement_shouldMoveHeaderDocsToSource()
     source.close();
     const QByteArray input = "class Widget\n{\npublic:\n    /// Runs it.\n    void run();\n"
                              "    /// Stops it.\n    inline void stop() {}\n};\n";
-    const FormatResult result = qMove(this->formatWith(
-        QString(QLL("doc-placement")),
-        input,
-        dir.path() + QLL("/widget_p.h")
-    ));
+    const FormatResult result = qMove(
+        this->formatWith(
+            QString(QLL("doc-placement")),
+            input,
+            dir.path() + QLL("/widget_p.h")
+        )
+    );
     QCOMPARE(
         this->issueLines(result, QString(QLL("doc-placement"))),
         IssueLines() << 4
@@ -3106,11 +3859,13 @@ void tst_FormatRules::testNoLambda_shouldFlagEveryLambdaInXdTree()
     marker.close();
     const QByteArray input = "void f()\n{\n    connect(a, &A::b, [this]() {\n    });\n"
                              "    x = a[1];\n}\n";
-    const FormatResult inXd = qMove(this->formatWith(
-        QString(QLL("no-lambda")),
-        input,
-        dir.path() + QLL("/src/a.cpp")
-    ));
+    const FormatResult inXd = qMove(
+        this->formatWith(
+            QString(QLL("no-lambda")),
+            input,
+            dir.path() + QLL("/src/a.cpp")
+        )
+    );
     QCOMPARE(this->issueLines(inXd, QString(QLL("no-lambda"))), IssueLines()
         << 3
     );
@@ -3118,7 +3873,10 @@ void tst_FormatRules::testNoLambda_shouldFlagEveryLambdaInXdTree()
         QString(QLL("no-lambda")),
         input
     ));
-    QCOMPARE(this->issueLines(outside, QString(QLL("no-lambda"))), IssueLines());
+    QCOMPARE(
+        this->issueLines(outside, QString(QLL("no-lambda"))),
+        IssueLines()
+    );
 }
 
 void tst_FormatRules::testAllRules_shouldKeepCleanCode()
@@ -3164,8 +3922,10 @@ void tst_FormatRules::testAllRules_shouldKeepCleanCode()
     QCOMPARE(result.text, input);
     QStringList issues;
     for (int i = 0; i < result.issues.size(); ++i) {
-        issues << QString(QLL("%1: %2: %3")).arg(result.issues.at(i).line)
-                  .arg(QString::fromLatin1(result.issues.at(i).rule), result.issues.at(i).message);
+        issues << QString(QLL("%1: %2: %3")).arg(result.issues.at(i).line).arg(
+            QString::fromLatin1(result.issues.at(i).rule),
+            result.issues.at(i).message
+        );
     }
     QCOMPARE(issues, QStringList());
 }
@@ -3225,8 +3985,7 @@ void tst_FormatRules::testSettings_shouldReadFromRootDown()
         FormatConfig(),
         &top,
         &error
-    ))
-        ->toBeTruthy();
+    ))->toBeTruthy();
     qExpect(top.refSuffix.keepAsIs)->toBeFalsy();
     qExpect(top.refSuffix.text)->toBeEmpty();
 }
@@ -3237,12 +3996,15 @@ void tst_FormatRules::testSettings_shouldRejectUnknownValue()
     writeProject(dir, QStringList() << QString(QLL(".formatrc"))
         << QString(QLL("[Types]\nrefSuffix = tab\n"))
     );
-    const FormatResult result = qMove(this->formatWith(
-        QString(QLL("reference-space")),
-        "int a;\n",
-        dir.path() + QLL("/a.cpp")
-    ));
-    qExpect(result.error)->toContain(QString(QLL(".formatrc: [Types] refSuffix = tab: use")));
+    const FormatResult result = qMove(
+        this->formatWith(
+            QString(QLL("reference-space")),
+            "int a;\n",
+            dir.path() + QLL("/a.cpp")
+        )
+    );
+    qExpect(result.error)
+        ->toContain(QString(QLL(".formatrc: [Types] refSuffix = tab: use")));
 }
 
 void tst_FormatRules::testReferenceSpace_shouldFollowSettings_data()
@@ -3250,34 +4012,61 @@ void tst_FormatRules::testReferenceSpace_shouldFollowSettings_data()
     QTest::addColumn<QString >("formatrc");
     QTest::addColumn<QByteArray >("output");
     QTest::newRow("defaults") << QString()
-        << QByteArray("void f(const QString & a, QString & b, QString & c, T &&d, T && e);\n");
+        << QByteArray(
+            "void f(const QString & a, QString & b, QString & c, T &&d, T && e);\n"
+        );
     QTest::newRow("none and space")
         << QString(QLL("[Types]\nrefSuffix = \"\"\nmoveSuffix = \" \"\n"))
-        << QByteArray("void f(const QString &a, QString &b, QString &c, T && d, T && e);\n");
+        << QByteArray(
+            "void f(const QString &a, QString &b, QString &c, T && d, T && e);\n"
+        );
     QTest::newRow("keep and none")
-        << QString(QLL("[Types]\nrefSuffix = keep-as-is\nmoveSuffix = \"\"\n"))
-        << QByteArray("void f(const QString &a, QString & b, QString & c, T &&d, T &&e);\n");
+        << QString(
+            QLL("[Types]\nrefSuffix = keep-as-is\nmoveSuffix = \"\"\n"))
+        << QByteArray(
+            "void f(const QString &a, QString & b, QString & c, T &&d, T &&e);\n"
+        );
     QTest::newRow("tab and two spaces")
-        << QString(QLL("[Types]\nrefSuffix = \"\\t\"\nmoveSuffix = \"  \"\n"))
-        << QByteArray("void f(const QString &\ta, QString &\tb, QString &\tc, "
-                      "T &&  d, T &&  e);\n");
+        << QString(
+            QLL("[Types]\nrefSuffix = \"\\t\"\nmoveSuffix = \"  \"\n"))
+        << QByteArray(
+            "void f(const QString &\ta, QString &\tb, QString &\tc, "
+                "T &&  d, T &&  e);\n"
+        );
     QTest::newRow("none alias") << QString(QLL("[Types]\nrefSuffix = none\n"))
-        << QByteArray("void f(const QString &a, QString &b, QString &c, T &&d, T && e);\n");
+        << QByteArray(
+            "void f(const QString &a, QString &b, QString &c, T &&d, T && e);\n"
+        );
     QTest::newRow("regexp that matches")
-        << QString(QLL("[Types]\nrefSuffix = regexp/QString& b/QString &b/ | keep-as-is\n"))
-        << QByteArray("void f(const QString &a, QString &b, QString & c, T &&d, T && e);\n");
+        << QString(
+            QLL("[Types]\nrefSuffix = regexp/QString& b/QString &b/ | keep-as-is\n")
+        )
+        << QByteArray(
+            "void f(const QString &a, QString &b, QString & c, T &&d, T && e);\n"
+        );
     QTest::newRow("regexp with commas and spaces after them")
-        << QString(QLL("[Types]\nrefSuffix = regexp/QString& b, /QString &b, / | keep-as-is\n"))
-        << QByteArray("void f(const QString &a, QString &b, QString & c, T &&d, T && e);\n");
+        << QString(
+            QLL("[Types]\nrefSuffix = regexp/QString& b, /QString &b, / | keep-as-is\n")
+        )
+        << QByteArray(
+            "void f(const QString &a, QString &b, QString & c, T &&d, T && e);\n"
+        );
     QTest::newRow("regexp that matches nothing, keeping")
-        << QString(QLL("[Types]\nrefSuffix = regexp/nothing/x/ | keep-as-is\n"))
-        << QByteArray("void f(const QString &a, QString & b, QString & c, T &&d, T && e);\n");
+        << QString(
+            QLL("[Types]\nrefSuffix = regexp/nothing/x/ | keep-as-is\n"))
+        << QByteArray(
+            "void f(const QString &a, QString & b, QString & c, T &&d, T && e);\n"
+        );
     QTest::newRow("regexp whose result it no longer matches")
         << QString(QLL("[Types]\nrefSuffix = regexp/ & /&/\n"))
-        << QByteArray("void f(const QString &a, QString& b, QString&c, T &&d, T && e);\n");
+        << QByteArray(
+            "void f(const QString &a, QString& b, QString&c, T &&d, T && e);\n"
+        );
     QTest::newRow("regexp that matches nothing, default")
         << QString(QLL("[Types]\nrefSuffix = regexp/nothing/x/\n"))
-        << QByteArray("void f(const QString & a, QString & b, QString & c, T &&d, T && e);\n");
+        << QByteArray(
+            "void f(const QString & a, QString & b, QString & c, T &&d, T && e);\n"
+        );
 }
 
 void tst_FormatRules::testReferenceSpace_shouldFollowSettings()
@@ -3291,11 +4080,13 @@ void tst_FormatRules::testReferenceSpace_shouldFollowSettings()
     }
     writeProject(dir, files);
     const QByteArray input = "void f(const QString &a, QString& b, QString & c, T&&d, T && e);\n";
-    const FormatResult result = qMove(this->formatWith(
-        QString(QLL("reference-space")),
-        input,
-        dir.path() + QLL("/a.cpp")
-    ));
+    const FormatResult result = qMove(
+        this->formatWith(
+            QString(QLL("reference-space")),
+            input,
+            dir.path() + QLL("/a.cpp")
+        )
+    );
     qExpect(result.error)->toBeEmpty();
     QCOMPARE(result.text, output);
 }
@@ -3306,124 +4097,211 @@ void tst_FormatRules::testCommentWidth_shouldWrap_data()
     QTest::addColumn<QByteArray >("input");
     QTest::addColumn<QByteArray >("output");
     QTest::newRow("punctuation nearest the column") << QString(QLL(""))
-        << QByteArray("    // acknowledges the change (see `writeLastPull`), so a short interval keeps that wait brief.\n")
-        << QByteArray("    // acknowledges the change (see `writeLastPull`),\n    // so a short interval keeps that wait brief.\n");
+        << QByteArray(
+            "    // acknowledges the change (see `writeLastPull`), so a short interval keeps that wait brief.\n"
+        )
+        << QByteArray(
+            "    // acknowledges the change (see `writeLastPull`),\n    // so a short interval keeps that wait brief.\n"
+        );
     QTest::newRow("plain space") << QString(QLL(""))
-        << QByteArray("// The tool waits for the server to answer each request in turn before it sends the next one.\n")
-        << QByteArray("// The tool waits for the server to answer each request in turn before it\n// sends the next one.\n");
-    QTest::newRow("second run") << QString(QLL("[Comments]\nwrapBegin = 75 | 51\n"))
-        << QByteArray("// The tool waits for the server to answer each request in turn before it sends the next one.\n")
-        << QByteArray("// The tool waits for the server to answer each\n// request in turn before it sends the next one.\n");
+        << QByteArray(
+            "// The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        )
+        << QByteArray(
+            "// The tool waits for the server to answer each request in turn before it\n// sends the next one.\n"
+        );
+    QTest::newRow("second run") << QString(
+            QLL("[Comments]\nwrapBegin = 75 | 51\n"))
+        << QByteArray(
+            "// The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        )
+        << QByteArray(
+            "// The tool waits for the server to answer each\n// request in turn before it sends the next one.\n"
+        );
     QTest::newRow("whole paragraph") << QString(QLL(""))
-        << QByteArray("// Short first line,\n// The tool waits for the server to answer each request in turn before it sends the next one.\n")
-        << QByteArray("// Short first line, The tool waits for the server to answer each request\n// in turn before it sends the next one.\n");
+        << QByteArray(
+            "// Short first line,\n// The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        )
+        << QByteArray(
+            "// Short first line, The tool waits for the server to answer each request\n// in turn before it sends the next one.\n"
+        );
     QTest::newRow("fitting paragraph kept") << QString(QLL(""))
-        << QByteArray("// Fits.\n//\n// The tool waits for the server to answer each request in turn before it sends the next one.\n")
-        << QByteArray("// Fits.\n//\n// The tool waits for the server to answer each request in turn before it\n// sends the next one.\n");
+        << QByteArray(
+            "// Fits.\n//\n// The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        )
+        << QByteArray(
+            "// Fits.\n//\n// The tool waits for the server to answer each request in turn before it\n// sends the next one.\n"
+        );
     QTest::newRow("list item") << QString(QLL(""))
-        << QByteArray("// * The tool waits for the server to answer each request in turn before it sends the next one.\n")
-        << QByteArray("// * The tool waits for the server to answer each request in turn before it\n//   sends the next one.\n");
+        << QByteArray(
+            "// * The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        )
+        << QByteArray(
+            "// * The tool waits for the server to answer each request in turn before it\n//   sends the next one.\n"
+        );
     QTest::newRow("no break in code") << QString(QLL(""))
-        << QByteArray("// Starts the `QNetworkAccessManager::createRequest(op, request, data)` call with a really long code span inside it.\n")
-        << QByteArray("// Starts the `QNetworkAccessManager::createRequest(op, request, data)`\n// call with a really long code span inside it.\n");
+        << QByteArray(
+            "// Starts the `QNetworkAccessManager::createRequest(op, request, data)` call with a really long code span inside it.\n"
+        )
+        << QByteArray(
+            "// Starts the `QNetworkAccessManager::createRequest(op, request, data)`\n// call with a really long code span inside it.\n"
+        );
     QTest::newRow("doc block") << QString(QLL(""))
-        << QByteArray("/*!\n    The tool waits for the server to answer each request in turn before it sends the next one.\n*/\nvoid f();\n")
-        << QByteArray("/*!\n    The tool waits for the server to answer each request in turn before it\n    sends the next one.\n*/\nvoid f();\n");
+        << QByteArray(
+            "/*!\n    The tool waits for the server to answer each request in turn before it sends the next one.\n*/\nvoid f();\n"
+        )
+        << QByteArray(
+            "/*!\n    The tool waits for the server to answer each request in turn before it\n    sends the next one.\n*/\nvoid f();\n"
+        );
     QTest::newRow("no stub last line") << QString()
-        << QByteArray("    /// Reads the sections of `device` into `c`, and its `[Routes/<name>]` sections "
-                      "into `routes`; `dir` resolves the relative paths of [Unreachable].\n")
-        << QByteArray("    /// Reads the sections of `device` into `c`, and its `[Routes/<name>]`\n"
-                      "    /// sections into `routes`; `dir` resolves the relative\n"
-                      "    /// paths of [Unreachable].\n");
+        << QByteArray(
+            "    /// Reads the sections of `device` into `c`, and its `[Routes/<name>]` sections "
+                "into `routes`; `dir` resolves the relative paths of [Unreachable].\n"
+        )
+        << QByteArray(
+            "    /// Reads the sections of `device` into `c`, and its `[Routes/<name>]`\n"
+                "    /// sections into `routes`; `dir` resolves the relative\n"
+                "    /// paths of [Unreachable].\n"
+        );
     QTest::newRow("separator lines kept") << QString()
-        << QByteArray("// ---------------------------------------------------------------------------\n// ImapService: an IMAP-ish greeter. Enough for the socket-engine tests, which only\n"
-                      "// drive the greeting + NOOP + LOGOUT and echo the client's command tag.\n// ---------------------------------------------------------------------------\n")
-        << QByteArray("// ---------------------------------------------------------------------------\n// ImapService: an IMAP-ish greeter. Enough for the socket-engine tests,\n"
-                      "// which only drive the greeting + NOOP + LOGOUT and echo the\n"
-                      "// client's command tag.\n// ---------------------------------------------------------------------------\n");
+        << QByteArray(
+            "// ---------------------------------------------------------------------------\n// ImapService: an IMAP-ish greeter. Enough for the socket-engine tests, which only\n"
+                "// drive the greeting + NOOP + LOGOUT and echo the client's command tag.\n// ---------------------------------------------------------------------------\n"
+        )
+        << QByteArray(
+            "// ---------------------------------------------------------------------------\n// ImapService: an IMAP-ish greeter. Enough for the socket-engine tests,\n"
+                "// which only drive the greeting + NOOP + LOGOUT and echo the\n"
+                "// client's command tag.\n// ---------------------------------------------------------------------------\n"
+        );
     QTest::newRow("keyword past the limit, hyphenated word") << QString()
         << QByteArray(
-                      "    /// [TLS] fixedSessionTicketKey: when true, the TLS listener installs a FIXED RFC-5077 session-\n"
-                      "    /// ticket key (via QSslConfiguration::setSessionTicketKey) so the tickets it issues resume across separate client sockets. This deliberately defeats ticket-key rotation/forward-secrecy, so it is OFF by default (each connection keeps OpenSSL's random per-context key) and a test that needs observable session resumption turns it on for its own duration via the TestServerEditor.\n")
+            "    /// [TLS] fixedSessionTicketKey: when true, the TLS listener installs a FIXED RFC-5077 session-\n"
+                "    /// ticket key (via QSslConfiguration::setSessionTicketKey) so the tickets it issues resume across separate client sockets. This deliberately defeats ticket-key rotation/forward-secrecy, so it is OFF by default (each connection keeps OpenSSL's random per-context key) and a test that needs observable session resumption turns it on for its own duration via the TestServerEditor.\n"
+        )
         << QByteArray(
-                      "    /// [TLS] fixedSessionTicketKey: when true, the TLS listener installs a\n"
-                      "    /// FIXED RFC-5077 session-ticket key (via QSslConfiguration::setSessionTicketKey)\n"
-                      "    /// so the tickets it issues resume across separate client sockets.\n"
-                      "    /// This deliberately defeats ticket-key rotation/forward-secrecy,\n"
-                      "    /// so it is OFF by default (each connection keeps OpenSSL's random\n"
-                      "    /// per-context key) and a test that needs observable session\n"
-                      "    /// resumption turns it on for its own duration via the TestServerEditor.\n");
+            "    /// [TLS] fixedSessionTicketKey: when true, the TLS listener installs a\n"
+                "    /// FIXED RFC-5077 session-ticket key (via QSslConfiguration::setSessionTicketKey)\n"
+                "    /// so the tickets it issues resume across separate client sockets.\n"
+                "    /// This deliberately defeats ticket-key rotation/forward-secrecy,\n"
+                "    /// so it is OFF by default (each connection keeps OpenSSL's random\n"
+                "    /// per-context key) and a test that needs observable session\n"
+                "    /// resumption turns it on for its own duration via the TestServerEditor.\n"
+        );
     QTest::newRow("custom limit") << QString(QLL("[Comments]\nwrapMax = 60\n"))
-        << QByteArray("// The tool waits for the server to answer each request in turn before it sends the next one.\n")
-        << QByteArray("// The tool waits for the server to answer each request in\n// turn before it sends the next one.\n");
+        << QByteArray(
+            "// The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        )
+        << QByteArray(
+            "// The tool waits for the server to answer each request in\n// turn before it sends the next one.\n"
+        );
     QTest::newRow("keyword past 110 columns") << QString()
-        << QByteArray("// Calls `ThisKeywordIsSoLongThatItPassesTheLimitAndItsExtensionThisKeywordIsSoLongThatItPassesTheLimitAndItsExtension()` once.\n")
-        << QByteArray("// Calls\n// `ThisKeywordIsSoLongThatItPassesTheLimitAndItsExtensionThisKeywordIsSoLongThatItPassesTheLimitAndItsExtension()`\n// once.\n");
+        << QByteArray(
+            "// Calls `ThisKeywordIsSoLongThatItPassesTheLimitAndItsExtensionThisKeywordIsSoLongThatItPassesTheLimitAndItsExtension()` once.\n"
+        )
+        << QByteArray(
+            "// Calls\n// `ThisKeywordIsSoLongThatItPassesTheLimitAndItsExtensionThisKeywordIsSoLongThatItPassesTheLimitAndItsExtension()`\n// once.\n"
+        );
     QTest::newRow("comma after a word, plain break up to the column")
         << QString(QLL("[Comments]\ntarget = any\n"))
         << QByteArray(
-                      "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
-                      "        // covers both. A name with three addresses,\n"
-                      "        // of which only the last answers; the first two are loopback addresses\n"
-                      "        // where server-dummy drops each connection attempt.\n")
+            "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
+                "        // covers both. A name with three addresses,\n"
+                "        // of which only the last answers; the first two are loopback addresses\n"
+                "        // where server-dummy drops each connection attempt.\n"
+        )
         << QByteArray(
-                      "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
-                      "        // covers both. A name with three addresses, of which only the\n"
-                      "        // last answers; the first two are loopback addresses where\n"
-                      "        // server-dummy drops each connection attempt.\n");
+            "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
+                "        // covers both. A name with three addresses, of which only the\n"
+                "        // last answers; the first two are loopback addresses where\n"
+                "        // server-dummy drops each connection attempt.\n"
+        );
     QTest::newRow("comma after a word, hard")
         << QString(QLL("[Comments]\nwrapComma = hard\ntarget = any\n"))
         << QByteArray(
-                      "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
-                      "        // covers both. A name with three addresses,\n"
-                      "        // of which only the last answers; the first two are loopback addresses\n"
-                      "        // where server-dummy drops each connection attempt.\n")
+            "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
+                "        // covers both. A name with three addresses,\n"
+                "        // of which only the last answers; the first two are loopback addresses\n"
+                "        // where server-dummy drops each connection attempt.\n"
+        )
         << QByteArray(
-                      "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
-                      "        // covers both. A name with three addresses,\n"
-                      "        // of which only the last answers; the first two are loopback\n"
-                      "        // addresses where server-dummy drops each connection attempt.\n");
+            "        // The one multi-SAN cert (TestServer::serverCert(), runtime-generated)\n"
+                "        // covers both. A name with three addresses,\n"
+                "        // of which only the last answers; the first two are loopback\n"
+                "        // addresses where server-dummy drops each connection attempt.\n"
+        );
     QTest::newRow("short line takes a long next word")
         << QString(QLL("[Comments]\ntarget = any\n"))
-        << QByteArray("    // which fall through to a permissive 200) flow on to the routes below.\n"
-                      "    // Drives\n"
-                      "    // tst_QNetworkReply::sendCustomRequestToHttp(\"connect\"/\"nonsense\").\n")
-        << QByteArray("    // which fall through to a permissive 200) flow on to the routes below.\n"
-                      "    // Drives tst_QNetworkReply::sendCustomRequestToHttp(\"connect\"/\"nonsense\").\n");
+        << QByteArray(
+            "    // which fall through to a permissive 200) flow on to the routes below.\n"
+                "    // Drives\n"
+                "    // tst_QNetworkReply::sendCustomRequestToHttp(\"connect\"/\"nonsense\").\n"
+        )
+        << QByteArray(
+            "    // which fall through to a permissive 200) flow on to the routes below.\n"
+                "    // Drives tst_QNetworkReply::sendCustomRequestToHttp(\"connect\"/\"nonsense\").\n"
+        );
     QTest::newRow("no break that leaves a stub, up to the limit")
         << QString(QLL("[Comments]\ntarget = any\n"))
-        << QByteArray("/*!\n"
-                      "    A paragraph also wraps again when one of its lines ends\n"
-                      "    `wrapEmptyLimit` columns or more short of the wrap column while the\n"
-                      "    first word of the next line would still fit on it (a code keyword within\n"
-                      "    the extension), since such a break wastes the room.\n"
-                      "*/\n")
-        << QByteArray("/*!\n"
-                      "    A paragraph also wraps again when one of its lines ends `wrapEmptyLimit`\n"
-                      "    columns or more short of the wrap column while the first word of the\n"
-                      "    next line would still fit on it (a code keyword within the extension),\n"
-                      "    since such a break wastes the room.\n"
-                      "*/\n");
+        << QByteArray(
+            "/*!\n"
+                "    A paragraph also wraps again when one of its lines ends\n"
+                "    `wrapEmptyLimit` columns or more short of the wrap column while the\n"
+                "    first word of the next line would still fit on it (a code keyword within\n"
+                "    the extension), since such a break wastes the room.\n"
+                "*/\n")
+        << QByteArray(
+            "/*!\n"
+                "    A paragraph also wraps again when one of its lines ends `wrapEmptyLimit`\n"
+                "    columns or more short of the wrap column while the first word of the\n"
+                "    next line would still fit on it (a code keyword within the extension),\n"
+                "    since such a break wastes the room.\n"
+                "*/\n"
+        );
     QTest::newRow("short lines kept, target long") << QString()
-        << QByteArray("// The tool waits for the server to answer\n// each request in turn.\n")
-        << QByteArray("// The tool waits for the server to answer\n// each request in turn.\n");
-    QTest::newRow("short lines joined, target any") << QString(QLL("[Comments]\ntarget = any\n"))
-        << QByteArray("// The tool waits for the server to answer\n// each request in turn.\n")
-        << QByteArray("// The tool waits for the server to answer each request in turn.\n");
+        << QByteArray(
+            "// The tool waits for the server to answer\n// each request in turn.\n"
+        )
+        << QByteArray(
+            "// The tool waits for the server to answer\n// each request in turn.\n"
+        );
+    QTest::newRow("short lines joined, target any") << QString(
+            QLL("[Comments]\ntarget = any\n"))
+        << QByteArray(
+            "// The tool waits for the server to answer\n// each request in turn.\n"
+        )
+        << QByteArray(
+            "// The tool waits for the server to answer each request in turn.\n"
+        );
     QTest::newRow("SPDX header kept whole") << QString()
-        << QByteArray("// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: "
-                      "LicenseRef-Qt-Commercial OR LGPL-2.1-only WITH Qt-LGPL-exception-1.1 OR LGPL-3.0-only\n")
-        << QByteArray("// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: "
-                      "LicenseRef-Qt-Commercial OR LGPL-2.1-only WITH Qt-LGPL-exception-1.1 OR LGPL-3.0-only\n");
+        << QByteArray(
+            "// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: "
+                "LicenseRef-Qt-Commercial OR LGPL-2.1-only WITH Qt-LGPL-exception-1.1 OR LGPL-3.0-only\n"
+        )
+        << QByteArray(
+            "// Copyright (C) 2015 The XD Company Ltd.\n// SPDX-License-Identifier: "
+                "LicenseRef-Qt-Commercial OR LGPL-2.1-only WITH Qt-LGPL-exception-1.1 OR LGPL-3.0-only\n"
+        );
     QTest::newRow("trailing comment kept") << QString(QLL(""))
-        << QByteArray("int a; // The tool waits for the server to answer each request in turn before it sends the next one.\n")
-        << QByteArray("int a; // The tool waits for the server to answer each request in turn before it sends the next one.\n");
+        << QByteArray(
+            "int a; // The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        )
+        << QByteArray(
+            "int a; // The tool waits for the server to answer each request in turn before it sends the next one.\n"
+        );
     QTest::newRow("word command kept with its word") << QString()
-        << QByteArray("/*!\n    Builds the value that the setting of the place in question gives to @a name and the rest.\n*/\nvoid f();\n")
-        << QByteArray("/*!\n    Builds the value that the setting of the place in question gives to\n    @a name and the rest.\n*/\nvoid f();\n");
+        << QByteArray(
+            "/*!\n    Builds the value that the setting of the place in question gives to @a name and the rest.\n*/\nvoid f();\n"
+        )
+        << QByteArray(
+            "/*!\n    Builds the value that the setting of the place in question gives to\n    @a name and the rest.\n*/\nvoid f();\n"
+        );
     QTest::newRow("line command kept whole") << QString()
-        << QByteArray("/*!\n    @fn bool Widget::render(const QString & name, const QSize & size, bool *rendered) const\n\n    Renders it.\n*/\n")
-        << QByteArray("/*!\n    @fn bool Widget::render(const QString & name, const QSize & size, bool *rendered) const\n\n    Renders it.\n*/\n");
+        << QByteArray(
+            "/*!\n    @fn bool Widget::render(const QString & name, const QSize & size, bool *rendered) const\n\n    Renders it.\n*/\n"
+        )
+        << QByteArray(
+            "/*!\n    @fn bool Widget::render(const QString & name, const QSize & size, bool *rendered) const\n\n    Renders it.\n*/\n"
+        );
 }
 
 /// Wraps with the `.formatrc` of the row, and wraps the result again,
@@ -3469,11 +4347,13 @@ void tst_FormatRules::testCommentWidth_shouldNotReportLineCommands()
         "*/\n"
         "// https://www.example.com/manual/commands.html#somelonganchorthatrunspasteightycolumns\n"
     );
-    const FormatResult result = qMove(this->formatWith(
-        QString(QLL("comment-width")),
-        input,
-        dir.path() + QLL("/a.cpp")
-    ));
+    const FormatResult result = qMove(
+        this->formatWith(
+            QString(QLL("comment-width")),
+            input,
+            dir.path() + QLL("/a.cpp")
+        )
+    );
     qExpect(result.error)->toBeEmpty();
     QCOMPARE(result.text, input);
     QCOMPARE(result.issues.size(), 1);
@@ -3490,17 +4370,22 @@ void tst_FormatRules::testProjectFiles_shouldHandEachFileOnce()
         QStringList() << QString(QLL("/inc"))
     );
     qExpect(files.takeUnparsed(false))
-        ->toEqual(QStringList() << QString(QLL("/a.cpp")) << QString(QLL("/b.cpp")));
+        ->toEqual(
+            QStringList() << QString(QLL("/a.cpp")) << QString(QLL("/b.cpp"))
+        );
     files.add(
         QStringList() << QString(QLL("/b.cpp")) << QString(QLL("/c.cpp")),
         QStringList() << QString(QLL("/inc")) << QString(QLL("/other"))
     );
-    qExpect(files.takeUnparsed(false))->toEqual(QStringList()
-        << QString(QLL("/c.cpp"))
+    qExpect(files.takeUnparsed(false))->toEqual(
+        QStringList()
+            << QString(QLL("/c.cpp"))
     );
     qExpect(files.takeUnparsed(false))->toBeEmpty();
     qExpect(files.includePaths())
-        ->toEqual(QStringList() << QString(QLL("/inc")) << QString(QLL("/other")));
+        ->toEqual(
+            QStringList() << QString(QLL("/inc")) << QString(QLL("/other"))
+        );
     qExpect(files.isFinished())->toBeFalsy();
     files.finish();
     qExpect(files.isFinished())->toBeTruthy();
@@ -3510,8 +4395,13 @@ void tst_FormatRules::testProjectFiles_shouldHandEachFileOnce()
 void tst_FormatRules::testSettings_shouldReadWrapColumns()
 {
     QTemporaryDir dir;
-    writeProject(dir, QStringList() << QString(QLL(".formatrc"))
-        << QString(QLL("[Comments]\nwrapBegin = 75|51\nwrapMax = 90\nwrapExtendsForKeywords = 10\n" "wrapEmptyLimit = 4\nwrapComma = HARD\ntarget = ANY\n"))
+    writeProject(
+        dir,
+        QStringList() << QString(QLL(".formatrc"))
+            << QString(
+                QLL("[Comments]\nwrapBegin = 75|51\nwrapMax = 90\nwrapExtendsForKeywords = 10\n"
+                    "wrapEmptyLimit = 4\nwrapComma = HARD\ntarget = ANY\n")
+            )
     );
     FormatFileConfig settings;
     QString error;
@@ -3539,17 +4429,22 @@ void tst_FormatRules::testSettings_shouldReadWrapColumns()
     QCOMPARE(choice, QString(QLL("if-needed")));
     QCOMPARE(conditionContext.calls, 1);
     Config::Parser choiceParser(FormatFileConfig::schema());
-    QVERIFY(choiceParser.assign(QString(QLL("structure.typedefSuper=(isNewClass() ? "
-                                           "(isNeeded() ? always : if-needed) : never)")), &error));
-    QVERIFY( ! choiceParser.assign(QString(QLL("structure.typedefSuper=isNewClass() "
-                                               "? unrecognized : never")), &error));
+    QVERIFY(choiceParser.assign(
+        QString(QLL("structure.typedefSuper=(isNewClass() ? "
+            "(isNeeded() ? always : if-needed) : never)")),
+        &error
+    ));
+    QVERIFY( ! choiceParser.assign(
+        QString(QLL("structure.typedefSuper=isNewClass() "
+            "? unrecognized : never")),
+        &error
+    ));
     qExpect(FormatFileConfig::load(
         dir.path() + QLL("/a.cpp"),
         FormatConfig(),
         &settings,
         &error
-    ))
-        ->toBeTruthy();
+    ))->toBeTruthy();
     QCOMPARE(settings.commentWrapBegin, QList<int >() << 75 << 51);
     qExpect(settings.commentWrapMax)->toEqual(90);
     QCOMPARE(settings.wrapBegin, QList<int >() << 75);
@@ -3565,7 +4460,10 @@ void tst_FormatRules::testSettings_shouldReadWrapColumns()
     QVERIFY(defaults.acceptsFile(QString(QLL("widget.c++"))));
     QVERIFY( ! defaults.acceptsFile(QString(QLL("widget.txt"))));
     Config::Parser extensionParser(FormatFileConfig::schema());
-    QVERIFY(extensionParser.assign(QString(QLL("general.extensions=[h++, objc]")), &error));
+    QVERIFY(extensionParser.assign(
+        QString(QLL("general.extensions=[h++, objc]")),
+        &error
+    ));
     FormatFileConfig customExtensions;
     QVERIFY(readSettings(extensionParser, &customExtensions));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.h++"))));
@@ -3575,10 +4473,16 @@ void tst_FormatRules::testSettings_shouldReadWrapColumns()
     QFile extensionFile(extensionPath);
     QVERIFY(extensionFile.open(QIODevice::WriteOnly));
     const QByteArray extensionConfig("[General]\nextensions = [h++, objc]\n");
-    QCOMPARE(extensionFile.write(extensionConfig), qint64(extensionConfig.size()));
+    QCOMPARE(
+        extensionFile.write(extensionConfig),
+        qint64(extensionConfig.size())
+    );
     extensionFile.close();
     Config::Parser extensionFileParser(FormatFileConfig::schema());
-    QVERIFY2(extensionFileParser.readFile(extensionPath, &error), qPrintable(error));
+    QVERIFY2(
+        extensionFileParser.readFile(extensionPath, &error),
+        qPrintable(error)
+    );
     QVERIFY(readSettings(extensionFileParser, &customExtensions));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.objc"))));
     QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
@@ -3587,21 +4491,33 @@ void tst_FormatRules::testSettings_shouldReadWrapColumns()
     QCOMPARE(extensionFile.write(regexConfig), qint64(regexConfig.size()));
     extensionFile.close();
     Config::Parser regexFileParser(FormatFileConfig::schema());
-    QVERIFY2(regexFileParser.readFile(extensionPath, &error), qPrintable(error));
+    QVERIFY2(
+        regexFileParser.readFile(extensionPath, &error),
+        qPrintable(error)
+    );
     QVERIFY(readSettings(regexFileParser, &customExtensions));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.hpp"))));
     QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widgetXhpp"))));
-    QVERIFY(extensionParser.assign(QString(QLL("general.extensions=/\\.(hpp|cc)$/")), &error));
+    QVERIFY(extensionParser.assign(
+        QString(QLL("general.extensions=/\\.(hpp|cc)$/")),
+        &error
+    ));
     QVERIFY(readSettings(extensionParser, &customExtensions));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.hpp"))));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.cc"))));
     QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
-    QVERIFY(extensionParser.assign(QString(QLL("general.extensions=frag, hh")), &error));
+    QVERIFY(extensionParser.assign(
+        QString(QLL("general.extensions=frag, hh")),
+        &error
+    ));
     QVERIFY(readSettings(extensionParser, &customExtensions));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.frag"))));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.hh"))));
     QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
-    QVERIFY(extensionParser.assign(QString(QLL("general.extensions=^(hh|frag)$")), &error));
+    QVERIFY(extensionParser.assign(
+        QString(QLL("general.extensions=^(hh|frag)$")),
+        &error
+    ));
     QVERIFY(readSettings(extensionParser, &customExtensions));
     QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.frag"))));
     QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
@@ -3623,9 +4539,9 @@ void tst_FormatRules::testSettings_shouldReadWrapColumns()
         FormatConfig(),
         &settings,
         &error
-    ))
-        ->toBeFalsy();
-    qExpect(error)->toContain(QString(QLL("[Comments] wrapMax = 70 | 80: use a number from 20 to 200")));
+    ))->toBeFalsy();
+    qExpect(error)
+        ->toContain(QString(QLL("[Comments] wrapMax = 70 | 80: use a number from 20 to 200")));
 }
 
 /// Reads `[Structure] wrapMistakes`, compiled: `is(array) ? average : never`
@@ -3644,16 +4560,19 @@ void tst_FormatRules::testWrapMistakes_shouldTakeItsValues()
         Config::NameMismatchWarn, Q_NULLPTR, &words
     ), qPrintable(error));
     qExpect(FormatFileConfig().wrapMistakes)->toEqual(program);
-    writeProject(dir, QStringList() << QString(QLL(".formatrc"))
-        << QString(QLL("[Structure]\nwrapMistakes = is(call) ? cfg.joinArgs : never\n"))
+    writeProject(
+        dir,
+        QStringList() << QString(QLL(".formatrc"))
+            << QString(
+                QLL("[Structure]\nwrapMistakes = is(call) ? cfg.joinArgs : never\n")
+            )
     );
     qExpect(FormatFileConfig::load(
         dir.path() + QLL("/a.cpp"),
         FormatConfig(),
         &settings,
         &error
-    ))
-        ->toBeTruthy();
+    ))->toBeTruthy();
     QVERIFY2(compileConditionForTest(
         QString(QLL("is(call) ? cfg.joinArgs : never")),
         FormatScopeConditions::names(), &program, &error,
@@ -3668,8 +4587,7 @@ void tst_FormatRules::testWrapMistakes_shouldTakeItsValues()
         FormatConfig(),
         &settings,
         &error
-    ))
-        ->toBeFalsy();
+    ))->toBeFalsy();
     qExpect(error)->toContain(QString(QLL(
         "[Structure] wrapMistakes = sometimes: use a choice of average, never, "
         "optionally selected by a condition"
@@ -3684,7 +4602,8 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     const QString sourcePath = dir.path() + QLL("/sapling.c++");
     const QByteArray header("class Sapling : public Rootstock\n{\npublic:\n"
                             "    void grow();\n};\n");
-    const QByteArray source("void Sapling::grow()\n{\n    Rootstock::grow();\n}\n");
+    const QByteArray source(
+            "void Sapling::grow()\n{\n    Rootstock::grow();\n}\n");
     QFile headerFile(headerPath);
     QVERIFY(headerFile.open(QIODevice::WriteOnly));
     QCOMPARE(headerFile.write(header), qint64(header.size()));
@@ -3697,7 +4616,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     Formatter formatter;
     FormatConfig config;
     config.checks << QLL("super-typedef");
-    const FormatResult existing = formatter.format(header, headerPath, QStringList(), config);
+    const FormatResult existing = formatter.format(
+        header,
+        headerPath,
+        QStringList(),
+        config
+    );
     QCOMPARE(existing.text, header);
     config.scheduledFiles << headerPath << sourcePath;
     config.fileLineSpecs.insert(headerPath, QStringList() << QLL("1,5"));
@@ -3705,14 +4629,25 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     const FormatResult formattedHeader = formatter.format(
         header, headerPath, config.fileLineSpecs.value(headerPath), config
     );
-    QVERIFY2(formattedHeader.error.isEmpty(), qPrintable(formattedHeader.error));
+    QVERIFY2(
+        formattedHeader.error.isEmpty(),
+        qPrintable(formattedHeader.error)
+    );
     QVERIFY(formattedHeader.text.contains("typedef Rootstock super;"));
     const FormatResult formattedSource = formatter.format(
         source, sourcePath, config.fileLineSpecs.value(sourcePath), config
     );
-    QVERIFY2(formattedSource.error.isEmpty(), qPrintable(formattedSource.error));
+    QVERIFY2(
+        formattedSource.error.isEmpty(),
+        qPrintable(formattedSource.error)
+    );
     QVERIFY(formattedSource.text.contains("super::grow();"));
-    const FormatResult entireSource = formatter.format(source, sourcePath, QStringList(), config);
+    const FormatResult entireSource = formatter.format(
+        source,
+        sourcePath,
+        QStringList(),
+        config
+    );
     QVERIFY(entireSource.text.contains("super::grow();"));
 
     config.scheduledFiles.removeAll(headerPath);
@@ -3734,7 +4669,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     config.assignments << QString(QLL("structure.typedefSuper=if-needed"));
     const QStringList sourceRanges = config.fileLineSpecs.take(sourcePath);
     config.lineSpecs << QString(QLL("100,"));
-    const FormatResult neededHeader = formatter.format(header, headerPath, QStringList(), config);
+    const FormatResult neededHeader = formatter.format(
+        header,
+        headerPath,
+        QStringList(),
+        config
+    );
     QVERIFY(neededHeader.text.contains("typedef Rootstock super;"));
     config.lineSpecs.clear();
     config.fileLineSpecs.insert(sourcePath, sourceRanges);
@@ -3748,8 +4688,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     const QByteArray existingHeader("class Sapling : public Rootstock\n{\n"
                                     "    typedef Rootstock super;\npublic:\n"
                                     "    void grow();\n};\n");
-    const FormatResult retainedHeader = formatter.format(existingHeader, headerPath,
-                                                         QStringList(), config);
+    const FormatResult retainedHeader = formatter.format(
+        existingHeader,
+        headerPath,
+        QStringList(),
+        config
+    );
     QCOMPARE(retainedHeader.text, existingHeader);
     QVERIFY(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
     QCOMPARE(headerFile.write(existingHeader), qint64(existingHeader.size()));
@@ -3757,7 +4701,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     config.fileLineSpecs[headerPath] = QStringList() << QLL("100,");
     config.assignments.clear();
     config.assignments << QString(QLL("structure.replaceSuperSites=true"));
-    const FormatResult existingAlias = formatter.format(source, sourcePath, QStringList(), config);
+    const FormatResult existingAlias = formatter.format(
+        source,
+        sourcePath,
+        QStringList(),
+        config
+    );
     QVERIFY(existingAlias.text.contains("super::grow();"));
     QVERIFY(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
     const QByteArray otherBase("class Sapling : public Rootstock\n{\n"
@@ -3765,17 +4714,27 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
                                "    void grow();\n};\n");
     QCOMPARE(headerFile.write(otherBase), qint64(otherBase.size()));
     headerFile.close();
-    const FormatResult differentAlias = formatter.format(source, sourcePath,
-                                                          QStringList(), config);
+    const FormatResult differentAlias = formatter.format(
+        source,
+        sourcePath,
+        QStringList(),
+        config
+    );
     QCOMPARE(differentAlias.text, source);
     QVERIFY(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
-    const QByteArray disabledInline("// @formatter: structure.typedefSuper=never\n" + header);
+    const QByteArray disabledInline(
+        "// @formatter: structure.typedefSuper=never\n" + header
+    );
     QCOMPARE(headerFile.write(disabledInline), qint64(disabledInline.size()));
     headerFile.close();
     config.fileLineSpecs[headerPath] = QStringList() << QLL("1,6");
     config.assignments << QString(QLL("structure.typedefSuper=always"));
-    const FormatResult inlineDisabled = formatter.format(source, sourcePath,
-                                                          QStringList(), config);
+    const FormatResult inlineDisabled = formatter.format(
+        source,
+        sourcePath,
+        QStringList(),
+        config
+    );
     QCOMPARE(inlineDisabled.text, source);
     QVERIFY(sourceFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
     const QByteArray noBaseUse("void Sapling::grow()\n{\n    tend();\n}\n");
@@ -3783,7 +4742,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     sourceFile.close();
     config.assignments.clear();
     config.assignments << QString(QLL("structure.typedefSuper=if-needed"));
-    const FormatResult unneededHeader = formatter.format(header, headerPath, QStringList(), config);
+    const FormatResult unneededHeader = formatter.format(
+        header,
+        headerPath,
+        QStringList(),
+        config
+    );
     QCOMPARE(unneededHeader.text, header);
 }
 
@@ -3807,10 +4771,20 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
     FormatConfig config;
     config.checks << QLL("super-typedef");
     config.assignments << QString(QLL("structure.replaceSuperSites=true"));
-    const FormatResult result = formatter.format(input, QString(), QStringList(), config);
+    const FormatResult result = formatter.format(
+        input,
+        QString(),
+        QStringList(),
+        config
+    );
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
     QCOMPARE(result.text, expected);
-    const FormatResult again = formatter.format(result.text, QString(), QStringList(), config);
+    const FormatResult again = formatter.format(
+        result.text,
+        QString(),
+        QStringList(),
+        config
+    );
     QCOMPARE(again.text, expected);
     const QByteArray shadowed(
         "class Elm : public Tree\n{\n    typedef Tree super;\npublic:\n"
@@ -3826,7 +4800,12 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         "    template<class Tree> void measure() { Tree::measure(); }\n"
         "    void prune() { super::prune(); super::water(); }\n};\n"
     );
-    const FormatResult guarded = formatter.format(shadowed, QString(), QStringList(), config);
+    const FormatResult guarded = formatter.format(
+        shadowed,
+        QString(),
+        QStringList(),
+        config
+    );
     QCOMPARE(guarded.text, shadowedExpected);
     const QByteArray templated(
         "template<class Item>\nclass Parcel : public Shelf<Item>\n{\n"
@@ -3838,7 +4817,12 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         "    typedef Shelf<Item> super;\npublic:\n"
         "    void open() { super::open(); }\n};\n"
     );
-    const FormatResult templateResult = formatter.format(templated, QString(), QStringList(), config);
+    const FormatResult templateResult = formatter.format(
+        templated,
+        QString(),
+        QStringList(),
+        config
+    );
     QCOMPARE(templateResult.text, templatedExpected);
     const QByteArray namespaced(
         "namespace east {\nclass Leaf : public TreeA\n{\n    typedef TreeA super;\n"
@@ -3852,7 +4836,12 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         "namespace west {\nclass Leaf : public TreeB\n{\n    typedef TreeB super;\n"
         "    void grow() { super::grow(); }\n};\n}\n"
     );
-    const FormatResult namespaceResult = formatter.format(namespaced, QString(), QStringList(), config);
+    const FormatResult namespaceResult = formatter.format(
+        namespaced,
+        QString(),
+        QStringList(),
+        config
+    );
     QCOMPARE(namespaceResult.text, namespacedExpected);
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -3862,9 +4851,16 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
     QVERIFY(headerFile.open(QIODevice::WriteOnly));
     QCOMPARE(headerFile.write(namespaced), qint64(namespaced.size()));
     headerFile.close();
-    const QByteArray outline("void west::Leaf::grow()\n{\n    TreeB::grow();\n}\n");
-    const QByteArray outlineExpected("void west::Leaf::grow()\n{\n    super::grow();\n}\n");
-    const FormatResult outlineResult = formatter.format(outline, sourcePath, QStringList(), config);
+    const QByteArray outline(
+            "void west::Leaf::grow()\n{\n    TreeB::grow();\n}\n");
+    const QByteArray outlineExpected(
+            "void west::Leaf::grow()\n{\n    super::grow();\n}\n");
+    const FormatResult outlineResult = formatter.format(
+        outline,
+        sourcePath,
+        QStringList(),
+        config
+    );
     QCOMPARE(outlineResult.text, outlineExpected);
     const QString reedHeader = dir.path() + QLL("/reed.h");
     QFile reedFile(reedHeader);
@@ -3892,7 +4888,10 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         "class Reed : public Grass\n{\n    typedef Grass super;\npublic:\n"
         "    Reed();\n    int size;\n};\n"
     );
-    QCOMPARE(reedFile.write(constructorDeclaration), qint64(constructorDeclaration.size()));
+    QCOMPARE(
+        reedFile.write(constructorDeclaration),
+        qint64(constructorDeclaration.size())
+    );
     reedFile.close();
     const QByteArray constructor(
         "Reed::Reed() : size(Grass::initial())\n{\n    Grass::grow();\n}\n"
@@ -3931,7 +4930,8 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
             const QString sourcePath = dir.path() + QLL("/birch.mm");
             const QByteArray header("class Birch : public Tree\n{\npublic:\n"
                                     "    void grow();\n};\n");
-            const QByteArray source("void Birch::grow()\n{\n    Tree::grow();\n}\n");
+            const QByteArray source(
+                    "void Birch::grow()\n{\n    Tree::grow();\n}\n");
             QFile headerFile(headerPath);
             QVERIFY(headerFile.open(QIODevice::WriteOnly));
             QCOMPARE(headerFile.write(header), qint64(header.size()));
@@ -3945,17 +4945,25 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
             options.config.checks << QLL("super-typedef");
             options.lineSpecs << QString(QLL("1,"));
             options.jobs = 2;
-            QScopedPointer<FormatRunner > runner(FormatRunner::create(kinds.at(kind),
-                                                                       &formatter, options));
+            QScopedPointer<FormatRunner > runner(FormatRunner::create(
+                kinds.at(kind),
+                &formatter,
+                options
+            ));
             QVERIFY(runner);
             const QString earlierPath = dir.path() + QLL("/earlier.cpp");
             QFile earlierFile(earlierPath);
             QVERIFY(earlierFile.open(QIODevice::WriteOnly));
             QVERIFY(earlierFile.write("int sentinel;\n") > 0);
             earlierFile.close();
-            const QList<FormatFileResult > earlier = runner->run(QStringList() << earlierPath);
+            const QList<FormatFileResult > earlier = runner->run(
+                QStringList() << earlierPath
+            );
             QCOMPARE(earlier.size(), 1);
-            QVERIFY2(earlier.first().error.isEmpty(), qPrintable(earlier.first().error));
+            QVERIFY2(
+                earlier.first().error.isEmpty(),
+                qPrintable(earlier.first().error)
+            );
             QStringList files;
             if (reverse) {
                 files << sourcePath << headerPath;
@@ -3964,8 +4972,14 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
             }
             const QList<FormatFileResult > results = runner->run(files);
             QCOMPARE(results.size(), 2);
-            QVERIFY2(results.at(0).error.isEmpty(), qPrintable(results.at(0).error));
-            QVERIFY2(results.at(1).error.isEmpty(), qPrintable(results.at(1).error));
+            QVERIFY2(
+                results.at(0).error.isEmpty(),
+                qPrintable(results.at(0).error)
+            );
+            QVERIFY2(
+                results.at(1).error.isEmpty(),
+                qPrintable(results.at(1).error)
+            );
             QVERIFY(headerFile.open(QIODevice::ReadOnly));
             QVERIFY(headerFile.readAll().contains("typedef Tree super;"));
             QVERIFY(sourceFile.open(QIODevice::ReadOnly));
@@ -3977,11 +4991,17 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
 void tst_FormatRules::testSuperTypedef_shouldFindRelatedExtensions()
 {
     const QStringList extensions = QStringList() << QLL("cpp") << QLL("mm")
-        << QLL("m") << QLL("c") << QLL("cc") << QLL("cxx") << QLL("c++") << QLL("hpp")
+        << QLL("m")
+        << QLL("c")
+        << QLL("cc")
+        << QLL("cxx")
+        << QLL("c++")
+        << QLL("hpp")
         << QLL("hxx") << QLL("h++") << QLL("h");
     const QByteArray header("class Fern : public Frond\n{\npublic:\n"
                             "    void unfold();\n};\n");
-    const QByteArray source("void Fern::unfold()\n{\n    Frond::unfold();\n}\n");
+    const QByteArray source(
+            "void Fern::unfold()\n{\n    Frond::unfold();\n}\n");
     Formatter formatter;
     FormatConfig config;
     config.checks << QLL("super-typedef");
@@ -3990,14 +5010,24 @@ void tst_FormatRules::testSuperTypedef_shouldFindRelatedExtensions()
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QString headerPath = dir.path() + QLL("/fern.hh");
-        const QString sourcePath = dir.path() + QLL("/fern.") + extensions.at(i);
+        const QString sourcePath = dir.path()
+            + QLL("/fern.")
+            + extensions.at(i);
         QFile sourceFile(sourcePath);
         QVERIFY(sourceFile.open(QIODevice::WriteOnly));
         QCOMPARE(sourceFile.write(source), qint64(source.size()));
         sourceFile.close();
-        const FormatResult result = formatter.format(header, headerPath, QStringList(), config);
+        const FormatResult result = formatter.format(
+            header,
+            headerPath,
+            QStringList(),
+            config
+        );
         QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-        QVERIFY2(result.text.contains("typedef Frond super;"), qPrintable(extensions.at(i)));
+        QVERIFY2(
+            result.text.contains("typedef Frond super;"),
+            qPrintable(extensions.at(i))
+        );
     }
 }
 
@@ -4022,7 +5052,8 @@ void tst_FormatRules::testAgentMode_shouldAskForOperatorGroups()
     qExpect(result.requests.at(0).rule)->toEqual(QByteArray("operator-wrap"));
     qExpect(result.requests.at(0).line)->toEqual(3);
     qExpect(result.requests.at(0).endLine)->toEqual(8);
-    qExpect(result.requests.at(0).message)->toContain(QString(QLL("regroup its lines")));
+    qExpect(result.requests.at(0).message)
+        ->toContain(QString(QLL("regroup its lines")));
     qExpect(result.requests.at(0).columnLimit)->toEqual(80);
 }
 
@@ -4069,7 +5100,8 @@ void tst_FormatRules::testAgentMode_shouldAskForDocAccessChains()
     QCOMPARE(result.text, input);
     qExpect(result.requests.size())->toEqual(1);
     qExpect(result.requests.at(0).line)->toEqual(1);
-    qExpect(result.requests.at(0).message)->toContain(QString(QLL("`watcher()->load()`")));
+    qExpect(result.requests.at(0).message)
+        ->toContain(QString(QLL("`watcher()->load()`")));
 }
 
 void tst_FormatRules::testAgentMode_shouldAskNothingWhenOff()
@@ -4077,7 +5109,7 @@ void tst_FormatRules::testAgentMode_shouldAskNothingWhenOff()
     Formatter formatter;
     FormatConfig config;
     config.checks = QStringList() << QString(QLL("operator-wrap"))
-            << QString(QLL("code-backticks"));
+        << QString(QLL("code-backticks"));
     const QByteArray input = "/// Reads it through watcher()->load().\nvoid f()\n{\n"
                              "    out << \"label\" << firstValue << secondValue << thirdValue"
                              " << fourthValue << fifthValue << sixthValue;\n}\n";
@@ -4124,9 +5156,10 @@ void tst_FormatRules::testAgentGuides_shouldFillTemplate()
 {
     FormatAgentGuides guides;
     const QString pid = QString::number(QCoreApplication::applicationPid());
-    qExpect(guides.folder())->toEndWith(QLatin1Char('/')
-        + FormatAgentGuides::folderPrefix()
-        + pid
+    qExpect(guides.folder())->toEndWith(
+        QLatin1Char('/')
+            + FormatAgentGuides::folderPrefix()
+            + pid
     );
     const FormatIssue request(
         3,
@@ -4148,8 +5181,10 @@ void tst_FormatRules::testAgentGuides_shouldFillTemplate()
     qExpect(text)->toContain(QString(QLL("lines\n3-8")));
     qExpect(text)->toContain(QString(QLL("within 80 columns")));
     qExpect(text)->Not->toContain(QString(QLL("{{")));
-    qExpect(FormatAgentGuides::templateName("args-wrap"))->toEqual(QString(QLL("wrap.md")));
-    qExpect(FormatAgentGuides::templateName("operator-wrap"))->toEqual(QString(QLL("wrap.md")));
+    qExpect(FormatAgentGuides::templateName("args-wrap"))
+        ->toEqual(QString(QLL("wrap.md")));
+    qExpect(FormatAgentGuides::templateName("operator-wrap"))
+        ->toEqual(QString(QLL("wrap.md")));
     qExpect(text)->Not->toContain(QString(QLL("operator chain")));
     qExpect(FormatAgentGuides::templateName("code-backticks"))
         ->toEqual(QString(QLL("code-backticks.md")));
@@ -4169,7 +5204,9 @@ void tst_FormatRules::testAgentGuides_shouldFillTemplate()
     qExpect(chainText)->Not->toContain(QString(QLL("{{")));
     qExpect(chainText)->toContain(QString(QLL("operator chain")));
     qExpect(chainText)->Not->toContain(QString(QLL("break after the `(`")));
-    const FormatIssue other(1, "code-backticks", QString(QLL("name the member")));
+    const FormatIssue other(1,
+                            "code-backticks",
+                            QString(QLL("name the member")));
     qExpect(guides.write(QString(QLL("/src/a.cpp")), other))->toBeEmpty();
     guides.remove();
     qExpect(QFile::exists(prompt))->toBeFalsy();
@@ -4189,14 +5226,17 @@ void tst_FormatRules::testReferenceLocal_shouldAskAgentWithAsset()
         text, QString(QLL("/src/a.cpp")), QStringList(), config, true
     ));
     qExpect(agent.requests.size())->toEqual(1);
-    qExpect(this->issueLines(agent, QString(QLL("reference-local"))))->toBeEmpty();
+    qExpect(this->issueLines(agent, QString(QLL("reference-local"))))
+        ->toBeEmpty();
     FormatAgentGuides guides;
-    QFile prompt(guides.write(QString(QLL("/src/a.cpp")), agent.requests.at(0)));
+    QFile prompt(
+            guides.write(QString(QLL("/src/a.cpp")), agent.requests.at(0)));
     qExpect(prompt.open(QIODevice::ReadOnly))->toBeTruthy();
     const QString promptText = QString::fromUtf8(prompt.readAll());
     prompt.close();
     qExpect(promptText)->toContain(QString(QLL("`/src/a.cpp`, at line 3")));
-    qExpect(promptText)->toContain(QString(QLL("int *offset = &(regions[i].first);")));
+    qExpect(promptText)
+        ->toContain(QString(QLL("int *offset = &(regions[i].first);")));
     qExpect(promptText)->Not->toContain(QString(QLL("{{")));
     guides.remove();
 
@@ -4217,14 +5257,17 @@ void tst_FormatRules::testGlobalStatic_shouldAskAgentWithAsset()
     Formatter formatter;
     FormatConfig config;
     config.checks << QLL("global-static");
-    const QByteArray text("void f()\n{\n    static const char codes[][2] = { { 'a', 'b' } };\n}\n");
+    const QByteArray text(
+            "void f()\n{\n    static const char codes[][2] = { { 'a', 'b' } };\n}\n");
     const FormatResult agent = qMove(formatter.format(
         text, QString(QLL("/src/a.cpp")), QStringList(), config, true
     ));
     qExpect(agent.requests.size())->toEqual(1);
-    qExpect(this->issueLines(agent, QString(QLL("global-static"))))->toBeEmpty();
+    qExpect(this->issueLines(agent, QString(QLL("global-static"))))
+        ->toBeEmpty();
     FormatAgentGuides guides;
-    QFile prompt(guides.write(QString(QLL("/src/a.cpp")), agent.requests.at(0)));
+    QFile prompt(
+            guides.write(QString(QLL("/src/a.cpp")), agent.requests.at(0)));
     qExpect(prompt.open(QIODevice::ReadOnly))->toBeTruthy();
     const QString promptText = QString::fromUtf8(prompt.readAll());
     prompt.close();
@@ -4253,7 +5296,8 @@ void tst_FormatRules::testAgentGuides_shouldWriteUsage()
     qExpect(file.open(QIODevice::ReadOnly))->toBeTruthy();
     const QString text = QString::fromUtf8(file.readAll());
     file.close();
-    qExpect(text)->toStartWith(QString(QLL("# Using the format tool in agent mode")));
+    qExpect(text)
+        ->toStartWith(QString(QLL("# Using the format tool in agent mode")));
     qExpect(text)->Not->toContain(QString(QLL("{{")));
     qExpect(text)->toContain(guides.folder());
     qExpect(text)->toContain(QString(QLL("Run prompt at:")));
@@ -4280,11 +5324,14 @@ void tst_FormatRules::testAgentGuides_shouldWriteUsage()
 /// instructions when `withUsage` is set.
 static QString leftoverFolder(const QString & name, bool withUsage)
 {
-    const QString path = QDir::tempPath() + QLatin1Char('/') + FormatAgentGuides::folderPrefix()
+    const QString path = QDir::tempPath()
+        + QLatin1Char('/') + FormatAgentGuides::folderPrefix()
         + name;
     QDir().mkpath(path);
     if (withUsage) {
-        QFile usage(path + QLatin1Char('/') + FormatAgentGuides::usageName());
+        QFile usage(
+            path + QLatin1Char('/') + FormatAgentGuides::usageName()
+        );
         usage.open(QIODevice::WriteOnly);
     }
     return path;
@@ -4360,9 +5407,8 @@ void tst_FormatRules::testSettings_shouldInheritStructureInComments()
 /// expression `ternary`: `if (` and the other operands, then a body.
 static QByteArray conditionSample(const QByteArray & ternary)
 {
-    return "if (!myFirstCondition && (mySecond || (myThird && (" + ternary + ")))){\n"
-           "    x();\n"
-           "}\n";
+    return "if (!myFirstCondition && (mySecond || (myThird && ("
+        + ternary + ")))){\n" "    x();\n" "}\n";
 }
 
 void tst_FormatRules::testRules_shouldRewriteFile_data()
@@ -4376,118 +5422,174 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
     QTest::newRow("control-braces moves a body below in a source")
         << QString(QLL("control-braces")) << QString(QLL("a.cpp"))
         << QByteArray("void f()\n{\n    if (x) return;\n}\n")
-        << QByteArray("void f()\n{\n    if (x) {\n        return;\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (x) {\n        return;\n    }\n}\n"
+        );
     QTest::newRow("control-braces moves a braced body below in a source")
         << QString(QLL("not-space,control-braces")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n    if (!myVariable) { myMethod(); }\n}\n")
-        << QByteArray("void f()\n{\n    if ( ! myVariable) {\n        myMethod();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (!myVariable) { myMethod(); }\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if ( ! myVariable) {\n        myMethod();\n    }\n}\n"
+        );
     QTest::newRow("control-braces moves both bodies of an else line")
         << QString(QLL("control-braces")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n    if (x) { a(); } else { b(); }\n}\n")
-        << QByteArray("void f()\n{\n    if (x) {\n        a();\n    } else {\n        b();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (x) { a(); } else { b(); }\n}\n")
+        << QByteArray(
+            "void f()\n{\n    if (x) {\n        a();\n    } else {\n        b();\n    }\n}\n"
+        );
     QTest::newRow("control-braces leaves an empty body")
         << QString(QLL("control-braces")) << QString(QLL("a.cpp"))
         << QByteArray("void f()\n{\n    while (next()) {}\n}\n")
         << QByteArray("void f()\n{\n    while (next()) {}\n}\n");
     QTest::newRow("control-braces keeps a body on its line in a header")
         << QString(QLL("control-braces")) << QString(QLL("a.h"))
-        << QByteArray("inline void f()\n{\n    if (x) { a(); }\n    if (y) return;\n}\n")
-        << QByteArray("inline void f()\n{\n    if (x) { a(); }\n    if (y) { return; }\n}\n");
+        << QByteArray(
+            "inline void f()\n{\n    if (x) { a(); }\n    if (y) return;\n}\n"
+        )
+        << QByteArray(
+            "inline void f()\n{\n    if (x) { a(); }\n    if (y) { return; }\n}\n"
+        );
 
     // Long conditions.
     QTest::newRow("condition-wrap breaks a long conditional expression")
         << QString(QLL("not-space,condition-wrap")) << QString(QLL("a.cpp"))
-        << conditionSample("ov = manager ? manager->override() : QSharedPointer<QHostInfoOverride >()")
-        << QByteArray("if ( ! myFirstCondition\n"
-                      "    && (mySecond\n"
-                      "        || (myThird\n"
-                      "            && (ov = manager ? manager->override()\n"
-                      "                             : QSharedPointer<QHostInfoOverride >()\n"
-                      "            )\n"
-                      "        )\n"
-                      "    )\n"
-                      ") {\n"
-                      "    x();\n"
-                      "}\n");
+        << conditionSample(
+            "ov = manager ? manager->override() : QSharedPointer<QHostInfoOverride >()"
+        )
+        << QByteArray(
+            "if ( ! myFirstCondition\n"
+                "    && (mySecond\n"
+                "        || (myThird\n"
+                "            && (ov = manager ? manager->override()\n"
+                "                             : QSharedPointer<QHostInfoOverride >()\n"
+                "            )\n"
+                "        )\n"
+                "    )\n"
+                ") {\n"
+                "    x();\n"
+                "}\n"
+        );
     QTest::newRow("condition-wrap keeps a short conditional expression")
         << QString(QLL("not-space,condition-wrap")) << QString(QLL("a.cpp"))
         << conditionSample("ov = m ? m->override() : MyTypeDef()")
-        << QByteArray("if ( ! myFirstCondition\n"
-                      "    && (mySecond\n"
-                      "        || (myThird\n"
-                      "            && (ov = m ? m->override() : MyTypeDef())\n"
-                      "        )\n"
-                      "    )\n"
-                      ") {\n"
-                      "    x();\n"
-                      "}\n");
+        << QByteArray(
+            "if ( ! myFirstCondition\n"
+                "    && (mySecond\n"
+                "        || (myThird\n"
+                "            && (ov = m ? m->override() : MyTypeDef())\n"
+                "        )\n"
+                "    )\n"
+                ") {\n"
+                "    x();\n"
+                "}\n"
+        );
     QTest::newRow("condition-wrap leaves a condition that fits")
         << QString(QLL("condition-wrap")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n    if (a && (b || c)) {\n        x();\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if (a && (b || c)) {\n        x();\n    }\n}\n");
+        << QByteArray(
+            "void f()\n{\n    if (a && (b || c)) {\n        x();\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (a && (b || c)) {\n        x();\n    }\n}\n"
+        );
 
     // Long conditional expressions.
     QTest::newRow("ternary-wrap breaks before the question mark")
         << QString(QLL("ternary-wrap")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = manager ? "
-                      "manager->override() : QSharedPointer<QHostInfoOverride >();\n}\n")
-        << QByteArray("void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = manager\n"
-                      "        ? manager->override() : QSharedPointer<QHostInfoOverride >();\n}\n");
+        << QByteArray(
+            "void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = manager ? "
+                "manager->override() : QSharedPointer<QHostInfoOverride >();\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = manager\n"
+                "        ? manager->override() : QSharedPointer<QHostInfoOverride >();\n}\n"
+        );
     QTest::newRow("ternary-wrap breaks before the colon when only it passes wrapMax")
         << QString(QLL("ternary-wrap")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n    x = aLongConditionNameComparingSomethingLongerr == \"x\" ? a : bSomeB(1234567);\n}\n")
-        << QByteArray("void f()\n{\n    x = aLongConditionNameComparingSomethingLongerr == \"x\" ? a\n"
-                      "                                                           : bSomeB(1234567);\n}\n");
+        << QByteArray(
+            "void f()\n{\n    x = aLongConditionNameComparingSomethingLongerr == \"x\" ? a : bSomeB(1234567);\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    x = aLongConditionNameComparingSomethingLongerr == \"x\" ? a\n"
+                "                                                           : bSomeB(1234567);\n}\n"
+        );
     QTest::newRow("ternary-wrap keeps both branches within wrapMax")
         << QString(QLL("ternary-wrap")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = theManager ? "
-                      "theManager->currentOverride() : QSharedPointer<QHostInfoOverride >();\n}\n")
-        << QByteArray("void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = theManager\n"
-                      "        ? theManager->currentOverride() : QSharedPointer<QHostInfoOverride >();\n}\n");
+        << QByteArray(
+            "void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = theManager ? "
+                "theManager->currentOverride() : QSharedPointer<QHostInfoOverride >();\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    QSharedPointer<QHostInfoOverride > ov = theManager\n"
+                "        ? theManager->currentOverride() : QSharedPointer<QHostInfoOverride >();\n}\n"
+        );
     QTest::newRow("ternary-wrap leaves a statement that fits")
         << QString(QLL("ternary-wrap")) << QString(QLL("a.cpp"))
         << QByteArray("void f()\n{\n    int a = b ? c : d;\n}\n")
         << QByteArray("void f()\n{\n    int a = b ? c : d;\n}\n");
     QTest::newRow("ternary-wrap wraps nested condition group when exceeding wrapConditionsOver")
         << QString(QLL("ternary-wrap")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n        start = (before == RPAREN || before == RBRACK) && opener >= 0 ? opener : start - 1;\n}\n")
-        << QByteArray("void f()\n{\n        start = (before == RPAREN\n"
-                      "                || before == RBRACK)\n"
-                      "            && opener >= 0\n"
-                      "            ? opener : start - 1;\n}\n");
+        << QByteArray(
+            "void f()\n{\n        start = (before == RPAREN || before == RBRACK) && opener >= 0 ? opener : start - 1;\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n        start = (before == RPAREN\n"
+                "                || before == RBRACK)\n"
+                "            && opener >= 0\n"
+                "            ? opener : start - 1;\n}\n"
+        );
     QTest::newRow("condition-wrap breaks before args-wrap splits inner call")
-        << QString(QLL("line-join,condition-wrap,args-wrap,condition-close")) << QString(QLL("a.cpp"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-                      "void f()\n{\n    if (source->token(candidate) != IDENTIFIER\n"
-                      "        || source->lexem(candidate) != \"QPointer\"\n"
-                      "        || source->token(candidate + 1) != LANGLE) {\n        g();\n    }\n}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-                      "void f()\n{\n    if (source->token(candidate) != IDENTIFIER\n"
-                      "        || source->lexem(candidate) != \"QPointer\"\n"
-                      "        || source->token(candidate + 1) != LANGLE\n    ) {\n        g();\n    }\n}\n");
+        << QString(
+            QLL("line-join,condition-wrap,args-wrap,condition-close"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if (source->token(candidate) != IDENTIFIER\n"
+                "        || source->lexem(candidate) != \"QPointer\"\n"
+                "        || source->token(candidate + 1) != LANGLE) {\n        g();\n    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if (source->token(candidate) != IDENTIFIER\n"
+                "        || source->lexem(candidate) != \"QPointer\"\n"
+                "        || source->token(candidate + 1) != LANGLE\n    ) {\n        g();\n    }\n}\n"
+        );
     QTest::newRow("param-wrap ignores right-hand call of > inside condition")
-        << QString(QLL("line-join,param-wrap,condition-wrap,args-wrap,condition-close")) << QString(QLL("a.cpp"))
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-                      "void f()\n{\n    if ((after == DOT || after == ARROW)\n"
-                      "        && textWidth(source->lineText(source->symbolEndLine(cursor)))"
-                      " > wrapMaxAt(source, source->symbols().at(cursor).from)) {\n        g();\n    }\n}\n")
-        << QByteArray("// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-                      "void f()\n{\n    if ((after == DOT\n"
-                      "            || after == ARROW)\n"
-                      "        && textWidth(source->lineText(source->symbolEndLine(cursor)))\n"
-                      "            > wrapMaxAt(source, source->symbols().at(cursor).from)\n    ) {\n        g();\n    }\n}\n");
+        << QString(
+            QLL("line-join,param-wrap,condition-wrap,args-wrap,condition-close")
+        )
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if ((after == DOT || after == ARROW)\n"
+                "        && textWidth(source->lineText(source->symbolEndLine(cursor)))"
+                " > wrapMaxAt(source, source->symbols().at(cursor).from)) {\n        g();\n    }\n}\n"
+        )
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if ((after == DOT\n"
+                "            || after == ARROW)\n"
+                "        && textWidth(source->lineText(source->symbolEndLine(cursor)))\n"
+                "            > wrapMaxAt(source, source->symbols().at(cursor).from)\n    ) {\n        g();\n    }\n}\n"
+        );
     QTest::newRow("condition-wrap re-wraps split condition when && shares over-80 line")
-        << QString(QLL("condition-wrap,args-wrap,condition-close")) << QString(QLL("a.cpp"))
-        << QByteArray("void f()\n{\n    if (nextComment < comments.size() && comments.at(nextComment).isDoc() && isOnlyWhitespace(\n"
-                      "            end,\n            comments.at(nextComment).offset\n        )\n"
-                      "        && comments.at(nextComment).offset < limit\n    ) {\n        g();\n    }\n}\n")
-        << QByteArray("void f()\n{\n    if (nextComment < comments.size()\n"
-                      "        && comments.at(nextComment).isDoc()\n"
-                      "        && isOnlyWhitespace(\n"
-                      "            end,\n"
-                      "            comments.at(nextComment).offset)\n"
-                      "        && comments.at(nextComment).offset < limit\n"
-                      "    ) {\n        g();\n    }\n}\n");
+        << QString(QLL("condition-wrap,args-wrap,condition-close"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n    if (nextComment < comments.size() && comments.at(nextComment).isDoc() && isOnlyWhitespace(\n"
+                "            end,\n            comments.at(nextComment).offset\n        )\n"
+                "        && comments.at(nextComment).offset < limit\n    ) {\n        g();\n    }\n}\n"
+        )
+        << QByteArray(
+            "void f()\n{\n    if (nextComment < comments.size()\n"
+                "        && comments.at(nextComment).isDoc()\n"
+                "        && isOnlyWhitespace(\n"
+                "            end,\n"
+                "            comments.at(nextComment).offset)\n"
+                "        && comments.at(nextComment).offset < limit\n"
+                "    ) {\n        g();\n    }\n}\n"
+        );
     QTest::newRow("param-wrap wraps constructor signature with next-line initializer colon and member function typedef")
         << QString(QLL("param-wrap")) << QString(QLL("a.cpp"))
         << QByteArray(
@@ -4566,15 +5668,19 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            ? QLL(\"error\") : QLL(\"warn\");\n}\n"
         );
     QTest::newRow("condition-wrap keeps inner indent on negated double parens when compact=never")
-        << QString(QLL("line-join,condition-wrap,condition-close,continuation-indent"))
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent")
+        )
         << QString(QLL("a.cpp"))
         << QByteArray(
-            "void f()\n{\n    if (a) {\n        if (b) {\n"
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? never : always\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
                 "            if ( ! ((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_'))) {\n"
                 "                g();\n            }\n        }\n    }\n}\n"
         )
         << QByteArray(
-            "void f()\n{\n    if (a) {\n        if (b) {\n"
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? never : always\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
                 "            if ( ! ((c >= QLatin1Char('A')\n"
                 "                        && c <= QLatin1Char('Z'))\n"
                 "                    || (c >= QLatin1Char('a')\n"
@@ -4586,17 +5692,19 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                g();\n            }\n        }\n    }\n}\n"
         );
     QTest::newRow("condition-wrap compacts outer paren and lowers padding when compact=always")
-        << QString(QLL("line-join,condition-wrap,condition-close,continuation-indent"))
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent")
+        )
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
                 "            if ( ! ((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_'))) {\n"
                 "                g();\n            }\n        }\n    }\n}\n"
         )
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
                 "            if ( ! ((c >= QLatin1Char('A')\n"
                 "                    && c <= QLatin1Char('Z'))\n"
                 "                || (c >= QLatin1Char('a')\n"
@@ -4608,17 +5716,19 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                g();\n            }\n        }\n    }\n}\n"
         );
     QTest::newRow("condition-wrap compacts arbitrary outer parens when compact=always")
-        << QString(QLL("line-join,condition-wrap,condition-close,continuation-indent"))
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent")
+        )
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
                 "            if ( ! (((((c >= QLatin1Char('A') && c <= QLatin1Char('Z')) || (c >= QLatin1Char('a') && c <= QLatin1Char('z')) || (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QLatin1Char('_')))))) {\n"
                 "                g();\n            }\n        }\n    }\n}\n"
         )
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
                 "            if ( ! (((((c >= QLatin1Char('A')\n"
                 "                    && c <= QLatin1Char('Z'))\n"
                 "                || (c >= QLatin1Char('a')\n"
@@ -4629,20 +5739,150 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            ))))) {\n"
                 "                g();\n            }\n        }\n    }\n}\n"
         );
+    QTest::newRow("condition-wrap compacts all sub closers when compact=always")
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent")
+        )
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = always\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if ( ! ((source->token(index) == IDENTIFIER && (source->token(\n"
+                "                index + 1) == SCOPE || source->token(\n"
+                "                    index + 1) == LANGLE)) || (source->token(index) == SCOPE && source->token(\n"
+                "                        index + 1) == IDENTIFIER))\n"
+                "        ) {\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = always\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if ( ! ((source->token(index) == IDENTIFIER\n"
+                "                && (source->token(index + 1) == SCOPE\n"
+                "                    || source->token(index + 1) == LANGLE))\n"
+                "            || (source->token(index) == SCOPE\n"
+                "                && source->token(index + 1) == IDENTIFIER)\n"
+                "        )) {\n        }\n    }\n}\n"
+        );
+    QTest::newRow("condition-wrap closes every broken sub-group on own line when compact=never")
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent")
+        )
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = never\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if ( ! ((source->token(index) == IDENTIFIER && (source->token(\n"
+                "                index + 1) == SCOPE || source->token(\n"
+                "                    index + 1) == LANGLE)) || (source->token(index) == SCOPE && source->token(\n"
+                "                        index + 1) == IDENTIFIER))\n"
+                "        ) {\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = never\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if ( ! ((source->token(index) == IDENTIFIER\n"
+                "                    && (source->token(index + 1) == SCOPE\n"
+                "                        || source->token(index + 1) == LANGLE\n"
+                "                    )\n"
+                "                )\n"
+                "                || (source->token(index) == SCOPE\n"
+                "                    && source->token(index + 1) == IDENTIFIER\n"
+                "                )\n"
+                "            )\n"
+                "        ) {\n        }\n    }\n}\n"
+        );
+    QTest::newRow("condition-wrap compacts root only when compact=is-root ? always : never")
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent")
+        )
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = is-root ? always : never\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if ( ! ((source->token(index) == IDENTIFIER && (source->token(\n"
+                "                index + 1) == SCOPE || source->token(\n"
+                "                    index + 1) == LANGLE)) || (source->token(index) == SCOPE && source->token(\n"
+                "                        index + 1) == IDENTIFIER))\n"
+                "        ) {\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// compact = is-root ? always : never\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if ( ! ((source->token(index) == IDENTIFIER\n"
+                "                && (source->token(index + 1) == SCOPE\n"
+                "                    || source->token(index + 1) == LANGLE\n"
+                "                )\n"
+                "            )\n"
+                "            || (source->token(index) == SCOPE\n"
+                "                && source->token(index + 1) == IDENTIFIER\n"
+                "            )\n"
+                "        )) {\n        }\n    }\n}\n"
+        );
+    QTest::newRow("condition-wrap keeps inner step on double paren in later operand when compact=is-root ? always : never")
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent")
+        )
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? always : never\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if (token == SEMIC\n"
+                "            || token == LBRACE\n"
+                "            || token == RBRACE\n"
+                "            || token == COLON\n"
+                "            || ((token == LPAREN\n"
+                "                || token == RPAREN)\n"
+                "                && k < paren - 2\n"
+                "            )\n"
+                "        ) {\n"
+                "        }\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = is-root ? always : never\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        if (token == SEMIC\n"
+                "            || token == LBRACE\n"
+                "            || token == RBRACE\n"
+                "            || token == COLON\n"
+                "            || ((token == LPAREN\n"
+                "                    || token == RPAREN\n"
+                "                )\n"
+                "                && k < paren - 2\n"
+                "            )\n"
+                "        ) {\n"
+                "        }\n"
+                "    }\n}\n"
+        );
+    QTest::newRow("continuation-indent keeps nested step when reusePadding=never even if compact=always")
+        << QString(QLL("continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n"
+                "// compact = always\n// reusePadding = never\n// ```\n"
+                "void f()\n{\n    if (\n#ifdef FEATURE\n"
+                "        ! (a && (first()\n"
+                "            || second()))\n"
+                "        &&\n#endif\n"
+                "        ready\n    ) {}\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n"
+                "// compact = always\n// reusePadding = never\n// ```\n"
+                "void f()\n{\n    if (\n#ifdef FEATURE\n"
+                "        ! (a && (first()\n"
+                "                || second()))\n"
+                "        &&\n#endif\n"
+                "        ready\n    ) {}\n}\n"
+        );
     QTest::newRow("line-join and args-wrap keep wrapped multi-arg call past wrapMax instead of collapsing")
         << QString(QLL("line-join,args-wrap"))
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
-            "void f()\n{\n"
+                "void f()\n{\n"
                 "    qWarning(\"The default %s does not compile: %s\",\n"
                 "        qPrintable(*this),\n"
                 "        qPrintable(context->lastErrorForCompile()));\n"
-                "}\n"
-        )
+                "}\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
-            "void f()\n{\n"
+                "void f()\n{\n"
                 "    qWarning(\"The default %s does not compile: %s\",\n"
                 "        qPrintable(*this),\n"
                 "        qPrintable(context->lastErrorForCompile()));\n"
@@ -4653,13 +5893,12 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
-            "void f()\n{\n"
+                "void f()\n{\n"
                 "    qWarning(\"The default %s does not compile: %s\", qPrintable(*this), qPrintable(context->lastErrorForCompile()));\n"
-                "}\n"
-        )
+                "}\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
-            "void f()\n{\n"
+                "void f()\n{\n"
                 "    qWarning(\n"
                 "        \"The default %s does not compile: %s\",\n"
                 "        qPrintable(*this),\n"
@@ -4672,13 +5911,12 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
-            "static const char *const fileVariables[] = {\n"
+                "static const char *const fileVariables[] = {\n"
                 "    \"SOURCES\", \"HEADERS\", \"OBJECTIVE_SOURCES\", \"PLUGIN_SOURCES\", \"PLUGIN_HEADERS\"\n"
-                "};\n"
-        )
+                "};\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
-            "static const char *const fileVariables[] = {\n"
+                "static const char *const fileVariables[] = {\n"
                 "    \"SOURCES\",\n"
                 "    \"HEADERS\",\n"
                 "    \"OBJECTIVE_SOURCES\",\n"
@@ -4692,8 +5930,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QByteArray(
             "void f()\n{\n    if (ok) {\n"
                 "        const int count = name == 'x' ? 0 : name == 'u' ? 4 : name == 'U' ? 8 : -1;\n"
-                "    }\n}\n"
-        )
+                "    }\n}\n")
         << QByteArray(
             "void f()\n{\n    if (ok) {\n"
                 "        const int count = name == 'x' ? 0 : name == 'u'\n"
@@ -4707,8 +5944,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QByteArray(
             "void f()\n{\n    if (ok) {\n"
                 "        const int count = name == 'x' ? 0 : somethingVeryLongHereThatDoesNotFit == 'u' ? 4 : name == 'U' ? 8 : -1;\n"
-                "    }\n}\n"
-        )
+                "    }\n}\n")
         << QByteArray(
             "void f()\n{\n    if (ok) {\n"
                 "        const int count = name == 'x'\n"
@@ -4723,8 +5959,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QByteArray(
             "void f()\n{\n    if (ok) {\n"
                 "        const int count = name == 'x' ? somethingVeryLongHereThatDoesNotFit == 0 : somethingVeryLongHereThatDoesNotFit == 'u' ? 4 : name == 'U' ? 8 : -1;\n"
-                "    }\n}\n"
-        )
+                "    }\n}\n")
         << QByteArray(
             "void f()\n{\n    if (ok) {\n"
                 "        const int count = name == 'x'\n"
@@ -4739,37 +5974,36 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
                 "                m_program << (token == QLL(\"-\")\n"
                 "                    ? QString(QLL(\"op:neg\")) : QString(QLL(\"op:!\")));\n"
-                "            }\n        }\n    }\n}\n"
-        )
+                "            }\n        }\n    }\n}\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
                 "                m_program << (token == QLL(\"-\") ? QString(QLL(\"op:neg\"))\n"
                 "                                                : QString(QLL(\"op:!\")));\n"
                 "            }\n        }\n    }\n}\n"
         );
     QTest::newRow("continuation-indent keeps wrapped call argument indent inside ternary : branch")
-        << QString(QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(
+            QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-            "void f()\n{\n    if (ok) {\n"
+                "void f()\n{\n    if (ok) {\n"
                 "        const QString wanted = function.minimumArguments\n"
                 "            == function.maximumArguments\n"
                 "            ? QString::number(function.minimumArguments)\n"
                 "            : QString(QLL(\"%1 to %2\")).arg(function.minimumArguments).arg(\n"
                 "            function.maximumArguments\n"
                 "            );\n"
-                "    }\n}\n"
-        )
+                "    }\n}\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-            "void f()\n{\n    if (ok) {\n"
+                "void f()\n{\n    if (ok) {\n"
                 "        const QString wanted = function.minimumArguments\n"
-                "            == function.maximumArguments\n"
+                "                == function.maximumArguments\n"
                 "            ? QString::number(function.minimumArguments)\n"
                 "            : QString(QLL(\"%1 to %2\")).arg(function.minimumArguments).arg(\n"
                 "                function.maximumArguments\n"
@@ -4781,17 +6015,16 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-            "void f()\n{\n    if (ok) {\n"
+                "void f()\n{\n    if (ok) {\n"
                 "        const bool exceedsMax = ! isSplit\n"
                 "            && arguments.size() >= 2\n"
                 "            && ! endsInChain\n"
                 "            && column + textWidth(oneLine) + (afterClose == SEMIC ? 1 : 0)\n"
                 "                    > wrapMaxAt(source, from);\n"
-                "    }\n}\n"
-        )
+                "    }\n}\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
-            "void f()\n{\n    if (ok) {\n"
+                "void f()\n{\n    if (ok) {\n"
                 "        const bool exceedsMax = ! isSplit\n"
                 "            && arguments.size() >= 2\n"
                 "            && ! endsInChain\n"
@@ -4804,13 +6037,12 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
-            "void f()\n{\n    if (ok) {\n"
+                "void f()\n{\n    if (ok) {\n"
                 "        const bool argumentsBelow = source->symbolLine(arguments.first().first) > line;\n"
-                "    }\n}\n"
-        )
+                "    }\n}\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
-            "void f()\n{\n    if (ok) {\n"
+                "void f()\n{\n    if (ok) {\n"
                 "        const bool argumentsBelow =\n"
                 "            source->symbolLine(arguments.first().first) > line;\n"
                 "    }\n}\n"
@@ -4820,7 +6052,21 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
-            "void f()\n{\n"
+                "void f()\n{\n"
+                "    structure.addKey(\n"
+                "        QString(QLL(\"typedefSuper\")),\n"
+                "        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(\n"
+                "            new Config::Choice(\n"
+                "                FormatFileConfig::superConditionNames(),\n"
+                "                FormatFileConfig::superChoices()\n"
+                "            )\n"
+                "        ),\n"
+                "        FormatFileConfig::defaultTypedefSuper()\n"
+                "    );\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+                "void f()\n{\n"
                 "    structure.addKey(\n"
                 "        QString(QLL(\"typedefSuper\")),\n"
                 "        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(\n"
@@ -4832,10 +6078,25 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "        FormatFileConfig::defaultTypedefSuper()\n"
                 "    );\n"
                 "}\n"
-        )
+        );
+    QTest::newRow("args-wrap breaks collapsed single-arg wrapper call when inner call exceeds wrapBegin")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
-            "void f()\n{\n"
+                "void f()\n{\n"
+                "    structure.addKey(\n"
+                "        QString(QLL(\"typedefSuper\")),\n"
+                "        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(new Config::Choice(\n"
+                "            FormatFileConfig::superConditionNames(),\n"
+                "            FormatFileConfig::superChoices()\n"
+                "        )),\n"
+                "        FormatFileConfig::defaultTypedefSuper()\n"
+                "    );\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// wrapArgsOver = 3\n// ```\n"
+                "void f()\n{\n"
                 "    structure.addKey(\n"
                 "        QString(QLL(\"typedefSuper\")),\n"
                 "        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(\n"
@@ -4853,7 +6114,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString(QLL("a.cpp"))
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n                if (d) {\n                    if (e) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n                if (d) {\n                    if (e) {\n"
                 "                        int depth = (source->symbolLine(outerQuestion) > headLine\n"
                 "                                || source->symbolLine(outerColon) > headLine)\n"
                 "                            ? 1 : 0;\n"
@@ -4861,7 +6122,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         )
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
-            "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n                if (d) {\n                    if (e) {\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n                if (d) {\n                    if (e) {\n"
                 "                        int depth = (source->symbolLine(outerQuestion)\n"
                 "                                > headLine\n"
                 "                            || source->symbolLine(outerColon) > headLine)\n"
@@ -5221,6 +6482,362 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "    );\n"
                 "}\n"
         );
+    QTest::newRow("args-wrap wraps stream argument chain instead of nested call")
+        << QString(QLL("operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n"
+                "    qExpect(folders)->toEqual(QStringList() << root << this->path(QString(QLL(\"a\")))\n"
+                "                                            << this->path(QString(QLL(\"a/b\"))));\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n{\n"
+                "    qExpect(folders)->toEqual(\n"
+                "        QStringList() << root << this->path(QString(QLL(\"a\")))\n"
+                "            << this->path(QString(QLL(\"a/b\")))\n"
+                "    );\n"
+                "}\n"
+        );
+    QTest::newRow("args-wrap wraps overflowing split multi-arg call instead of inner call")
+        << QString(QLL("operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n"
+                "    qExpect(deep.readLevels(this->path(QString(QLL(\"a/my.txt\"))), QString(QLL(\".toolrc\")),\n"
+                "                            &error))->toBeTruthy();\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n{\n"
+                "    qExpect(deep.readLevels(\n"
+                "        this->path(QString(QLL(\"a/my.txt\"))),\n"
+                "        QString(QLL(\".toolrc\")),\n"
+                "        &error\n"
+                "    ))->toBeTruthy();\n"
+                "}\n"
+        );
+    QTest::newRow("continuation-indent steps past wrapped call argument operator")
+        << QString(QLL("continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n"
+                "    this->write(\n"
+                "        QString(QLL(\"rc.ini\")),\n"
+                "        \"[Layout]\\n\"\n"
+                "        + value + \"\\n\"\n"
+                "    );\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n{\n"
+                "    this->write(\n"
+                "        QString(QLL(\"rc.ini\")),\n"
+                "        \"[Layout]\\n\"\n"
+                "            + value + \"\\n\"\n"
+                "    );\n"
+                "}\n"
+        );
+    QTest::newRow("line-join and operator-wrap converge on broken builder chain")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "bool f()\n{\n"
+                "    const QString choice = fileConfig\n"
+                "        .resolveCached(\n"
+                "            QString(QLL(\"structure.typedefSuper\")),\n"
+                "            fileConfig.typedefSuperProgram,\n"
+                "            &context\n"
+                "        )\n"
+                "        .toString();\n"
+                "    const QString alt = fileConfig.resolveCached(\n"
+                "        QString(QLL(\"structure.typedefSuper\")),\n"
+                "        fileConfig.typedefSuperProgram,\n"
+                "        &context\n"
+                "    ).toString();\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "bool f()\n{\n"
+                "    const QString choice = fileConfig\n"
+                "        .resolveCached(\n"
+                "            QString(QLL(\"structure.typedefSuper\")),\n"
+                "            fileConfig.typedefSuperProgram,\n"
+                "            &context\n"
+                "        )\n"
+                "        .toString();\n"
+                "    const QString alt = fileConfig\n"
+                "        .resolveCached(\n"
+                "            QString(QLL(\"structure.typedefSuper\")),\n"
+                "            fileConfig.typedefSuperProgram,\n"
+                "            &context\n"
+                "        )\n"
+                "        .toString();\n"
+                "}\n"
+        );
+    QTest::newRow("joinChain=always overrides wrapSubChain and wrapChainAt")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapChainAt = spaceUsed > 40%\n"
+                "// wrapSubChain = always\n"
+                "// joinChain = always\n// ```\n"
+                "void inspect()\n{\n"
+                "    const int answer = service->lookup(record->descriptorFor(currentObject).position).width.detail;\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapChainAt = spaceUsed > 40%\n"
+                "// wrapSubChain = always\n"
+                "// joinChain = always\n// ```\n"
+                "void inspect()\n{\n"
+                "    const int answer = service->lookup(\n"
+                "        record->descriptorFor(currentObject).position\n"
+                "    ).width.detail;\n"
+                "}\n"
+        );
+    QTest::newRow("joinChain uses chainContents and isChainComplex")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapChainAt = spaceUsed > 20%\n"
+                "// wrapSubChain = never\n"
+                "// joinChain = chainContents(0) < 10 && ! isChainComplex ? always : never\n// ```\n"
+                "void inspect()\n{\n"
+                "    const int shortRec = helperMethodName(shortArg).firstMemberName.detailPropertyName;\n"
+                "    const int longRec = call(twelveChars1).firstMemberName.extraordinaryDetailName;\n"
+                "    const int complexRec = call(shortArg).firstStepWithLongName().secondStepWithName();\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapChainAt = spaceUsed > 20%\n"
+                "// wrapSubChain = never\n"
+                "// joinChain = chainContents(0) < 10 && ! isChainComplex ? always : never\n// ```\n"
+                "void inspect()\n{\n"
+                "    const int shortRec = helperMethodName(shortArg).firstMemberName\n"
+                "        .detailPropertyName;\n"
+                "    const int longRec = call(twelveChars1)\n"
+                "        .firstMemberName\n"
+                "        .extraordinaryDetailName;\n"
+                "    const int complexRec = call(shortArg)\n"
+                "        .firstStepWithLongName()\n"
+                "        .secondStepWithName();\n"
+                "}\n"
+        );
+    QTest::newRow("args-wrap wraps overflowing single-arg wrapper call when closing braces push past wrapMax")
+        << QString(QLL("line-join,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root ? always : never\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (d) {\n                    if (e) {\n"
+                "                        if (g) {\n"
+                "                            if (source->isDirectiveLine(\n"
+                "                                source->symbolLine(k))\n"
+                "                            ) {\n"
+                "                                continue;\n"
+                "                            }\n"
+                "                        }\n                    }\n"
+                "                }\n            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root ? always : never\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (d) {\n                    if (e) {\n"
+                "                        if (g) {\n"
+                "                            if (source->isDirectiveLine(\n"
+                "                                source->symbolLine(k)\n"
+                "                            )) {\n"
+                "                                continue;\n"
+                "                            }\n"
+                "                        }\n                    }\n"
+                "                }\n            }\n        }\n    }\n}\n"
+        );
+    QTest::newRow("ternary-wrap preserves nested parenthesized ternary inside overflowing branch")
+        << QString(QLL("line-join,ternary-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (d) {\n"
+                "                    const QByteArray stepBase = argumentLine > base\n"
+                "                        ? (indentOverrides.contains(argumentLine)\n"
+                "                            ? indentOverrides.value(argumentLine)\n"
+                "                            : source->indentOf(argumentLine))\n"
+                "                        : baseIndent;\n"
+                "                }\n            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (d) {\n"
+                "                    const QByteArray stepBase = argumentLine > base\n"
+                "                        ? (indentOverrides.contains(argumentLine)\n"
+                "                            ? indentOverrides.value(argumentLine)\n"
+                "                            : source->indentOf(argumentLine))\n"
+                "                        : baseIndent;\n"
+                "                }\n            }\n        }\n    }\n}\n"
+        );
+    QTest::newRow("line-join and operator-wrap converge on single-arg member wrapper calls")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root ? always : never\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            cmds.append(PrintCommand(\n"
+                "                makeIndented(cmd.indent, options),\n"
+                "                mode,\n"
+                "                doc->contents\n"
+                "            ));\n"
+                "        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root ? always : never\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            cmds.append(PrintCommand(\n"
+                "                makeIndented(cmd.indent, options),\n"
+                "                mode,\n"
+                "                doc->contents\n"
+                "            ));\n"
+                "        }\n    }\n}\n"
+        );
+    QTest::newRow("continuation-indent ignores outer condition steps inside wrapped call arguments")
+        << QString(
+            QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root ? always : never\n"
+                "// ```\n"
+                "bool inspect()\n{\n"
+                "    if ( ! runGit(\n"
+                "        QStringList() << QString(QLL(\"rev-parse\"))\n"
+                "            << QString(QLL(\"--show-toplevel\")),\n"
+                "        &topLevel,\n"
+                "        error\n"
+                "    )) {\n"
+                "        return false;\n"
+                "    }\n"
+                "    return true;\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root ? always : never\n"
+                "// ```\n"
+                "bool inspect()\n{\n"
+                "    if ( ! runGit(\n"
+                "        QStringList() << QString(QLL(\"rev-parse\"))\n"
+                "            << QString(QLL(\"--show-toplevel\")),\n"
+                "        &topLevel,\n"
+                "        error\n"
+                "    )) {\n"
+                "        return false;\n"
+                "    }\n"
+                "    return true;\n}\n"
+        );
+    QTest::newRow("args-wrap keeps fitting joined chain argument on one line and indents over-threshold member")
+        << QString(
+            QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    const QString root = QDir::fromNativeSeparators(QString::fromLocal8Bit(\n"
+                "            topLevel\n"
+                "        ).trimmed()\n"
+                "    );\n"
+                "    const QString root2 = QDir::fromNativeSeparators(\n"
+                "        QString::fromLocal8Bit(\"some content that is over 15 chars\")\n"
+                "            .trimmed()\n"
+                "    );\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    const QString root = QDir::fromNativeSeparators(\n"
+                "        QString::fromLocal8Bit(topLevel).trimmed()\n"
+                "    );\n"
+                "    const QString root2 = QDir::fromNativeSeparators(\n"
+                "        QString::fromLocal8Bit(\"some content that is over 15 chars\")\n"
+                "            .trimmed()\n"
+                "    );\n"
+                "}\n"
+        );
+    QTest::newRow("operator-wrap keeps single << inline when trailing joined call wraps")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    this->m_program << QString(QLL(\"r:%1:%2\")).arg(path, QString::number(count));\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    this->m_program << QString(QLL(\"r:%1:%2\")).arg(\n"
+                "        path,\n"
+                "        QString::number(count)\n"
+                "    );\n"
+                "}\n"
+        );
+    QTest::newRow("operator-wrap breaks non-joined .arg after single << when joinChain threshold is 14")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 14 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    this->m_program << QString(QLL(\"r:%1:%2\")).arg(path, QString::number(count));\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 14 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    this->m_program << QString(QLL(\"r:%1:%2\"))\n"
+                "        .arg(path, QString::number(count));\n"
+                "}\n"
+        );
+    QTest::newRow("operator-wrap breaks trailing member after parenthesized chain over 15 chars")
+        << QString(QLL("line-join,operator-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            key.name = (this->m_name + QLatin1Char('.') + names.at(n)).toLower();\n"
+                "        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            key.name = (this->m_name + QLatin1Char('.') + names.at(n))\n"
+                "                .toLower();\n"
+                "        }\n    }\n}\n"
+        );
 }
 
 /// Formats each row's input as the file named in the row, of a project with
@@ -5271,42 +6888,61 @@ void tst_FormatRules::testThisMode_shouldFollowSettings_data()
     QTest::addColumn<QString >("file");
     QTest::addColumn<QByteArray >("output");
     QTest::newRow("default in a source") << QString() << QString(QLL("a.cpp"))
-        << thisModeFile("return m_x + this->m_b;",
-                        "    m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
-                        "    m_v = T();\n    this->base();\n");
+        << thisModeFile(
+            "return m_x + this->m_b;",
+            "    m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
+            "    m_v = T();\n    this->base();\n"
+        );
     QTest::newRow("default in a header") << QString() << QString(QLL("a.h"))
-        << thisModeFile("return m_x + this->m_b;",
-                        "    this->m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
-                        "    this->m_v = T();\n    this->base();\n");
+        << thisModeFile(
+            "return m_x + this->m_b;",
+            "    this->m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
+            "    this->m_v = T();\n    this->base();\n"
+        );
     QTest::newRow("always") << QString(QLL("always")) << QString(QLL("a.cpp"))
-        << thisModeFile("return this->m_x + this->m_b;",
-                        "    this->m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
-                        "    this->m_v = T();\n    this->base();\n");
+        << thisModeFile(
+            "return this->m_x + this->m_b;",
+            "    this->m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
+            "    this->m_v = T();\n    this->base();\n"
+        );
     QTest::newRow("never, keeping what exists")
         << QString(QLL("never | already-existing")) << QString(QLL("a.cpp"))
-        << thisModeFile("return m_x + m_b;",
-                        "    m_x = 1;\n    m_b = 2;\n    this->base();\n",
-                        "    m_v = T();\n    base();\n");
-    QTest::newRow("never, dropping what exists") << QString(QLL("never")) << QString(QLL("a.cpp"))
-        << thisModeFile("return m_x + m_b;",
-                        "    m_x = 1;\n    m_b = 2;\n    base();\n",
-                        "    m_v = T();\n    base();\n");
+        << thisModeFile(
+            "return m_x + m_b;",
+            "    m_x = 1;\n    m_b = 2;\n    this->base();\n",
+            "    m_v = T();\n    base();\n"
+        );
+    QTest::newRow("never, dropping what exists")
+        << QString(QLL("never")) << QString(QLL("a.cpp"))
+        << thisModeFile(
+            "return m_x + m_b;",
+            "    m_x = 1;\n    m_b = 2;\n    base();\n",
+            "    m_v = T();\n    base();\n"
+        );
     QTest::newRow("base members of templates, keeping what exists")
-        << QString(QLL("(is-base-member & is-template) | already-existing"))
+        << QString(
+            QLL("(is-base-member & is-template) | already-existing"))
         << QString(QLL("a.cpp"))
-        << thisModeFile("return m_x + m_b;",
-                        "    m_x = 1;\n    m_b = 2;\n    this->base();\n",
-                        "    m_v = T();\n    this->base();\n");
-    QTest::newRow("outline bodies of a source") << QString(QLL("is-outline & is-non-header"))
+        << thisModeFile(
+            "return m_x + m_b;",
+            "    m_x = 1;\n    m_b = 2;\n    this->base();\n",
+            "    m_v = T();\n    this->base();\n"
+        );
+    QTest::newRow("outline bodies of a source") << QString(
+            QLL("is-outline & is-non-header"))
         << QString(QLL("a.cpp"))
-        << thisModeFile("return m_x + m_b;",
-                        "    this->m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
-                        "    this->m_v = T();\n    this->base();\n");
+        << thisModeFile(
+            "return m_x + m_b;",
+            "    this->m_x = 1;\n    this->m_b = 2;\n    this->base();\n",
+            "    this->m_v = T();\n    this->base();\n"
+        );
     QTest::newRow("outline bodies of a source, in a header")
         << QString(QLL("is-outline & is-non-header")) << QString(QLL("a.h"))
-        << thisModeFile("return m_x + m_b;",
-                        "    m_x = 1;\n    m_b = 2;\n    base();\n",
-                        "    m_v = T();\n    base();\n");
+        << thisModeFile(
+            "return m_x + m_b;",
+            "    m_x = 1;\n    m_b = 2;\n    base();\n",
+            "    m_v = T();\n    base();\n"
+        );
 }
 
 /// Formats one file with the `outline-this` rule under each row's
@@ -5354,16 +6990,20 @@ void tst_FormatRules::testThisMode_shouldDefaultToBaseExistingAndHeaderOutline()
     const QString outline = QString(QLL("is-outline"));
     QSet<QString > holding;
     holding << QString(QLL("is-base-member"));
-    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())->toBeTruthy();
+    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())
+        ->toBeTruthy();
     holding.clear();
     holding << outline << QString(QLL("is-non-header"));
-    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())->toBeFalsy();
+    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())
+        ->toBeFalsy();
     holding.clear();
     holding << outline << QString(QLL("is-header"));
-    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())->toBeTruthy();
+    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())
+        ->toBeTruthy();
     holding.clear();
     holding << QString(QLL("already-existing"));
-    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())->toBeTruthy();
+    qExpect(Config::Condition::resolve(program, holding, &testContext).toBool())
+        ->toBeTruthy();
 }
 
 void tst_FormatRules::testThisMode_shouldRejectUnknownName()
@@ -5372,11 +7012,13 @@ void tst_FormatRules::testThisMode_shouldRejectUnknownName()
     writeProject(dir, QStringList() << QString(QLL(".formatrc"))
         << QString(QLL("[Relations]\nthisMode = is-base | always\n"))
     );
-    const FormatResult result = qMove(this->formatWith(
-        QString(QLL("outline-this")),
-        "int a;\n",
-        dir.path() + QLL("/a.cpp")
-    ));
+    const FormatResult result = qMove(
+        this->formatWith(
+            QString(QLL("outline-this")),
+            "int a;\n",
+            dir.path() + QLL("/a.cpp")
+        )
+    );
     qExpect(result.error)
         ->toContain(QString(QLL(".formatrc: [Relations] thisMode = is-base | always: use")));
 }
@@ -5398,11 +7040,13 @@ void tst_FormatRules::testThisMode_shouldReachMembersInBlocks()
     );
     QTemporaryDir dir;
     writeProject(dir, QStringList());
-    const FormatResult result = qMove(this->formatWith(
-        QString(QLL("outline-this")),
-        input,
-        dir.path() + QLL("/a.cpp")
-    ));
+    const FormatResult result = qMove(
+        this->formatWith(
+            QString(QLL("outline-this")),
+            input,
+            dir.path() + QLL("/a.cpp")
+        )
+    );
     qExpect(result.error)->toBeEmpty();
     QCOMPARE(result.text, output);
 }
@@ -5447,31 +7091,57 @@ void tst_FormatRules::testScopeConditions_shouldNameScopeOfToken()
         ->toEqual(QSet<QString >() << always << header << isNew);
     // The class template's own field, in its class body.
     qExpect(conditions.holding(symbolIndex(document, "m_v")))
-        ->toEqual(QSet<QString >() << always << header << templated << isNew);
+        ->toEqual(
+            QSet<QString >() << always << header << templated << isNew
+        );
     // The inline body of `W::get()`: an own member, then a base member.
     qExpect(conditions.holding(symbolIndex(document, "m_x", 0)))
         ->toEqual(QSet<QString >() << always << header << isNew);
     qExpect(conditions.holding(symbolIndex(document, "m_b", 1)))
-        ->toEqual(QSet<QString >() << always << header << base << existing << isNew);
+        ->toEqual(
+            QSet<QString >() << always << header << base << existing << isNew
+        );
     // The outline body of `W::run()`.
     qExpect(conditions.holding(symbolIndex(document, "m_x", 2)))
         ->toEqual(QSet<QString >() << always << header << outline << isNew);
     qExpect(conditions.holding(symbolIndex(document, "m_b", 2)))
-        ->toEqual(QSet<QString >() << always << header << outline << base << existing << isNew);
+        ->toEqual(
+            QSet<QString >() << always
+                << header
+                << outline
+                << base
+                << existing
+                << isNew
+        );
     // A block inside the outline body of `W::run()`.
     qExpect(conditions.holding(symbolIndex(document, "m_x", 4)))
-        ->toEqual(QSet<QString >() << always << header << outline << existing << isNew);
+        ->toEqual(
+            QSet<QString >() << always << header << outline << existing << isNew
+        );
     qExpect(conditions.holding(symbolIndex(document, "m_b", 3)))
-        ->toEqual(QSet<QString >() << always << header << outline << base << isNew);
+        ->toEqual(
+            QSet<QString >() << always << header << outline << base << isNew
+        );
     // The outline body of `V<T>::run()`.
     qExpect(conditions.holding(symbolIndex(document, "m_v", 1)))
-        ->toEqual(QSet<QString >() << always << header << outline << templated << isNew);
+        ->toEqual(
+            QSet<QString >() << always
+                << header
+                << outline
+                << templated
+                << isNew
+        );
 
     // The same code in a source file.
     const FormatDocument source(text, QString(QLL("a.cpp")));
     FormatScopeConditions sourceConditions(&source);
     qExpect(sourceConditions.holding(symbolIndex(source, "m_x", 2)))
-        ->toEqual(QSet<QString >() << always << QString(QLL("is-non-header")) << outline << isNew);
+        ->toEqual(
+            QSet<QString >() << always
+                << QString(QLL("is-non-header"))
+                << outline
+                << isNew
+        );
 }
 
 /// Asks for a condition whose term misses a value, such as `is()` of an
@@ -5647,10 +7317,13 @@ void tst_FormatRules::testLayoutConfig_shouldResolveConditionAndSubchainOptions(
     QVERIFY(readSettings(parser, &config));
     QCOMPARE(config.wrapConditionsOver, 4);
     QVERIFY(config.wrapConditionsOverCondition.isEmpty());
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapConditionsOver=argCount(0) > 2 && spaceRemaining <= 20%\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
+    QVERIFY2(
+        parser.readData(
+            "[Structure]\nwrapConditionsOver=argCount(0) > 2 && spaceRemaining <= 20%\n",
+            QLL("inline"), &error
+        ),
+        qPrintable(error)
+    );
     QVERIFY(readSettings(parser, &config));
     QVERIFY( ! config.wrapConditionsOverCondition.isEmpty());
     QVERIFY2(parser.readData(
@@ -5661,11 +7334,15 @@ void tst_FormatRules::testLayoutConfig_shouldResolveConditionAndSubchainOptions(
     QVERIFY( ! parser.readData(
         "[Structure]\nwrapConditionsPer=pairs\n", QLL("inline"), &error
     ));
-    QVERIFY2(parser.readData(
-        "[Code]\ncompilers = [win32-msvc2010, linux-g++]\n"
-        "[Lint]\nbyRefVariable = hasCompiler(\"WIN32-MSVC2010\") ? \"error\" : ignore\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
+    QVERIFY2(
+        parser.readData(
+            "[Code]\ncompilers = [win32-msvc2010, linux-g++]\n"
+                "[Lint]\nbyRefVariable = hasCompiler(\"WIN32-MSVC2010\") ? \"error\" : ignore\n",
+            QLL("inline"),
+            &error
+        ),
+        qPrintable(error)
+    );
     QVERIFY(readSettings(parser, &config));
     QCOMPARE(config.compilers, QStringList() << QString(QLL("win32-msvc2010"))
              << QString(QLL("linux-g++")));
@@ -5685,6 +7362,34 @@ void tst_FormatRules::testLayoutConfig_shouldResolveConditionAndSubchainOptions(
     QVERIFY( ! parser.readData(
         "[Structure]\nwrapSubChain=unknown\n", QLL("inline"), &error
     ));
+    QVERIFY2(parser.readData(
+        "[Structure]\njoinChain=always\n", QLL("inline"), &error
+    ), qPrintable(error));
+    QVERIFY(readSettings(parser, &config));
+    QCOMPARE(config.joinChain, FormatFileConfig::CompactAlways);
+    QVERIFY2(parser.readData(
+        "[Structure]\njoinChain=never\n", QLL("inline"), &error
+    ), qPrintable(error));
+    QVERIFY(readSettings(parser, &config));
+    QCOMPARE(config.joinChain, FormatFileConfig::CompactNever);
+    QVERIFY2(
+        parser.readData(
+            "[Structure]\njoinChain = chainContents(1) < 10 && ! isChainComplex ? always : never\n",
+            QLL("inline"), &error
+        ),
+        qPrintable(error)
+    );
+    QVERIFY(readSettings(parser, &config));
+    QVERIFY( ! config.joinChainCondition.isEmpty());
+    QVERIFY( ! parser.readData(
+        "[Structure]\njoinChain=unknown\n", QLL("inline"), &error
+    ));
+    Config::Schema schema;
+    const QStringList schemaNames = QStringList()
+        << QString(QLL("ready"))
+        << QString(QLL("safe"));
+    schema.setNames(schemaNames);
+    QCOMPARE(schema.context()->names(), schemaNames);
 }
 
 void tst_FormatRules::testScopeConditions_shouldCountConditionOperands()
@@ -5705,12 +7410,24 @@ void tst_FormatRules::testScopeConditions_shouldCountConditionOperands()
         "void check() { if (available && ready ? inspect() : retry && safe) {} }\n"
     );
     FormatScopeConditions ternaryConditions(&ternary);
-    QCOMPARE(ternaryConditions.conditionArgumentCount(symbolIndex(ternary, "if") + 1, 0), 1);
+    QCOMPARE(
+        ternaryConditions.conditionArgumentCount(
+            symbolIndex(ternary, "if") + 1,
+            0
+        ),
+        1
+    );
     const FormatDocument loop(
         "void work() { while (available() || retriesRemain()) { advance(); } }\n"
     );
     FormatScopeConditions loopConditions(&loop);
-    QCOMPARE(loopConditions.conditionArgumentCount(symbolIndex(loop, "while") + 1, 0), 2);
+    QCOMPARE(
+        loopConditions.conditionArgumentCount(
+            symbolIndex(loop, "while") + 1,
+            0
+        ),
+        2
+    );
     FormatFileConfig config;
     QString error;
     QVERIFY(compileConditionForTest(
@@ -5950,7 +7667,11 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
         QString(QLL("false && value > 0")), QStringList(),
         &lazyProgram, &lazyError
     ));
-    testResolvedValue = Config::Condition::resolve(lazyProgram, QSet<QString >(), &testContext);
+    testResolvedValue = Config::Condition::resolve(
+        lazyProgram,
+        QSet<QString >(),
+        &testContext
+    );
     lazyOk = testContext.lastResolvePassed()
         && testResolvedValue.type() == QVariant::Double;
     QVERIFY( ! (lazyOk && testResolvedValue.toBool()));
@@ -5960,7 +7681,11 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
         QString(QLL("false && isAvailable()")), predicates,
         &lazyProgram, &lazyError
     ));
-    testResolvedValue = Config::Condition::resolve(lazyProgram, QSet<QString >(), &testContext);
+    testResolvedValue = Config::Condition::resolve(
+        lazyProgram,
+        QSet<QString >(),
+        &testContext
+    );
     lazyOk = testContext.lastResolvePassed()
         && testResolvedValue.type() == QVariant::Double;
     QVERIFY( ! (lazyOk && testResolvedValue.toBool()));
@@ -5969,14 +7694,18 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
         QString(QLL("true || value > 0")), QStringList(),
         &lazyProgram, &lazyError
     ));
-    testResolvedValue = Config::Condition::resolve(lazyProgram, QSet<QString >(), &testContext);
+    testResolvedValue = Config::Condition::resolve(
+        lazyProgram,
+        QSet<QString >(),
+        &testContext
+    );
     lazyOk = testContext.lastResolvePassed()
         && testResolvedValue.type() == QVariant::Double;
     QVERIFY(lazyOk && testResolvedValue.toBool());
     QVERIFY(lazyOk);
     FormatDocument document(
         "void declareThing(int first, int second, int third, int fourth);\n"
-        "void work() { outer(inner(one, nested(x, y)), second(empty(), last(1, 2, 3)), plain, fourth); }\n",
+            "void work() { outer(inner(one, nested(x, y)), second(empty(), last(1, 2, 3)), plain, fourth); }\n",
         QString(QLL("sample.cpp"))
     );
     const int outer = symbolIndex(document, "outer") + 1;
@@ -6003,7 +7732,8 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     QCOMPARE(deep.argumentCount(root, 5, 3), -1);
     QCOMPARE(deep.argumentCount(last, -4), 3);
     QCOMPARE(deep.argumentCount(last, -5), -1);
-    QVERIFY(conditions.holding(declaration).contains(QString(QLL("is-signature"))));
+    QVERIFY(conditions.holding(declaration)
+        .contains(QString(QLL("is-signature"))));
     QVERIFY( ! conditions.holding(outer).contains(QString(QLL("is-signature"))));
 
     FormatFileConfig settings;
@@ -6039,7 +7769,8 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     ), 0);
     QCOMPARE(conditions.argumentCount(outer, 1, 3), -1);
     const int definition = symbolIndex(document, "work") + 1;
-    QVERIFY(conditions.holding(definition).contains(QString(QLL("is-signature"))));
+    QVERIFY(conditions.holding(definition)
+        .contains(QString(QLL("is-signature"))));
     QVERIFY(compileConditionForTest(
         QString(QLL("value - 1 == 3 && isSignature")),
         FormatScopeConditions::names(),
@@ -6080,15 +7811,19 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
 /// pass the wrap column.
 static QByteArray argsWrapFile(const QByteArray & prefix)
 {
-    return "void f()\n{\n    " + prefix + "(theFirstArgumentWithAVeryLongName,\n"
-        + QByteArray(prefix.size() + 5, ' ') + "theSecondArgumentWithAVeryLongName);\n}\n";
+    return "void f()\n{\n    "
+        + prefix + "(theFirstArgumentWithAVeryLongName,\n"
+        + QByteArray(prefix.size() + 5, ' ')
+        + "theSecondArgumentWithAVeryLongName);\n}\n";
 }
 
 /// Builds the same body with the call broken after its `(`.
 static QByteArray argsWrapBroken(const QByteArray & prefix)
 {
-    return "void f()\n{\n    " + prefix + "(\n        theFirstArgumentWithAVeryLongName,\n"
-        "        theSecondArgumentWithAVeryLongName\n    );\n}\n";
+    return "void f()\n{\n    "
+        + prefix
+        + "(\n        theFirstArgumentWithAVeryLongName,\n"
+            "        theSecondArgumentWithAVeryLongName\n    );\n}\n";
 }
 
 void tst_FormatRules::testArgsWrap_shouldFollowSettings_data()
@@ -6110,20 +7845,30 @@ void tst_FormatRules::testArgsWrap_shouldFollowSettings_data()
         << QString(QLL("is-non-header")) << QString(QLL("a.h"))
         << argsWrapFile(near) << argsWrapFile(near);
     QTest::newRow("percents by file, in a header")
-        << QString(QLL("(spaceUsed > 40% & is-non-header) | (spaceUsed > 30% & is-header)")) << QString(QLL("a.h"))
+        << QString(
+            QLL("(spaceUsed > 40% & is-non-header) | (spaceUsed > 30% & is-header)")
+        )
+        << QString(QLL("a.h"))
         << argsWrapFile(total) << argsWrapBroken(total);
     QTest::newRow("percents by file, in a source")
-        << QString(QLL("(spaceUsed > 40% & is-non-header) | (spaceUsed > 30% & is-header)")) << QString(QLL("a.cpp"))
+        << QString(
+            QLL("(spaceUsed > 40% & is-non-header) | (spaceUsed > 30% & is-header)")
+        )
+        << QString(QLL("a.cpp"))
         << argsWrapFile(total) << argsWrapFile(total);
-    QTest::newRow("a percent no column passes") << QString(QLL("spaceUsed > 100%")) << QString(QLL("a.h"))
+    QTest::newRow("a percent no column passes")
+        << QString(QLL("spaceUsed > 100%")) << QString(QLL("a.h"))
         << argsWrapFile(total) << argsWrapFile(total);
-    QTest::newRow("every column") << QString(QLL("spaceUsed > 0%")) << QString(QLL("a.h"))
+    QTest::newRow("every column")
+        << QString(QLL("spaceUsed > 0%")) << QString(QLL("a.h"))
         << argsWrapFile(near) << argsWrapBroken(near);
     QTest::newRow("argument query with a passed percent")
-        << QString(QLL("argCount(0) == 2 && spaceUsed > 10%")) << QString(QLL("a.cpp"))
+        << QString(QLL("argCount(0) == 2 && spaceUsed > 10%"))
+        << QString(QLL("a.cpp"))
         << argsWrapFile(near) << argsWrapBroken(near);
     QTest::newRow("argument query with an unpassed percent")
-        << QString(QLL("argCount(0) == 2 && spaceUsed > 20%")) << QString(QLL("a.cpp"))
+        << QString(QLL("argCount(0) == 2 && spaceUsed > 20%"))
+        << QString(QLL("a.cpp"))
         << argsWrapFile(near) << argsWrapFile(near);
 }
 
@@ -6139,7 +7884,9 @@ void tst_FormatRules::testArgsWrap_shouldFollowSettings()
     QStringList files;
     if ( ! wrapArgsAt.isEmpty()) {
         files << QString(QLL(".formatrc"))
-            << QString(QLL("[Structure]\nwrapArgsAt = %1\n")).arg(wrapArgsAt);
+            << QString(QLL("[Structure]\nwrapArgsAt = %1\n")).arg(
+                wrapArgsAt
+            );
     }
     writeProject(dir, files);
     const QString path = dir.path() + QLatin1Char('/') + file;
@@ -6172,18 +7919,23 @@ void tst_FormatRules::testArgsWrap_shouldJoinArgs_data()
     QTest::addColumn<QByteArray >("output");
     QTest::newRow("default, an argument per line") << QString()
         << joinArgsFile(oneLine)
-        << joinArgsFile("\n        alpha(1),\n        beta,\n        gamma,"
-                        "\n        delta,\n        epsilonValue\n    ");
+        << joinArgsFile(
+            "\n        alpha(1),\n        beta,\n        gamma,"
+                "\n        delta,\n        epsilonValue\n    "
+        );
     QTest::newRow("math, as a number") << QString(QLL("1 + 7 - 3"))
         << joinArgsFile(oneLine)
-        << joinArgsFile("\n        alpha(1), beta, gamma, delta, epsilonValue\n    ");
+        << joinArgsFile(
+            "\n        alpha(1), beta, gamma, delta, epsilonValue\n    "
+        );
     QTest::newRow("a number, pairs") << QString(QLL("2"))
         << joinArgsFile(oneLine)
         << joinArgsFile("\n        alpha(1), beta,\n        gamma, delta,"
                         "\n        epsilonValue\n    ");
     QTest::newRow("arguments without calls, in pairs")
-        << QString(QLL("hasMoreArgs() && isWrapping() && argCount(1) == 0"
-                       " && spaceRemaining >= 40% ? 2 : 1"))
+        << QString(
+            QLL("hasMoreArgs() && isWrapping() && argCount(1) == 0"
+                " && spaceRemaining >= 40% ? 2 : 1"))
         << joinArgsFile(oneLine)
         << joinArgsFile("\n        alpha(1),\n        beta, gamma,"
                         "\n        delta, epsilonValue\n    ");
@@ -6253,17 +8005,32 @@ void tst_FormatRules::testDocTagSign_shouldPickSign_data()
         << QString() << (QStringList() << QString(QLL("5,7")))
         << QByteArray(allBackslashes) << twoDocs;
     QTest::newRow("an edited doc-comment follows the file")
-        << QString() << (QStringList() << QString(QLL("6,6"))) << twoDocs << allBackslashes;
+        << QString()
+        << (QStringList() << QString(QLL("6,6")))
+        << twoDocs
+        << allBackslashes;
     QTest::newRow("a new doc-comment takes a backslash setting")
-        << QString(QLL("\\")) << (QStringList() << QString(QLL("1,3"))) << oneDoc
-        << QByteArray("/*!\n    Reads \\p name.\n*/\nvoid f(int name);\nint x;\n");
+        << QString(QLL("\\"))
+        << (QStringList() << QString(QLL("1,3")))
+        << oneDoc
+        << QByteArray(
+            "/*!\n    Reads \\p name.\n*/\nvoid f(int name);\nint x;\n"
+        );
     QTest::newRow("the setting's word for a backslash")
-        << QString(QLL("backslash")) << (QStringList() << QString(QLL("1,3"))) << oneDoc
-        << QByteArray("/*!\n    Reads \\p name.\n*/\nvoid f(int name);\nint x;\n");
+        << QString(QLL("backslash"))
+        << (QStringList() << QString(QLL("1,3")))
+        << oneDoc
+        << QByteArray(
+            "/*!\n    Reads \\p name.\n*/\nvoid f(int name);\nint x;\n"
+        );
     QTest::newRow("a sign in backticks stays")
         << QString() << QStringList()
-        << QByteArray("/*!\n    Reads \\a name; `@p` stays.\n*/\nvoid f(int name);\n")
-        << QByteArray("/*!\n    Reads \\a name; `@p` stays.\n*/\nvoid f(int name);\n");
+        << QByteArray(
+            "/*!\n    Reads \\a name; `@p` stays.\n*/\nvoid f(int name);\n"
+        )
+        << QByteArray(
+            "/*!\n    Reads \\a name; `@p` stays.\n*/\nvoid f(int name);\n"
+        );
 }
 
 /// Formats each row's text with the rule alone, on the row's lines (the
@@ -6304,27 +8071,40 @@ void tst_FormatRules::testWrapChainAt_shouldKeepLeadingOperators_data()
     QTest::addColumn<QByteArray >("output");
     QTest::newRow("by default, the operators before 40% stay") << QString()
         << QString(QLL("operator-wrap")) << chain
-        << QByteArray("void f()\n{\n    out << \"label\" << firstValue\n        << secondValue\n"
-                      "        << thirdValue\n        << fourthValue\n        << fifthValue\n"
-                      "        << sixthValue;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    out << \"label\" << firstValue\n        << secondValue\n"
+                "        << thirdValue\n        << fourthValue\n        << fifthValue\n"
+                "        << sixthValue;\n}\n"
+        );
     QTest::newRow("at 0%, every operator breaks")
-        << QString(QLL("[Structure]\nwrapChainAt = spaceUsed > 0%\n")) << QString(QLL("operator-wrap"))
+        << QString(QLL("[Structure]\nwrapChainAt = spaceUsed > 0%\n"))
+        << QString(QLL("operator-wrap"))
         << chain
-        << QByteArray("void f()\n{\n    out\n        << \"label\"\n        << firstValue\n"
-                      "        << secondValue\n        << thirdValue\n        << fourthValue\n"
-                      "        << fifthValue\n        << sixthValue;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    out\n        << \"label\"\n        << firstValue\n"
+                "        << secondValue\n        << thirdValue\n        << fourthValue\n"
+                "        << fifthValue\n        << sixthValue;\n}\n"
+        );
     QTest::newRow("at 100%, the operators stay while the line fits")
-        << QString(QLL("[Structure]\nwrapChainAt = spaceUsed > 100%\n")) << QString(QLL("operator-wrap"))
+        << QString(QLL("[Structure]\nwrapChainAt = spaceUsed > 100%\n"))
+        << QString(QLL("operator-wrap"))
         << chain
-        << QByteArray("void f()\n{\n    out << \"label\" << firstValue << secondValue"
-                      " << thirdValue << fourthValue\n        << fifthValue\n"
-                      "        << sixthValue;\n}\n");
+        << QByteArray(
+            "void f()\n{\n    out << \"label\" << firstValue << secondValue"
+                " << thirdValue << fourthValue\n        << fifthValue\n"
+                "        << sixthValue;\n}\n"
+        );
     QTest::newRow("wrapArgsAt follows it")
-        << QString(QLL("[Structure]\nwrapChainAt = spaceUsed > 0%\n")) << QString(QLL("args-wrap"))
+        << QString(QLL("[Structure]\nwrapChainAt = spaceUsed > 0%\n"))
+        << QString(QLL("args-wrap"))
         << argsWrapFile(near) << argsWrapBroken(near);
     QTest::newRow("wrapArgsAt set on its own wins")
-        << QString(QLL("[Structure]\nwrapChainAt = spaceUsed > 0%\nwrapArgsAt = spaceUsed > 100%\n"))
-        << QString(QLL("args-wrap")) << argsWrapFile(near) << argsWrapFile(near);
+        << QString(
+            QLL("[Structure]\nwrapChainAt = spaceUsed > 0%\nwrapArgsAt = spaceUsed > 100%\n")
+        )
+        << QString(QLL("args-wrap"))
+        << argsWrapFile(near)
+        << argsWrapFile(near);
 }
 
 /// Formats each row's text, in a project whose `.formatrc` holds the row's
@@ -6348,8 +8128,9 @@ void tst_FormatRules::testWrapChainAt_shouldKeepLeadingOperators()
 }
 
 /// Reads a fenced configuration up to `marker`, without its final newline.
-static bool readFixtureBlock(QFile *file, const QByteArray &marker,
-                             QByteArray *part)
+static bool readFixtureBlock(
+        QFile *file, const QByteArray &marker,
+        QByteArray *part)
 {
     part->clear();
     while ( ! file->atEnd()) {
@@ -6422,7 +8203,10 @@ void tst_FormatRules::testFixtures_shouldMatchAfter_data()
         } else {
             QVERIFY(file.seek(position));
         }
-        QCOMPARE(afterFile.readLine(), QByteArray("// CASE\t") + fields.at(1) + '\n');
+        QCOMPARE(
+            afterFile.readLine(),
+            QByteArray("// CASE\t") + fields.at(1) + '\n'
+        );
         QByteArray input;
         QByteArray output;
         QVERIFY(readFixturePart(&file, &input));
@@ -6474,7 +8258,8 @@ void tst_FormatRules::testFixtures_shouldMatchAfter()
         config
     ));
     QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    qExpect(QString::fromUtf8(result.text))->toEqual(QString::fromUtf8(expected));
+    qExpect(QString::fromUtf8(result.text))
+        ->toEqual(QString::fromUtf8(expected));
     if (name == QLL("member-chain-long-literal.cpp")
         || name.startsWith(QLL("nested-ternary-condition"))
         || name == QLL("ternary-call-closing.cpp")
@@ -6523,64 +8308,88 @@ QTEST_APPLESS_MAIN(tst_FormatRules)
 /// Attaches comments by placement and preserves them across range replacements.
 void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
 {
-    const QByteArray original("before();\ncall(first, // Keep.\n  second);\nafter();\n");
+    const QByteArray original(
+            "before();\ncall(first, // Keep.\n  second);\nafter();\n");
     FormatDocument document(original);
     const int start = original.indexOf("call");
     const int end = original.indexOf("after");
     const int firstToken = document.symbolAfter(start);
     int lastToken = document.symbolAfter(end);
-    while (lastToken > firstToken && document.symbolEnd(lastToken - 1) > end) {
+    while (lastToken > firstToken
+        && document.symbolEnd(lastToken - 1) > end
+    ) {
         --lastToken;
     }
     const QList<AttachedComment > attached = attachComments(
-        &document, start, end - start, firstToken, lastToken - firstToken);
+        &document, start, end - start, firstToken, lastToken - firstToken
+    );
     QCOMPARE(attached.size(), 1);
     QCOMPARE(attached.at(0).placement, AttachedComment::EndOfLine);
     QCOMPARE(attached.at(0).role, AttachedComment::Trailing);
 
     QVERIFY( ! document.hasProtectedCommentBetween(start, end));
-    QCOMPARE(document.codeSlice(start, end), QByteArray("call(first, \n  second);\n"));
+    QCOMPARE(
+        document.codeSlice(start, end),
+        QByteArray("call(first, \n  second);\n")
+    );
     QCOMPARE(sourceText(&document, firstToken, lastToken - 1),
              QByteArray("call(first, \n  second);"));
     QCOMPARE(restoreCommentsInReplacement(
-                 &document, start, end - start,
-                 "call(\n    first,\n    second\n);\n"),
+        &document, start, end - start,
+        "call(\n    first,\n    second\n);\n"
+    ),
              QByteArray("call(\n    first, // Keep.\n    second\n);\n"));
 
     const QByteArray repeated("call(x /* Keep. */ + x);\n");
     FormatDocument changed(repeated);
-    QCOMPARE(restoreCommentsInReplacement(&changed, 0, repeated.size(), "call(y + x);\n"),
-             QByteArray("call(y /* Keep. */ + x);\n"));
+    QCOMPARE(
+        restoreCommentsInReplacement(
+            &changed,
+            0,
+            repeated.size(),
+            "call(y + x);\n"
+        ),
+        QByteArray("call(y /* Keep. */ + x);\n")
+    );
 
     const QByteArray leading("call(first, /* Next. */ second);\n");
     FormatDocument arguments(leading);
     const QList<AttachedComment > leadingAttached = attachComments(
-        &arguments, 0, leading.size(), 0, arguments.symbols().size());
+        &arguments, 0, leading.size(), 0, arguments.symbols().size()
+    );
     QCOMPARE(leadingAttached.size(), 1);
     QCOMPARE(leadingAttached.at(0).placement, AttachedComment::Inline);
     QCOMPARE(leadingAttached.at(0).role, AttachedComment::Leading);
     QCOMPARE(restoreCommentsInReplacement(
-                 &arguments, 0, leading.size(),
-                 "call(\n    first,\n    second\n);\n"),
+        &arguments, 0, leading.size(),
+        "call(\n    first,\n    second\n);\n"
+    ),
              QByteArray("call(\n    first,\n    /* Next. */ second\n);\n"));
 
     const QByteArray mixed("before();\r\ncall(first, // Keep.\n second);\n");
     FormatDocument endings(mixed);
     const int call = mixed.indexOf("call");
     QCOMPARE(restoreCommentsInReplacement(
-                 &endings, call, mixed.size() - call,
-                 "call(\n    first,\n    second\n);\n"),
+        &endings, call, mixed.size() - call,
+        "call(\n    first,\n    second\n);\n"
+    ),
              QByteArray("call(\n    first, // Keep.\n    second\n);\n"));
 
     const QByteArray windows("call(first, // Keep.\r\n second);\r\n");
     FormatDocument carriageReturns(windows);
-    QCOMPARE(restoreCommentsInReplacement(
-                 &carriageReturns, 0, windows.size(),
-                 "call(\r\n    first,\r\n    second\r\n);\r\n"),
-             QByteArray("call(\r\n    first, // Keep.\r\n    second\r\n);\r\n"));
+    QCOMPARE(
+        restoreCommentsInReplacement(
+            &carriageReturns, 0, windows.size(),
+            "call(\r\n    first,\r\n    second\r\n);\r\n"
+        ),
+        QByteArray("call(\r\n    first, // Keep.\r\n    second\r\n);\r\n")
+    );
 
     FormatDocument tokens("int/* Type. */value;\n");
-    QCOMPARE(tokens.codeSlice(0, tokens.text().size()), QByteArray("int value;\n"));
+    QCOMPARE(
+        tokens.codeSlice(0, tokens.text().size()),
+        QByteArray("int value;\n")
+    );
 
     const QList<QByteArray > commentLines = QList<QByteArray >()
         << "    // Note." << "    // Note.\n" << "    // Note.\r\n"
@@ -6589,9 +8398,12 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
         const QByteArray onlyComment = commentLines.at(line);
         for (int begin = 0; begin <= 4; begin += 4) {
             FormatDocument standalone(onlyComment);
-            QCOMPARE(restoreCommentsInReplacement(
-                         &standalone, begin, onlyComment.size() - begin, QByteArray()),
-                     onlyComment.mid(begin));
+            QCOMPARE(
+                restoreCommentsInReplacement(
+                    &standalone, begin, onlyComment.size() - begin, QByteArray()
+                ),
+                onlyComment.mid(begin)
+            );
         }
     }
     const QByteArray boundary("    // Note.\r\nint value;\r\n");
@@ -6599,7 +8411,8 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     {
         const int newline = boundary.indexOf('\n');
         QCOMPARE(restoreCommentsInReplacement(
-                     &trailingNewline, 4, newline - 4, QByteArray()),
+            &trailingNewline, 4, newline - 4, QByteArray()
+        ),
                  QByteArray("// Note.\r"));
     }
 
@@ -6608,7 +8421,8 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     {
         const int newline = blockBoundary.indexOf('\n');
         QCOMPARE(restoreCommentsInReplacement(
-                     &trailingBlockNewline, 4, newline - 4, QByteArray()),
+            &trailingBlockNewline, 4, newline - 4, QByteArray()
+        ),
                  QByteArray("/* Note. */\r"));
     }
 
@@ -6623,7 +8437,8 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
             : sample.size();
         FormatDocument trailingInlineBlock(sample);
         QCOMPARE(restoreCommentsInReplacement(
-                     &trailingInlineBlock, 0, endPos, "next();"),
+            &trailingInlineBlock, 0, endPos, "next();"
+        ),
                  QByteArray("next(); /* Note. */"));
     }
 
@@ -6639,7 +8454,8 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     const QByteArray ownLineText("call();\n    // Own line.\nnext();\n");
     FormatDocument ownLine(ownLineText);
     const QList<AttachedComment > ownAttached = attachComments(
-        &ownLine, 0, ownLineText.size(), 0, ownLine.symbols().size());
+        &ownLine, 0, ownLineText.size(), 0, ownLine.symbols().size()
+    );
     QCOMPARE(ownAttached.size(), 1);
     QCOMPARE(ownAttached.at(0).placement, AttachedComment::OwnLine);
     QCOMPARE(ownAttached.at(0).role, AttachedComment::Leading);

@@ -85,10 +85,8 @@ bool FormatLineSpec::resolve(
         const QRegularExpression pattern(spec.mid(1));
         // Rejects malformed regular expressions in `:funcname` specs.
         if ( ! pattern.isValid()) {
-            *error = QString(QLL("bad regex in -L %1: %2")).arg(
-                spec,
-                pattern.errorString()
-            );
+            *error = QString(QLL("bad regex in -L %1: %2"))
+                .arg(spec, pattern.errorString());
             return false;
         }
         // Finds the first function-header line matching `pattern` from anchor.
@@ -224,10 +222,8 @@ bool FormatLineSpec::parseLine(
     const QRegularExpression regex(pattern.mid(1, pattern.size() - 2));
     // Rejects invalid regular expression syntax inside `/.../`.
     if ( ! regex.isValid()) {
-        *error = QString(QLL("bad regex in -L %1: %2")).arg(
-            token,
-            regex.errorString()
-        );
+        *error = QString(QLL("bad regex in -L %1: %2"))
+            .arg(token, regex.errorString());
         return false;
     }
     // Scans lines from `searchFrom` forward until `regex` matches a line.

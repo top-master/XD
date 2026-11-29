@@ -61,6 +61,11 @@ public:
         , m_mismatchMode(mismatch) {}
     inline virtual ~CompileContext() {}
     QStringList names() const;
+    inline void setNames(const QStringList & names)
+    {
+        m_names = names;
+        m_isOnNamesCalled = false;
+    }
     QStringList enumKeys() const;
     inline static QStringList anyEnumKeys() { return QStringList() << QString(); }
     inline QString lastErrorForCompile() const { return m_lastCE; }

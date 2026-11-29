@@ -194,7 +194,7 @@ bool operatorsInMiddleAt(const FormatDocument *document, int offset)
         QString(QLL("structure.operatorPlacement")),
         QString(middle ? QLL("middle") : QLL("start"))
     ).toString()
-        == QLL("middle");
+            == QLL("middle");
 }
 
 /*!
@@ -204,31 +204,83 @@ bool operatorsInMiddleAt(const FormatDocument *document, int offset)
 bool codeTargetAnyAt(const FormatDocument *document, int offset)
 {
     const bool any = document->configAt(offset).codeTarget
-        == FormatFileConfig::CodeTargetAny;
+            == FormatFileConfig::CodeTargetAny;
     return settingValueAt(
         document,
         offset,
         QString(QLL("structure.target")),
         QString(any ? QLL("any") : QLL("long"))
     ).toString()
-        == QLL("any");
+            == QLL("any");
+}
+
+static bool choiceAlwaysAt(
+        const FormatDocument *document,
+        int offset,
+        const QString &key,
+        const QStringList &program,
+        FormatFileConfig::Compact fallback,
+        const bool *isComplex)
+{
+    const int token = document->symbolAfter(offset);
+    // Evaluates via token scope context when `offset` starts a token.
+    if (token < document->symbols().size()
+        && document->symbols().at(token).from == offset
+    ) {
+        FormatScopeConditions conditions(document);
+        return key == QLL("structure.reusePadding")
+            ? conditions.reusePaddingAt(token, isComplex)
+            : conditions.compactAlwaysAt(token, isComplex);
+    }
+    // Falls back to `program` through `FormatOffsetContext`.
+    if ( ! program.isEmpty()) {
+        const FormatOffsetContext context(document, offset, token);
+        const QVariant resolved =
+            FormatFileConfig::resolve(key, program, &context);
+        // Accepts valid resolved choice string (`always` vs `never`).
+        if (resolved.isValid()) {
+            return resolved.toString() == QLL("always");
+        }
+    }
+    return fallback == FormatFileConfig::CompactAlways;
 }
 
 /*!
-    Returns true when `structure.compact` resolves to `always` at @a offset
-    of @a document.
+    Returns true when `structure.compact` resolves to `always` at
+    @a offset of @a document.
 */
-bool compactAlwaysAt(const FormatDocument *document, int offset)
+bool compactAlwaysAt(const FormatDocument *document,
+                     int offset,
+                     const bool *isComplex)
 {
-    const bool always = document->configAt(offset).compact
-        == FormatFileConfig::CompactAlways;
-    return settingValueAt(
+    const FormatFileConfig & config = document->configAt(offset);
+    return choiceAlwaysAt(
         document,
         offset,
         QString(QLL("structure.compact")),
-        QString(always ? QLL("always") : QLL("never"))
-    ).toString()
-        == QLL("always");
+        config.compactCondition,
+        config.compact,
+        isComplex
+    );
+}
+
+/*!
+    Returns true when `structure.reusePadding` resolves to `always` at
+    @a offset of @a document.
+*/
+bool reusePaddingAt(const FormatDocument *document,
+                    int offset,
+                    const bool *isComplex)
+{
+    const FormatFileConfig & config = document->configAt(offset);
+    return choiceAlwaysAt(
+        document,
+        offset,
+        QString(QLL("structure.reusePadding")),
+        config.reusePaddingCondition,
+        config.reusePadding,
+        isComplex
+    );
 }
 
 /*!
@@ -289,7 +341,8 @@ bool isControlHead(const FormatDocument *document, int index)
         }
         // Skips balanced sibling `(...)` or `[...]` spans encountered earlier.
         if ((token == RPAREN
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && document->match(i) >= 0
         ) {
             i = document->match(i);
@@ -330,9 +383,11 @@ int precedingChainOperator(const FormatDocument *document,
         // Walks leftward across `.`, `->`, and `::` qualifier segments.
         while ((document->token(first - 1) == DOT
                 || document->token(first - 1) == ARROW
-                || document->token(first - 1) == SCOPE)
+                || document->token(first - 1) == SCOPE
+            )
             && (document->token(first - 2) == IDENTIFIER
-                || document->token(first - 2) == THIS)
+                || document->token(first - 2) == THIS
+            )
         ) {
             first -= 2;
         }
@@ -478,7 +533,8 @@ bool hasMisplacedLines(
             // Pushes multi-line open brackets and pops matching line closers.
             if ((token == LPAREN
                     || token == LBRACK
-                    || token == LBRACE)
+                    || token == LBRACE
+                )
                 && other > k
                 && document->symbolLine(other) > l
             ) {
@@ -598,7 +654,8 @@ bool findTernary(
         // Jumps past nested brackets, tracks `?` depth, matches first `:`.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && document->match(k) > k
         ) {
             k = document->match(k);
@@ -701,7 +758,8 @@ QList<int > loosestOperators(
         }
         // Skips balanced parenthesized or subscripted subexpressions.
         if ((token == LPAREN
-                || token == LBRACK)
+                || token == LBRACK
+            )
             && document->match(k) > k
         ) {
             k = document->match(k);
@@ -723,7 +781,8 @@ QList<int > loosestOperators(
         // Skips unranked, tighter-ranked, leading, or unary operator tokens.
         if (tokenRank < fromRank
             || (best >= 0
-                && tokenRank > best)
+                && tokenRank > best
+            )
             || k == first
             || ! isOperandEnd(document->token(k - 1))
         ) {
@@ -867,7 +926,8 @@ QList<QPair<int, int > > splitArguments(
         // Jumps past nested parenthesized, subscripted, or braced spans.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && document->match(i) > i
         ) {
             i = document->match(i);
@@ -982,7 +1042,8 @@ bool isDeclarationParen(const FormatDocument *document, int paren)
             || token == RBRACE
             || token == COLON
             || ((token == LPAREN
-                || token == RPAREN)
+                    || token == RPAREN
+                )
                 && k < paren - 2
             )
         ) {
@@ -1141,7 +1202,8 @@ static bool isTernaryColon(const FormatDocument *document, int index)
         const Token token = document->token(k);
         // Jumps backward over complete parenthesized or bracketed operands.
         if ((token == RPAREN
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -1318,7 +1380,8 @@ bool joinsClosingLine(const FormatDocument *document,
         && ! isAssignmentOperator(token)
         && ( ! isBinaryOperator(token)
             || (token == COLON
-                && ! isTernaryColon(document, index))
+                && ! isTernaryColon(document, index)
+            )
         )
     ) {
         return false;
@@ -1344,19 +1407,22 @@ bool joinsClosingLine(const FormatDocument *document,
     const Token closer = document->token(before);
     // Keeps `.` and `->` chains broken after multiline member call closers.
     if ((token == DOT
-            || token == ARROW)
+            || token == ARROW
+        )
         && closer == RPAREN
         && open > 1
         && document->token(open - 1) == IDENTIFIER
         && (document->token(open - 2) == DOT
-            || document->token(open - 2) == ARROW)
+            || document->token(open - 2) == ARROW
+        )
     ) {
         return false;
     }
     // Joins initializer braces, leaving block braces on their own lines.
     if (closer == RBRACE
         && (open < 0
-            || document->braceScope(open) != FormatDocument::InitScope)
+            || document->braceScope(open) != FormatDocument::InitScope
+        )
     ) {
         return false;
     }
@@ -1546,7 +1612,7 @@ bool isAlignedUnderFirst(
     for (int i = 1; i < arguments.size(); ++i) {
         const int itemLine = document->symbolLine(arguments.at(i).first);
         const bool startsLine = itemLine
-            != document->symbolLine(arguments.at(i - 1).second);
+                != document->symbolLine(arguments.at(i - 1).second);
         // Rejects lists whose continuation lines miss `column` alignment.
         if (startsLine
             && textWidth(document->indentOf(itemLine)) != column
@@ -1616,7 +1682,8 @@ bool logicalBreakBeforeCall(
     // Requires `op` to be a strict `&&` or `||` after `lineFirst`.
     if (op <= lineFirst
         || (document->token(op) != ANDAND
-            && document->token(op) != OROR)
+            && document->token(op) != OROR
+        )
     ) {
         return false;
     }
@@ -1712,7 +1779,8 @@ static bool isMemberInitializerParen(const FormatDocument *document, int paren)
         // Skips backward over balanced earlier member initializer arguments.
         if ((token == RPAREN
                 || token == RBRACE
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -1752,7 +1820,8 @@ bool isFunctionCallParen(const FormatDocument *document, int paren)
     // Walks backward across trailing `<...>` template arguments before `(`.
     if (nameIndex >= 2
         && (document->token(nameIndex) == RANGLE
-            || document->token(nameIndex) == GTGT)
+            || document->token(nameIndex) == GTGT
+        )
     ) {
         int depth = document->token(nameIndex) == GTGT ? 2 : 1;
         --nameIndex;
@@ -1990,7 +2059,8 @@ bool findWholeStatement(
         // Jumps past nested brackets and expands `*last` for init lists.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && document->match(i) > i
         ) {
             i = document->match(i);
@@ -2183,7 +2253,8 @@ void braceStatementBody(
             && (document->isHeader()
                 || document->hasProtectedCommentBetween(
                     document->symbolEnd(end),
-                    document->symbols().at(end + 1).from))
+                    document->symbols().at(end + 1).from)
+            )
         ) {
             return;
         }
@@ -2191,20 +2262,16 @@ void braceStatementBody(
         if (document->isHeader()) {
             // Appends inline opening and closing braces when `edits` is set.
             if (edits) {
-                edits->append(
-                    AstTransformState::SpanRewrite(
-                        document->symbolEnd(head),
-                        document->symbolEnd(head),
-                        " {"
-                    )
-                );
-                edits->append(
-                    AstTransformState::SpanRewrite(
-                        document->symbolEnd(end),
-                        document->symbolEnd(end),
-                        " }"
-                    )
-                );
+                edits->append(AstTransformState::SpanRewrite(
+                    document->symbolEnd(head),
+                    document->symbolEnd(head),
+                    " {"
+                ));
+                edits->append(AstTransformState::SpanRewrite(
+                    document->symbolEnd(end),
+                    document->symbolEnd(end),
+                    " }"
+                ));
             }
             return;
         }
@@ -2277,13 +2344,11 @@ void braceStatementBody(
             - closeFrom;
         // Emits `{` and `} ` brace spans when `edits` is provided.
         if (edits) {
-            edits->append(
-                AstTransformState::SpanRewrite(
-                    document->symbolEnd(head),
-                    document->symbolEnd(head),
-                    " {"
-                )
-            );
+            edits->append(AstTransformState::SpanRewrite(
+                document->symbolEnd(head),
+                document->symbolEnd(head),
+                " {"
+            ));
             edits->append(
                 AstTransformState::SpanRewrite(
                     closeFrom,
@@ -2301,13 +2366,11 @@ void braceStatementBody(
     }
     // Wraps standalone multi-line body in opening `{` and closing `\n}`.
     if (edits) {
-        edits->append(
-            AstTransformState::SpanRewrite(
-                document->symbolEnd(head),
-                document->symbolEnd(head),
-                " {"
-            )
-        );
+        edits->append(AstTransformState::SpanRewrite(
+            document->symbolEnd(head),
+            document->symbolEnd(head),
+            " {"
+        ));
         edits->append(
             AstTransformState::SpanRewrite(
                 contentEnd(document, endLine),
@@ -2391,7 +2454,8 @@ static int statementLine(const FormatDocument *document, int from)
         const Token token = document->token(k);
         // Jumps backward over closed parenthesized or subscripted groups.
         if ((token == RPAREN
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -2446,7 +2510,8 @@ int continuationGroup(
                 // Uses the innermost enclosing `(`, `[`, or init `{` as group.
                 if ((groupToken == LPAREN
                         || groupToken == LBRACK
-                        || groupToken == LBRACE)
+                        || groupToken == LBRACE
+                    )
                     && document->match(group) >= index
                 ) {
                     *keepsIndent = groupKeepsIndent(document, group);
@@ -2462,7 +2527,8 @@ int continuationGroup(
         }
         // Skips balanced closed groups encountered before our continuation.
         if ((token == RPAREN
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -2512,7 +2578,8 @@ bool isForCondition(const FormatDocument *document, int group, int index)
         // Skips nested brackets; otherwise counts clause semicolons.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && document->match(k) > k
         ) {
             k = document->match(k);
@@ -2544,6 +2611,7 @@ int conditionSteps(
 {
     int steps = 0;
     int bracket = group;
+    QSet<int > reusedParents;
     // Climbs outward through `(` groups to find an enclosing control head.
     while (bracket >= 1 && document->token(bracket) == LPAREN) {
         // Adds one indentation step for each opener starting on `base`.
@@ -2555,10 +2623,14 @@ int conditionSteps(
         if (opener == IF
             || opener == WHILE
             || (opener == FOR
-                && isForCondition(document, bracket, index))
+                && isForCondition(document, bracket, index)
+            )
         ) {
             // Discounts redundant stacked parens under `compact = always`.
-            if (compactAlwaysAt(document, document->symbols().at(bracket).from)) {
+            if (compactAlwaysAt(
+                document,
+                document->symbols().at(bracket).from
+            )) {
                 int o = bracket;
                 int c = document->match(o);
                 // Walks inward across redundant unary `!` and wrapper parens.
@@ -2573,6 +2645,11 @@ int conditionSteps(
                         && document->token(cur) == LPAREN
                         && document->match(cur) == c - 1
                     ) {
+                        // Restores a child-reused step when
+                        // `cur` unwraps as root.
+                        if (reusedParents.contains(cur)) {
+                            ++steps;
+                        }
                         // Removes the extra step contributed
                         // by the compacted `(`.
                         if (document->symbolLine(cur) == base) {
@@ -2586,18 +2663,11 @@ int conditionSteps(
                     }
                 }
             }
-            // Drops the outer head's own step when `bracket` opened earlier.
-            if (bracket != group
-                && document->symbolLine(bracket) != base
-                && steps > 0
-            ) {
-                --steps;
-            }
             return bracket == group ? 0 : qMax(1, steps);
         }
         int outerBase = -1;
         bool keepsIndent = false;
-        bracket = continuationGroup(
+        const int parent = continuationGroup(
             document,
             bracket,
             &outerBase,
@@ -2607,6 +2677,25 @@ int conditionSteps(
         if (keepsIndent) {
             return 0;
         }
+        // Reuses a same-line enclosing `(` group's step when
+        // nothing follows it.
+        if (parent >= 1
+            && document->token(parent) == LPAREN
+            && document->symbolLine(bracket) == base
+            && document->symbolLine(parent) == base
+            && document->match(bracket) + 1 == document->match(parent)
+            && ! (document->token(parent - 1) == IF
+                || document->token(parent - 1) == WHILE
+                || (document->token(parent - 1) == FOR
+                    && isForCondition(document, parent, index)
+                )
+            )
+            && reusePaddingAt(document, document->symbols().at(bracket).from)
+        ) {
+            --steps;
+            reusedParents.insert(parent);
+        }
+        bracket = parent;
     }
     return 0;
 }
@@ -2618,4 +2707,62 @@ int conditionSteps(
 int leadRank(Token token)
 {
     return token == QUESTION ? 0 : operatorPrecedence(token);
+}
+
+/*!
+    Builds the tokens @p first up to @p last of @a document on one line,
+    turning gaps at newlines into spaces outside tight brackets and members.
+*/
+QByteArray oneLineTokens(const FormatDocument *document, int first, int last)
+{
+    QByteArray text;
+    // Concatenates tokens and normalized intra-token whitespace gaps.
+    for (int i = first; i <= last; ++i) {
+        const int from = document->symbols().at(i).from;
+        // Normalizes the whitespace gap between consecutive tokens.
+        if (i > first) {
+            const int gapFrom = document->symbolEnd(i - 1);
+            QByteArray gap = document->codeSlice(gapFrom, from);
+            const Token before = document->token(i - 1);
+            const Token after = document->token(i);
+            // Strips spaces and newlines around `.` and `->` member access.
+            if ((isMemberAccess(before)
+                    || isMemberAccess(after)
+                )
+                && gap.trimmed().isEmpty()
+            ) {
+                gap.clear();
+            } else if (gap.contains('\n')) {
+                // Collapses line breaks to nothing
+                // inside delimiters or a comma.
+                const bool isTight = before == LPAREN
+                    || before == LBRACK
+                    || after == RPAREN
+                    || after == RBRACK
+                    || after == COMMA;
+                gap = isTight ? QByteArray() : QByteArray(" ");
+            }
+            text += gap;
+        }
+        text += document->text().mid(from, document->symbolEnd(i) - from);
+    }
+    return text;
+}
+
+/*!
+    Tells whether the bracket at @p open of @a document opens a call's
+    arguments or a brace initializer list.
+*/
+bool isListOpenToken(const FormatDocument *document, int open)
+{
+    const Token before = document->token(open - 1);
+    // Recognizes function, template-call, and callable-index parentheses.
+    if (document->token(open) == LPAREN) {
+        return before == IDENTIFIER
+            || before == RANGLE
+            || before == GTGT
+            || before == RBRACK;
+    }
+    return document->token(open) == LBRACE
+        && document->braceScope(open) == FormatDocument::InitScope;
 }

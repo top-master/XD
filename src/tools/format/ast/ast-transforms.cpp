@@ -118,7 +118,8 @@ void transformNodeBasic(
         && options.braceControls
         && (node->kind == AstNode::IfStmt
             || node->kind == AstNode::ForStmt
-            || node->kind == AstNode::WhileStmt)
+            || node->kind == AstNode::WhileStmt
+        )
         && node->body
         && ! node->body->isBlock
     ) {
@@ -128,7 +129,8 @@ void transformNodeBasic(
     // Attaches default `// Namespace `Name`.` label text when none trails `}`.
     if ( ! node->preserveVerbatim
         && (options.formatNamespaces
-            || options.labelNamespaces)
+            || options.labelNamespaces
+        )
         && node->kind == AstNode::NamespaceDecl
         && ! node->name.isEmpty()
     ) {
@@ -196,7 +198,8 @@ int declarationName(int paren, const FormatDocument *document)
             || token == RBRACE
             || token == COLON
             || ((token == LPAREN
-                || token == RPAREN)
+                    || token == RPAREN
+                )
                 && k < paren - 2
             )
         ) {
@@ -554,6 +557,30 @@ public:
     QVector<QPair<int, int > > lineRanges;
 };
 
+/// Counts same-line closing brackets plus `;`, `,`, or ` {` after `close`.
+static int closingTrailingWidth(const FormatDocument *source, int close)
+{
+    const int line = source->symbolEndLine(close);
+    int k = close + 1;
+    // Steps past consecutive `)` or `]` closers staying on `line`.
+    while (k < source->symbols().size()
+        && source->symbolLine(k) == line
+        && (source->token(k) == RPAREN
+            || source->token(k) == RBRACK
+        )
+    ) {
+        ++k;
+    }
+    int width = k - (close + 1);
+    // Adds trailing `;`, `,`, or ` {` sitting on the same closing line.
+    if (k < source->symbols().size() && source->symbolLine(k) == line) {
+        const Token after = source->token(k);
+        width += after == LBRACE ? 2
+                                 : (after == SEMIC || after == COMMA ? 1 : 0);
+    }
+    return width;
+}
+
 // ```
 // // Before:
 // int x = foo(
@@ -591,7 +618,8 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                 brackets.append(limit);
             } else if ((token == RPAREN
                     || token == RBRACK
-                    || token == RBRACE)
+                    || token == RBRACE
+                )
                 && ! brackets.isEmpty()
             ) {
                 // Pops balanced closing delimiter off the active bracket stack.
@@ -599,7 +627,8 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
             } else if (brackets.isEmpty()
                 && (token == SEMIC
                     || token == LBRACE
-                    || token == RBRACE)
+                    || token == RBRACE
+                )
             ) {
                 // Stops scanning when reaching statement `;` or block brace.
                 break;
@@ -630,7 +659,8 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                 bracketUnjoined.append(false);
             } else if ((token == RPAREN
                     || token == RBRACK
-                    || token == RBRACE)
+                    || token == RBRACE
+                )
                 && ! brackets.isEmpty()
             ) {
                 // Propagates child bracket unjoined state to its parent group.
@@ -674,7 +704,8 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                         source->symbolEnd(cursor),
                         source->symbols().at(next).from)
                     || (token == STRING_LITERAL
-                        && source->token(next) == STRING_LITERAL)
+                        && source->token(next) == STRING_LITERAL
+                    )
                 ) {
                     break;
                 }
@@ -684,7 +715,8 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                 // Keeps `.` / `->` breaks when receiver
                 // line already overflows max.
                 if ((after == DOT
-                        || after == ARROW)
+                        || after == ARROW
+                    )
                     && textWidth(source->lineText(source->symbolEndLine(cursor)))
                         > wrapMaxAt(
                             source,
@@ -707,12 +739,14 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                 // Keeps intentional `&&`/`||` boundaries
                 // on closing expression lines.
                 if (((after == ANDAND
-                            || after == OROR)
+                            || after == OROR
+                        )
                         && (multilineParenClose
                             || ( ! singleLineOrphanClose
                                 && isClosingLine(source->codeLineText(
                                     source->symbolEndLine(cursor)
-                                )))
+                                ))
+                            )
                         )
                     )
                     || (isClosingLine(source->codeLineText(nextLine))
@@ -721,10 +755,12 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                             && source->match(next) >= 1
                             && isFunctionCallParen(
                                 source,
-                                source->match(next)))
+                                source->match(next))
+                        )
                         && lineEnd >= next
                         && (source->token(lineEnd + 1) == ANDAND
-                            || source->token(lineEnd + 1) == OROR)
+                            || source->token(lineEnd + 1) == OROR
+                        )
                         && source->symbolLine(lineEnd + 1) > nextLine
                     )
                 ) {
@@ -747,7 +783,8 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                     && after != ARROW
                     && token != EQ
                     && ! (after == COLON
-                        && questions > 0)
+                        && questions > 0
+                    )
                 ) {
                     break;
                 }
@@ -782,7 +819,8 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                         // `wrapConditionsOver`.
                         if ( ! fileConfig.wrapConditionsOverCondition.isEmpty()
                             && (beforeOpen == IF
-                                || beforeOpen == WHILE)
+                                || beforeOpen == WHILE
+                            )
                             && ! conditions.conditionsOver(
                                 open,
                                 conditions.conditionArgumentCount(open, 0))
@@ -795,30 +833,34 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                             && beforeOpen != WHILE
                             && ! isDeclarationParen(source, open)
                         ) {
-                            const int prefixWidth = textWidth(source->codeSlice(
-                                source->lineStart(openLine),
-                                openFrom,
-                                true
-                            ));
+                            const int prefixWidth = textWidth(
+                                source->codeSlice(
+                                    source->lineStart(openLine),
+                                    openFrom,
+                                    true
+                                )
+                            );
                             FormatExpressionLayout exprLayout(
                                 source, &conditions, 0
                             );
-                            const int trailingSemi =
-                                source->token(close + 1) == SEMIC
-                                ? 1 : 0;
+                            const int trailingWidth =
+                                closingTrailingWidth(source, close);
                             const bool exceedsMax = prefixWidth
                                 + textWidth(
                                     exprLayout.oneLine(open, close))
-                                + trailingSemi
+                                + trailingWidth
                                     > openMax;
-                            // Keeps multi-item or `for` breaks
+                            // Keeps multi-item, wrapper-call, or `for` breaks
                             // when joining overflows.
                             if (exceedsMax
                                 && (beforeOpen == FOR
                                     || ( ! isCallLike
-                                        && controlKeywordFor(source, open) >= 0)
+                                        && controlKeywordFor(source, open) >= 0
+                                    )
                                     || (isCallLike
                                         && items.size() >= 3
+                                        && ! isMemberAccess(
+                                            source->token(close + 1))
                                         && ! exprLayout.hasChain(
                                             items.last().first,
                                             items.last().second)
@@ -828,12 +870,14 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                                         && ! reachesWrapArgsAt(
                                             source,
                                             &conditions,
-                                            open))
+                                            open)
+                                    )
                                     || ( ! isCallLike
                                         && items.size() >= 2
                                         && ! exprLayout.hasChain(
                                             open + 1,
-                                            close - 1))
+                                            close - 1)
+                                    )
                                 )
                             ) {
                                 break;
@@ -1003,13 +1047,11 @@ void collectMoveOperators(
                     next)
                 && ! source->spansDirective(from, next)
             ) {
-                group.append(
-                    AstTransformState::SpanRewrite(
-                        from,
-                        source->symbolEnd(index),
-                        QByteArray()
-                    )
-                );
+                group.append(AstTransformState::SpanRewrite(
+                    from,
+                    source->symbolEnd(index),
+                    QByteArray()
+                ));
                 group.append(
                     AstTransformState::SpanRewrite(
                         next,
@@ -1218,7 +1260,8 @@ void collectTemplateCloseSpace(const FormatDocument *source, SpanList *out)
         if ( ! isCast
             && ! (previous == IDENTIFIER
                 && (index < 2
-                    || source->token(index - 2) != OPERATOR)
+                    || source->token(index - 2) != OPERATOR
+                )
             )
         ) {
             continue;
@@ -1346,7 +1389,8 @@ void runEarlyDiagnostics(FormatDocument *source, const AstRuleOptions & options)
                         || previous == PRIVATE
                         || previous == PROTECTED
                         || previous == SLOTS
-                        || previous == SIGNALS)
+                        || previous == SIGNALS
+                    )
                 )
             ) {
                 declarationStart = index + 1;
@@ -1726,7 +1770,8 @@ void collectSuperReferences(const FormatDocument *source, SpanList *out)
         // Skips matched base tokens, directives, and non-qualifier heads.
         if (index < superSkipUntil
             || (source->token(index) != IDENTIFIER
-                && source->token(index) != SCOPE)
+                && source->token(index) != SCOPE
+            )
             || source->isDirectiveLine(source->symbolLine(index))
         ) {
             continue;
@@ -1734,10 +1779,12 @@ void collectSuperReferences(const FormatDocument *source, SpanList *out)
         // Requires a qualified `Name::` / `Name<` or global `::Name` prefix.
         if ( ! ((source->token(index) == IDENTIFIER
                 && (source->token(index + 1) == SCOPE
-                    || source->token(index + 1) == LANGLE)
+                    || source->token(index + 1) == LANGLE
+                )
             )
             || (source->token(index) == SCOPE
-                && source->token(index + 1) == IDENTIFIER)
+                && source->token(index + 1) == IDENTIFIER
+            )
         )) {
             continue;
         }
@@ -1880,7 +1927,8 @@ void collectNamespaceBraces(const FormatDocument *source, SpanList *out)
         // Skips non-`namespace` tokens and `using namespace` declarations.
         if (source->token(i) != NAMESPACE
             || (i > 0
-                && source->token(i - 1) == USING)
+                && source->token(i - 1) == USING
+            )
         ) {
             continue;
         }
@@ -1967,9 +2015,11 @@ void buildAddInlineKeywordSpans(
 {
     const QByteArray keyword("inline ");
     const int startOffset = document->symbols().at(start).from;
-    group->append(
-        AstTransformState::SpanRewrite(startOffset, startOffset, keyword)
-    );
+    group->append(AstTransformState::SpanRewrite(
+        startOffset,
+        startOffset,
+        keyword
+    ));
     const int line = document->symbolLine(start);
     int open = start;
     // Locates the `(` parameter opener belonging to the method header.
@@ -1987,13 +2037,11 @@ void buildAddInlineKeywordSpans(
         // Pads lines indented past the declaration head to preserve alignment.
         if (textWidth(document->indentOf(l)) > indent) {
             const int ls = document->lineStart(l);
-            group->append(
-                AstTransformState::SpanRewrite(
-                    ls,
-                    ls,
-                    QByteArray(keyword.size(), ' ')
-                )
-            );
+            group->append(AstTransformState::SpanRewrite(
+                ls,
+                ls,
+                QByteArray(keyword.size(), ' ')
+            ));
         }
     }
 }
@@ -2180,7 +2228,8 @@ void collectLeadInitializers(
             // Jumps over balanced member-initializer arguments and brace inits.
             if (token == LPAREN
                 || (token == LBRACE
-                    && source->braceScope(k) == FormatDocument::InitScope)
+                    && source->braceScope(k) == FormatDocument::InitScope
+                )
             ) {
                 k = qMax(k, source->match(k));
                 continue;
@@ -2215,7 +2264,8 @@ void collectLeadInitializers(
                 const int line = source->symbolLine(k);
                 // Requires line-trailing `:` or `,` outside protected comments.
                 if ((token != COLON
-                        && token != COMMA)
+                        && token != COMMA
+                    )
                     || source->lastSymbolOfLine(line) != k
                     || source->symbolEndLine(k - 1) != line
                     || source->hasProtectedCommentBetween(
@@ -2233,13 +2283,11 @@ void collectLeadInitializers(
                     continue;
                 }
                 SpanList pair;
-                pair.append(
-                    AstTransformState::SpanRewrite(
-                        from,
-                        source->symbolEnd(k),
-                        QByteArray()
-                    )
-                );
+                pair.append(AstTransformState::SpanRewrite(
+                    from,
+                    source->symbolEnd(k),
+                    QByteArray()
+                ));
                 const int nextFrom = source->symbols().at(k + 1).from;
                 pair.append(
                     AstTransformState::SpanRewrite(
@@ -2475,6 +2523,35 @@ void collectWrapOperators(FormatDocument *source, SpanList *out)
     }
 }
 
+/// Lays out a ternary `?` or `:` branch via expression layout when keeping it
+/// inline on `branchIndent` overflows `limit`.
+static QByteArray formatTernaryBranch(
+        const FormatDocument *source,
+        FormatScopeConditions *conditions,
+        int branchFirst,
+        int branchLast,
+        int branchIndent,
+        int trailing,
+        int limit)
+{
+    // Skips empty branches such as GNU omitted middle operands.
+    if (branchLast < branchFirst) {
+        return QByteArray();
+    }
+    FormatExpressionLayout exprLayout(source, conditions, branchIndent);
+    const QByteArray plain = exprLayout.oneLine(branchFirst, branchLast);
+    // Leaves the branch flat when `branchIndent` + `? ` / `: ` fits `limit`.
+    if (branchIndent + 2 + textWidth(plain) + trailing <= limit) {
+        return QByteArray();
+    }
+    return exprLayout.layout(
+        branchFirst,
+        branchLast,
+        branchIndent + 2,
+        trailing
+    );
+}
+
 // ```
 // // Before:
 // v = cond ? longTrueValue : longFalseValue;
@@ -2505,7 +2582,8 @@ void collectWrapTernaries(const FormatDocument *source, SpanList *out)
                 || source->token(first - 1) == SEMIC
                 || source->token(first - 1) == LBRACE
                 || source->token(first - 1) == RBRACE
-                || source->token(first - 1) == COLON)
+                || source->token(first - 1) == COLON
+            )
             && source->token(first) != IF
             && source->token(first) != WHILE
             && source->token(first) != FOR
@@ -2539,27 +2617,70 @@ void collectWrapTernaries(const FormatDocument *source, SpanList *out)
                 const int questionFrom = source->symbols().at(question).from;
                 const int beforeColon = source->symbolEnd(colon - 1);
                 const int colonFrom = source->symbols().at(colon).from;
-                // Rewrites the newline and padding preceding `?` if changed.
-                if (source->codeSlice(beforeQuestion, questionFrom) != gap) {
-                    addSingleSpan(
-                        source,
-                        beforeQuestion,
-                        questionFrom,
-                        gap,
-                        out,
-                        true
-                    );
+                const int limit = wrapMaxAt(
+                    source,
+                    source->lineStart(line)
+                );
+                const int branchIndent = textWidth(pad);
+                // Rewrites the newline and padding before `?`
+                // and `:` if needed.
+                const int sepStart[2] = {beforeQuestion, beforeColon};
+                const int sepEnd[2] = {questionFrom, colonFrom};
+                // Checks both ternary separator tokens (`?` and `:`).
+                for (int s = 0; s < 2; ++s) {
+                    // Emits gap rewrite when separator spacing changed.
+                    if (source->codeSlice(sepStart[s], sepEnd[s]) != gap) {
+                        addSingleSpan(
+                            source,
+                            sepStart[s],
+                            sepEnd[s],
+                            gap,
+                            out,
+                            true
+                        );
+                    }
                 }
-                // Rewrites the newline and padding preceding `:` if changed.
-                if (source->codeSlice(beforeColon, colonFrom) != gap) {
-                    addSingleSpan(
+                // Wraps overflowing single-line `?` or
+                // non-ternary `:` branches.
+                int unusedQ = -1;
+                int unusedC = -1;
+                const int branchFirst[2] = {question + 1, colon + 1};
+                const int branchLast[2] = {colon - 1, end - 1};
+                const int branchOp[2] = {question, colon};
+                // Evaluates `?` (0) and `:` (1) branches for inline overflow.
+                for (int b = 0; b < 2; ++b) {
+                    // Skips empty, multi-line, or chained-ternary `:` branches.
+                    if (branchFirst[b] > branchLast[b]
+                        || source->symbolEndLine(branchLast[b])
+                            != source->symbolLine(branchOp[b])
+                        || (b == 1
+                            && findTernary(
+                                source,
+                                branchFirst[1],
+                                branchLast[1],
+                                &unusedQ,
+                                &unusedC)
+                        )
+                    ) {
+                        continue;
+                    }
+                    const QByteArray wrapped = formatTernaryBranch(
                         source,
-                        beforeColon,
-                        colonFrom,
-                        gap,
-                        out,
-                        true
+                        &conditions,
+                        branchFirst[b],
+                        branchLast[b],
+                        branchIndent,
+                        b,
+                        limit
                     );
+                    const int from = source->symbols().at(branchFirst[b]).from;
+                    const int to = source->symbolEnd(branchLast[b]);
+                    // Emits rewrite when expression layout wrapped the branch.
+                    if ( ! wrapped.isEmpty()
+                        && source->codeSlice(from, to) != wrapped
+                    ) {
+                        addSingleSpan(source, from, to, wrapped, out, true);
+                    }
                 }
                 continue;
             }
@@ -2605,7 +2726,8 @@ void collectWrapTernaries(const FormatDocument *source, SpanList *out)
             // Jumps over balanced inner brackets while validating the span.
             if ((token == LPAREN
                     || token == LBRACK
-                    || token == LBRACE)
+                    || token == LBRACE
+                )
                 && source->match(k) > k
             ) {
                 k = source->match(k);
@@ -2756,8 +2878,47 @@ void collectWrapTernaries(const FormatDocument *source, SpanList *out)
                     text += " " + middle + " " + tail;
                 }
             } else {
-                // Appends regular pre-formatted ternary line unchanged.
-                text += "\n" + lines.at(l);
+                const int limit = wrapMaxAt(
+                    source,
+                    source->lineStart(line)
+                );
+                const int branchIndent = indent + continuationIndent(0);
+                QByteArray wrapped;
+                const bool isQuestionBranch = l == 1 && lines.size() == 3;
+                const bool isColonBranch = l == lines.size() - 1
+                    && lines.size() == 3;
+                // Wraps overflowing `?` or `:` branches cleanly across lines.
+                if (isQuestionBranch) {
+                    wrapped = formatTernaryBranch(
+                        source,
+                        &conditions,
+                        question + 1,
+                        colon - 1,
+                        branchIndent,
+                        0,
+                        limit
+                    );
+                } else if (isColonBranch) {
+                    wrapped = formatTernaryBranch(
+                        source,
+                        &conditions,
+                        colon + 1,
+                        last - 1,
+                        branchIndent,
+                        1,
+                        limit
+                    );
+                }
+                // Uses wrapped branch layout when inline branch overflowed.
+                if ( ! wrapped.isEmpty()) {
+                    text += "\n"
+                        + continuationPad(indent)
+                        + (isQuestionBranch ? "? " : ": ")
+                        + wrapped;
+                } else {
+                    // Appends regular pre-formatted ternary line unchanged.
+                    text += "\n" + lines.at(l);
+                }
             }
         }
         const int from = source->symbols().at(first).from;
@@ -2804,11 +2965,13 @@ void collectConnectLayout(const FormatDocument *source, SpanList *out)
         // `connect`/`disconnect`.
         if ((before == SCOPE
                 && i >= 3
-                && endsType(source->token(i - 3)))
+                && endsType(source->token(i - 3))
+            )
             || (before != SCOPE
                 && before != DOT
                 && before != ARROW
-                && endsType(before))
+                && endsType(before)
+            )
         ) {
             continue;
         }
@@ -2835,7 +2998,8 @@ void collectConnectLayout(const FormatDocument *source, SpanList *out)
             // Skips balanced nested brackets inside individual call arguments.
             if ((token == LPAREN
                     || token == LBRACK
-                    || token == LBRACE)
+                    || token == LBRACE
+                )
                 && k != close
             ) {
                 k = qMax(k, source->match(k));
@@ -2972,7 +3136,7 @@ void collectWrapParameters(const FormatDocument *source, SpanList *out)
             // Ensures un-commented broken parameters each span a single line.
             for (int item = 0; item < items.size() && eligible && ! commented; ++item) {
                 eligible = source->symbolLine(items.at(item).first)
-                    == source->symbolEndLine(items.at(item).second);
+                        == source->symbolEndLine(items.at(item).second);
             }
         } else {
             // Requires an inline signature line to
@@ -3195,7 +3359,8 @@ bool collectWrapArgumentsPass(
             // Skips over matched nested brackets while checking plain status.
             if ((token == LPAREN
                     || token == LBRACK
-                    || token == LBRACE)
+                    || token == LBRACE
+                )
                 && source->match(k) > k
             ) {
                 k = source->match(k);
@@ -3217,7 +3382,9 @@ bool collectWrapArgumentsPass(
         const int headClose = headKeyword >= 0
             ? source->match(headKeyword + 1)
             : -1;
-        const bool hugsHead = compactAlwaysAt(source, from)
+        const int headOffset = headKeyword >= 0
+            ? source->symbols().at(headKeyword).from : from;
+        const bool hugsHead = compactAlwaysAt(source, headOffset)
             && isCall
             && isHeadLine
             && (source->token(headKeyword) == IF
@@ -3274,9 +3441,9 @@ bool collectWrapArgumentsPass(
         // ```
         // Wraps single-argument wrapper calls when inner head exceeds max.
         bool wrapsOverflowingSingleArg = false;
-        // Checks single-argument calls whose own outer opener is still unsplit.
+        // Checks single-argument calls whose argument still starts on `line`.
         if (isCall
-            && ! isSplit
+            && ! argumentsBelow
             && arguments.size() == 1
             && ! endsInChain
             && reachesWrapArgsAt(source, &conditions, i)
@@ -3288,35 +3455,48 @@ bool collectWrapArgumentsPass(
                 const Token token = source->token(k);
                 // Stops at the first matched opener closing `singleArg`'s head.
                 if ((token == LPAREN
-                        || token == LBRACE)
+                        || token == LBRACE
+                    )
                     && source->match(k) > k
                 ) {
                     headEnd = k;
                     break;
                 }
             }
-            // Wraps only if the inner wrapper head itself exceeds `wrapMax`,
-            // avoiding breaks when only nested arguments inside
-            // `(`...`)` run long.
+            // Wraps overflowing wrapper calls (`oneLine > wrapMax`) whose inner
+            // call head itself already reaches `wrapBegin` (`wrapColumn`).
             wrapsOverflowingSingleArg = headEnd >= 0
+                && column + textWidth(oneLine)
+                    + closingTrailingWidth(source, close)
+                        > wrapMaxAt(source, from)
                 && column
                     + 1
                     + textWidth(
                         layout.oneLine(singleArg.first, headEnd)
-                    ) > wrapMaxAt(source, from);
+                    ) >= wrapColumn(source, from);
         }
         const bool over = hasMultipleOrChain
             && conditions.argsOver(i, arguments.size());
-        const bool exceedsMax = ! isSplit
-            && arguments.size() >= 2
+        bool lineOverflowsMax = false;
+        // Checks whether any existing line of an already-split list overflows.
+        for (int l = line; isSplit && l <= closeLine && ! lineOverflowsMax; ++l) {
+            lineOverflowsMax = textWidth(source->codeLineText(l))
+                > wrapMaxAt(source, source->lineStart(l));
+        }
+        const bool exceedsMax = arguments.size() >= 2
             && ! endsInChain
-            && column + textWidth(oneLine) + (afterClose == SEMIC ? 1 : 0)
-                    > wrapMaxAt(source, from);
+            && (isSplit
+                ? lineOverflowsMax
+                : column + textWidth(oneLine)
+                    + closingTrailingWidth(source, close)
+                        > wrapMaxAt(source, from));
         const bool mayBreak = (hasMultipleOrChain || wrapsOverflowingSingleArg)
             && (fileConfig.wrapArgsOverCondition.isEmpty()
                 ? isBrace
                     || (endsInChain
-                        && ( ! isSplit || argumentsBelow))
+                        && ( ! isSplit
+                            || argumentsBelow
+                            || lineOverflowsMax))
                     || over
                     || reachesWrapArgsAt(source, &conditions, i)
                     || exceedsMax
@@ -3487,7 +3667,8 @@ void collectWrapConditions(FormatDocument *source, SpanList *out)
         const Token token = source->token(i);
         // Accepts only `if (` and `while (` opening parentheses.
         if ((token != IF
-                && token != WHILE)
+                && token != WHILE
+            )
             || source->token(i + 1) != LPAREN
         ) {
             continue;
@@ -3565,7 +3746,8 @@ void collectWrapConditions(FormatDocument *source, SpanList *out)
                 close,
                 source->indentOf(line).size())
             && ! (codeTargetAnyAt(source, source->symbols().at(i).from)
-                && ! layout.forcedOperators(effOpen, effClose).isEmpty())
+                && ! layout.forcedOperators(effOpen, effClose).isEmpty()
+            )
         ) {
             // Skips valid multi-line conditions
             // without misplaced continuations.
@@ -3651,7 +3833,8 @@ void collectCloseConditions(const FormatDocument *source, SpanList *out)
         if ((tok != IF
                 && tok != WHILE
                 && tok != FOR
-                && tok != SWITCH)
+                && tok != SWITCH
+            )
             || source->token(index + 1) != LPAREN
             || source->isDirectiveLine(source->symbolLine(index))
         ) {
@@ -3678,7 +3861,8 @@ void collectCloseConditions(const FormatDocument *source, SpanList *out)
         // Checks whether outer `)` hugs inner closers under `compact = always`.
         if (compactAlwaysAt(source, start)
             && (lastToken == RPAREN
-                || lastToken == RBRACK)
+                || lastToken == RBRACK
+            )
             && source->indentOf(closeLine) == indent
         ) {
             const int lastLine = source->symbolEndLine(last);
@@ -3686,7 +3870,8 @@ void collectCloseConditions(const FormatDocument *source, SpanList *out)
             // Hugs outer `)` when inner closers already closed on `headLine`.
             if (groupFirst >= index + 1
                 && (lastLine == closeLine
-                    || source->indentOf(lastLine) == indent)
+                    || source->indentOf(lastLine) == indent
+                )
             ) {
                 hugsGroup = true;
                 // Verifies every token on `groupFirst..last` is a closer.
@@ -3760,7 +3945,8 @@ void collectSpaceReferences(
         const Token after = source->token(index + 2);
         // Restricts spacing edits to single-line reference declarators.
         if ((kind != AND
-                && kind != ANDAND)
+                && kind != ANDAND
+            )
             || source->token(index + 1) != IDENTIFIER
             || ! isTypeEnd(source->token(index - 1))
             || source->isDirectiveLine(source->symbolLine(index))
@@ -3769,7 +3955,8 @@ void collectSpaceReferences(
                 && after != EQ
                 && after != SEMIC
                 && after != LBRACK
-                && after != COLON)
+                && after != COLON
+            )
             || ! isReferenceDeclaration(source, index)
             || ! isSameLineGap(source, index - 1, index)
             || ! isSameLineGap(source, index, index + 1)
@@ -3933,7 +4120,8 @@ void runLateDiagnostics(FormatDocument *source, const AstRuleOptions & options)
                 if (after == SEMIC
                     || after == EQ
                     || (inFunction
-                        && after == LPAREN)
+                        && after == LPAREN
+                    )
                 ) {
                     source->report(
                         start,
@@ -3998,7 +4186,8 @@ void runLateDiagnostics(FormatDocument *source, const AstRuleOptions & options)
                             const Token inner = source->token(varStart);
                             depth += inner == RANGLE
                                 ? 1
-                                : (inner == GTGT ? 2 : (inner == LANGLE ? -1 : 0));
+                                : (inner == GTGT ? 2
+                                                 : (inner == LANGLE ? -1 : 0));
                             // Stops at the matching `<` opener.
                             if (depth <= 0) {
                                 break;
@@ -4031,7 +4220,8 @@ void runLateDiagnostics(FormatDocument *source, const AstRuleOptions & options)
                     || varStart == i - 1
                     || (before != SEMIC
                         && before != LBRACE
-                        && before != RBRACE)
+                        && before != RBRACE
+                    )
                 ) {
                     break;
                 }
@@ -4077,7 +4267,8 @@ void runLateDiagnostics(FormatDocument *source, const AstRuleOptions & options)
             // Reports non-declaration `d_func()`/`q_func()`
             // private access calls.
             if ((name == "d_func"
-                    || name == "q_func")
+                    || name == "q_func"
+                )
                 && ! isTypeEnd(previous)
                 && previous != AND
             ) {
@@ -4097,7 +4288,8 @@ void runLateDiagnostics(FormatDocument *source, const AstRuleOptions & options)
             // Walks through `obj.sub->` member chain following unary `!`.
             while (source->token(member) == IDENTIFIER
                 && (source->token(member + 1) == DOT
-                    || source->token(member + 1) == ARROW)
+                    || source->token(member + 1) == ARROW
+                )
             ) {
                 member += 2;
             }
@@ -4191,7 +4383,8 @@ static QByteArray enclosingClassName(const FormatDocument *source, int token)
                 if (mt == COLON
                     || (mt == IDENTIFIER
                         && (source->lexem(m) == "final"
-                            || source->lexem(m) == "Q_DECL_FINAL")
+                            || source->lexem(m) == "Q_DECL_FINAL"
+                        )
                     )
                 ) {
                     break;
@@ -4561,7 +4754,8 @@ void recordShiftContinuations(
             if (depth == 0
                 && ! startsQuestion
                 && (token == QUESTION
-                    || token == COLON)
+                    || token == COLON
+                )
                 && document->symbolLine(k) > line
             ) {
                 endLine = document->symbolLine(k) - 1;
@@ -4631,7 +4825,8 @@ void collectQualifyMembers(const FormatDocument *source,
             || scope.isStatic
             || scope.members.statics.contains(source->lexem(scope.memberToken))
             || ( ! scope.members.names.contains(source->lexem(index))
-                && ! scope.baseMembers.contains(source->lexem(index)))
+                && ! scope.baseMembers.contains(source->lexem(index))
+            )
             || scope.members.statics.contains(source->lexem(index))
             || insideUncapturedLambda(source, scope.body, index)
         ) {
@@ -4790,11 +4985,6 @@ void collectContinuationIndentAndExpandBodies(
                 bool keepsIndent = false;
                 const int group =
                     continuationGroup(source, first, &base, &keepsIndent);
-                // Skips lines with preserved indent
-                // or without an enclosing base.
-                if (keepsIndent || base < 1 || base >= line) {
-                    break;
-                }
                 const Token opener = group >= 1 ? source->token(group - 1)
                                                 : NOTOKEN;
                 const Token leading = source->token(first);
@@ -4802,14 +4992,115 @@ void collectContinuationIndentAndExpandBodies(
                     || opener == WHILE
                     || (opener == FOR
                         && isForCondition(source, group, first));
-                const bool isOperand = isCondition
+                int argumentLine = -1;
+                // Checks whether `group`'s first argument wrapped onto a new
+                // line without crossing a preprocessor directive.
+                if (base >= 1
+                    && base < line
+                    && group >= 0
+                    && ! isCondition
+                    && (source->token(group) == LBRACK
+                        || (source->token(group) == LPAREN
+                            && isFunctionCallParen(source, group)
+                        )
+                    )
+                    && ! source->spansDirective(
+                        source->symbols().at(group).from,
+                        source->symbols().at(first).from)
+                ) {
+                    int groupFirstArg = -1;
+                    // Finds the first non-directive token inside `group`.
+                    for (int k = group + 1; k < first; ++k) {
+                        // Ignores preprocessor directive lines inside `group`.
+                        if ( ! source->isDirectiveLine(source->symbolLine(k))) {
+                            groupFirstArg = k;
+                            break;
+                        }
+                    }
+                    // Steps past a wrapped argument only when the call itself
+                    // already broke after its opening bracket.
+                    if (groupFirstArg >= 0
+                        && source->symbolLine(groupFirstArg) > base
+                    ) {
+                        int argumentStart = groupFirstArg;
+                        // Walks backward to the delimiter opening the item.
+                        for (int k = first - 1; k > group; --k) {
+                            // Ignores preprocessor directive tokens inside `group`.
+                            if (source->isDirectiveLine(
+                                source->symbolLine(k)
+                            )) {
+                                continue;
+                            }
+                            const Token token = source->token(k);
+                            // Skips balanced inner bracket groups cleanly.
+                            if ((token == RPAREN
+                                    || token == RBRACK
+                                    || token == RBRACE
+                                )
+                                && source->match(k) > group
+                            ) {
+                                k = source->match(k);
+                                continue;
+                            }
+                            // Stops at the top-level separator starting item.
+                            if (token == COMMA
+                                || token == SEMIC
+                                || token == COLON
+                            ) {
+                                // Advances past any directive
+                                // after the separator.
+                                for (int s = k + 1; s < first; ++s) {
+                                    // Picks the first real token of the item.
+                                    if ( ! source->isDirectiveLine(
+                                        source->symbolLine(s)
+                                    )) {
+                                        argumentStart = s;
+                                        break;
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                        // Steps one level past an argument wrapped onto a new
+                        // line, so that an operator continuing it indents as a
+                        // sub-level of that argument.
+                        if (argumentStart < first
+                            && source->symbolLine(argumentStart) > base
+                        ) {
+                            argumentLine = source->symbolLine(argumentStart);
+                        }
+                    }
+                }
+                // Skips lines with preserved indent
+                // or without an enclosing base.
+                if ((keepsIndent
+                        && argumentLine <= base
+                    )
+                    || base < 1
+                    || base >= line
+                ) {
+                    break;
+                }
+                const bool isComparison = comparisonRank(leading) >= 0;
+                const bool isOperand = (isCondition
                     && leading != ANDAND
-                    && leading != OROR;
+                    && leading != OROR
+                )
+                    || isComparison;
                 const QByteArray baseIndent =
                     indentOverrides.contains(base)
                     ? indentOverrides.value(base) : source->indentOf(base);
                 QByteArray indent = baseIndent
                     + continuationPad(0, isOperand ? 2 : 1);
+                // Steps past the wrapped argument's indent as a sub-level.
+                if (argumentLine > base) {
+                    const QByteArray argumentIndent =
+                        indentOverrides.contains(argumentLine)
+                        ? indentOverrides.value(argumentLine)
+                        : source->indentOf(argumentLine);
+                    indent = argumentIndent
+                        + continuationPad(0, isComparison ? 2 : 1);
+                }
 
                 const int close = group >= 0 ? source->match(group) : -1;
                 const Token afterGroup = close >= 0
@@ -4823,7 +5114,8 @@ void collectContinuationIndentAndExpandBodies(
                     && ! isCondition
                     && source->symbolLine(group) == base
                     && (afterGroup == ANDAND
-                        || afterGroup == OROR)
+                        || afterGroup == OROR
+                    )
                 ) {
                     const int head = source->headStart(close + 1);
                     const int end = statementEnd(source, close + 1);
@@ -4845,7 +5137,8 @@ void collectContinuationIndentAndExpandBodies(
                     && source->symbolLine(group) == base
                     && (afterGroup == DOT
                         || afterGroup == ARROW
-                        || nestedTernaryGroup)
+                        || nestedTernaryGroup
+                    )
                 ) {
                     indent = baseIndent + continuationPad(0, 2);
                 }
@@ -4855,14 +5148,18 @@ void collectContinuationIndentAndExpandBodies(
                     base,
                     first
                 );
-                // Applies precedence step depth computed by `conditionSteps()`.
-                if (steps > 0) {
+                // Applies precedence step depth computed by `conditionSteps()`
+                // when not already inside a wrapped call
+                // argument on a later line.
+                if (argumentLine <= base && steps > 0) {
                     indent = baseIndent + continuationPad(0, steps);
                 }
                 const int rank = leadRank(source->token(first));
+                const int siblingFloor = argumentLine > base ? argumentLine
+                                                             : base;
                 // Aligns with or indents past earlier
                 // sibling operators in `group`.
-                for (int earlier = line - 1; earlier > base; --earlier) {
+                for (int earlier = line - 1; earlier > siblingFloor; --earlier) {
                     const int lead = source->firstSymbolOfLine(earlier);
                     int earlierBase = -1;
                     bool earlierKeeps = false;
@@ -5079,7 +5376,8 @@ void collectContinuationIndentAndExpandBodies(
                 // Counts leading spaces and tabs to locate the first code byte.
                 while (width < lineText.size()
                     && (lineText.at(width) == ' '
-                        || lineText.at(width) == '\t')
+                        || lineText.at(width) == '\t'
+                    )
                 ) {
                     ++width;
                 }
@@ -5143,7 +5441,8 @@ void collectNotSpace(const FormatDocument *source, SpanList *out)
         if (source->token(index) != NOT
             || source->isDirectiveLine(source->symbolLine(index))
             || (index > 0
-                && source->token(index - 1) == OPERATOR)
+                && source->token(index - 1) == OPERATOR
+            )
         ) {
             continue;
         }
@@ -5234,7 +5533,8 @@ void collectNamespaceLabels(const FormatDocument *source,
                         // already name `lastName`.
                         if (name.isEmpty()
                             || ( ! namesAfter
-                                && ! namesAbove)
+                                && ! namesAbove
+                            )
                         ) {
                             QByteArray wanted;
                             // Formats `// Namespace <name>.` for named scopes.

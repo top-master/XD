@@ -46,14 +46,6 @@
 */
 static const int MemberAccessRank = 11;
 
-/*!
-    Tells whether @p token reaches a member: a `.` or a `->`.
-*/
-static bool isMemberAccess(Token token)
-{
-    return token == DOT || token == ARROW;
-}
-
 static bool isMathOperator(Token token)
 {
     return token == PLUS
@@ -79,7 +71,8 @@ static bool isNumberMathChain(
         // Jumps past nested brackets so their inner operators stay separate.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && document->match(i) > i
         ) {
             i = document->match(i);
@@ -230,16 +223,26 @@ QByteArray FormatExpressionLayout::layout(
         forceMath = true;
     }
     const bool isBroken = m_document->symbolLine(first)
-        != m_document->symbolEndLine(last);
+            != m_document->symbolEndLine(last);
+    bool hasBrokenOperator = false;
+    // Checks whether any chain operator already starts a new line.
+    for (int i = 0; i < operators.size() && ! hasBrokenOperator; ++i) {
+        const int op = operators.at(i);
+        hasBrokenOperator = m_document->symbolEndLine(op - 1)
+                < m_document->symbolLine(op);
+    }
     // Returns one line when the expression fits without forced breaks.
     if (this->fits(column, text, trailing, first)
         && ! (forceMath
             && ! operators.isEmpty()
-            && isMathOperator(m_document->token(operators.first())))
+            && isMathOperator(m_document->token(operators.first()))
+        )
         && ! (m_logicalBundleLimit == 1
-            && this->logicalGroupNeedsBreak(first, last, column))
+            && this->logicalGroupNeedsBreak(first, last, column)
+        )
         && (operators.isEmpty()
-            || ! isBroken)
+            || ! hasBrokenOperator
+        )
     ) {
         return text;
     }
@@ -477,7 +480,8 @@ QByteArray FormatExpressionLayout::layout(
             && ! keepsGroupHead
             && m_document->token(assignment + 1) != LBRACE
             && (value.contains('\n')
-                || ! this->fits(endColumn + 1, value, trailing, first))
+                || ! this->fits(endColumn + 1, value, trailing, first)
+            )
             && reachesWrapArgsAt(m_document, m_conditions, assignment)
         ) {
             const QByteArray belowPad = continuationPad(textWidth(this->pad()));
@@ -496,7 +500,8 @@ QByteArray FormatExpressionLayout::layout(
             // Accepts the below-assignment layout when it reduces line splits.
             if (moved.count('\n') < value.count('\n')
                 || ( ! value.contains('\n')
-                    && ! moved.contains('\n'))
+                    && ! moved.contains('\n')
+                )
             ) {
                 m_brokeUngrouped |= below.brokeUngrouped();
                 return head + "\n" + belowPad + moved;
@@ -523,7 +528,8 @@ QByteArray FormatExpressionLayout::layout(
     // members after it on its closing line; hence the members of the
     // argument stay together.
     const bool builderChain = ! operators.isEmpty()
-        && this->isBuilderMemberChain(first, last, operators);
+        && isMemberAccess(m_document->token(operators.first()))
+        && ! m_conditions->joinsChain(first, last, operators);
     // Splits the leading call of a member-access chain when its head fits.
     if ( ! operators.isEmpty()
         && isMemberAccess(m_document->token(operators.first()))
@@ -560,10 +566,12 @@ QByteArray FormatExpressionLayout::layout(
             && callOpen > (leadsWithCall ? first : operators.first())
             && this->isListOpen(callOpen)
             && (leadsWithCall
+                || ! builderChain
                 || m_document->token(nextEnd) != RPAREN
                 || m_conditions->argsOver(
                     callOpen,
-                    splitArguments(m_document, callOpen, callEnd).size()))
+                    splitArguments(m_document, callOpen, callEnd).size())
+            )
             && column + textWidth(this->oneLine(first, callOpen))
                 <= ( ! builderChain ? wrapMax : wrap)
         ) {
@@ -598,7 +606,8 @@ QByteArray FormatExpressionLayout::layout(
         // closers to find literal tokens.
         while (end > first
             && (m_document->token(end) == RPAREN
-                || m_document->token(end) == RBRACK)
+                || m_document->token(end) == RBRACK
+            )
         ) {
             --end;
         }
@@ -645,7 +654,8 @@ QByteArray FormatExpressionLayout::layout(
     const int open = m_document->match(last);
     // Formats trailing call or initializer lists when the token before fits.
     if ((closer == RPAREN
-            || closer == RBRACE)
+            || closer == RBRACE
+        )
         && open > first
         && this->isListOpen(open)
     ) {
@@ -668,6 +678,8 @@ QByteArray FormatExpressionLayout::layout(
             isAssignmentOperator(m_document->token(first - 1));
         const int headLimit = ! builderChain || startsStatement ? wrapMax
                                                                 : wrap;
+        const QList<QPair<int, int > > items =
+            splitArguments(m_document, open, last);
         // Wraps the trailing member call directly
         // when it leads a non-builder chain.
         if (closer == RPAREN
@@ -678,14 +690,45 @@ QByteArray FormatExpressionLayout::layout(
                 || followsAssignment
                 || ! builderChain
                 || (operators.size() == 1
-                    && ! isBroken)
+                    && ! isBroken
+                )
             )
             && column + textWidth(this->oneLine(first, open)) <= headLimit
         ) {
+            // Keeps single non-chain call arguments inline up to `(` when
+            // they break cleanly inside, matching `args-wrap`.
+            if (items.size() == 1
+                && ! this->mayBreakList(open, 1)
+                && ! this->hasChain(
+                    items.first().first,
+                    items.first().second)
+            ) {
+                const QByteArray head = this->oneLine(first, open);
+                const QPair<int, int > & item = items.first();
+                const int itemOpen = m_document->match(item.second);
+                const bool innerHeadFits =
+                    m_document->token(item.second) != RPAREN
+                    || itemOpen <= item.first
+                    || ! this->isListOpen(itemOpen)
+                    || column + textWidth(head)
+                        + textWidth(this->oneLine(item.first, itemOpen))
+                            <= wrap;
+                // Formats inside the inner call when its head fits `wrap`.
+                if (innerHeadFits) {
+                    const QByteArray laid = this->layout(
+                        item.first,
+                        item.second,
+                        column + textWidth(head),
+                        trailing + 1
+                    );
+                    // Returns combined result once the inner call wrapped.
+                    if (laid.contains('\n')) {
+                        return head + laid + ')';
+                    }
+                }
+            }
             return this->layoutList(first, open, last, column);
         }
-        const QList<QPair<int, int > > items =
-            splitArguments(m_document, open, last);
         // Leaves single string-literal calls unchanged by expression wrapping.
         if (items.size() == 1
             && items.first().first == items.first().second
@@ -771,16 +814,28 @@ QByteArray FormatExpressionLayout::layout(
                 || m_conditions->argsOver(open, items.size()));
         const bool chainHeadFits =
             column + textWidth(this->oneLine(first, open)) <= wrap;
+        const bool chainTailFits = operators.size() == 1 && this->fits(
+            textWidth(this->pad()) + 4,
+            this->oneLine(operators.last(), last),
+            trailing,
+            first
+        );
         // Lays out the call or brace list when chain rules and arg rules allow.
         if ((operators.isEmpty()
                 || ! (builderChain
                     && chainedCall
-                    && ! chainHeadFits)
+                    && ( ! chainHeadFits
+                        || (chainTailFits
+                            && ! m_conditions->argsOver(open, items.size())
+                        )
+                    )
+                )
             )
             && (chainMayBreak
                 || (this->mayBreakList(open, items.size())
                     && (operators.isEmpty()
-                        || items.size() > 1)
+                        || items.size() > 1
+                    )
                 )
             )
         ) {
@@ -848,7 +903,8 @@ QByteArray FormatExpressionLayout::layout(
         && m_document->match(first) == last
         && ! this->isListOpen(first)
         && ( ! this->fits(column, text, trailing, first)
-            || this->logicalGroupNeedsBreak(first, last, column))
+            || this->logicalGroupNeedsBreak(first, last, column)
+        )
     ) {
         return this->layoutGroup(first, last, column, trailing);
     }
@@ -943,7 +999,8 @@ QByteArray FormatExpressionLayout::layoutList(
         // Commits the ternary-first layout when the first item or tail broke.
         if (item.contains('\n')
             || (items.size() > 1
-                && this->fits(column + textWidth(head), item, 1, first))
+                && this->fits(column + textWidth(head), item, 1, first)
+            )
         ) {
             QByteArray text = head + item;
             // Appends remaining arguments laid out on continuation lines below.
@@ -981,9 +1038,9 @@ QByteArray FormatExpressionLayout::layoutList(
     // item sits on one line, and the first item starts below the opening,
     // or the list spans lines while the caller asks to keep them.
     const bool isBroken = m_document->symbolLine(items.first().first)
-        != m_document->symbolLine(open);
+            != m_document->symbolLine(open);
     const bool spansLines = m_document->symbolLine(close)
-        != m_document->symbolLine(open);
+            != m_document->symbolLine(open);
     bool isWhole = true;
     // Verifies no element in `items` already
     // wraps across multiple source lines.
@@ -1022,40 +1079,7 @@ QByteArray FormatExpressionLayout::layoutList(
 */
 QByteArray FormatExpressionLayout::oneLine(int first, int last) const
 {
-    QByteArray text;
-    // Concatenates tokens and normalized intra-token whitespace gaps.
-    for (int i = first; i <= last; ++i) {
-        const int from = m_document->symbols().at(i).from;
-        // Normalizes the whitespace gap between consecutive tokens.
-        if (i > first) {
-            const int gapFrom = m_document->symbolEnd(i - 1);
-            QByteArray gap = m_document->codeSlice(gapFrom, from);
-            const Token before = m_document->token(i - 1);
-            const Token after = m_document->token(i);
-            // Strips spaces and newlines around `.` and `->` member access.
-            if ((isMemberAccess(before)
-                    || isMemberAccess(after))
-                && gap.trimmed().isEmpty()
-            ) {
-                gap.clear();
-            } else if (gap.contains('\n')) {
-                // Collapses line breaks to nothing
-                // inside delimiters or a comma.
-                const bool isTight = before == LPAREN
-                    || before == LBRACK
-                    || after == RPAREN
-                    || after == RBRACK
-                    || after == COMMA;
-                gap = isTight ? QByteArray() : QByteArray(" ");
-            }
-            text += gap;
-        }
-        text += m_document->text().mid(
-            from,
-            m_document->symbolEnd(i) - from
-        );
-    }
-    return text;
+    return oneLineTokens(m_document, first, last);
 }
 
 /*!
@@ -1316,7 +1340,8 @@ bool FormatExpressionLayout::hasOuterChain(int first, int last) const
             && ! this->isListOpen(headOpen)
             && (headOpen == first
                 || m_document->token(headOpen - 1) == EQ
-                || m_document->token(headOpen - 1) == RETURN)
+                || m_document->token(headOpen - 1) == RETURN
+            )
         ) {
             return true;
         }
@@ -1325,7 +1350,8 @@ bool FormatExpressionLayout::hasOuterChain(int first, int last) const
     const int open = m_document->match(last);
     // Rejects non-list expressions once no direct operators or head group hit.
     if ((closer != RPAREN
-            && closer != RBRACE)
+            && closer != RBRACE
+        )
         || open <= first
         || ! this->isListOpen(open)
     ) {
@@ -1362,7 +1388,8 @@ QList<int > FormatExpressionLayout::chainOperators(int first, int last) const
         // Jumps past nested bracket groups so inner operators stay scoped.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && match > i
         ) {
             i = match;
@@ -1413,7 +1440,8 @@ QList<int > FormatExpressionLayout::chainOperators(int first, int last) const
         // template brackets.
         const int rank = isMemberAccess(token)
             ? MemberAccessRank
-            : ((token == LANGLE || token == RANGLE) ? 7 : operatorPrecedence(token));
+            : ((token == LANGLE || token == RANGLE)
+                ? 7 : operatorPrecedence(token));
         // Skips non-binary tokens or unary operators not after an operand end.
         if (rank == 0
             || i == first
@@ -1433,64 +1461,6 @@ QList<int > FormatExpressionLayout::chainOperators(int first, int last) const
         }
     }
     return assignment >= 0 ? QList<int >() << assignment : operators;
-}
-
-/*!
-    Tells whether the member access chain from @p first up to @p last, whose
-    operators are @p operators, should use builder-style breaking before
-    `.` / `->`: true for 3+ member accesses, for 2 member accesses when both
-    are method calls, or when the receiver before the first `.` / `->` is a
-    method or constructor call exceeding 15 columns. A single member call or a
-    2-member access containing a variable is not a builder chain.
-*/
-bool FormatExpressionLayout::isBuilderMemberChain(
-        int first, int last, const QList<int > & operators) const
-{
-    // Requires a chain starting with `.` or `->` member access.
-    if (operators.isEmpty()
-        || ! isMemberAccess(m_document->token(operators.first()))
-    ) {
-        return false;
-    }
-    int memberCount = 0;
-    // Counts contiguous `.` or `->` operators at the front of `operators`.
-    while (memberCount < operators.size()
-        && isMemberAccess(m_document->token(operators.at(memberCount)))
-    ) {
-        ++memberCount;
-    }
-    const int receiverLast = operators.first() - 1;
-    const int receiverOpen = m_document->match(receiverLast);
-    // Treats long call receivers (> 15 cols) as fluent builder heads.
-    if (m_document->token(receiverLast) == RPAREN
-        && receiverOpen > first
-        && this->isListOpen(receiverOpen)
-        && textWidth(this->oneLine(first, receiverLast)) > 15
-    ) {
-        return true;
-    }
-    // Treats three or more chained member steps as a builder chain.
-    if (memberCount >= 3) {
-        return true;
-    }
-    // Rejects single member accesses once long receiver calls were checked.
-    if (memberCount < 2) {
-        return false;
-    }
-    // Requires both steps of a 2-step chain to be function or method calls.
-    for (int i = 0; i < memberCount; ++i) {
-        const int segLast = i + 1 < operators.size() ? operators.at(i + 1) - 1
-                                                     : last;
-        const int segOpen = m_document->match(segLast);
-        // Rejects field accesses lacking a matching `(...)` call list.
-        if (m_document->token(segLast) != RPAREN
-            || segOpen <= operators.at(i)
-            || ! this->isListOpen(segOpen)
-        ) {
-            return false;
-        }
-    }
-    return true;
 }
 
 /*!
@@ -1564,7 +1534,8 @@ bool FormatExpressionLayout::logicalGroupNeedsBreak(
     if (m_logicalBundleLimit == 1
         && (per == QLL("pair-root")
             || (per == QLL("pair-bundle")
-                && ! hasOuterPair)
+                && ! hasOuterPair
+            )
         )
     ) {
         return true;
@@ -1612,7 +1583,8 @@ int FormatExpressionLayout::bundleForceLimit(
     // into `pair-bundle` and `pair-root`.
     if (m_logicalBundleLimit == 1
         && (per == QLL("pair-bundle")
-            || per == QLL("pair-root"))
+            || per == QLL("pair-root")
+        )
     ) {
         return 1;
     }
@@ -1704,6 +1676,18 @@ QByteArray FormatExpressionLayout::layoutChain(
             groupClose - 1
         );
         const QByteArray suffix = this->oneLine(firstMember, last);
+        const int groupTrailing = ! m_conditions->joinsChain(
+            first,
+            last,
+            operators)
+            && operators.size() == 1
+            && column + textWidth(this->oneLine(first, groupClose)) <= wrap
+            && this->fits(
+                textWidth(this->pad()) + 4,
+                suffix,
+                trailing,
+                first
+            ) ? 0 : textWidth(suffix) + trailing;
         // Lays out the group recursively when its inner chain has binary ops.
         if ( ! inner.isEmpty()
             && operatorPrecedence(m_document->token(inner.first())) > 0
@@ -1713,7 +1697,7 @@ QByteArray FormatExpressionLayout::layoutChain(
                 first,
                 groupClose,
                 column,
-                textWidth(suffix) + trailing
+                groupTrailing
             );
             --m_paddingLevel;
             // Attaches the member suffix if breaking the group inserted lines.
@@ -1848,16 +1832,24 @@ QByteArray FormatExpressionLayout::layoutChain(
         }
     }
 
-    // Splits a right-hand numeric math chain in place while the left head fits.
+    // Splits a right-hand numeric math chain or single stream operand in place
+    // while the left head fits.
     if ( ! isMemberAccess(m_document->token(firstOperator))
         && ! (forceMath
-            && isMathOperator(m_document->token(firstOperator)))
-        && isNumberMathChain(m_document, firstOperator + 1, firstOperandLast)
+            && isMathOperator(m_document->token(firstOperator))
+        )
+        && (isNumberMathChain(m_document, firstOperator + 1, firstOperandLast)
+            || (operators.size() == 1
+                && m_document->token(firstOperator) == LTLT
+                && m_document->token(firstOperator + 1) != LPAREN
+                && m_document->symbolLine(firstOperator)
+                    == m_document->symbolLine(first)
+            )
+        )
     ) {
         const QByteArray head = this->oneLine(first, firstOperator) + ' ';
         const int valueColumn = column + textWidth(head);
-        // Lays out the right numeric chain when
-        // its start column stays <= `wrap`.
+        // Lays out the right numeric or stream chain when start <= `wrap`.
         if (valueColumn <= wrap) {
             const QByteArray value = this->layout(
                 firstOperator + 1,
@@ -1867,10 +1859,12 @@ QByteArray FormatExpressionLayout::layoutChain(
                 forceMath
             );
             const int split = value.indexOf('\n');
+            const int lineLimit = m_document->token(firstOperator) == LTLT
+                ? wrap : wrapMax;
             // Keeps the laid-out right operand when
-            // its first slice fits `wrapMax`.
+            // its first slice fits `lineLimit`.
             if (split >= 0
-                && valueColumn + textWidth(value.left(split)) <= wrapMax
+                && valueColumn + textWidth(value.left(split)) <= lineLimit
             ) {
                 const QByteArray prefix = head + value;
                 // Returns directly if no more chain
@@ -1904,8 +1898,7 @@ QByteArray FormatExpressionLayout::layoutChain(
         forceMath
     );
     const int compareStep = comparisonRank(m_document->token(operators.first()))
-            >= 1
-        ? 1 : 0;
+            >= 1 ? 1 : 0;
     return lead + this->layoutChainRest(
         first,
         last,
@@ -1962,7 +1955,7 @@ QByteArray FormatExpressionLayout::layoutChainRest(
     const int offset = m_document->symbols().at(first).from;
     const int wrapMax = wrapMaxAt(m_document, offset);
     const bool isBroken = m_document->symbolLine(first)
-        != m_document->symbolEndLine(last);
+            != m_document->symbolEndLine(last);
     const bool forceHere = forceMath
         && isMathOperator(m_document->token(operators.first()));
     const bool isLogicalChain = m_document->token(operators.first()) == ANDAND
@@ -1993,7 +1986,7 @@ QByteArray FormatExpressionLayout::layoutChainRest(
         operators.first()
     ));
     const bool builderChain = isMemberChain
-        && this->isBuilderMemberChain(first, last, operators);
+        && ! m_conditions->joinsChain(first, last, operators);
     // Packs qualifying early operators onto line
     // 1 when unsplit and not after `)`.
     if (keepsLeading && ! isBroken && ! afterClosingLine) {
@@ -2023,9 +2016,11 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                         operators.at(end),
                         percentUsed,
                         FormatFileConfig::schema()
-                            ->programFor(QString(QLL("structure.wrapChainAt")))))
+                            ->programFor(QString(QLL("structure.wrapChainAt"))))
+                )
                 || (logicalLimit > 0
-                    && end + 1 >= logicalLimit)
+                    && end + 1 >= logicalLimit
+                )
                 || ! this->fits(
                     column,
                     this->oneLine(first, operandLast),
@@ -2130,7 +2125,8 @@ QByteArray FormatExpressionLayout::layoutChainRest(
         }
         // Splits member access groups right after a closing line or sub-chain.
         if ((afterClosingLine
-                || subChain)
+                || subChain
+            )
             && isMemberAccess(m_document->token(group.first()))
             && group.size() > 1
         ) {
@@ -2150,7 +2146,8 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                 // Joins onto a closing `)` line unless `&&` or `||` starts it.
                 if (afterClosingLine
                     && (operators.size() == 1
-                        || operatorsInMiddleAt(m_document, offset))
+                        || operatorsInMiddleAt(m_document, offset)
+                    )
                     && m_document->token(group.first()) != ANDAND
                     && m_document->token(group.first()) != OROR
                     && width + space.size() + textWidth(line) + tail <= wrapMax
@@ -2190,14 +2187,22 @@ QByteArray FormatExpressionLayout::layoutChainRest(
             // Tries joining non-logical operators
             // onto closing lines or subchains.
             if (((afterClosingLine
-                        && ! followsCall
+                        && ( ! followsCall
+                            || (isMemberChain
+                                && ! builderChain
+                            )
+                        )
                         && (member
                             || operators.size() == 1
-                            || operatorsInMiddleAt(m_document, offset))
+                            || operatorsInMiddleAt(m_document, offset)
+                        )
                     )
                     || (subChain
                         && member
-                        && subChainMode != QLL("always"))
+                        && ( ! builderChain
+                            || subChainMode != QLL("always")
+                        )
+                    )
                 )
                 && m_document->token(op) != ANDAND
                 && m_document->token(op) != OROR
@@ -2222,11 +2227,14 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                 ) {
                     limit = wrapColumn(m_document, offset);
                 }
-                // Joins inline when sub-chain mode says
-                // `never` or slice fits limit.
+                // Joins inline when `joinChain` or sub-chain allows,
+                // else when the slice fits `limit`.
                 if ((subChain
                         && ! afterClosingLine
-                        && subChainMode == QLL("never"))
+                        && ( ! builderChain
+                            || subChainMode == QLL("never")
+                        )
+                    )
                     || operatorColumn + textWidth(lead) + width + (firstBreak < 0 ? extra : 0)
                         <= limit
                 ) {
@@ -2254,7 +2262,8 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                 // Keeps one line when allowed, else
                 // wraps list call or expression.
                 if (( ! forceMath
-                        || member)
+                        || member
+                    )
                     && ! this->logicalGroupNeedsBreak(
                         op + 1,
                         operandLast,
@@ -2339,7 +2348,8 @@ int FormatExpressionLayout::chainStepsIn(
         return m_stepRoot;
     }
     const Token last = m_document->token(headLast);
-    return ! closesEarlierLine(m_document, headLast)
+    return ! (head.contains('\n')
+        && closesEarlierLine(m_document, headLast))
         && last != STRING_LITERAL
         && ! startsWithStringLiteral(m_document, headFirst);
 }
@@ -2372,7 +2382,8 @@ QByteArray FormatExpressionLayout::layoutGroup(
     const QByteArray text = this->oneLine(open, close);
     // Returns one line when the group fits and is not forced by bundle limits.
     if ((this->fits(column, text, trailing, open)
-            && ! this->logicalGroupNeedsBreak(open, close, column))
+            && ! this->logicalGroupNeedsBreak(open, close, column)
+        )
         || close <= open + 1
     ) {
         return text;
@@ -2437,12 +2448,14 @@ QByteArray FormatExpressionLayout::layoutGroup(
     const Token afterClose = m_document->token(close + 1);
     // Keeps closing `)` inline on logical or ternary-head groups when it fits.
     if ((firstOperator == ANDAND
-            || firstOperator == OROR)
+            || firstOperator == OROR
+        )
         && (afterClose == ANDAND
             || afterClose == OROR
             || afterClose == RPAREN
             || afterClose == QUESTION
-            || afterClose == SEMIC)
+            || afterClose == SEMIC
+        )
         && m_document->symbolEndLine(close - 1) == m_document->symbolLine(close)
         && lastLineWidth(group) + 1 + trailing <= wrapMax
     ) {
@@ -2772,7 +2785,8 @@ QByteArray FormatExpressionLayout::itemText(
     // Delegates single-line, chain, call, ternary,
     // or mixed items to `layout()`.
     if ( ! (isPlain
-            || this->breaksOnlyBetweenLiterals(first, last))
+            || this->breaksOnlyBetweenLiterals(first, last)
+        )
         || m_document->symbolLine(first) == m_document->symbolEndLine(last)
     ) {
         return this->layout(first, last, column, trailing);
@@ -2835,11 +2849,12 @@ bool FormatExpressionLayout::breaksOnlyBetweenLiterals(
     // Scans each adjacent token pair for line breaks not between literals.
     for (int i = first + 1; i <= last; ++i) {
         const bool isBreak = m_document->symbolEndLine(i - 1)
-            != m_document->symbolLine(i);
+                != m_document->symbolLine(i);
         // Rejects any line break whose neighbors are not both string literals.
         if (isBreak
             && (m_document->token(i - 1) != STRING_LITERAL
-                || ! startsWithStringLiteral(m_document, i))
+                || ! startsWithStringLiteral(m_document, i)
+            )
         ) {
             return false;
         }
@@ -2890,16 +2905,7 @@ bool FormatExpressionLayout::mayBreakList(int open, int itemCount) const
 */
 bool FormatExpressionLayout::isListOpen(int open) const
 {
-    const Token before = m_document->token(open - 1);
-    // Recognizes function, template-call, and callable-index parentheses.
-    if (m_document->token(open) == LPAREN) {
-        return before == IDENTIFIER
-            || before == RANGLE
-            || before == GTGT
-            || before == RBRACK;
-    }
-    return m_document->token(open) == LBRACE
-        && m_document->braceScope(open) == FormatDocument::InitScope;
+    return isListOpenToken(m_document, open);
 }
 
 /*!

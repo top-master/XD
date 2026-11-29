@@ -50,7 +50,13 @@ FormatScopeConditions::FormatScopeConditions(const FormatDocument *document)
     * `is-template`: the scope's function, or its class, is a template;
     * `is-outline`: the scope's function is defined outside its class body;
     * `is-header`: the file is a header (see FormatDocument::isHeader()),
-      and `is-non-header`: it is not.
+      and `is-non-header`: it is not;
+    * `is-signature`: the enclosing call is a declaration parameter list;
+    * `is-root`: the token is a control head or its direct opening `(`;
+    * `is-complex`: the condition group holds parenthesized operands,
+      a ternary, or multi-line or wrapped comparisons;
+    * `is-chain-complex`: the member chain has three or more member steps,
+      or two member steps that are both calls.
 */
 QStringList FormatScopeConditions::names()
 {
@@ -63,7 +69,10 @@ QStringList FormatScopeConditions::names()
         << QString(QLL("is-outline"))
         << QString(QLL("is-header"))
         << QString(QLL("is-non-header"))
-        << QString(QLL("is-signature"));
+        << QString(QLL("is-signature"))
+        << QString(QLL("is-root"))
+        << QString(QLL("is-complex"))
+        << QString(QLL("is-chain-complex"));
 }
 
 namespace {
@@ -92,10 +101,11 @@ public:
             int target,
             bool condition,
             const int *count,
-            const qreal *spaceRemaining)
+            const qreal *spaceRemaining,
+            const bool *isComplex = Q_NULLPTR)
         : m_scope(scope), m_token(token), m_target(target)
         , m_condition(condition), m_count(count)
-        , m_spaceRemaining(spaceRemaining)
+        , m_spaceRemaining(spaceRemaining), m_isComplex(isComplex)
     {
     }
 
@@ -119,12 +129,18 @@ private:
     bool m_condition;
     const int *m_count;
     const qreal *m_spaceRemaining;
+    const bool *m_isComplex;
 };
 
 bool ArgumentContext::predicate(const QString &name, bool *value) const
 {
     Config::Cache::skip();
-    return this->m_scope->nameHolds(this->m_token, name, value);
+    return this->m_scope->nameHolds(
+        this->m_token,
+        name,
+        value,
+        this->m_isComplex
+    );
 }
 
 bool ArgumentContext::value(qreal *value) const
@@ -169,6 +185,174 @@ const FormatFileConfig *ArgumentContext::fileConfig() const
 {
     const FormatDocument *document = this->m_scope->document();
     return &document->configAt(document->symbols().at(this->m_token).from);
+}
+
+/*!
+    Measures the text width inside delimiters of the @a index-th segment of a
+    chain (`first..last` split at @a operators), or returns false if @a index
+    lies outside the chain.
+*/
+static bool chainSegmentContentWidth(
+        const FormatDocument *document,
+        int first,
+        int last,
+        const QList<int > & operators,
+        int index,
+        qreal *length)
+{
+    // Rejects out-of-range segment indexes so conditions miss cleanly.
+    if (index < 0 || index > operators.size()) {
+        return false;
+    }
+    const int segFirst = index == 0 ? first : operators.at(index - 1) + 1;
+    const int segLast = index < operators.size() ? operators.at(index) - 1
+                                                 : last;
+    const Token closer = segLast >= segFirst ? document->token(segLast)
+                                             : NOTOKEN;
+    // Measures the one-line text inside matched `(...)`, `[...]`, or `{...}`.
+    if (closer == RPAREN || closer == RBRACK || closer == RBRACE) {
+        const int segOpen = document->match(segLast);
+        // Extracts width between delimiters when `segOpen` belongs to segment.
+        if (segOpen >= segFirst) {
+            *length = segOpen + 1 < segLast
+                ? textWidth(oneLineTokens(document, segOpen + 1, segLast - 1))
+                : 0;
+            return true;
+        }
+    }
+    *length = 0;
+    return true;
+}
+
+/*!
+    Tells whether the member chain @a first..@a last with @a operators has
+    three or more member steps, or two member steps that are both calls.
+*/
+static bool isComplexMemberChain(
+        const FormatDocument *document,
+        int first,
+        int last,
+        const QList<int > & operators)
+{
+    Q_UNUSED(first);
+    // Requires a chain starting with `.` or `->` member access.
+    if (operators.isEmpty()
+        || ! isMemberAccess(document->token(operators.first()))
+    ) {
+        return false;
+    }
+    int memberCount = 0;
+    // Counts contiguous `.` or `->` operators at the front of `operators`.
+    while (memberCount < operators.size()
+        && isMemberAccess(document->token(operators.at(memberCount)))
+    ) {
+        ++memberCount;
+    }
+    // Treats three or more chained member steps as a complex builder chain.
+    if (memberCount >= 3) {
+        return true;
+    }
+    // Single-step chains without long receivers remain non-complex.
+    if (memberCount < 2) {
+        return false;
+    }
+    // Requires both steps of a 2-step chain to be function or method calls.
+    for (int i = 0; i < memberCount; ++i) {
+        const int segLast = i + 1 < operators.size() ? operators.at(i + 1) - 1
+                                                     : last;
+        const int segOpen = document->match(segLast);
+        // Rejects field accesses lacking a matching `(...)` call list.
+        if (document->token(segLast) != RPAREN
+            || segOpen <= operators.at(i)
+            || ! isListOpenToken(document, segOpen)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/*!
+    Answers condition queries (`chainContents()`, `isChainComplex`, and scope
+    predicates) for `[Structure] joinChain` over a member chain range.
+*/
+class ChainContext : public FormatConditionContext
+{
+    typedef FormatConditionContext super;
+public:
+
+    inline ChainContext(
+            FormatScopeConditions *scope,
+            int first,
+            int last,
+            const QList<int > & operators)
+        : m_scope(scope)
+        , m_first(first)
+        , m_last(last)
+        , m_operators(operators)
+    {
+    }
+
+    inline QStringList onNames() const Q_DECL_OVERRIDE_IL
+    { return FormatScopeConditions::names(); }
+    bool predicate(const QString & name, bool *value) const Q_DECL_OVERRIDE;
+    bool chainContents(int index, qreal *length) const Q_DECL_OVERRIDE;
+    bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
+    bool isTarget(const QString & kind, bool *value) const Q_DECL_OVERRIDE;
+    const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE;
+
+private:
+    FormatScopeConditions *m_scope;
+    int m_first;
+    int m_last;
+    const QList<int > & m_operators;
+};
+
+bool ChainContext::predicate(const QString & name, bool *value) const
+{
+    Config::Cache::skip();
+    // Resolves `isChainComplex` directly from the chain's
+    // member call structure.
+    if (name == QLL("isChainComplex")) {
+        *value = isComplexMemberChain(
+            this->m_scope->document(),
+            this->m_first,
+            this->m_last,
+            this->m_operators
+        );
+        return true;
+    }
+    return this->m_scope->nameHolds(this->m_first, name, value);
+}
+
+bool ChainContext::chainContents(int index, qreal *length) const
+{
+    Config::Cache::skip();
+    return chainSegmentContentWidth(
+        this->m_scope->document(),
+        this->m_first,
+        this->m_last,
+        this->m_operators,
+        index,
+        length
+    );
+}
+
+bool ChainContext::spaceRemaining(qreal *percent) const
+{
+    *percent = this->m_scope->spaceRemaining(this->m_first);
+    return true;
+}
+
+bool ChainContext::isTarget(const QString & kind, bool *value) const
+{
+    return this->m_scope->targetIs(this->m_first, kind, value);
+}
+
+const FormatFileConfig *ChainContext::fileConfig() const
+{
+    const FormatDocument *document = this->m_scope->document();
+    return &document->configAt(document->symbols().at(this->m_first).from);
 }
 
 /*!
@@ -281,12 +465,172 @@ bool FormatScopeConditions::holdsAt(
     };
     ```
 */
+static bool isRootConditionToken(const FormatDocument *document, int token)
+{
+    // Guards token index bounds before inspecting keyword context.
+    if (token < 0 || token >= document->symbols().size()) {
+        return false;
+    }
+    const Token current = document->token(token);
+    // Treats control statement keywords themselves as root condition sites.
+    if (current == IF
+        || current == WHILE
+        || current == FOR
+        || current == SWITCH
+    ) {
+        return true;
+    }
+    // Treats the opening `(` immediately following a control keyword as root.
+    if (token > 0 && current == LPAREN) {
+        const Token before = document->token(token - 1);
+        return before == IF
+            || before == WHILE
+            || before == FOR
+            || before == SWITCH;
+    }
+    return false;
+}
+
+static bool hasTernaryInSpan(
+        const FormatDocument *document, int first, int last)
+{
+    int depth = 0;
+    // Scans for top-level `?` inside the candidate operand span.
+    for (int i = first; i <= last; ++i) {
+        const Token token = document->token(i);
+        // Jumps past nested bracketed groups to inspect only operand level.
+        if (token == LPAREN || token == LBRACK || token == LBRACE) {
+            ++depth;
+        } else if (token == RPAREN || token == RBRACK || token == RBRACE) {
+            // Decrements nesting depth when leaving a grouped sub-expression.
+            --depth;
+        } else if (depth == 0 && token == QUESTION) {
+            // Signals ternary complexity when `?` occurs at top operand depth.
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool isComplexConditionGroup(const FormatDocument *document, int token)
+{
+    // Normalizes keyword tokens onto their following `(` group opener.
+    int open = token;
+    // Advances from control keyword to its opening condition parenthesis.
+    if (open + 1 < document->symbols().size()
+        && (document->token(open) == IF
+            || document->token(open) == WHILE
+            || document->token(open) == FOR
+            || document->token(open) == SWITCH
+        )
+        && document->token(open + 1) == LPAREN
+    ) {
+        ++open;
+    }
+    const int close = open >= 0
+        && open < document->symbols().size()
+        && document->token(open) == LPAREN
+        ? document->match(open) : -1;
+    // Rejects non-parenthesized tokens before collecting logical operands.
+    if (close <= open + 1) {
+        return false;
+    }
+    QList<int > logicalOps;
+    int depth = 0;
+    // Collects top-level `&&` and `||` operators separating operands.
+    for (int i = open + 1; i < close; ++i) {
+        const Token current = document->token(i);
+        // Tracks nested bracket depth inside the condition group.
+        if (current == LPAREN || current == LBRACK || current == LBRACE) {
+            ++depth;
+        } else if (current == RPAREN
+            || current == RBRACK
+            || current == RBRACE
+        ) {
+            // Decrements bracket depth on matching closer tokens.
+            --depth;
+        } else if (depth == 0 && (current == ANDAND || current == OROR)) {
+            // Records each top-level logical boundary in `logicalOps`.
+            logicalOps << i;
+        }
+    }
+    const int maximum = wrapMaxAt(
+        document,
+        document->symbols().at(open).from
+    );
+    // Evaluates each operand slice between collected logical operators.
+    for (int k = 0; k <= logicalOps.size(); ++k) {
+        const int first = k == 0 ? open + 1 : logicalOps.at(k - 1) + 1;
+        const int last = k == logicalOps.size() ? close - 1
+                                                : logicalOps.at(k) - 1;
+        // Ignores empty slices on malformed operator boundaries.
+        if (first > last) {
+            continue;
+        }
+        int start = first;
+        // Advances past unary `!` prefixes before checking wrapper parens.
+        while (start < last && document->token(start) == NOT) {
+            ++start;
+        }
+        // Flags operands enclosed in parentheses as complex sub-groups.
+        if (start < last
+            && document->token(start) == LPAREN
+            && document->match(start) == last
+        ) {
+            return true;
+        }
+        // Flags ternaries inside the group as complex.
+        if (hasTernaryInSpan(document, first, last)) {
+            return true;
+        }
+        // Flags multi-line or overflowing comparisons as complex.
+        if ( ! loosestOperators(
+                document,
+                first,
+                last,
+                &comparisonRank,
+                0,
+                Q_NULLPTR
+            ).isEmpty()
+            && (document->symbolLine(first) < document->symbolEndLine(last)
+                || continuationIndent(0) + textWidth(sourceText(
+                    document,
+                    first,
+                    last
+                )) > maximum
+            )
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FormatScopeConditions::isComplex(int token) const
+{
+    return isComplexConditionGroup(this->m_document, token);
+}
+
 bool FormatScopeConditions::nameHolds(
-        int token, const QString & name, bool *value)
+        int token,
+        const QString & name,
+        bool *value,
+        const bool *isComplex)
 {
     // Handles constant `always` and `never` condition predicates directly.
     if (name == QLL("always") || name == QLL("never")) {
         *value = name == QLL("always");
+        return true;
+    }
+    // Checks whether `token` sits at a control statement condition root.
+    if (name == QLL("isRoot")) {
+        *value = isRootConditionToken(this->m_document, token);
+        return true;
+    }
+    // Resolves `isComplex`, honoring any layout-pass override
+    // before AST lookup.
+    if (name == QLL("isComplex")) {
+        *value = isComplex ? *isComplex : this->isComplex(token);
         return true;
     }
     // Checks whether the token line lies inside the formatted selection.
@@ -674,7 +1018,8 @@ static QList<QPair<int, int > > targetItems(
         // Jumps over matched nested `( )`, `[ ]`, or `{ }` groups.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && document->match(i) > i
         ) {
             i = document->match(i);
@@ -795,7 +1140,8 @@ static int scanConditionBundleCount(
             && (token == SEMIC
                 || token == COMMA
                 || token == QUESTION
-                || token == COLON)
+                || token == COLON
+            )
         ) {
             break;
         }
@@ -996,7 +1342,8 @@ bool FormatScopeConditions::conditionCount(
             end = m_document->match(root) - 1;
         }
     } else if ((m_document->token(token) == LPAREN
-            || m_document->token(token) == LBRACK)
+            || m_document->token(token) == LBRACK
+        )
         && m_document->match(token) > token
     ) {
         // Bounds scan strictly inside the parenthesized or indexed sub-group.
@@ -1239,6 +1586,83 @@ int FormatScopeConditions::operatorPadding(int token)
         token
     );
     return value.isValid() ? qMax(0, FormatFileConfig::countOf(value)) : 0;
+}
+
+bool FormatScopeConditions::choiceAlwaysAt(
+        const QString & key,
+        const QStringList & program,
+        bool fallbackAlways,
+        int token,
+        const bool *isComplex)
+{
+    // Uses static choice mode when no condition program is compiled.
+    if (program.isEmpty()) {
+        return fallbackAlways;
+    }
+    const ArgumentContext context(
+        this,
+        token,
+        this->argumentTarget(token),
+        false,
+        Q_NULLPTR,
+        Q_NULLPTR,
+        isComplex
+    );
+    const QVariant value = resolveOf(key, program, &context);
+    // Accepts resolved choice text (`always` vs `never`), falling back cleanly.
+    if (value.isValid()) {
+        return value.toString() == QLL("always");
+    }
+    return fallbackAlways;
+}
+
+bool FormatScopeConditions::compactAlwaysAt(int token, const bool *isComplex)
+{
+    const FormatFileConfig & config = m_document->configAt(
+        m_document->symbols().at(token).from
+    );
+    return this->choiceAlwaysAt(
+        QString(QLL("structure.compact")),
+        config.compactCondition,
+        config.compact == FormatFileConfig::CompactAlways,
+        token,
+        isComplex
+    );
+}
+
+bool FormatScopeConditions::reusePaddingAt(int token, const bool *isComplex)
+{
+    const FormatFileConfig & config = m_document->configAt(
+        m_document->symbols().at(token).from
+    );
+    return this->choiceAlwaysAt(
+        QString(QLL("structure.reusePadding")),
+        config.reusePaddingCondition,
+        config.reusePadding == FormatFileConfig::CompactAlways,
+        token,
+        isComplex
+    );
+}
+
+bool FormatScopeConditions::joinsChain(
+        int first, int last, const QList<int > & operators)
+{
+    const FormatFileConfig & config = m_document->configAt(
+        m_document->symbols().at(first).from
+    );
+    // Evaluates static `joinChain = always` / `never` directly
+    // when unconditioned.
+    if (config.joinChainCondition.isEmpty()) {
+        return config.joinChain == FormatFileConfig::CompactAlways;
+    }
+    const bool fallback = config.joinChain == FormatFileConfig::CompactAlways;
+    const ChainContext context(this, first, last, operators);
+    const QVariant resolved = resolveOf(
+        QString(QLL("structure.joinChain")),
+        config.joinChainCondition,
+        &context
+    );
+    return resolved.isValid() ? resolved.toString() == QLL("always") : fallback;
 }
 
 bool FormatScopeConditions::countOver(

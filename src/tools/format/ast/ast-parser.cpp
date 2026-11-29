@@ -572,7 +572,8 @@ private:
                         || this->tokenAt(k + 1) == LBRACE
                         || this->tokenAt(k + 1) == SEMIC
                         || (this->tokenAt(k + 1) == IDENTIFIER
-                            && m_symbols.at(k + 1).lexem() == "final")
+                            && m_symbols.at(k + 1).lexem() == "final"
+                        )
                     )
                 ) {
                     className = m_symbols.at(k).lexem();
@@ -668,7 +669,8 @@ private:
                 ++depth;
             } else if ((t == RPAREN
                     || t == RBRACK
-                    || t == RBRACE)
+                    || t == RBRACE
+                )
                 && depth > 0
             ) {
                 // Pops one nesting level on matching closing delimiter.
@@ -775,7 +777,8 @@ private:
                     if (eqBeforeParen < 0
                         && scan > startTok
                         && ! (insideBlock
-                            && this->tokenAt(scan - 1) == IF)
+                            && this->tokenAt(scan - 1) == IF
+                        )
                     ) {
                         parenOpen = scan;
                     }
@@ -833,7 +836,8 @@ private:
                 if ( ! insideBlock
                     && k <= limitTok
                     && (this->tokenAt(k) == LBRACE
-                        || this->tokenAt(k) == SEMIC)
+                        || this->tokenAt(k) == SEMIC
+                    )
                 ) {
                     Q_UNUSED(hasArrowReturn);
                     return this->parseFunctionDecl(
@@ -952,7 +956,8 @@ private:
                 // Opens top-level template angle nesting.
                 ++angleDepth;
             } else if ((t == RANGLE
-                    || t == GTGT)
+                    || t == GTGT
+                )
                 && angleDepth > 0
                 && parenDepth == 0
                 && braceDepth == 0
@@ -1299,7 +1304,8 @@ private:
                 ++depth;
             } else if ((t == RPAREN
                     || t == RBRACK
-                    || t == RBRACE)
+                    || t == RBRACE
+                )
                 && depth > 0
             ) {
                 // Pops one nesting level on matching closing delimiter.
@@ -1795,14 +1801,16 @@ private:
                 ++depth;
             } else if ((t == LPAREN
                     || t == LBRACK
-                    || t == LBRACE)
+                    || t == LBRACE
+                )
                 && depth > 0
             ) {
                 // Pops one nesting level when scanning backward past opener.
                 --depth;
             } else if (depth == 0
                 && (t == DOT
-                    || t == ARROW)
+                    || t == ARROW
+                )
                 && k < lastTok
             ) {
                 // Builds member-access AST node for top-level `.` or `->`.

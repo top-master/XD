@@ -55,9 +55,11 @@ bool isMacroName(const QByteArray & name)
         const char c = name.at(i);
         // Fails immediately on lowercase letters or punctuation inside `name`.
         if ( ! (c >= 'A'
-                && c <= 'Z')
+                && c <= 'Z'
+            )
             && ! (c >= '0'
-                && c <= '9')
+                && c <= '9'
+            )
             && c != '_'
         ) {
             return false;
@@ -142,7 +144,8 @@ static void readClassHead(const FormatDocument *document,
             last = document->lexem(k);
         } else if (depth == 0
             && (token == COMMA
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && ! last.isEmpty()
         ) {
             // Commits the rightmost top-level base identifier at `,` or `{`.
@@ -173,7 +176,8 @@ FormatClassMembers collectMembers(
         if (token == SEMIC
             || token == RBRACE
             || (token == LBRACE
-                && document->match(i) > i)
+                && document->match(i) > i
+            )
             || document->isAccessLabel(i)
         ) {
             isStatic = false;
@@ -249,7 +253,8 @@ bool isMacroArgument(const FormatDocument *document, int index)
         const Token token = document->token(k);
         // Jumps backward over closed sibling parenthesized or indexed spans.
         if ((token == RPAREN
-                || token == RBRACK)
+                || token == RBRACK
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -337,7 +342,8 @@ QByteArray classNameOf(const FormatDocument *document, int brace)
             templateDepth -= 2;
         } else if (templateDepth == 0
             && (token == CLASS
-                || token == STRUCT)
+                || token == STRUCT
+            )
             && document->token(k + 1) == IDENTIFIER
         ) {
             // Skips intermediate export macros to return the final identifier.
@@ -522,7 +528,8 @@ static bool capturesThis(const FormatDocument *document, int bracket)
     if (first == EQ
         || (first == AND
             && (bracket + 2 == close
-                || document->token(bracket + 2) == COMMA)
+                || document->token(bracket + 2) == COMMA
+            )
         )
     ) {
         return true;
@@ -590,7 +597,8 @@ QSet<QByteArray > declaredLocalNames(
         // Rejects member accesses like `obj.field` where `field` follows `.`.
         if (document->token(i - 1) == IDENTIFIER
             && (before == DOT
-                || before == ARROW)
+                || before == ARROW
+            )
         ) {
             continue;
         }

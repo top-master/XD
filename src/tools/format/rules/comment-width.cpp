@@ -265,11 +265,13 @@ QStringList FormatCommentWidthRule::wrap(
             // Record the punctuation break closest to
             // column inside the preferred window.
             if ((afterPunctuation
-                    || beforeParenthesis)
+                    || beforeParenthesis
+                )
                 && end >= column - window
                 && (punctuation < 0
                     || qAbs(end - column) < qAbs(
-                        width + punctuation - column))
+                        width + punctuation - column)
+                )
             ) {
                 punctuation = i;
             }
@@ -548,7 +550,7 @@ bool FormatCommentWidthRule::rewrap(
         document->text().mid(lineStart, lines.at(first).offset - lineStart)
     ).size();
     const bool anyTarget = fileConfig.commentTarget
-        == FormatFileConfig::CommentTargetAny;
+            == FormatFileConfig::CommentTargetAny;
     bool underfilled = false;
     // Check underfilled lines when greedy filling
     // across adjacent lines is enabled.

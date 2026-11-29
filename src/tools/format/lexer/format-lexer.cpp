@@ -366,7 +366,8 @@ const char *tryScanTripleString(
             } else if (p + 1 < end
                 && (*p == '\n'
                     || p[1] == '\r'
-                    || p[1] == '\n')
+                    || p[1] == '\n'
+                )
             ) {
                 // Counts single escaped CR or LF byte inside triple string.
                 if (p[1] == '\n' || p[1] == '\r') {
@@ -644,7 +645,8 @@ Token scanNumberLiteral(const char * & cur, const char *end)
                 && (*cur == 'u'
                     || *cur == 'U'
                     || *cur == 'l'
-                    || *cur == 'L')
+                    || *cur == 'L'
+                )
             ) {
                 ++cur;
             }
@@ -657,7 +659,8 @@ Token scanNumberLiteral(const char * & cur, const char *end)
             while (cur < end
                 && (*cur == '0'
                     || *cur == '1'
-                    || *cur == '\'')
+                    || *cur == '\''
+                )
             ) {
                 ++cur;
             }
@@ -666,7 +669,8 @@ Token scanNumberLiteral(const char * & cur, const char *end)
                 && (*cur == 'u'
                     || *cur == 'U'
                     || *cur == 'l'
-                    || *cur == 'L')
+                    || *cur == 'L'
+                )
             ) {
                 ++cur;
             }
@@ -708,7 +712,8 @@ Token scanNumberLiteral(const char * & cur, const char *end)
             && (*cur == 'f'
                 || *cur == 'F'
                 || *cur == 'l'
-                || *cur == 'L')
+                || *cur == 'L'
+            )
         ) {
             ++cur;
         }
@@ -719,7 +724,8 @@ Token scanNumberLiteral(const char * & cur, const char *end)
         && (*cur == 'u'
             || *cur == 'U'
             || *cur == 'l'
-            || *cur == 'L')
+            || *cur == 'L'
+        )
     ) {
         ++cur;
     }
@@ -1102,7 +1108,8 @@ Symbols FormatLexer::tokenize(const QByteArray & input, const Options & options)
         if (isDigitChar(ch)
             || (ch == '.'
                 && cur + 1 < end
-                && isDigitChar(cur[1]))
+                && isDigitChar(cur[1])
+            )
         ) {
             const char *start = cur;
             const Token tok = scanNumberLiteral(cur, end);
@@ -1222,7 +1229,8 @@ QList<FormatComment > FormatLexer::scanComments(
             const char q = input.at(symbol.from);
             // Checks matching `"""` or `'''` delimiter prefix at `symbol.from`.
             if ((q == '"'
-                    || q == '\'')
+                    || q == '\''
+                )
                 && input.mid(symbol.from, 3) == QByteArray(3, q)
             ) {
                 const bool ownLine = symbol.lineNum > previousCodeLine;

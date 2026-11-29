@@ -34,8 +34,13 @@ QSharedPointer<const Config::ValueMatcher > Config::Name::create(bool takesCall)
 /*!
     Matches @a value when it is a C++ name.
 */
-bool Config::Name::match(const QString & value, QString *matched) const
+Config::Match Config::Name::match(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
+    Config::Match out;
     QString pattern = QString(QLL("(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*"));
     // Extend the name grammar with an optional
     // call-argument suffix when enabled.
@@ -46,11 +51,11 @@ bool Config::Name::match(const QString & value, QString *matched) const
     // Reject trimmed values that do not match
     // the qualified C++ identifier pattern.
     if ( ! name.exactMatch(value.trimmed())) {
-        *matched = QString();
-        return false;
+        return out;
     }
-    *matched = value.trimmed();
-    return true;
+    out.result = value.trimmed();
+    out.isValid = true;
+    return out;
 }
 
 /*!

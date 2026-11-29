@@ -39,6 +39,9 @@ public:
             qreal percentUsed,
             const QStringList & fallback);
     int operatorPadding(int token);
+    bool compactAlwaysAt(int token, const bool *isComplex = Q_NULLPTR);
+    bool reusePaddingAt(int token, const bool *isComplex = Q_NULLPTR);
+    bool joinsChain(int first, int last, const QList<int > & operators);
     bool argsOver(int token, int count);
     bool argsOver(int token, int count, qreal spaceRemaining);
     bool conditionsOver(int token, int count);
@@ -57,8 +60,13 @@ public:
             const int *knownCount,
             qreal *count) const;
     void reserve(int token, int column);
+    bool isComplex(int token) const;
     qreal spaceRemaining(int token) const;
-    bool nameHolds(int token, const QString & name, bool *value);
+    bool nameHolds(
+            int token,
+            const QString & name,
+            bool *value,
+            const bool *isComplex = Q_NULLPTR);
     bool targetIs(int token, const QString & kind, bool *value) const;
     QSet<QString > holding(int token);
     FormatMemberScope scopeOf(int token);
@@ -66,6 +74,12 @@ public:
 
 private:
 
+    bool choiceAlwaysAt(
+            const QString & key,
+            const QStringList & program,
+            bool fallbackAlways,
+            int token,
+            const bool *isComplex);
     bool holdsAt(
             const QString & key,
             const QStringList & program,

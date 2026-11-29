@@ -15,7 +15,8 @@ public:
 
     static QSharedPointer<const ValueMatcher > create();
 
-    bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    Match match(const QString & value,
+                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
 };
 

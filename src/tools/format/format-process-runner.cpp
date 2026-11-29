@@ -109,7 +109,8 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
             // a child that ended.
             while (process->canReadLine()
                 || (finished
-                    && process->bytesAvailable() > 0)
+                    && process->bytesAvailable() > 0
+                )
             ) {
                 QByteArray line = process->readLine();
                 // Strips trailing `\n` from the worker status record line.
@@ -329,11 +330,13 @@ bool FormatProcessRunner::decode(
     }
     // Appends issue, error, request, or warning records onto matching file.
     if ((fields.size() == 6
-            || fields.size() == 7)
+            || fields.size() == 7
+        )
         && (fields.at(0) == "issue"
             || fields.at(0) == "error"
             || fields.at(0) == "request"
-            || fields.at(0) == "warning")
+            || fields.at(0) == "warning"
+        )
     ) {
         const QString path = QString::fromUtf8(
             QByteArray::fromPercentEncoding(fields.at(1))

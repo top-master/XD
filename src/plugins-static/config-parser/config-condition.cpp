@@ -1230,13 +1230,21 @@ QVariant Config::Condition::settingValue(
     known one in case alone matches too: the tool that reads the setting
     reports it, as its own mode of name mismatches says (see NameMismatch).
 */
-bool Config::Condition::matchLiteral(const QString &, QString *) const
+Config::Match Config::Condition::matchLiteral(
+        const QString &,
+        const Evaluator::CompileContext *context) const
 {
-    return false;
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
+    return Config::Match();
 }
 
-bool Config::Condition::match(const QString & value, QString *matched) const
+Config::Match Config::Condition::match(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Config::Match out;
     QString normalized = value;
     normalized.replace(QLL("&&"), QLL("&"));
     normalized.replace(QLL("||"), QLL("|"));
@@ -1246,28 +1254,37 @@ bool Config::Condition::match(const QString & value, QString *matched) const
         scope = Config::Scopes::push();
         this->m_setup(scope.data());
     }
-    const Evaluator::CompileContext context(this->m_names);
+    const Evaluator::CompileContext compiler(
+        context->names() + this->m_names,
+        Q_NULLPTR,
+        context->mismatchMode()
+    );
     const QStringList program = Config::Condition::compile(
         normalized,
-        &context
+        &compiler
     );
     QString error;
     // Reject conditions that fail compilation or violate key percentage bounds.
-    if ( ! context.lastCompiled()
-        || ! Config::Condition::checkPercents(
-            program,
-            this->m_takesPercents,
-            &error)
-    ) {
-        *matched = QString();
-        return false;
+    if ( ! compiler.lastCompiled()) {
+        out.error = compiler.lastErrorForCompile();
+        return out;
+    }
+    // Reject conditions exceeding allowed percentage usage with error text.
+    if ( ! Config::Condition::checkPercents(
+        program,
+        this->m_takesPercents,
+        &error
+    )) {
+        out.error = error;
+        return out;
     }
 
     // Keeps a condition with a string as written, as the string keeps each
     // character; spells any other one the way the schema does.
     if (value.contains(QLatin1Char('"'))) {
-        *matched = value.trimmed();
-        return true;
+        out.result = value.trimmed();
+        out.isValid = true;
+        return out;
     }
     QString text;
     // Normalize spacing around boolean `&` and
@@ -1282,11 +1299,12 @@ bool Config::Condition::match(const QString & value, QString *matched) const
             text += c;
         }
     }
-    *matched = text.simplified().replace(QLL("( "), QLL("(")).replace(
+    out.result = text.simplified().replace(QLL("( "), QLL("(")).replace(
         QLL(" )"),
         QLL(")")
     );
-    return true;
+    out.isValid = true;
+    return out;
 }
 
 /*!
@@ -1527,12 +1545,15 @@ QVariant Config::Condition::eval(
     scope.close();
     // Try literal fallback matching if expression compilation failed.
     if ( ! context->lastCompiled()) {
-        QString matched;
         // Return normalized literal text when `fallback` accepts invalid code.
-        if (fallback && fallback->match(text, &matched)) {
-            context->m_lastEvalResult = FailedToCompile | Fallback;
-            context->m_lastError.clear();
-            return matched;
+        if (fallback) {
+            const Config::Match matched = fallback->match(text, context);
+            // Succeed with normalized fallback text when fallback matched.
+            if (matched.isValid) {
+                context->m_lastEvalResult = FailedToCompile | Fallback;
+                context->m_lastError.clear();
+                return matched.result;
+            }
         }
         context->m_lastEvalResult = fallback
             ? EvalRes(FailedToCompile | FailedToFallback)

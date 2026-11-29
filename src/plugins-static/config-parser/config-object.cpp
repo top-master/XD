@@ -167,12 +167,15 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
         // Test each key matcher for a literal match
         // and convert to expression value.
         for (int i = 0; i < key.matchers.size(); ++i) {
-            QString matched;
             const Config::ValueMatcher *matcher = key.matchers.at(i).data();
+            const Config::Match matched = matcher->matchLiteral(
+                value,
+                place
+            );
             // Extract and normalize the setting value using the matching rule.
-            if (matcher->matchLiteral(value, &matched)) {
+            if (matched.isValid) {
                 const QVariant resolved = matcher->settingValue(
-                    matched,
+                    matched.result,
                     place
                 );
                 // Return invalid if literal resolution

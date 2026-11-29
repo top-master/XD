@@ -131,12 +131,17 @@
       the user's lines stay. A condition picks it at each list, such as
       `is(array) ? average : never`, the default, where `is()` asks the list
       in question (see FormatConditionObject);
-    * `compact` (`[Structure]`): `always` lets a call that ends the
-      condition of an `if` or a `while`, its `(` on the keyword's line, close
-      the condition right after its own `)`, as `)) {` (see
-      FormatExpressionLayout); `never` (the
-      default) closes the condition on a line of its own, which changes fewer
-      lines of existing code;
+    * `compact` (`[Structure]`): `always` closes wrapped condition groups on
+      their last operand line (`)) {` or `))`); `never` puts every broken
+      `)` on a line of its own; the default condition
+      `is-complex || is-root ? never : always` closes simple condition
+      sub-groups inline while giving control roots and complex groups
+      their own closing line;
+    * `reusePadding` (`[Structure]`): `always` lets a wrapped condition
+      sub-group at the end of a parenthesized group reuse its parent's
+      continuation step when nothing follows it in that parent, and `never`
+      keeps its own step; the default is
+      `cfg.compact == "always" ? always : never`;
     * `bodyBraces` (`[Structure]`): `true` (the default) lets
       a body that closes in a chain of brackets move to
       its own lines, and `false` leaves such a body as it is; a condition
@@ -207,6 +212,30 @@ static const char defaultOperatorPaddingText[] =
 */
 static const char defaultWrapMistakesText[] =
     "is(array) ? \"average\" : \"never\"";
+
+/*!
+    Spells the default `[Structure] compact` (see FormatFileConfig): keeps
+    simple sub-groups inline while giving control roots and complex groups
+    their own closing lines.
+*/
+static const char defaultCompactText[] =
+    "is-complex || is-root ? never : always";
+
+/*!
+    Spells the default `[Structure] reusePadding` (see FormatFileConfig):
+    lets a wrapped sub-group reuse its parent's padding wherever `compact`
+    resolves to `always`, and keeps its own step otherwise.
+*/
+static const char defaultReusePaddingText[] =
+    "cfg.compact == \"always\" ? always : never";
+
+/*!
+    Spells the default `[Structure] joinChain` (see FormatFileConfig): keeps
+    a member chain joined while its receiver's bracketed content is short
+    and the chain is not complex.
+*/
+static const char defaultJoinChainText[] =
+    "chainContents(0) < 15 && ! isChainComplex ? always : never";
 
 /*!
     Spells the default `[Lint] byRefVariable` (see FormatFileConfig): a
@@ -318,9 +347,11 @@ QStringList FormatFileConfig::listItems(const QString &text)
         // Strips matching surrounding double or single quotes from `item`.
         if (item.size() >= 2
             && ((item.startsWith(QLatin1Char('"'))
-                && item.endsWith(QLatin1Char('"')))
+                    && item.endsWith(QLatin1Char('"'))
+                )
                 || (item.startsWith(QLatin1Char('\''))
-                    && item.endsWith(QLatin1Char('\'')))
+                    && item.endsWith(QLatin1Char('\''))
+                )
             )
         ) {
             item = item.mid(1, item.size() - 2);
@@ -352,21 +383,25 @@ class FormatExtensionsMatcher : public Config::ValueMatcher
 {
 public:
 
-    bool match(const QString &value, QString *matched) const Q_DECL_OVERRIDE
+    Config::Match match(const QString & value,
+                        const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
     {
+        Q_ASSERT(context != Q_NULLPTR);
+        Q_UNUSED(context);
+        Config::Match out;
         QRegularExpression pattern;
         // Validates either a regex pattern or a plain list of file suffixes.
         if (extensionPattern(value, &pattern)) {
             // Rejects invalid regular expressions in `[General] extensions`.
             if ( ! pattern.isValid()) {
-                return false;
+                return out;
             }
         } else {
             // Parses comma-separated suffixes and validates each item shape.
             const QStringList extensions = extensionList(value);
             // Rejects empty values except explicit `[]` empty list syntax.
             if (extensions.isEmpty() && value.trimmed() != QLL("[]")) {
-                return false;
+                return out;
             }
             // Rejects empty items or accidental regex or bracket syntax chars.
             for (int i = 0; i < extensions.size(); ++i) {
@@ -376,12 +411,13 @@ public:
                     || extensions.at(i).contains(QLatin1Char('['))
                     || extensions.at(i).contains(QLatin1Char(']'))
                 ) {
-                    return false;
+                    return out;
                 }
             }
         }
-        *matched = value;
-        return true;
+        out.result = value;
+        out.isValid = true;
+        return out;
     }
 
     QString describe() const Q_DECL_OVERRIDE
@@ -408,24 +444,29 @@ public:
     {
     }
 
-    inline bool match(const QString &value,
-                      QString *matched) const Q_DECL_OVERRIDE_IL
+    inline Config::Match match(
+            const QString & value,
+            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE_IL
     {
+        Q_ASSERT(context != Q_NULLPTR);
+        Q_UNUSED(context);
+        Config::Match out;
         const QStringList names = FormatFileConfig::listItems(value);
         const QRegularExpression pattern(m_pattern);
         // Rejects empty name lists unless explicitly permitted by schema key.
         if (names.isEmpty() && ! m_allowsEmpty) {
-            return false;
+            return out;
         }
         // Verifies every parsed list item matches `m_pattern`.
         for (int i = 0; i < names.size(); ++i) {
             // Fails validation if any item violates the key pattern.
             if ( ! pattern.match(names.at(i)).hasMatch()) {
-                return false;
+                return out;
             }
         }
-        *matched = value;
-        return true;
+        out.result = value;
+        out.isValid = true;
+        return out;
     }
 
     inline QString describe() const Q_DECL_OVERRIDE_IL
@@ -459,24 +500,30 @@ class FormatReplacementMatcher : public Config::ValueMatcher
     typedef Config::ValueMatcher super;
 public:
 
-    bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    Config::Match match(const QString & value,
+                        const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
-    QString explain(const QString & value) const Q_DECL_OVERRIDE;
+    QString explain(const QString & value,
+                    const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
 };
 
 /*!
-    Matches the replacement expression @a value into @a matched.
+    Matches the replacement expression @a value into a Config::Match.
 */
-bool FormatReplacementMatcher::match(
-        const QString & value, QString *matched) const
+Config::Match FormatReplacementMatcher::match(
+        const QString & value,
+        const Config::Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Config::Match out;
+    out.error = this->explain(value, context);
     // Rejects replacement values whose syntax explanation is non-empty.
-    if ( ! this->explain(value).isEmpty()) {
-        *matched = QString();
-        return false;
+    if ( ! out.error.isEmpty()) {
+        return out;
     }
-    *matched = value.trimmed();
-    return true;
+    out.result = value.trimmed();
+    out.isValid = true;
+    return out;
 }
 
 /*!
@@ -490,28 +537,31 @@ QString FormatReplacementMatcher::describe() const
 /*!
     Describes why the replacement expression @a value does not compile.
 */
-QString FormatReplacementMatcher::explain(const QString & value) const
+QString FormatReplacementMatcher::explain(
+        const QString & value,
+        const Config::Evaluator::CompileContext *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
     const QSharedPointer<Config::Scopes::Scope > scope =
         FormatTemplateObject::argumentScope(value);
     Q_UNUSED(scope);
     const QStringList words;
-    const Config::Evaluator::CompileContext context(
+    const Config::Evaluator::CompileContext subContext(
         FormatReplaceTypesContext().names(),
         &words,
         Config::NameMismatchError
     );
-    Config::Condition::compile(value, &context);
+    Config::Condition::compile(value, &subContext);
     // Accepts values that compile cleanly as template replacement code.
-    if (context.lastCompiled()) {
+    if (subContext.lastCompiled()) {
         return QString();
     }
-    QString matched;
     // Also accepts plain qualified replacement call names verbatim.
-    if (Config::Name(true).match(value, &matched)) {
+    if (Config::Name(true).match(value, &subContext).isValid) {
         return QString();
     }
-    return context.lastErrorForCompile();
+    return subContext.lastErrorForCompile();
 }
 
 class FormatSchema : public Config::Schema
@@ -555,7 +605,9 @@ FormatSchema::FormatSchema()
     Config::Section general(QString(QLL("General")));
     general.addKey(
         QString(QLL("extensions")),
-        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(new FormatExtensionsMatcher),
+        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
+            new FormatExtensionsMatcher
+        ),
         FormatFileConfig::defaultExtensions()
     );
     this->addSection(general);
@@ -563,12 +615,7 @@ FormatSchema::FormatSchema()
     Config::Section structure(QString(QLL("Structure")));
     structure.addKey(
         QString(QLL("typedefSuper")),
-        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
-            new Config::Choice(
-                FormatFileConfig::superConditionNames(),
-                FormatFileConfig::superChoices()
-            )
-        ),
+        FormatFileConfig::superChoices(),
         FormatFileConfig::defaultTypedefSuper()
     );
     structure.addKey(
@@ -679,17 +726,22 @@ FormatSchema::FormatSchema()
     );
     structure.addKey(
         QString(QLL("compact")),
-        QStringList() << QString(QLL("never")) << QString(QLL("always")),
-        QString(QLL("never"))
+        FormatFileConfig::compactChoices(),
+        Config::Code(defaultCompactText)
+    );
+    structure.addKey(
+        QString(QLL("reusePadding")),
+        FormatFileConfig::compactChoices(),
+        Config::Code(defaultReusePaddingText)
+    );
+    structure.addKey(
+        QString(QLL("joinChain")),
+        FormatFileConfig::compactChoices(),
+        Config::Code(defaultJoinChainText)
     );
     structure.addKey(
         QString(QLL("wrapMistakes")),
-        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
-            new Config::Choice(
-                FormatScopeConditions::names(),
-                FormatFileConfig::wrapMistakesWords()
-            )
-        ),
+        FormatFileConfig::wrapMistakesWords(),
         Config::Code(defaultWrapMistakesText)
     );
     structure.addKey(
@@ -788,19 +840,14 @@ FormatSchema::FormatSchema()
     );
     lint.addKey(
         QString(QLL("byRefVariable")),
-        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
-            new Config::Choice(QStringList(), FormatFileConfig::lintLevels())
-        ),
+        FormatFileConfig::lintLevels(),
         Config::Code(defaultByRefVariableText)
     );
     lint.addKey(
         QString(QLL("inlineOverride")),
         Config::Matchers() << Config::Name::create()
             << Config::Word::create(QString())
-            << QSharedPointer<const Config::ValueMatcher >(new Config::Choice(
-                QStringList(),
-                QStringList()
-            )),
+            << Config::Choice::create(),
         QString(QLL("override"))
     );
     this->addSection(lint);
@@ -911,12 +958,16 @@ QVariant FormatFileConfig::resolveSetting(
     if ( ! schema->isExpression(key, text, context)) {
         // Checks key matchers for a fast context-aware literal conversion.
         for (int i = 0; i < field.matchers.size(); ++i) {
-            QString matched;
+            const Config::Match matched =
+                field.matchers.at(i)->matchLiteral(text, context);
             // Evaluates and marks resolved when
             // matcher `i` accepts literal text.
-            if (field.matchers.at(i)->matchLiteral(text, &matched)) {
+            if (matched.isValid) {
                 const QVariant literal =
-                    field.matchers.at(i)->settingValue(matched, context);
+                    field.matchers.at(i)->settingValue(
+                        matched.result,
+                        context
+                    );
                 // Signals resolution success vs missing
                 // context on literal match.
                 if (literal.isValid()) {
@@ -962,9 +1013,8 @@ bool FormatFileConfig::hasExpression(const QString & key) const
         expression = field.allowsCode();
         // Clears `expression` if any key matcher claims `text` literally.
         for (int i = 0; i < field.matchers.size(); ++i) {
-            QString matched;
             // Treats `text` as a literal once a matcher accepts it verbatim.
-            if (field.matchers.at(i)->matchLiteral(text, &matched)) {
+            if (field.matchers.at(i)->matchLiteral(text, &context).isValid) {
                 expression = false;
                 break;
             }
@@ -1390,8 +1440,11 @@ bool FormatFileConfig::fromParser(
         &settingsContext
     );
     Q_DEFER { parser.setContext(previousContext); };
-    const Config::NameMismatch mismatch = Config::Condition::nameMismatch(parser
-        .value(QString(QLL("code.nameMismatch"))));
+    const Config::NameMismatch mismatch = Config::Condition::nameMismatch(
+        parser.value(
+            QString(QLL("code.nameMismatch"))
+        )
+    );
     fileConfig->nameMismatch = mismatch;
     fileConfig->standards = listItems(parser.value(
         QString(QLL("lint.standards"))
@@ -1465,8 +1518,11 @@ bool FormatFileConfig::fromParser(
     fileConfig->replaceTypesAction = parser.value(
         QString(QLL("replace.types.action"))
     );
-    fileConfig->replaceTypes = FormatFileConfig::expandPrevious(parser
-        .openEntries(QString(QLL("replace.types"))));
+    fileConfig->replaceTypes = FormatFileConfig::expandPrevious(
+        parser.openEntries(
+            QString(QLL("replace.types"))
+        )
+    );
     const Config::Schema &schema = parser.schema();
     const QString refSuffix = QString(QLL("types.refSuffix"));
     const QString moveSuffix = QString(QLL("types.moveSuffix"));
@@ -1521,7 +1577,7 @@ bool FormatFileConfig::fromParser(
     }
     fileConfig->operatorsInMiddle =
         parser.value(QString(QLL("structure.operatorPlacement")))
-        == QLL("middle");
+            == QLL("middle");
     fileConfig->wrapSubChain = parser.value(
         QString(QLL("structure.wrapSubChain"))
     );
@@ -1539,27 +1595,55 @@ bool FormatFileConfig::fromParser(
         .value(QString(QLL("comments.wrapEmptyLimit")))
         .toInt();
     fileConfig->wrapComma = parser.value(QString(QLL("comments.wrapComma")))
-        == QLL("hard")
+            == QLL("hard")
         ? WrapCommaHard : WrapCommaSoft;
     fileConfig->commentTarget = parser.value(QString(QLL("comments.target")))
-        == QLL("any")
+            == QLL("any")
         ? CommentTargetAny : CommentTargetLong;
     fileConfig->codeTarget = parser.value(QString(QLL("structure.target")))
-        == QLL("any")
+            == QLL("any")
         ? CodeTargetAny : CodeTargetLong;
-    fileConfig->compact = parser.value(QString(QLL("structure.compact")))
-        == QLL("always")
+    fileConfig->compact = parser.rawValue(QString(QLL("structure.compact")))
+            == QLL("always")
+        ? CompactAlways : CompactNever;
+    fileConfig->reusePadding = parser.rawValue(QString(QLL("structure.reusePadding")))
+            == QLL("always")
+        ? CompactAlways : CompactNever;
+    fileConfig->joinChain = parser.rawValue(QString(QLL("structure.joinChain")))
+            == QLL("always")
         ? CompactAlways : CompactNever;
     fileConfig->docTagSign = parser.value(QString(QLL("comments.docTagSign")))
-        == QLL("\\")
+            == QLL("\\")
         ? '\\' : '@';
     const QStringList words = FormatFileConfig::wrapMistakesWords();
+    const QStringList compactWords = FormatFileConfig::compactChoices();
     return readProgram(
         parser,
-        QString(QLL("structure.bodyBraces")),
-        &fileConfig->bodyBraces,
+        QString(QLL("structure.compact")),
+        &fileConfig->compactCondition,
         mismatch,
-        error)
+        error,
+        &compactWords)
+        && readProgram(
+            parser,
+            QString(QLL("structure.reusePadding")),
+            &fileConfig->reusePaddingCondition,
+            mismatch,
+            error,
+            &compactWords)
+        && readProgram(
+            parser,
+            QString(QLL("structure.joinChain")),
+            &fileConfig->joinChainCondition,
+            mismatch,
+            error,
+            &compactWords)
+        && readProgram(
+            parser,
+            QString(QLL("structure.bodyBraces")),
+            &fileConfig->bodyBraces,
+            mismatch,
+            error)
         && readProgram(
             parser,
             QString(QLL("relations.thisMode")),
@@ -1674,9 +1758,11 @@ QString FormatFileConfig::inlineMarker(
         const QString & value, const FormatFileConfig & config)
 {
     const QString text = value.trimmed();
-    QString matched;
+    const Config::Evaluator::CompileContext empty;
     // Accepts empty strings and plain identifier tokens directly as marker.
-    if (text.isEmpty() || Config::Name(false).match(text, &matched)) {
+    if (text.isEmpty()
+        || Config::Name(false).match(text, &empty).isValid
+    ) {
         return text;
     }
     QString marker;
@@ -1699,6 +1785,15 @@ QString FormatFileConfig::inlineMarker(
 QStringList FormatFileConfig::wrapMistakesWords()
 {
     return QStringList() << QString(QLL("average")) << QString(QLL("never"));
+}
+
+/*!
+    Lists the words a `[Structure] compact` condition may pick: `never` and
+    `always`.
+*/
+QStringList FormatFileConfig::compactChoices()
+{
+    return QStringList() << QString(QLL("never")) << QString(QLL("always"));
 }
 
 /*!

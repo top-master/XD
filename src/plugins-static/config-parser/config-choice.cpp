@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "./config-choice.h"
+#include "./config-condition.h"
 #include "./config-escape.h"
 #include "./config-name.h"
 
@@ -27,9 +28,15 @@
     keywordOverride = hasStd("C++11") ? warn : ignore
     ```
 */
-Config::Choice::Choice(const QStringList &names, const QStringList &values)
-    : m_names(names), m_values(values)
+Config::Choice::Choice(const QStringList & values)
+    : m_values(values)
 {
+}
+
+QSharedPointer<const Config::ValueMatcher > Config::Choice::create(
+        const QStringList & values)
+{
+    return QSharedPointer<const Config::ValueMatcher >(new Choice(values));
 }
 
 QStringList Config::Choice::enumKeys() const
@@ -41,25 +48,40 @@ QStringList Config::Choice::enumKeys() const
 /*!
     Validates @a value and preserves it in @a matched.
 */
-bool Config::Choice::match(const QString &value, QString *matched) const
+Config::Match Config::Choice::match(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
-    const Evaluator::CompileContext context(this->m_names, &this->m_values);
-    const QStringList program = Condition::compile(value, &context);
+    Q_ASSERT(context != Q_NULLPTR);
+    Config::Match out;
+    const Evaluator::CompileContext compiler(
+        context->names(),
+        &this->m_values,
+        context->mismatchMode()
+    );
+    const QStringList program = Condition::compile(value, &compiler);
     // Reject expressions that fail compilation
     // or rely on percentage thresholds.
-    if ( ! context.lastCompiled()
-        || Config::ValueMatcher::usesPercents(program)
-    ) {
-        *matched = QString();
-        return false;
+    if ( ! compiler.lastCompiled()) {
+        out.error = compiler.lastErrorForCompile();
+        return out;
     }
-    *matched = value.trimmed();
-    return true;
+    // Reject choices relying on percentage thresholds without
+    // overwriting error.
+    if (Config::ValueMatcher::usesPercents(program)) {
+        return out;
+    }
+    out.result = value.trimmed();
+    out.isValid = true;
+    return out;
 }
 
-bool Config::Choice::matchLiteral(const QString & value, QString *matched) const
+Config::Match Config::Choice::matchLiteral(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
-    *matched = QString();
+    Q_ASSERT(context != Q_NULLPTR);
+    Config::Match out;
     const QString text = value.trimmed();
     QString literal;
     QString error;
@@ -69,14 +91,16 @@ bool Config::Choice::matchLiteral(const QString & value, QString *matched) const
         // Reject malformed escape sequences inside
         // double-quoted choice literals.
         if ( ! Config::Escape::unquote(text, &literal, &error)) {
-            return false;
+            return out;
         }
     } else if (this->m_values.isEmpty()) {
+        const Config::Match nameMatch = Config::Name().match(text, context);
         // Require bare open-choice literals to
         // form a valid C++ identifier or name.
-        if ( ! Config::Name().match(text, &literal)) {
-            return false;
+        if ( ! nameMatch.isValid) {
+            return out;
         }
+        literal = nameMatch.result;
     } else {
         literal = text;
     }
@@ -86,27 +110,23 @@ bool Config::Choice::matchLiteral(const QString & value, QString *matched) const
                                                     : QVariant(literal));
     // Reject values that do not map to an integer or an accepted enum choice.
     if ( ! converted.isValid()) {
-        return false;
+        return out;
     }
-    *matched = text;
-    return true;
+    out.result = text;
+    out.isValid = true;
+    return out;
 }
 
 /*!
-    Builds why the choice does not take @a value, such as a bare branch
-    with signs after a name nothing defines, or a condition that does not
-    compile (see Condition::compile()); empty when it takes it, or no
-    reason is known.
+    Builds why the choice does not take @a value, such as a bare branch with
+    signs after a name nothing defines, or a condition that does not compile
+    (see Condition::compile()); empty when it takes it, or no reason is known.
 */
-QString Config::Choice::explain(const QString & value) const
+QString Config::Choice::explain(
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
-    const Evaluator::CompileContext context(this->m_names, &this->m_values);
-    Condition::compile(value, &context);
-    // Return no error message when the conditional choice compiles cleanly.
-    if (context.lastCompiled()) {
-        return QString();
-    }
-    return context.lastErrorForCompile();
+    return this->match(value, context).error;
 }
 
 /*!
@@ -164,8 +184,11 @@ QString Config::Choice::describe() const
 QVariant Config::Choice::settingValue(
         const QString & value, const Evaluator::Context *context) const
 {
+    Q_ASSERT(context != Q_NULLPTR);
     const Evaluator::CompileContext compiler(
-        m_names, &m_values, context->mismatchMode()
+        context->names(),
+        &m_values,
+        context->mismatchMode()
     );
     const QStringList program = Config::Condition::compile(
         value,
