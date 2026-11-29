@@ -810,7 +810,8 @@ QByteArray FormatExpressionLayout::layout(
             && (m_document->symbolLine(open) == m_document->symbolLine(last)
                 || m_document->symbolLine(items.first().first)
                         > m_document->symbolLine(open))
-            && (m_document->configAt(offset).wrapArgsOverCondition.isEmpty()
+            && ( ! FormatScopeConditions::isBooleanProgram(
+                    m_document->configAt(offset).wrapArgsOverCondition)
                 || m_conditions->argsOver(open, items.size()));
         const bool chainHeadFits =
             column + textWidth(this->oneLine(first, open)) <= wrap;
@@ -2873,8 +2874,8 @@ bool FormatExpressionLayout::mayBreakList(int open, int itemCount) const
     const FormatFileConfig &fileConfig = m_document->configAt(
         m_document->symbols().at(open).from
     );
-    // Uses an explicit `wrapArgsOver` condition expression when configured.
-    if ( ! fileConfig.wrapArgsOverCondition.isEmpty()) {
+    // Uses an explicit boolean `wrapArgsOver` condition when configured.
+    if (FormatScopeConditions::isBooleanProgram(fileConfig.wrapArgsOverCondition)) {
         return m_conditions->argsOver(open, itemCount);
     }
     // Allows brace initializers to expand cleanly when layout breaks.

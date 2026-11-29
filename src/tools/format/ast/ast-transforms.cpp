@@ -808,8 +808,10 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                             || beforeOpen == RPAREN
                             || beforeOpen == RANGLE
                             || beforeOpen == GTGT;
-                        // Refuses joining calls gated by `wrapArgsOver` rules.
-                        if ( ! fileConfig.wrapArgsOverCondition.isEmpty()
+                        // Refuses joining calls gated by boolean
+                        // `wrapArgsOver` rules.
+                        if (FormatScopeConditions::isBooleanProgram(
+                                fileConfig.wrapArgsOverCondition)
                             && isCallLike
                             && ! conditions.argsOver(open, items.size())
                         ) {
@@ -3491,7 +3493,8 @@ bool collectWrapArgumentsPass(
                     + closingTrailingWidth(source, close)
                         > wrapMaxAt(source, from));
         const bool mayBreak = (hasMultipleOrChain || wrapsOverflowingSingleArg)
-            && (fileConfig.wrapArgsOverCondition.isEmpty()
+            && ( ! FormatScopeConditions::isBooleanProgram(
+                    fileConfig.wrapArgsOverCondition)
                 ? isBrace
                     || (endsInChain
                         && ( ! isSplit

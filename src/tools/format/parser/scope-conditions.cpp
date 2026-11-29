@@ -1665,6 +1665,66 @@ bool FormatScopeConditions::joinsChain(
     return resolved.isValid() ? resolved.toString() == QLL("always") : fallback;
 }
 
+/*!
+    Tells whether compiled condition bytecode @a program evaluates to a
+    boolean result rather than a numeric count threshold (for example,
+    `argCount(0) > 3` is boolean while `is-signature ? 1 : 3` is a count).
+*/
+bool FormatScopeConditions::isBooleanProgram(const QStringList & program)
+{
+    // Empty bytecode stands for a static numeric threshold, not a boolean rule.
+    if (program.size() <= 1 || program.first() != QLL("@expression")) {
+        return false;
+    }
+    QList<bool > reachesEnd;
+    // Seeds reachability for each bytecode slot up to the trailing exit index.
+    for (int i = 0; i <= program.size(); ++i) {
+        reachesEnd << (i == program.size());
+    }
+    // Propagates exit reachability backward across unconditional choice jumps.
+    for (int i = program.size() - 1; i >= 1; --i) {
+        const QString & item = program.at(i);
+        // Tracks `goto:<target>` chains ending at the top-level exit.
+        if (item.startsWith(QLL("goto:"))) {
+            const int target = item.mid(5).toInt();
+            // Marks this jump when its target reaches top-level completion.
+            if (target >= 0
+                && target <= program.size()
+                && reachesEnd.at(target)
+            ) {
+                reachesEnd[i] = true;
+            }
+        }
+    }
+    bool checked = false;
+    // Verifies every terminal instruction before an exit yields a boolean.
+    for (int i = 1; i < program.size(); ++i) {
+        // Skips instructions that do not finish top-level evaluation.
+        if ( ! reachesEnd.at(i + 1)) {
+            continue;
+        }
+        const QString & op = program.at(i);
+        // Ignores unconditional jump placeholders themselves.
+        if (op.startsWith(QLL("goto:"))) {
+            continue;
+        }
+        checked = true;
+        const bool isBoolOp = op.startsWith(QLL("v:"))
+            || op.startsWith(QLL("f:"))
+            || op == QLL("op:!")
+            || op == QLL("op:&") || op == QLL("op:&&")
+            || op == QLL("op:|") || op == QLL("op:||")
+            || op == QLL("op:==") || op == QLL("op:!=")
+            || op == QLL("op:<") || op == QLL("op:<=")
+            || op == QLL("op:>") || op == QLL("op:>=");
+        // Rejects count/math/text terminal opcodes as non-boolean expressions.
+        if ( ! isBoolOp) {
+            return false;
+        }
+    }
+    return checked;
+}
+
 bool FormatScopeConditions::countOver(
         int token,
         int count,
@@ -1699,5 +1759,21 @@ bool FormatScopeConditions::countOver(
         program,
         &context
     );
-    return over.isValid() ? over.toDouble() != 0 : count > limit;
+    // Falls back to static count threshold when expression resolution fails.
+    if ( ! over.isValid()) {
+        return count > limit;
+    }
+    // Compares `count` against resolved numeric threshold when `wrapArgsOver`
+    // is a non-boolean count expression (such as `is-signature ? 1 : 3`).
+    if ( ! condition
+        && ! FormatScopeConditions::isBooleanProgram(program)
+    ) {
+        // `Boolean::convert` promotes numeric `1.0` to `Bool(true)` on keys
+        // accepting both types; preserve that `1` as the threshold count.
+        const int resolvedLimit = over.type() == QVariant::Bool
+            ? (over.toBool() ? 1 : 0)
+            : FormatFileConfig::countOf(over);
+        return count > resolvedLimit;
+    }
+    return over.toDouble() != 0;
 }

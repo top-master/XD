@@ -6838,6 +6838,46 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                .toLower();\n"
                 "        }\n    }\n}\n"
         );
+    QTest::newRow("wrapArgsOver conditional count is-signature ? 1 : 3 keeps 3-arg chain and inline ternary call")
+        << QString(QLL("line-join,param-wrap,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapArgsOver = is-signature ? 1 : 3\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void keepSingleParam(int firstLongParameterWithinLimit);\n"
+                "void breakTwoParams(const QString & firstLongParam, const QString & secondLongParam);\n"
+                "QString formatMsg()\n{\n"
+                "    if (a) {\n"
+                "        return QString(QLL(\"can't %1 `%2` since `%3` is undefined.\"))\n"
+                "            .arg(QLatin1String(verbs[v][1]), right, token);\n"
+                "    }\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                stack << Operand(op == QLL(\"&\") || op == QLL(\"&&\") ? l && r\n"
+                "                                                                   : l || r);\n"
+                "            }\n        }\n    }\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapArgsOver = is-signature ? 1 : 3\n"
+                "// joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never\n"
+                "// ```\n"
+                "void keepSingleParam(int firstLongParameterWithinLimit);\n"
+                "void breakTwoParams(\n"
+                "        const QString & firstLongParam,\n"
+                "        const QString & secondLongParam);\n"
+                "QString formatMsg()\n{\n"
+                "    if (a) {\n"
+                "        return QString(QLL(\"can't %1 `%2` since `%3` is undefined.\"))\n"
+                "            .arg(QLatin1String(verbs[v][1]), right, token);\n"
+                "    }\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                stack << Operand(op == QLL(\"&\") || op == QLL(\"&&\") ? l && r\n"
+                "                                                                   : l || r);\n"
+                "            }\n        }\n    }\n"
+                "}\n"
+        );
 }
 
 /// Formats each row's input as the file named in the row, of a project with

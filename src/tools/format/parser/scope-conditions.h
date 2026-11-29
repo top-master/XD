@@ -71,6 +71,7 @@ public:
     QSet<QString > holding(int token);
     FormatMemberScope scopeOf(int token);
     FormatMemberScope functionScope(int brace);
+    static bool isBooleanProgram(const QStringList & program);
 
 private:
 
