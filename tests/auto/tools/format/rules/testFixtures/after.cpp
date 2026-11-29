@@ -387,7 +387,8 @@ bool pick(int token, int k, const Document *document)
     {
         {
             if ((token == LPAREN
-                    || token == LBRACK)
+                    || token == LBRACK
+                )
                 && document->match(k) > k
             ) {
                 return true;
@@ -395,7 +396,8 @@ bool pick(int token, int k, const Document *document)
             if ((first == second
                     || third == fourth
                     || fifth == sixth
-                    || seventh == eighth)
+                    || seventh == eighth
+                )
                 && ready
             ) {
                 return false;
@@ -1745,7 +1747,8 @@ void dispatch()
 {
     if (ready
         && (kind == CLASS
-            || kind == STRUCT)
+            || kind == STRUCT
+        )
         && parcelIsAvailable()
     ) {
         send();
@@ -1828,7 +1831,9 @@ void Runner::prepare(const Config &config, int i)
 }
 // CASE	param-wrap-signature-at.cpp
 static bool isNumberMathChain(
-        const FormatDocument *document, int first, int last)
+        const FormatDocument *document,
+        int first,
+        int last)
 {
     return first < last;
 }

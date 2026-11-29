@@ -810,8 +810,7 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                             || beforeOpen == GTGT;
                         // Refuses joining calls gated by boolean
                         // `wrapArgsOver` rules.
-                        if (FormatScopeConditions::isBooleanProgram(
-                                fileConfig.wrapArgsOverCondition)
+                        if (conditions.argsOverIsRule(open)
                             && isCallLike
                             && ! conditions.argsOver(open, items.size())
                         ) {
@@ -3493,8 +3492,7 @@ bool collectWrapArgumentsPass(
                     + closingTrailingWidth(source, close)
                         > wrapMaxAt(source, from));
         const bool mayBreak = (hasMultipleOrChain || wrapsOverflowingSingleArg)
-            && ( ! FormatScopeConditions::isBooleanProgram(
-                    fileConfig.wrapArgsOverCondition)
+            && ( ! conditions.argsOverIsRule(i)
                 ? isBrace
                     || (endsInChain
                         && ( ! isSplit

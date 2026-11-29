@@ -44,6 +44,7 @@ public:
     bool joinsChain(int first, int last, const QList<int > & operators);
     bool argsOver(int token, int count);
     bool argsOver(int token, int count, qreal spaceRemaining);
+    bool argsOverIsRule(int token);
     bool conditionsOver(int token, int count);
     bool conditionsOver(int token, int count, qreal spaceRemaining);
     int conditionsLimit(int token, int count);
@@ -71,7 +72,6 @@ public:
     QSet<QString > holding(int token);
     FormatMemberScope scopeOf(int token);
     FormatMemberScope functionScope(int brace);
-    static bool isBooleanProgram(const QStringList & program);
 
 private:
 

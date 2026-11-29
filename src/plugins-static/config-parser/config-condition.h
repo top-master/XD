@@ -68,7 +68,6 @@ public:
             qreal *number);
     static QString canonicalName(const QString & name);
     static NameMismatch nameMismatch(const QString & value);
-    static bool isBooleanProgram(const QStringList & program);
 
 private:
 
