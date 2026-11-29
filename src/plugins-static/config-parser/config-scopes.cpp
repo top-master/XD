@@ -134,7 +134,8 @@ static QList<ObjectMember > membersOf(const Config::Object *object)
     give the range of argument counts they take.
 */
 static Config::Scopes::Member memberOf(
-        Config::Object *object, const QString & name)
+        Config::Object *object,
+        const QString & name)
 {
     Config::Scopes::Member member;
     const QList<ObjectMember > members = membersOf(object);
@@ -543,7 +544,8 @@ QStringList Config::Scopes::names()
     Member::isNull()).
 */
 Config::Scopes::Member Config::Scopes::member(
-        Object *object, const QString & name)
+        Object *object,
+        const QString & name)
 {
     // Guard against member lookups on null intermediate
     // `Config::Object` pointers.

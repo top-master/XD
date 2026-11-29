@@ -102,9 +102,10 @@ bool Config::RegExp::split(
     expression, or for a replacement that names a group the pattern does not
     have (see Config::Replacement).
 */
-bool Config::RegExp::parse(const QString & value,
-                           QRegularExpression *pattern,
-                           Config::Replacement *replacement)
+bool Config::RegExp::parse(
+        const QString & value,
+        QRegularExpression *pattern,
+        Config::Replacement *replacement)
 {
     QString reason;
     return Config::RegExp::read(value, pattern, replacement, &reason);
@@ -199,7 +200,8 @@ bool Config::RegExp::read(
     own), and keeps it as it is.
 */
 Config::Match Config::RegExp::match(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -228,7 +230,8 @@ Config::Match Config::RegExp::match(
     matchers of the key describe.
 */
 QString Config::RegExp::explain(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);

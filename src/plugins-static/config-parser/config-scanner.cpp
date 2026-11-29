@@ -48,7 +48,8 @@ QString Config::Scanner::findRoot(const QString & path)
     included; @a path outside of @a root has only @a root.
 */
 QStringList Config::Scanner::levelFolders(
-        const QString & root, const QString & path)
+        const QString & root,
+        const QString & path)
 {
     QStringList folders;
     folders << root;
@@ -86,7 +87,8 @@ QStringList Config::Scanner::levelFolders(
     exist, in that order.
 */
 QStringList Config::Scanner::levelFiles(
-        const QString & path, const QString & fileName)
+        const QString & path,
+        const QString & fileName)
 {
     QStringList files;
     const QString root = Config::Scanner::findRoot(path);

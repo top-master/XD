@@ -38,23 +38,29 @@ public:
             bool takesPercents = false,
             Scopes::Setup setup = Q_NULLPTR,
             Result result = ResultHolds);
-    Match match(const QString & value,
-                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
-    Match matchLiteral(const QString & value,
-                       const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Match matchLiteral(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QVariant convert(const QVariant & resolved) const Q_DECL_OVERRIDE;
-    QVariant settingValue(const QString & value,
-                          const Evaluator::Context *context) const Q_DECL_OVERRIDE;
+    QVariant settingValue(
+            const QString & value,
+            const Evaluator::Context *context) const Q_DECL_OVERRIDE;
 
     static QStringList compile(
-            const QString & text, const Evaluator::CompileContext *context);
-    static QVariant resolve(const QStringList & program,
-                            const QSet<QString > & holding,
-                            const Evaluator::Context *context);
-    static QVariant eval(const QString & text,
-                         const Evaluator::Context *context,
-                         const ValueMatcher *fallback = Q_NULLPTR);
+            const QString & text,
+            const Evaluator::CompileContext *context);
+    static QVariant resolve(
+            const QStringList & program,
+            const QSet<QString > & holding,
+            const Evaluator::Context *context);
+    static QVariant eval(
+            const QString & text,
+            const Evaluator::Context *context,
+            const ValueMatcher *fallback = Q_NULLPTR);
     static bool value(
             const QStringList & program,
             const QSet<QString > & holding,
@@ -62,11 +68,14 @@ public:
             qreal *number);
     static QString canonicalName(const QString & name);
     static NameMismatch nameMismatch(const QString & value);
+    static bool isBooleanProgram(const QStringList & program);
 
 private:
 
     static bool checkPercents(
-            const QStringList & program, bool takesPercents, QString *error);
+            const QStringList & program,
+            bool takesPercents,
+            QString *error);
 
     QStringList m_names;
     bool m_takesPercents;

@@ -1173,7 +1173,8 @@ QSharedPointer<const Config::ValueMatcher > Config::Condition::create(
     Resolves a condition as the value of a referenced setting.
 */
 QVariant Config::Condition::settingValue(
-        const QString & value, const Evaluator::Context *context) const
+        const QString & value,
+        const Evaluator::Context *context) const
 {
     QSharedPointer<Scopes::Scope > scope;
     // Register setting-specific scope helpers before compiling the condition.
@@ -1182,7 +1183,9 @@ QVariant Config::Condition::settingValue(
         m_setup(scope.data());
     }
     const Evaluator::CompileContext compiler(
-        m_names, Q_NULLPTR, context->mismatchMode()
+        m_names,
+        Q_NULLPTR,
+        context->mismatchMode()
     );
     const QStringList program = Config::Condition::compile(
         value,
@@ -1244,7 +1247,8 @@ QVariant Config::Condition::settingValue(
     reports it, as its own mode of name mismatches says (see NameMismatch).
 */
 Config::Match Config::Condition::matchLiteral(
-        const QString &, const Evaluator::CompileContext *context) const
+        const QString &,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -1252,7 +1256,8 @@ Config::Match Config::Condition::matchLiteral(
 }
 
 Config::Match Config::Condition::match(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -1378,7 +1383,8 @@ QString Config::Condition::describe() const
     from a known one in case alone (see NameMismatch), and records failure.
 */
 QStringList Config::Condition::compile(
-        const QString & input, const Evaluator::CompileContext *context)
+        const QString & input,
+        const Evaluator::CompileContext *context)
 {
     Q_ASSERT(context);
     context->m_lastCE.clear();
@@ -1406,7 +1412,9 @@ QStringList Config::Condition::compile(
     to 100%; returns false, with @a error, for a term the key does not take.
 */
 bool Config::Condition::checkPercents(
-        const QStringList & program, bool takesPercents, QString *error)
+        const QStringList & program,
+        bool takesPercents,
+        QString *error)
 {
     // Verify each encoded percent instruction is allowed and bounded 0%..100%.
     for (int i = 0; i < program.size(); ++i) {
@@ -1446,8 +1454,9 @@ class Lookup
 {
 public:
 
-    inline Lookup(const QSet<QString > &holding,
-                  const Config::Evaluator::Context *context)
+    inline Lookup(
+            const QSet<QString > &holding,
+            const Config::Evaluator::Context *context)
         : m_holding(holding), m_context(context)
     {
     }
@@ -1465,9 +1474,10 @@ class Operand;
 
 struct Calculation
 {
-    inline Calculation() : passed(false) {}
+    inline Calculation() : passed(false), isBool(false) {}
     QVariant value;
     bool passed;
+    bool isBool;
 };
 
 bool calculate(const QStringList &program, Lookup *lookup, Operand *result);
@@ -1526,6 +1536,7 @@ QVariant Config::Condition::resolve(
     const Evaluator::Calculation result =
         Evaluator::calculateResult(program, &lookup);
     context->m_lastResolvePassed = result.passed;
+    context->m_lastResolvedBoolean = result.isBool;
     context->m_lastError = result.passed
         ? QString() : QString(QLL("cannot resolve condition"));
     return result.value;
@@ -1657,6 +1668,75 @@ Config::NameMismatch Config::Condition::nameMismatch(const QString & value)
     return NameMismatchWarn;
 }
 
+/*!
+    Tells whether compiled condition bytecode @a program evaluates to a
+    boolean result rather than a numeric threshold.
+
+    @warning Do not use this helper: regardless of whether a program yields
+        a boolean or a number, we always run the program anyway, so there is no
+        need to predict its outcome from bytecode instead of inspecting the
+        resolved `QVariant`.
+*/
+bool Config::Condition::isBooleanProgram(const QStringList & program)
+{
+    // Empty bytecode stands for a static numeric threshold, not a boolean rule.
+    if (program.size() <= 1 || program.first() != QLL("@expression")) {
+        return false;
+    }
+    QList<bool > reachesEnd;
+    // Seeds reachability for each bytecode slot up to the trailing exit index.
+    for (int i = 0; i <= program.size(); ++i) {
+        reachesEnd << (i == program.size());
+    }
+    // Propagates exit reachability backward across unconditional choice jumps.
+    for (int i = program.size() - 1; i >= 1; --i) {
+        const QString & item = program.at(i);
+        // Tracks `goto:<target>` chains ending at the top-level exit.
+        if (item.startsWith(QLL("goto:"))) {
+            const int target = item.mid(5).toInt();
+            // Marks this jump when its target reaches top-level completion.
+            if (target >= 0
+                && target <= program.size()
+                && reachesEnd.at(target)
+            ) {
+                reachesEnd[i] = true;
+            }
+        }
+    }
+    bool checked = false;
+    // Verifies every terminal instruction before an exit yields a boolean.
+    for (int i = 1; i < program.size(); ++i) {
+        // Skips instructions that do not finish top-level evaluation.
+        if ( ! reachesEnd.at(i + 1)) {
+            continue;
+        }
+        const QString & op = program.at(i);
+        // Ignores unconditional jump placeholders themselves.
+        if (op.startsWith(QLL("goto:"))) {
+            continue;
+        }
+        checked = true;
+        const bool isBoolOp = op.startsWith(QLL("v:"))
+            || op.startsWith(QLL("f:"))
+            || op == QLL("op:!")
+            || op == QLL("op:&")
+            || op == QLL("op:&&")
+            || op == QLL("op:|")
+            || op == QLL("op:||")
+            || op == QLL("op:==")
+            || op == QLL("op:!=")
+            || op == QLL("op:<")
+            || op == QLL("op:<=")
+            || op == QLL("op:>")
+            || op == QLL("op:>=");
+        // Rejects count/math/text terminal opcodes as non-boolean expressions.
+        if ( ! isBoolOp) {
+            return false;
+        }
+    }
+    return checked;
+}
+
 namespace Config {
 namespace Evaluator {
 namespace {
@@ -1670,13 +1750,20 @@ class Operand
 public:
 
     inline Operand(qreal value = 0)
-        : number(value), isText(false), isNull(false)
+        : number(value), isText(false), isNull(false), isBool(false)
     {
     }
 
     inline explicit Operand(const QString & value)
-        : number(0), isText(true), isNull(false), text(value)
+        : number(0), isText(true), isNull(false), isBool(false), text(value)
     {
+    }
+
+    static inline Operand boolean(bool value)
+    {
+        Operand out(value ? qreal(1) : qreal(0));
+        out.isBool = true;
+        return out;
     }
 
     /*!
@@ -1690,6 +1777,7 @@ public:
     qreal number;
     bool isText;
     bool isNull;
+    bool isBool;
     QString text;
 };
 
@@ -1823,6 +1911,7 @@ Calculation calculateResult(const QStringList &program, Lookup *lookup)
         return result;
     }
     result.passed = true;
+    result.isBool = operand.isBool;
     // Expose non-null scalar results as string or numeric `QVariant` values.
     if ( ! operand.isNull) {
         result.value = operand.isText ? QVariant(operand.text)
@@ -1867,14 +1956,14 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
             const QString name = item.mid(2);
             // Resolve `true` -> 1, `false` -> 0, else query `lookup->holds()`.
             if (name == QLL("true")) {
-                stack << Operand(1);
+                stack << Operand::boolean(true);
             } else if (name == QLL("false")) {
-                // Push numeric 0 for literal `false` condition terms.
-                stack << Operand(0);
+                // Push boolean false for the literal `false` condition term.
+                stack << Operand::boolean(false);
             } else {
                 // Query the evaluation context for runtime predicate state.
                 Config::Cache::skip();
-                stack << Operand(lookup->holds(name) ? 1 : 0);
+                stack << Operand::boolean(lookup->holds(name));
             }
         } else if (item.startsWith(QLL("r:"))) {
             // Invoke a `Config::Scopes` member path with stacked arguments.
@@ -1955,7 +2044,7 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
             ) {
                 return false;
             }
-            stack << Operand(value);
+            stack << Operand::boolean(value);
         } else if (item.startsWith(QLL("jfalse:"))
             || item.startsWith(QLL("jtrue:"))
         ) {
@@ -1968,7 +2057,7 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
             const bool jumpWhenTrue = item.startsWith(QLL("jtrue:"));
             // Jump to the target instruction index when short-circuit matches.
             if (value == jumpWhenTrue) {
-                stack.last() = Operand(value);
+                stack.last() = Operand::boolean(value);
                 i = item.mid(jumpWhenTrue ? 6 : 7).toInt() - 1;
             }
         } else if (item.startsWith(QLL("jelse:"))) {
@@ -2004,7 +2093,7 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
                 const Operand right = stack.takeLast();
                 const Operand left = stack.takeLast();
                 const bool same = left.equals(right);
-                stack << Operand(op == QLL("==") ? same : ! same);
+                stack << Operand::boolean(op == QLL("==") ? same : ! same);
                 continue;
             }
             // Ensure at least one operand exists
@@ -2034,7 +2123,7 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
                 if ( ! operandHolds(right, &value)) {
                     return false;
                 }
-                stack << Operand( ! value);
+                stack << Operand::boolean( ! value);
                 continue;
             }
             // Evaluate unary numeric negation (`-`).
@@ -2085,8 +2174,8 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
                 ) {
                     return false;
                 }
-                stack << Operand(op == QLL("&") || op == QLL("&&") ? l && r
-                                                                   : l || r);
+                stack << Operand::boolean(op == QLL("&") || op == QLL("&&")
+                    ? l && r : l || r);
             } else if (op == QLL("+")) {
                 // Add left and right numeric operands.
                 stack << Operand(left.number + right.number);
@@ -2102,30 +2191,30 @@ bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
                 stack << Operand(left.number / right.number);
             } else if (op == QLL("<")) {
                 // Push less-than comparison result over text or numbers.
-                stack << Operand(textComparison ? order < 0
-                                                : left.number < right.number);
+                stack << Operand::boolean(textComparison
+                    ? order < 0 : left.number < right.number);
             } else if (op == QLL("<=")) {
                 // Push less-than-or-equal comparison
                 // result over text or numbers.
-                stack << Operand(textComparison ? order <= 0
-                                                : left.number <= right.number);
+                stack << Operand::boolean(textComparison
+                    ? order <= 0 : left.number <= right.number);
             } else if (op == QLL(">")) {
                 // Push greater-than comparison result over text or numbers.
-                stack << Operand(textComparison ? order > 0
-                                                : left.number > right.number);
+                stack << Operand::boolean(textComparison
+                    ? order > 0 : left.number > right.number);
             } else if (op == QLL(">=")) {
                 // Push greater-than-or-equal comparison
                 // result over text or numbers.
-                stack << Operand(textComparison ? order >= 0
-                                                : left.number >= right.number);
+                stack << Operand::boolean(textComparison
+                    ? order >= 0 : left.number >= right.number);
             } else if (op == QLL("==")) {
                 // Push equality comparison result over text or numbers.
-                stack << Operand(textComparison ? order == 0
-                                                : left.number == right.number);
+                stack << Operand::boolean(textComparison
+                    ? order == 0 : left.number == right.number);
             } else if (op == QLL("!=")) {
                 // Push inequality comparison result over text or numbers.
-                stack << Operand(textComparison ? order != 0
-                                                : left.number != right.number);
+                stack << Operand::boolean(textComparison
+                    ? order != 0 : left.number != right.number);
             } else {
                 return false;
             }

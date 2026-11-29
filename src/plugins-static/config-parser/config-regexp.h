@@ -23,15 +23,18 @@ public:
             QString *head,
             QString *fallback,
             bool *hasFallback);
-    static bool parse(const QString & value,
-                      QRegularExpression *pattern,
-                      Replacement *replacement);
+    static bool parse(
+            const QString & value,
+            QRegularExpression *pattern,
+            Replacement *replacement);
 
-    Match match(const QString & value,
-                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
-    QString explain(const QString & value,
-                    const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    QString explain(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
 
 private:
 

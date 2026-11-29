@@ -30,9 +30,10 @@ public:
     Section sectionOf(const QString & name) const;
     inline const QList<Section > &sections() const { return m_sections; }
     Key key(const QString & name) const;
-    bool isExpression(const QString & name,
-                      const QString & text,
-                      const Evaluator::CompileContext *context) const;
+    bool isExpression(
+            const QString & name,
+            const QString & text,
+            const Evaluator::CompileContext *context) const;
     inline QStringList compile(
             const QString & name,
             const QString & text,
@@ -40,18 +41,22 @@ public:
     {
         return this->compile(this->key(name), text, context);
     }
-    QStringList compile(const Key & found,
-                        const QString & text,
-                        const Evaluator::CompileContext *context) const;
-    QVariant eval(const QString & name,
-                  const QString & text,
-                  const Evaluator::Context *context) const;
-    QVariant reference(const QString & name,
-                       const QString & text,
-                       const Evaluator::Context *context) const;
-    QVariant resolve(const QString & name,
-                     const QStringList & program,
-                     const Evaluator::Context *context) const;
+    QStringList compile(
+            const Key & found,
+            const QString & text,
+            const Evaluator::CompileContext *context) const;
+    QVariant eval(
+            const QString & name,
+            const QString & text,
+            const Evaluator::Context *context) const;
+    QVariant reference(
+            const QString & name,
+            const QString & text,
+            const Evaluator::Context *context) const;
+    QVariant resolve(
+            const QString & name,
+            const QStringList & program,
+            const Evaluator::Context *context) const;
     QVariant convert(const QString & name, const QVariant & resolved) const;
 
     /*!

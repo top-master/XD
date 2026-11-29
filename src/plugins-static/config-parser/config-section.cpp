@@ -90,7 +90,8 @@ void Config::Section::addKey(
     another one for just those keys.
 */
 void Config::Section::extend(
-        const Config::Section & base, const QStringList & names)
+        const Config::Section & base,
+        const QStringList & names)
 {
     // Copy each requested base key definition into this section as an override.
     for (int n = 0; n < names.size(); ++n) {
@@ -122,7 +123,8 @@ void Config::Section::extend(
     section has not added yet.
 */
 void Config::Section::addFollower(
-        const QString & name, const QString & baseName)
+        const QString & name,
+        const QString & baseName)
 {
     const QString base = (this->m_name + QLatin1Char('.') + baseName).toLower();
     // Locate the sibling key within this section to clone its schema rules.
@@ -147,7 +149,8 @@ void Config::Section::addFollower(
     as long as @p base has it before this call.
 */
 void Config::Section::extendPrefixed(
-        const Config::Section & base, const QString & prefix)
+        const Config::Section & base,
+        const QString & prefix)
 {
     const QString start = (base.name() + QLatin1Char('.') + prefix).toLower();
     QStringList names;

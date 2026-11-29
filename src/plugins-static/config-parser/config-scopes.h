@@ -58,9 +58,10 @@ int count();
 Member find(const QString & name);
 Member member(Object *object, const QString & name);
 QStringList names();
-QVariant resolve(const Member & member,
-                 const Evaluator::Context *context,
-                 const QVariantList & arguments);
+QVariant resolve(
+        const Member & member,
+        const Evaluator::Context *context,
+        const QVariantList & arguments);
 bool call(
         const Member & member,
         const Evaluator::Context *context,

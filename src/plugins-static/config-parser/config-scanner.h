@@ -16,7 +16,8 @@ public:
     static QString findRoot(const QString & path);
     static QStringList levelFolders(const QString & root, const QString & path);
     static QStringList levelFiles(
-            const QString & path, const QString & fileName);
+            const QString & path,
+            const QString & fileName);
 };
 
 } // Namespace `Config`.

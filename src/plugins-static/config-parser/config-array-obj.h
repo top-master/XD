@@ -18,8 +18,9 @@ class ArrayObj : public Object
     Q_PROPERTY(int size READ size)
 public:
 
-    explicit ArrayObj(const QStringList & items = QStringList(),
-                      QObject *parent = Q_NULLPTR);
+    explicit ArrayObj(
+            const QStringList & items = QStringList(),
+            QObject *parent = Q_NULLPTR);
 
     inline int size() const { return m_items.size(); }
     inline const QStringList &items() const { return m_items; }

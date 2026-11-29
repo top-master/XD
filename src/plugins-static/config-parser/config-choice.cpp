@@ -49,12 +49,15 @@ QStringList Config::Choice::enumKeys() const
     Validates @a value and preserves it in @a matched.
 */
 Config::Match Config::Choice::match(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
     const Evaluator::CompileContext compiler(
-        context->names(), &this->m_values, context->mismatchMode()
+        context->names(),
+        &this->m_values,
+        context->mismatchMode()
     );
     const QStringList program = Condition::compile(value, &compiler);
     // Reject expressions that fail compilation
@@ -74,7 +77,8 @@ Config::Match Config::Choice::match(
 }
 
 Config::Match Config::Choice::matchLiteral(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -119,7 +123,8 @@ Config::Match Config::Choice::matchLiteral(
     (see Condition::compile()); empty when it takes it, or no reason is known.
 */
 QString Config::Choice::explain(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     return this->match(value, context).error;
 }
@@ -177,11 +182,14 @@ QString Config::Choice::describe() const
     Resolves a choice referenced by another setting.
 */
 QVariant Config::Choice::settingValue(
-        const QString & value, const Evaluator::Context *context) const
+        const QString & value,
+        const Evaluator::Context *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     const Evaluator::CompileContext compiler(
-        context->names(), &m_values, context->mismatchMode()
+        context->names(),
+        &m_values,
+        context->mismatchMode()
     );
     const QStringList program = Config::Condition::compile(
         value,
@@ -207,7 +215,8 @@ QVariant Config::Choice::settingValue(
     as a qreal. The context records whether resolution passed and any error.
 */
 QVariant Config::Choice::resolve(
-        const QString & expression, const Evaluator::Context *context)
+        const QString & expression,
+        const Evaluator::Context *context)
 {
     Q_ASSERT(context);
     const QString text = expression.trimmed();

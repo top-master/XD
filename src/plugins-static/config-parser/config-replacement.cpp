@@ -27,7 +27,9 @@
     and the first group followed by a `0` otherwise.
 */
 bool Config::Replacement::parse(
-        const QString & text, int groupCount, Config::Replacement *replacement)
+        const QString & text,
+        int groupCount,
+        Config::Replacement *replacement)
 {
     Config::Replacement parsed;
     QString literal;
@@ -88,7 +90,8 @@ bool Config::Replacement::parse(
     replacement, its group references filled in from that match.
 */
 QString Config::Replacement::apply(
-        const QRegularExpression & pattern, const QString & subject) const
+        const QRegularExpression & pattern,
+        const QString & subject) const
 {
     QString result;
     int last = 0;

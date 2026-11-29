@@ -17,8 +17,9 @@ public:
 
     static QSharedPointer<const ValueMatcher > create(const QString & word);
 
-    Match match(const QString & value,
-                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QStringList enumKeys() const Q_DECL_OVERRIDE;
 

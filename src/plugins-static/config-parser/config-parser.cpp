@@ -384,7 +384,9 @@ bool Config::Parser::readFile(const QString & file, QString *error)
     stands in double quotes.
 */
 bool Config::Parser::readData(
-        const QByteArray &data, const QString &origin, QString *error)
+        const QByteArray &data,
+        const QString &origin,
+        QString *error)
 {
     // Leaves out the byte order mark that some editors write first.
     QByteArray text = data.startsWith("\xEF\xBB\xBF") ? data.mid(3) : data;
@@ -418,7 +420,9 @@ bool Config::Parser::readData(
     readData() that reads a text does.
 */
 bool Config::Parser::readData(
-        QIODevice *device, const QString &origin, QString *error)
+        QIODevice *device,
+        const QString &origin,
+        QString *error)
 {
     return this->readData(device->readAll(), origin, error);
 }
@@ -614,7 +618,9 @@ void Config::LayeredParser::store(
     `<section>.<key>=<value>` assignment per line, past its comments.
 */
 bool Config::LayeredParser::apply(
-        const Lines &lines, const QString &origin, QString *error)
+        const Lines &lines,
+        const QString &origin,
+        QString *error)
 {
     // Parse as full INI text if the first non-comment line opens a `[section]`.
     for (int i = 0; i < lines.m_lines.size(); ++i) {
@@ -655,7 +661,9 @@ bool Config::LayeredParser::apply(
     an error.
 */
 bool Config::LayeredParser::addLines(
-        const Lines &lines, const QString &origin, QString *error)
+        const Lines &lines,
+        const QString &origin,
+        QString *error)
 {
     const QList<Settings > layers = this->m_layers;
     const Settings settings = this->m_settings;
@@ -676,7 +684,9 @@ bool Config::LayeredParser::addLines(
     layer reads the lines; the layers stay as they were on an error.
 */
 bool Config::LayeredParser::pushLines(
-        const Lines &lines, const QString &origin, QString *error)
+        const Lines &lines,
+        const QString &origin,
+        QString *error)
 {
     this->m_layers.append(this->m_settings);
     this->m_layerBegin = this->m_layers.size();
@@ -714,7 +724,9 @@ bool Config::LayeredParser::popLines(QString *error)
     root's level down.
 */
 bool Config::Parser::readLevels(
-        const QString & path, const QString & fileName, QString *error)
+        const QString & path,
+        const QString & fileName,
+        QString *error)
 {
     const QStringList files = Config::Scanner::levelFiles(path, fileName);
     // Load discovered settings files from project root down to `path`.
@@ -813,7 +825,8 @@ const Config::Evaluator::Context *Config::Parser::setContext(
     Builds @a name from these settings, following schema defaults and keys.
 */
 QString Config::Settings::value(
-        const Config::Schema & schema, const QString & name) const
+        const Config::Schema & schema,
+        const QString & name) const
 {
     Config::Key key = schema.key(name);
     QHash<QString, QString >::const_iterator found = values.constFind(
@@ -829,7 +842,8 @@ QString Config::Settings::value(
 }
 
 QString Config::Settings::value(
-        const QRef<const Config::Schema > & schema, const QString & name) const
+        const QRef<const Config::Schema > & schema,
+        const QString & name) const
 {
     return schema ? this->value(*schema, name) : QString();
 }
@@ -961,7 +975,8 @@ bool Config::Parser::set(
     spelling, and may be no `regexp/` itself).
 */
 Config::Match Config::Parser::matchValue(
-        const Config::Key & key, const QString & value) const
+        const Config::Key & key,
+        const QString & value) const
 {
     Config::Match out;
     const QString resolved = key.aliases.value(value.toLower(), value);

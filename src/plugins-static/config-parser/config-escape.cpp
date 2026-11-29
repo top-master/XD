@@ -102,7 +102,9 @@ bool Config::Escape::isQuoted(const QString & text)
     text (see isQuoted()); returns false, with @a error, for a bad escape.
 */
 bool Config::Escape::unquote(
-        const QString & text, QString *value, QString *error)
+        const QString & text,
+        QString *value,
+        QString *error)
 {
     // Return unquoted strings unchanged without scanning for backslash escapes.
     if ( ! Config::Escape::isQuoted(text)) {
@@ -157,9 +159,10 @@ void Config::Escape::appendCodePoint(QString *text, uint codePoint)
     Decodes the escapes of @a text into @a decoded; returns false, with
     @a error naming the escape, for one a C++ string literal does not take.
 */
-bool Config::Escape::decode(const QString & text,
-                            QString *decoded,
-                            QString *error)
+bool Config::Escape::decode(
+        const QString & text,
+        QString *decoded,
+        QString *error)
 {
     decoded->clear();
     QString out;

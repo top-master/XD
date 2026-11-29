@@ -132,7 +132,9 @@ class Context : public CompileContext
 public:
 
     inline explicit Context(bool hasPlace = true)
-        : m_lastResolvePassed(false), m_hasPlace(hasPlace) {}
+        : m_lastResolvePassed(false)
+        , m_lastResolvedBoolean(false)
+        , m_hasPlace(hasPlace) {}
     inline virtual ~Context() {}
     inline EvalRes lastEvalResult() const { return m_lastEvalResult; }
     inline bool lastResolvePassed() const { return m_lastResolvePassed; }
@@ -144,7 +146,8 @@ public:
     virtual bool predicate(const QString &name, bool *value) const;
     virtual const Settings *settings() const;
     virtual QVariant resolveAtPercent(
-            const QStringList & program, int percent) const;
+            const QStringList & program,
+            int percent) const;
 
 private:
 
@@ -153,6 +156,7 @@ private:
     friend class ::Config::Schema;
     mutable EvalRes m_lastEvalResult;
     mutable bool m_lastResolvePassed;
+    mutable bool m_lastResolvedBoolean;
     mutable QString m_lastError;
     bool m_hasPlace;
 };

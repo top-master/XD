@@ -33,7 +33,9 @@ Config::Numbers::Numbers(qint64 minimum, qint64 maximum, int maximumCount)
     0), each from @a minimum to @a maximum, for a key's matchers.
 */
 QSharedPointer<const Config::ValueMatcher > Config::Numbers::create(
-        qint64 minimum, qint64 maximum, int maximumCount)
+        qint64 minimum,
+        qint64 maximum,
+        int maximumCount)
 {
     return QSharedPointer<const Config::ValueMatcher >(
         new Config::Numbers(minimum, maximum, maximumCount)
@@ -66,7 +68,8 @@ QList<qint64 > Config::Numbers::parse(const QString & value)
     and it has no more parts than the count allows.
 */
 Config::Match Config::Numbers::match(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -141,7 +144,8 @@ QVariant Config::Numbers::convert(const QVariant & resolved) const
     Builds a number, or the original list when the setting holds several.
 */
 QVariant Config::Numbers::settingValue(
-        const QString & value, const Evaluator::Context *) const
+        const QString & value,
+        const Evaluator::Context *) const
 {
     const QList<qint64 > numbers = Config::Numbers::parse(value);
     return numbers.size() == 1 ? QVariant(double(numbers.first()))

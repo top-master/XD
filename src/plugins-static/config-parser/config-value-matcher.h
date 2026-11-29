@@ -37,8 +37,9 @@ public:
         Tells whether @a value is one this matcher takes under @a context,
         keeping a word's canonical spelling in Match::result when valid.
     */
-    virtual Match match(const QString & value,
-                        const Evaluator::CompileContext *context) const = 0;
+    virtual Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context) const = 0;
     virtual Match matchLiteral(
             const QString & value,
             const Evaluator::CompileContext *context) const;
@@ -49,8 +50,9 @@ public:
     */
     virtual QString describe() const = 0;
 
-    virtual QString explain(const QString & value,
-                            const Evaluator::CompileContext *context) const;
+    virtual QString explain(
+            const QString & value,
+            const Evaluator::CompileContext *context) const;
     virtual bool allowsCode() const;
 
     /*!
@@ -70,7 +72,8 @@ public:
 
     virtual QVariant convert(const QVariant & resolved) const;
     virtual QVariant settingValue(
-            const QString & value, const Evaluator::Context *context) const;
+            const QString & value,
+            const Evaluator::Context *context) const;
 };
 
 typedef QList<QSharedPointer<const ValueMatcher > > Matchers;
@@ -82,12 +85,14 @@ class Boolean : public ValueMatcher
 public:
 
     static QSharedPointer<const ValueMatcher > create();
-    Match match(const QString & value,
-                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QVariant convert(const QVariant & resolved) const Q_DECL_OVERRIDE;
-    QVariant settingValue(const QString & value,
-                          const Evaluator::Context *context) const Q_DECL_OVERRIDE;
+    QVariant settingValue(
+            const QString & value,
+            const Evaluator::Context *context) const Q_DECL_OVERRIDE;
 };
 
 } // Namespace `Config`.

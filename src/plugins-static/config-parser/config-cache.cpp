@@ -33,9 +33,10 @@ Q_GLOBAL_STATIC(QThreadStorage<CacheState >, cacheState)
     Returns the value kept for @a key and @a program, or an invalid value
     when absent. Sets @a found when it is not null.
 */
-QVariant Config::Cache::get(const QString & key,
-                            const QStringList & program,
-                            bool *found) const
+QVariant Config::Cache::get(
+        const QString & key,
+        const QStringList & program,
+        bool *found) const
 {
     const QHash<QString, Entry >::const_iterator entry =
         this->m_values.constFind(key);
@@ -62,9 +63,10 @@ QVariant Config::Cache::get(const QString & key,
     Keeps @a value for @a key and @a program when it does not depend on
     the place.
 */
-void Config::Cache::add(const QString & key,
-                        const QStringList & program,
-                        const QVariant & value)
+void Config::Cache::add(
+        const QString & key,
+        const QStringList & program,
+        const QVariant & value)
 {
     // Store the evaluated value unless evaluation
     // accessed location-dependent state.

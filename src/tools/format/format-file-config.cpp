@@ -655,12 +655,13 @@ FormatSchema::FormatSchema()
     );
     structure.addKey(
         QString(QLL("wrapArgsOver")),
-        Config::Matchers() << Config::Boolean::create()
+        Config::Matchers()
             << Config::Numbers::create(
                 1,
                 std::numeric_limits<qint64 >::max(),
                 1
-            ),
+            )
+            << Config::Boolean::create(),
         QString(QLL("3")),
         QHash<QString, QString >(),
         &FormatConditionContext::setCountObjects

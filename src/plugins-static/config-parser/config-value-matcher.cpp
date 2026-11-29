@@ -22,7 +22,8 @@ Config::ValueMatcher::~ValueMatcher()
 }
 
 Config::Match Config::ValueMatcher::matchLiteral(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     return this->match(value, context);
 }
@@ -33,7 +34,8 @@ Config::Match Config::ValueMatcher::matchLiteral(
     when the description of the values it takes says enough (see describe()).
 */
 QString Config::ValueMatcher::explain(
-        const QString &, const Evaluator::CompileContext *context) const
+        const QString &,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -51,8 +53,9 @@ class NoCode : public Config::ValueMatcher
 {
 public:
 
-    Config::Match match(const QString &,
-                        const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
+    Config::Match match(
+            const QString &,
+            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
     {
         Q_ASSERT(context != Q_NULLPTR);
         Q_UNUSED(context);
@@ -129,7 +132,8 @@ QVariant Config::ValueMatcher::convert(const QVariant & resolved) const
     Builds the value a setting exposes to another condition.
 */
 QVariant Config::ValueMatcher::settingValue(
-        const QString & value, const Evaluator::Context *) const
+        const QString & value,
+        const Evaluator::Context *) const
 {
     return value;
 }
@@ -140,7 +144,8 @@ QSharedPointer<const Config::ValueMatcher > Config::Boolean::create()
 }
 
 Config::Match Config::Boolean::match(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -199,7 +204,8 @@ QVariant Config::Boolean::convert(const QVariant & resolved) const
 }
 
 QVariant Config::Boolean::settingValue(
-        const QString & value, const Evaluator::Context *) const
+        const QString & value,
+        const Evaluator::Context *) const
 {
     return this->convert(value);
 }

@@ -47,13 +47,15 @@ public:
     virtual ~Parser();
 
     bool readFile(const QString & file, QString *error);
-    bool readData(const QByteArray &data,
-                  const QString &origin,
-                  QString *error);
+    bool readData(
+            const QByteArray &data,
+            const QString &origin,
+            QString *error);
     bool readData(QIODevice *device, const QString &origin, QString *error);
-    bool readLevels(const QString & path,
-                    const QString & fileName,
-                    QString *error);
+    bool readLevels(
+            const QString & path,
+            const QString & fileName,
+            QString *error);
     bool assign(const QString & assignment, QString *error);
     QString value(const QString & name) const;
     QString rawValue(const QString & name) const;

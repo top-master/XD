@@ -19,15 +19,19 @@ public:
     Numbers(qint64 minimum, qint64 maximum, int maximumCount);
 
     static QSharedPointer<const ValueMatcher > create(
-            qint64 minimum, qint64 maximum, int maximumCount = 0);
+            qint64 minimum,
+            qint64 maximum,
+            int maximumCount = 0);
     static QList<qint64 > parse(const QString & value);
 
-    Match match(const QString & value,
-                const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QVariant convert(const QVariant & resolved) const Q_DECL_OVERRIDE;
-    QVariant settingValue(const QString & value,
-                          const Evaluator::Context *context) const Q_DECL_OVERRIDE;
+    QVariant settingValue(
+            const QString & value,
+            const Evaluator::Context *context) const Q_DECL_OVERRIDE;
 
 private:
 

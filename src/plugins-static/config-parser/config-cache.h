@@ -31,12 +31,14 @@ class Cache
 {
 public:
 
-    QVariant get(const QString & key,
-                 const QStringList & program,
-                 bool *found = Q_NULLPTR) const;
-    void add(const QString & key,
-             const QStringList & program,
-             const QVariant & value);
+    QVariant get(
+            const QString & key,
+            const QStringList & program,
+            bool *found = Q_NULLPTR) const;
+    void add(
+            const QString & key,
+            const QStringList & program,
+            const QVariant & value);
     void clear();
     static void skip();
     static bool isResolving(const QString & key);

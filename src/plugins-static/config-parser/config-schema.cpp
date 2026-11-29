@@ -179,8 +179,9 @@ QStringList Config::Schema::compile(
     for (int i = 0; i < found.matchers.size(); ++i) {
         words += found.matchers.at(i)->enumKeys();
     }
-    const Evaluator::CompileContext compiler(context == &m_context
-            ? m_context.names() : context->names() + m_context.names(),
+    const Evaluator::CompileContext compiler(
+        context == &m_context ? m_context.names()
+                              : context->names() + m_context.names(),
         words.isEmpty() ? Q_NULLPTR : &words,
         context->mismatchMode()
     );
@@ -291,7 +292,15 @@ QVariant Config::Schema::resolve(
     if ( ! context->lastResolvePassed()) {
         return QVariant();
     }
-    const QVariant value = this->convert(name, resolved);
+    const QVariant candidate = resolved.type() == QVariant::Double
+        
+        && context->m_lastResolvedBoolean
+        ? QVariant(resolved.toDouble() != 0) : resolved;
+    QVariant value = this->convert(name, candidate);
+    // Falls back to the raw double if a numeric-only key ran a boolean check.
+    if ( ! value.isValid() && candidate.type() == QVariant::Bool) {
+        value = this->convert(name, resolved);
+    }
     // Record a conversion error when no key matcher accepts the resolved value.
     if ( ! value.isValid()) {
         context->m_lastResolvePassed = false;
@@ -338,7 +347,8 @@ QStringList Config::Schema::programFor(const QString & name) const
     does, or the schema does not list the setting.
 */
 QVariant Config::Schema::convert(
-        const QString & name, const QVariant & resolved) const
+        const QString & name,
+        const QVariant & resolved) const
 {
     const Config::Key found = this->key(name);
     QVariant canonical = resolved;

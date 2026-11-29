@@ -25,7 +25,8 @@ QSharedPointer<const Config::ValueMatcher > Config::AnySpace::create()
     Matches @a value when it holds only spaces and/or tabs.
 */
 Config::Match Config::AnySpace::match(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);

@@ -82,7 +82,8 @@ const Config::Settings *Config::Evaluator::Context::settings() const
     supports measuring one; an invalid value means it cannot be resolved.
 */
 QVariant Config::Evaluator::Context::resolveAtPercent(
-        const QStringList &, int) const
+        const QStringList &,
+        int) const
 {
     return QVariant();
 }

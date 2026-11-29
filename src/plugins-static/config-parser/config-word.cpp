@@ -37,7 +37,8 @@ QStringList Config::Word::enumKeys() const
     Matches @a value when it is the word, in any case.
 */
 Config::Match Config::Word::match(
-        const QString & value, const Evaluator::CompileContext *context) const
+        const QString & value,
+        const Evaluator::CompileContext *context) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
