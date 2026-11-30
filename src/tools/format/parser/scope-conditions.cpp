@@ -113,11 +113,13 @@ public:
     { return FormatScopeConditions::names(); }
     bool predicate(const QString &name, bool *value) const Q_DECL_OVERRIDE;
     bool value(qreal *value) const Q_DECL_OVERRIDE;
-    bool argumentCount(int depth,
-                       int argument,
-                       qreal *count) const Q_DECL_OVERRIDE;
-    bool conditionCount(const QString & per,
-                        qreal *count) const Q_DECL_OVERRIDE;
+    bool argumentCount(
+            int depth,
+            int argument,
+            qreal *count) const Q_DECL_OVERRIDE;
+    bool conditionCount(
+            const QString & per,
+            qreal *count) const Q_DECL_OVERRIDE;
     bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
     bool isTarget(const QString & kind, bool *value) const Q_DECL_OVERRIDE;
     const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE;
@@ -361,9 +363,10 @@ const FormatFileConfig *ChainContext::fileConfig() const
     Builds an invalid value when a term misses what it needs;
     the caller's default decides.
 */
-static QVariant resolveOf(const QString & key,
-                          const QStringList & program,
-                          const Config::Evaluator::Context *context)
+static QVariant resolveOf(
+        const QString & key,
+        const QStringList & program,
+        const Config::Evaluator::Context *context)
 {
     return FormatFileConfig::resolve(key, program, context);
 }
@@ -375,7 +378,9 @@ static QVariant resolveOf(const QString & key,
     compiled, holds at the token @a token (see resolveOf()).
 */
 bool FormatScopeConditions::holds(
-        const QString & key, const QStringList & program, int token)
+        const QString & key,
+        const QStringList & program,
+        int token)
 {
     const ArgumentContext context(
         this,
@@ -492,7 +497,9 @@ static bool isRootConditionToken(const FormatDocument *document, int token)
 }
 
 static bool hasTernaryInSpan(
-        const FormatDocument *document, int first, int last)
+        const FormatDocument *document,
+        int first,
+        int last)
 {
     int depth = 0;
     // Scans for top-level `?` inside the candidate operand span.
@@ -999,7 +1006,8 @@ static bool isArgumentTarget(const FormatDocument *document, int open)
 }
 
 static QList<QPair<int, int > > targetItems(
-        const FormatDocument *document, int open)
+        const FormatDocument *document,
+        int open)
 {
     const int close = document->match(open);
     const Token before = document->token(open - 1);
@@ -1253,7 +1261,9 @@ qreal FormatScopeConditions::spaceRemaining(int token) const
     document each time it is asked; returns false for another kind.
 */
 bool FormatScopeConditions::targetIs(
-        int token, const QString & kind, bool *value) const
+        int token,
+        const QString & kind,
+        bool *value) const
 {
     const Token own = m_document->token(token);
     const int open = own == LBRACE || own == LPAREN
@@ -1282,7 +1292,9 @@ bool FormatScopeConditions::targetIs(
 }
 
 int FormatScopeConditions::argumentCount(
-        int token, int depth, int argument) const
+        int token,
+        int depth,
+        int argument) const
 {
     return this->countTargets(
         this->argumentTarget(token),
@@ -1361,7 +1373,9 @@ bool FormatScopeConditions::conditionCount(
 }
 
 int FormatScopeConditions::conditionArgumentCount(
-        int token, int depth, int argument) const
+        int token,
+        int depth,
+        int argument) const
 {
     // Requires a balanced `(` opener before counting condition branches.
     if (token < 0
@@ -1470,7 +1484,9 @@ bool FormatScopeConditions::conditionsOver(int token, int count)
 }
 
 bool FormatScopeConditions::conditionsOver(
-        int token, int count, qreal spaceRemaining)
+        int token,
+        int count,
+        qreal spaceRemaining)
 {
     return this->countOver(token, count, &spaceRemaining, true);
 }
@@ -1495,7 +1511,9 @@ int FormatScopeConditions::conditionsLimit(int token, int count)
     left after the operand that may end that line.
 */
 int FormatScopeConditions::conditionsLimit(
-        int token, int count, qreal spaceRemaining)
+        int token,
+        int count,
+        qreal spaceRemaining)
 {
     return this->limitOf(token, count, &spaceRemaining);
 }
@@ -1505,7 +1523,9 @@ int FormatScopeConditions::conditionsLimit(
     @a spaceRemaining when given, else the share the context finds.
 */
 int FormatScopeConditions::limitOf(
-        int token, int count, const qreal *spaceRemaining)
+        int token,
+        int count,
+        const qreal *spaceRemaining)
 {
     const FormatFileConfig &fileConfig = m_document->configAt(
         m_document->symbols().at(token).from
@@ -1540,7 +1560,9 @@ int FormatScopeConditions::limitOf(
     such as the word or the number a choice picks.
 */
 QVariant FormatScopeConditions::resolveAt(
-        const QString & key, const QStringList & program, int token)
+        const QString & key,
+        const QStringList & program,
+        int token)
 {
     const ArgumentContext context(
         this,
@@ -1645,7 +1667,9 @@ bool FormatScopeConditions::reusePaddingAt(int token, const bool *isComplex)
 }
 
 bool FormatScopeConditions::joinsChain(
-        int first, int last, const QList<int > & operators)
+        int first,
+        int last,
+        const QList<int > & operators)
 {
     const FormatFileConfig & config = m_document->configAt(
         m_document->symbols().at(first).from

@@ -21,7 +21,8 @@
     Builds the runner that formats with @a formatter as @a options say.
 */
 FormatProcessRunner::FormatProcessRunner(
-        const Formatter *formatter, const FormatOptions & options)
+        const Formatter *formatter,
+        const FormatOptions & options)
     : super(formatter, options)
 {
 }
@@ -312,7 +313,8 @@ bool FormatProcessRunner::decodeEnd(const QByteArray & line, QString *path)
     result of its file; returns false for a line of neither kind.
 */
 bool FormatProcessRunner::decode(
-        const QByteArray & line, QList<FormatFileResult > *results)
+        const QByteArray & line,
+        QList<FormatFileResult > *results)
 {
     const QList<QByteArray > fields = line.split('\t');
     // Starts a new file entry on a 4-field `"file"` header record.
@@ -379,7 +381,9 @@ bool FormatProcessRunner::decode(
     path, first and last line, rule, message, and column limit.
 */
 QByteArray FormatProcessRunner::encodeIssue(
-        const char *kind, const QByteArray & path, const FormatIssue & issue)
+        const char *kind,
+        const QByteArray & path,
+        const FormatIssue & issue)
 {
     return QByteArray(kind) + '\t'
         + path

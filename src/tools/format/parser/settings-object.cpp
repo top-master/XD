@@ -37,8 +37,9 @@ public:
     inline QStringList onNames() const Q_DECL_OVERRIDE_IL
     { return m_place->names(); }
 
-    inline bool predicate(const QString &name,
-                          bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool predicate(
+            const QString &name,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         return m_place->predicate(name, value);
     }
@@ -47,11 +48,14 @@ public:
     { return m_place->value(value); }
 
     inline bool argumentCount(
-            int depth, int argument, qreal *count) const Q_DECL_OVERRIDE_IL
+            int depth,
+            int argument,
+            qreal *count) const Q_DECL_OVERRIDE_IL
     { return m_place->argumentCount(depth, argument, count); }
 
     inline bool conditionCount(
-            const QString & per, qreal *count) const Q_DECL_OVERRIDE_IL
+            const QString & per,
+            qreal *count) const Q_DECL_OVERRIDE_IL
     { return m_place->conditionCount(per, count); }
 
     inline bool hasMoreArgs(bool *value) const Q_DECL_OVERRIDE_IL
@@ -63,12 +67,14 @@ public:
     inline FormatArgsArray *callArguments() const Q_DECL_OVERRIDE_IL
     { return m_place->callArguments(); }
 
-    inline bool hasStandard(const QString & standard,
-                            bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool hasStandard(
+            const QString & standard,
+            bool *value) const Q_DECL_OVERRIDE_IL
     { return m_place->hasStandard(standard, value); }
 
-    inline bool hasCompiler(const QString & compiler,
-                            bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool hasCompiler(
+            const QString & compiler,
+            bool *value) const Q_DECL_OVERRIDE_IL
     { return m_place->hasCompiler(compiler, value); }
 
     inline bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE_IL
@@ -77,8 +83,9 @@ public:
         return true;
     }
 
-    inline bool isTarget(const QString & kind,
-                         bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool isTarget(
+            const QString & kind,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         return m_place->isTarget(kind, value);
     }

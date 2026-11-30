@@ -43,8 +43,9 @@
 /*!
     Builds the runner that formats with @a formatter as @a options say.
 */
-FormatRunner::FormatRunner(const Formatter *formatter,
-                           const FormatOptions & options)
+FormatRunner::FormatRunner(
+        const Formatter *formatter,
+        const FormatOptions & options)
     : m_formatter(formatter), m_options(options), m_listener(0), m_prepared(false)
 {
 }
@@ -262,7 +263,8 @@ bool FormatRunner::prepareRun(const QStringList &files, QString *error)
 }
 
 QList<FormatFileResult > FormatRunner::runFailure(
-        const QStringList &files, const QString &error) const
+        const QStringList &files,
+        const QString &error) const
 {
     QList<FormatFileResult > results;
     // Emits failure result records for every file in the aborted batch.

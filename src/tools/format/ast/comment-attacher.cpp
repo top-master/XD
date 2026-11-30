@@ -72,7 +72,8 @@ bool onlyTieBreakerCharsBetween(const QByteArray & source, int from, int to)
 }
 
 CommentLinePosition classifyPosition(
-        const QByteArray & source, const AstComment *comment)
+        const QByteArray & source,
+        const AstComment *comment)
 {
     const bool ownLine = ! comment->trailingHint
         && hasNewlineBeforeOnLine(source, comment->offset);
@@ -158,9 +159,10 @@ void locateAstNeighborhood(
     *followingOut = following;
 }
 
-void assignComment(AstNode *target,
-                   AstComment *comment,
-                   AstComment::Placement placement)
+void assignComment(
+        AstNode *target,
+        AstComment *comment,
+        AstComment::Placement placement)
 {
     // Guards against missing AST targets or comment records.
     if ( ! target || ! comment) {

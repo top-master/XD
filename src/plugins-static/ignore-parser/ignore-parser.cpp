@@ -138,7 +138,9 @@ static QString globToRegex(const QString & glob)
     comment that starts with `#`).
 */
 bool IgnoreParser::parseRule(
-        const QString & line, const QString & base, IgnoreRule *rule)
+        const QString & line,
+        const QString & base,
+        IgnoreRule *rule)
 {
     QString text = line;
     // Strip a trailing CR when reading CRLF-formatted ignore files.
@@ -433,7 +435,8 @@ bool IgnoreParser::isInsideExplicitPath(const QString & path) const
     files leave out; a folder that is left out is not entered.
 */
 QStringList IgnoreParser::findFiles(
-        const QString & directory, const QStringList & nameFilters)
+        const QString & directory,
+        const QStringList & nameFilters)
 {
     QStringList files;
     QSet<QString > visited;

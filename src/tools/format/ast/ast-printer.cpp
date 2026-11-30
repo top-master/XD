@@ -26,9 +26,10 @@ int lineOfOffset(const QVector<int > & lineStarts, int offset)
     return qMax(1, low);
 }
 
-bool hasBlankLineBetween(const QByteArray & source,
-                         int fromOffset,
-                         int toOffset)
+bool hasBlankLineBetween(
+        const QByteArray & source,
+        int fromOffset,
+        int toOffset)
 {
     int newlines = 0;
     const int safeFrom = qMax(0, fromOffset);
@@ -185,7 +186,8 @@ private:
     }
 
     const DocNode *buildSequence(
-            const QVector<AstNode * > & nodes, const AstNode *container)
+            const QVector<AstNode * > & nodes,
+            const AstNode *container)
     {
         // Fall back to container dangling comments
         // when no child statements exist.
@@ -629,9 +631,10 @@ class TransformDocBuilder
 {
 public:
 
-    TransformDocBuilder(const AstTransformState & state,
-                        const FormatDocument & document,
-                        DocArena *arena)
+    TransformDocBuilder(
+            const AstTransformState & state,
+            const FormatDocument & document,
+            DocArena *arena)
         : m_state(state)
         , m_source(document.text())
         , m_arena(arena)
@@ -723,7 +726,9 @@ private:
     }
 
     QVector<const AstNode * > orderedChildren(
-            const AstNode *node, int rangeStart, int rangeEnd) const
+            const AstNode *node,
+            int rangeStart,
+            int rangeEnd) const
     {
         QVector<const AstNode * > children;
         const AstNode *singles[] = {

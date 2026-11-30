@@ -29,9 +29,10 @@ class FormatCheckDescription : public FormatNamedRule
 {
 public:
 
-    FormatCheckDescription(const char *name,
-                           const char *summary,
-                           bool readsOtherFiles = false)
+    FormatCheckDescription(
+            const char *name,
+            const char *summary,
+            bool readsOtherFiles = false)
         : FormatNamedRule(name, summary), m_readsOtherFiles(readsOtherFiles) {}
     void run(FormatDocument *) const Q_DECL_OVERRIDE {}
     bool readsOtherFiles() const Q_DECL_OVERRIDE { return m_readsOtherFiles; }

@@ -14,17 +14,19 @@ class FormatProseRule : public FormatCommentRule
     typedef FormatCommentRule super;
 public:
 
-    inline FormatProseRule(const char *name,
-                           const char *summary,
-                           QString (*map)(const QString &, const void *))
+    inline FormatProseRule(
+            const char *name,
+            const char *summary,
+            QString (*map)(const QString &, const void *))
         : super(name, summary), m_map(map)
     {
     }
 
 protected:
 
-    void runGroup(FormatDocument *document,
-                  const QList<int > & group) const Q_DECL_OVERRIDE;
+    void runGroup(
+            FormatDocument *document,
+            const QList<int > & group) const Q_DECL_OVERRIDE;
 
 private:
 

@@ -32,8 +32,9 @@ public:
 
 protected:
 
-    void runGroup(FormatDocument *document,
-                  const QList<int > & group) const Q_DECL_OVERRIDE;
+    void runGroup(
+            FormatDocument *document,
+            const QList<int > & group) const Q_DECL_OVERRIDE;
 
 private:
     QRegularExpression m_pattern;

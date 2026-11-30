@@ -15,9 +15,10 @@ class FormatPercentResolver
 {
 public:
 
-    static QVariant resolve(const QStringList & program,
-                            const FormatConditionContext *place,
-                            int percent);
+    static QVariant resolve(
+            const QStringList & program,
+            const FormatConditionContext *place,
+            int percent);
 };
 
 #endif // PARSER_SETTINGS_OBJECT_H

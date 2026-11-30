@@ -27,8 +27,9 @@ class FormatConditionLayout
 {
 public:
 
-    FormatConditionLayout(const FormatDocument *document,
-                          FormatScopeConditions *conditions);
+    FormatConditionLayout(
+            const FormatDocument *document,
+            FormatScopeConditions *conditions);
 
     QByteArray layoutCondition(
             int open,

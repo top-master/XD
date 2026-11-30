@@ -110,16 +110,18 @@ public:
     const DocNode *dedent(const DocNode *contents);
     const DocNode *dedentToRoot(const DocNode *contents);
     const DocNode *markAsRoot(const DocNode *contents);
-    const DocNode *group(const DocNode *contents,
-                         bool shouldBreak = false,
-                         const QByteArray & id = QByteArray());
+    const DocNode *group(
+            const DocNode *contents,
+            bool shouldBreak = false,
+            const QByteArray & id = QByteArray());
     const DocNode *conditionalGroup(
             const QVector<const DocNode * > & states,
             const QByteArray & id = QByteArray());
     const DocNode *fill(const QVector<const DocNode * > & parts);
-    const DocNode *ifBreak(const DocNode *breakContents,
-                           const DocNode *flatContents = Q_NULLPTR,
-                           const QByteArray & groupId = QByteArray());
+    const DocNode *ifBreak(
+            const DocNode *breakContents,
+            const DocNode *flatContents = Q_NULLPTR,
+            const QByteArray & groupId = QByteArray());
     const DocNode *indentIfBreak(
             const DocNode *contents,
             const QByteArray & groupId,
@@ -135,8 +137,9 @@ public:
     const DocNode *breakParent();
     const DocNode *trim();
     const DocNode *label(const QByteArray & name, const DocNode *contents);
-    const DocNode *join(const DocNode *separator,
-                        const QVector<const DocNode * > & items);
+    const DocNode *join(
+            const DocNode *separator,
+            const QVector<const DocNode * > & items);
 
     void clear();
 

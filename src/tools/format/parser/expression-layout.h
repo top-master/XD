@@ -68,9 +68,10 @@ private:
     };
     QList<int > chainOperators(int first, int last) const;
     bool logicalGroupNeedsBreak(int first, int last, int column) const;
-    int bundleForceLimit(int first,
-                         const QList<int > & operators,
-                         int column) const;
+    int bundleForceLimit(
+            int first,
+            const QList<int > & operators,
+            int column) const;
     int operandCall(int first, int last) const;
     bool operatorLinesFit(
             int first,
@@ -96,9 +97,10 @@ private:
             bool byLine,
             const QByteArray & head,
             bool forceMath = false);
-    int chainStepsIn(int headFirst,
-                     int headLast,
-                     const QByteArray & head) const;
+    int chainStepsIn(
+            int headFirst,
+            int headLast,
+            const QByteArray & head) const;
     QByteArray layoutGroup(int open, int close, int column, int trailing);
     QByteArray layoutArray(
             int open,
@@ -118,7 +120,8 @@ private:
             bool *fits);
     QByteArray itemText(int first, int last, int column, int trailing);
     bool commaStartsNextLine(
-            const QList<QPair<int, int > > & items, int last) const;
+            const QList<QPair<int, int > > & items,
+            int last) const;
     bool breaksOnlyBetweenLiterals(int first, int last) const;
     bool mayBreakList(int open, int itemCount) const;
     bool isListOpen(int open) const;

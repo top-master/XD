@@ -22,9 +22,10 @@ struct IndentCommand
         LiteralString = 3
     };
 
-    inline IndentCommand(Type t = TabIndent,
-                         int w = 0,
-                         const QByteArray & s = QByteArray())
+    inline IndentCommand(
+            Type t = TabIndent,
+            int w = 0,
+            const QByteArray & s = QByteArray())
         : type(t), width(w), text(s)
     {
     }
@@ -131,17 +132,19 @@ IndentState rebuildIndent(
     return next;
 }
 
-IndentState makeIndented(const IndentState & state,
-                         const DocPrinter::Options & options)
+IndentState makeIndented(
+        const IndentState & state,
+        const DocPrinter::Options & options)
 {
     QVector<IndentCommand > queue = state.queue;
     queue.append(IndentCommand(IndentCommand::TabIndent));
     return rebuildIndent(queue, state.hasRoot, state.root, options);
 }
 
-IndentState makeAligned(const IndentState & state,
-                        const DocNode *alignNode,
-                        const DocPrinter::Options & options)
+IndentState makeAligned(
+        const IndentState & state,
+        const DocNode *alignNode,
+        const DocPrinter::Options & options)
 {
     // Saves a named root alignment snapshot for later `AlignResetRoot`.
     if (alignNode->alignKind == DocNode::AlignMarkRoot) {
@@ -232,9 +235,10 @@ int trimTrailingSpaces(QByteArray *out)
 
 struct FitsEntry
 {
-    inline FitsEntry(PrintMode m = ModeFlat,
-                     const DocNode *d = Q_NULLPTR,
-                     int fillIdx = 0)
+    inline FitsEntry(
+            PrintMode m = ModeFlat,
+            const DocNode *d = Q_NULLPTR,
+            int fillIdx = 0)
         : mode(m), doc(d), fillIndex(fillIdx)
     {
     }
@@ -635,7 +639,9 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                 // Tries fitting group flat or picks first fitting branch.
                 shouldRemeasure = false;
                 const PrintCommand flatCandidate(
-                    cmd.indent, ModeFlat, doc->contents
+                    cmd.indent,
+                    ModeFlat,
+                    doc->contents
                 );
                 // Uses flat mode when unbroken and
                 // `fits` passes remaining width.
@@ -659,7 +665,9 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
                                                                    : ModeFlat;
                         const DocNode *stateDoc = doc->expandedStates.at(i);
                         const PrintCommand candidate(
-                            cmd.indent, stateMode, stateDoc
+                            cmd.indent,
+                            stateMode,
+                            stateDoc
                         );
                         // Commits state when it fits or reached final fallback.
                         if (i == lastIdx

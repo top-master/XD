@@ -186,7 +186,9 @@ public:
             const Options & options);
 
     static AstTransformState runDiagnosticsAndTransforms(
-            FormatDocument *document, AstNode *root, const Options & options);
+            FormatDocument *document,
+            AstNode *root,
+            const Options & options);
 };
 
 #endif // AST_AST_TRANSFORMS_H

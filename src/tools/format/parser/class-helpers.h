@@ -17,11 +17,14 @@ int functionDeclarationStart(
         bool *hasInline,
         bool *exempt,
         int *overrideToken);
-bool insideUncapturedLambda(const FormatDocument *document,
-                            int body,
-                            int index);
+bool insideUncapturedLambda(
+        const FormatDocument *document,
+        int body,
+        int index);
 QSet<QByteArray > declaredLocalNames(
-        const FormatDocument *document, int from, int to);
+        const FormatDocument *document,
+        int from,
+        int to);
 bool endsType(Token token);
 bool isMacroName(const QByteArray & name);
 QList<int > classBodyTokens(const FormatDocument *document, int brace);

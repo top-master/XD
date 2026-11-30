@@ -120,7 +120,9 @@ public:
     }
 
     inline AstNode *parseTranslationUnit(
-            int firstTok, int lastTok, AstNode::Kind containerKind)
+            int firstTok,
+            int lastTok,
+            AstNode::Kind containerKind)
     {
         AstNode *unit = m_arena->createNode(containerKind);
         // Sets span from valid token bounds, else covers the full file text.
@@ -514,7 +516,9 @@ private:
     }
 
     inline AstNode *tryParseClassOrEnum(
-            int startTok, int limitTok, int *nextTok)
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         const Token key = this->tokenAt(startTok);
         bool isClass = key == CLASS
@@ -657,7 +661,9 @@ private:
     }
 
     inline AstNode *parseTypedefOrUsing(
-            int startTok, int limitTok, int *nextTok)
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int endTok = startTok;
         int depth = 0;

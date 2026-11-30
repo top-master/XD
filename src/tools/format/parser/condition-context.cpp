@@ -24,7 +24,8 @@ QStringList FormatReplaceTypesContext::onNames() const
     Answers the conditions at the replacement's token.
 */
 bool FormatReplaceTypesContext::predicate(
-        const QString & name, bool *value) const
+        const QString & name,
+        bool *value) const
 {
     // Guards document pointer and token index before looking up predicates.
     if ( ! m_document
@@ -39,7 +40,9 @@ bool FormatReplaceTypesContext::predicate(
 }
 
 bool FormatReplaceTypesContext::argumentCount(
-        int depth, int argument, qreal *count) const
+        int depth,
+        int argument,
+        qreal *count) const
 {
     // Guards document pointer and token index before counting call args.
     if ( ! m_document
@@ -68,7 +71,8 @@ bool FormatReplaceTypesContext::spaceRemaining(qreal *percent) const
 }
 
 bool FormatReplaceTypesContext::isTarget(
-        const QString & kind, bool *value) const
+        const QString & kind,
+        bool *value) const
 {
     // Guards document pointer and token index before checking list target.
     if ( ! m_document
@@ -200,7 +204,8 @@ static bool listsName(
     place names no settings.
 */
 bool FormatConditionContext::hasStandard(
-        const QString & standard, bool *value) const
+        const QString & standard,
+        bool *value) const
 {
     return listsName(
         this,
@@ -218,7 +223,8 @@ bool FormatConditionContext::hasStandard(
     false when the place names no settings.
 */
 bool FormatConditionContext::hasCompiler(
-        const QString & compiler, bool *value) const
+        const QString & compiler,
+        bool *value) const
 {
     return listsName(
         this,
@@ -259,7 +265,8 @@ const Config::Settings *FormatConditionContext::settings() const
 }
 
 QVariant FormatConditionContext::resolveAtPercent(
-        const QStringList & program, int percent) const
+        const QStringList & program,
+        int percent) const
 {
     return FormatPercentResolver::resolve(program, this, percent);
 }

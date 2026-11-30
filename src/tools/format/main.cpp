@@ -122,14 +122,16 @@ class FileSelectionContext : public FormatConditionContext
 public:
 
     inline FileSelectionContext(
-            const QString & path, const FormatFileConfig *config)
+            const QString & path,
+            const FormatFileConfig *config)
         : m_document(QByteArray(), path), m_config(config) {}
 
     inline const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE_IL
     { return m_config; }
 
-    inline bool predicate(const QString & name,
-                          bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool predicate(
+            const QString & name,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         // Evaluates constant `always` and `never` predicates directly.
         if (name == QLL("always") || name == QLL("never")) {
@@ -312,9 +314,10 @@ static QStringList gitDiffArguments(const QString & range)
     prints to @p output. Returns false, with @p error, when git fails to
     start or exits with an error.
 */
-static bool runGit(const QStringList & arguments,
-                   QByteArray *output,
-                   QString *error)
+static bool runGit(
+        const QStringList & arguments,
+        QByteArray *output,
+        QString *error)
 {
 #ifndef QT_NO_PROCESS
     QProcess process;
@@ -412,9 +415,10 @@ static QString gitPath(const QByteArray & name)
     @p lineSpecs, keyed by the file's absolute path. A file whose change only
     removed lines gets none. Returns false, with @p error, when git fails.
 */
-static bool readGitChanges(const QStringList & arguments,
-                           QHash<QString, QStringList > *lineSpecs,
-                           QString *error)
+static bool readGitChanges(
+        const QStringList & arguments,
+        QHash<QString, QStringList > *lineSpecs,
+        QString *error)
 {
     QByteArray topLevel;
     // Resolves repository root directory to anchor diff-relative paths.
@@ -598,9 +602,10 @@ private:
     bool m_worker;
 };
 
-static int logResults(Logger *logger,
-                      const QList<FormatFileResult > & results,
-                      bool check);
+static int logResults(
+        Logger *logger,
+        const QList<FormatFileResult > & results,
+        bool check);
 
 /*!
     Logs @a result, or writes it for the parent when the process is a worker,
@@ -628,9 +633,10 @@ void FormatLogListener::fileFinished(const FormatFileResult & result)
     and returns the exit code they add up to; @a check tells whether the
     run only checked the files.
 */
-static int logResults(Logger *logger,
-                      const QList<FormatFileResult > & results,
-                      bool check)
+static int logResults(
+        Logger *logger,
+        const QList<FormatFileResult > & results,
+        bool check)
 {
     int code = ExitClean;
     // Logs errors, changes, issues, and warnings while aggregating exit code.

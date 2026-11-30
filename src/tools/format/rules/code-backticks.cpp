@@ -36,7 +36,9 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, codeLikePattern, (QString(QLL("_|[
     only the access chains.
 */
 static QString backtickNames(
-        const QString & text, const QSet<QString > *names, bool chainsOnly)
+        const QString & text,
+        const QSet<QString > *names,
+        bool chainsOnly)
 {
     QString result;
     int from = 0;
@@ -130,7 +132,8 @@ static QString mapAccessChains(const QString & text, const void *context)
     a doc-comment), when it does not read as code put out of use.
 */
 void FormatCodeBackticksRule::runGroup(
-        FormatDocument *document, const QList<int > & group) const
+        FormatDocument *document,
+        const QList<int > & group) const
 {
     const bool isDoc = document->comments().at(group.first()).isDoc();
     const QList<FormatCommentLine > lines = groupLines(document, group);

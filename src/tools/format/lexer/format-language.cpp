@@ -78,7 +78,8 @@ FormatLanguage::Id languageFromShebang(const QByteArray & text)
     to C++ when no foreign script signature is present.
 */
 FormatLanguage::Id FormatLanguageInfo::detect(
-        const QString & path, const QByteArray & text)
+        const QString & path,
+        const QByteArray & text)
 {
     // Checks file suffix and well-known hash-comment filenames first.
     if ( ! path.isEmpty()) {

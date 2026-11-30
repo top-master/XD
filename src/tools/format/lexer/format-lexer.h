@@ -33,8 +33,9 @@ public:
         bool keepNewlines;
     };
 
-    static Symbols tokenize(const QByteArray & input,
-                            const Options & options = Options());
+    static Symbols tokenize(
+            const QByteArray & input,
+            const Options & options = Options());
     static QList<FormatComment > scanComments(
             const QByteArray & input,
             FormatLanguage::Id language = FormatLanguage::Cpp);

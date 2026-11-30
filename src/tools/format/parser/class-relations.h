@@ -15,14 +15,17 @@ class FormatScopeConditions;
 namespace FormatRelations {
 QByteArray baseName(const FormatDocument *document, int brace, bool *isStruct);
 bool hasSuper(const FormatDocument *document, int brace);
-bool wantsTypedef(const FormatDocument *document,
-                  int brace,
-                  const QByteArray &base);
-QStringList relatedFiles(const FormatDocument *document,
-                         const FormatFileConfig &config);
-FormatDocument *readRelated(const QString &path,
-                            const FormatConfig &config,
-                            bool withSelection = true);
+bool wantsTypedef(
+        const FormatDocument *document,
+        int brace,
+        const QByteArray &base);
+QStringList relatedFiles(
+        const FormatDocument *document,
+        const FormatFileConfig &config);
+FormatDocument *readRelated(
+        const QString &path,
+        const FormatConfig &config,
+        bool withSelection = true);
 int matchBase(
         const FormatDocument *document,
         int first,
@@ -30,9 +33,10 @@ int matchBase(
         bool allowGlobal);
 QByteArray baseIdentifier(const QByteArray &base);
 int findQualifiedClass(const FormatDocument *document, const QByteArray &name);
-QByteArray ownerOf(const FormatDocument *document,
-                   FormatScopeConditions *scopes,
-                   int token);
+QByteArray ownerOf(
+        const FormatDocument *document,
+        FormatScopeConditions *scopes,
+        int token);
 bool isShadowed(
         const FormatDocument *document,
         FormatScopeConditions *scopes,

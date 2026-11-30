@@ -21,19 +21,22 @@ QVariant settingValueAt(
         const QVariant & fallback);
 bool operatorsInMiddleAt(const FormatDocument *document, int offset);
 bool codeTargetAnyAt(const FormatDocument *document, int offset);
-bool compactAlwaysAt(const FormatDocument *document,
-                     int offset,
-                     const bool *isComplex = Q_NULLPTR);
-bool reusePaddingAt(const FormatDocument *document,
-                    int offset,
-                    const bool *isComplex = Q_NULLPTR);
+bool compactAlwaysAt(
+        const FormatDocument *document,
+        int offset,
+        const bool *isComplex = Q_NULLPTR);
+bool reusePaddingAt(
+        const FormatDocument *document,
+        int offset,
+        const bool *isComplex = Q_NULLPTR);
 int continuationIndent(int indent, int steps = 1);
 QByteArray continuationPad(int indent, int steps = 1);
 bool isBinaryOperator(Token token);
 bool isControlHead(const FormatDocument *document, int index);
-int precedingChainOperator(const FormatDocument *document,
-                           int next,
-                           bool respectPlacement = true);
+int precedingChainOperator(
+        const FormatDocument *document,
+        int next,
+        bool respectPlacement = true);
 bool isClosingLine(const QByteArray & text);
 int comparisonRank(Token token);
 bool closesEarlierLine(const FormatDocument *document, int bracket);
@@ -111,13 +114,15 @@ bool layoutChainOperand(
         FormatScopeConditions *conditions,
         int next,
         QVector<AstTransformState::SpanRewrite > *edits);
-bool joinsClosingLine(const FormatDocument *document,
-                      int index,
-                      QVector<AstTransformState::SpanRewrite > *edits);
+bool joinsClosingLine(
+        const FormatDocument *document,
+        int index,
+        QVector<AstTransformState::SpanRewrite > *edits);
 
-bool reachesWrapArgsAt(const FormatDocument *document,
-                       FormatScopeConditions *conditions,
-                       int token);
+bool reachesWrapArgsAt(
+        const FormatDocument *document,
+        FormatScopeConditions *conditions,
+        int token);
 QList<QByteArray > comparisonLines(
         const FormatDocument *document,
         int first,
@@ -134,7 +139,9 @@ QList<int > loosestOperators(
         int *rank);
 int templateClose(const FormatDocument *document, int angle, int end);
 QList<QPair<int, int > > splitArguments(
-        const FormatDocument *document, int open, int close);
+        const FormatDocument *document,
+        int open,
+        int close);
 QList<QByteArray > ternaryLines(
         const QByteArray & head,
         const QByteArray & middle,

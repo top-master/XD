@@ -97,9 +97,10 @@ QList<int > classBodyTokens(const FormatDocument *document, int brace)
     qualifiers and without its template arguments (`QHash` of
     `public QHash<K, V >`).
 */
-static void readClassHead(const FormatDocument *document,
-                          int brace,
-                          FormatClassMembers *members)
+static void readClassHead(
+        const FormatDocument *document,
+        int brace,
+        FormatClassMembers *members)
 {
     const int start = document->headStart(brace);
     int colon = -1;
@@ -161,7 +162,9 @@ static void readClassHead(const FormatDocument *document,
     template (see FormatClassMembers).
 */
 FormatClassMembers collectMembers(
-        const FormatDocument *document, int brace, const QByteArray & className)
+        const FormatDocument *document,
+        int brace,
+        const QByteArray & className)
 {
     FormatClassMembers members;
     readClassHead(document, brace, &members);
@@ -582,7 +585,9 @@ bool insideUncapturedLambda(const FormatDocument *document, int body, int index)
     the names that declaration lists after commas.
 */
 QSet<QByteArray > declaredLocalNames(
-        const FormatDocument *document, int from, int to)
+        const FormatDocument *document,
+        int from,
+        int to)
 {
     QSet<QByteArray > names;
     // Scans `from..to` collecting typed local or parameter identifiers.

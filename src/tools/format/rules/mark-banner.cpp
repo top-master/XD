@@ -34,7 +34,8 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, bannerPattern, (QString(QLL("^[-=*
     line, and reports one with no label.
 */
 void FormatMarkBannerRule::runGroup(
-        FormatDocument *document, const QList<int > & group) const
+        FormatDocument *document,
+        const QList<int > & group) const
 {
     // Skip multi-comment blocks because banners occupy a single comment span.
     if (group.size() != 1) {

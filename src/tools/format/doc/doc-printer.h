@@ -28,8 +28,9 @@ public:
         QByteArray endOfLine;
     };
 
-    static QByteArray print(const DocNode *root,
-                            const Options & options = Options());
+    static QByteArray print(
+            const DocNode *root,
+            const Options & options = Options());
     static void propagateBreaks(const DocNode *root);
 };
 

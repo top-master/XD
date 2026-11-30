@@ -16,6 +16,9 @@
     applies, a deeper one over the ones above it.
 */
 
+/// Holds the root that findRoot() returns in place of the one it finds.
+Q_GLOBAL_STATIC(QString, rootOverride)
+
 /*!
     Builds the root of the project that @a path belongs to: the folder that
     holds the closest `.git` (a folder, or a file as in a worktree) at or
@@ -23,6 +26,10 @@
 */
 QString Config::Scanner::findRoot(const QString & path)
 {
+    // Returns the root a `Config::RootOverride` named for its lifetime.
+    if ( ! rootOverride->isEmpty()) {
+        return *rootOverride;
+    }
     const QFileInfo info(path);
     const QString start = QDir::cleanPath(info.isDir() ? info.absoluteFilePath()
                                                        : info.absolutePath());
@@ -79,6 +86,25 @@ QStringList Config::Scanner::levelFolders(
         current += QLatin1Char('/');
     }
     return folders;
+}
+
+/*!
+    Takes over the root of @a path with @a root, after keeping the root that
+    Config::Scanner::findRoot() finds for it now, which it puts back.
+*/
+Config::RootOverride::RootOverride(const QString & path, const QString & root)
+    : m_previous(Config::Scanner::findRoot(path))
+{
+    *rootOverride = root;
+}
+
+/*!
+    Puts back the root that Config::Scanner::findRoot() found before this
+    override took over.
+*/
+Config::RootOverride::~RootOverride()
+{
+    *rootOverride = m_previous;
 }
 
 /*!

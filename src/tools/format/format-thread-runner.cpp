@@ -119,7 +119,8 @@ void FormatThread::run()
     Builds the runner that formats with @a formatter as @a options say.
 */
 FormatThreadRunner::FormatThreadRunner(
-        const Formatter *formatter, const FormatOptions & options)
+        const Formatter *formatter,
+        const FormatOptions & options)
     : super(formatter, options)
 {
 }

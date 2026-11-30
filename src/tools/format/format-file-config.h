@@ -82,28 +82,35 @@ public:
     static QStringList wrapMistakesWords();
     static QStringList compactChoices();
     static LintLevel lintLevel(
-            const QString & value, const FormatFileConfig & config);
+            const QString & value,
+            const FormatFileConfig & config);
     static QString inlineMarker(
-            const QString & value, const FormatFileConfig & config);
+            const QString & value,
+            const FormatFileConfig & config);
     static FormatSpacing toSpacing(
-            const QString & value, const QString & defaultValue);
+            const QString & value,
+            const QString & defaultValue);
     bool acceptsFile(const QString &path) const;
     static QRef<const Config::Schema > schema();
-    static QVariant resolve(const QString & key,
-                            const QStringList & program,
-                            const Config::Evaluator::Context *context);
+    static QVariant resolve(
+            const QString & key,
+            const QStringList & program,
+            const Config::Evaluator::Context *context);
     static int countOf(const QVariant & count);
-    QVariant resolveCached(const QString & key,
-                           const QStringList & program,
-                           const Config::Evaluator::Context *context) const;
-    QVariant resolveSetting(const QString & key,
-                            const Config::Evaluator::Context *context) const;
+    QVariant resolveCached(
+            const QString & key,
+            const QStringList & program,
+            const Config::Evaluator::Context *context) const;
+    QVariant resolveSetting(
+            const QString & key,
+            const Config::Evaluator::Context *context) const;
     bool hasExpression(const QString & key) const;
     static QString defaultTypedefSuper();
     static QString defaultReplaceSuperSites();
-    static bool readConfig(Config::Parser *parser,
-                           const FormatConfig & config,
-                           QString *error);
+    static bool readConfig(
+            Config::Parser *parser,
+            const FormatConfig & config,
+            QString *error);
     static bool load(
             const QString & path,
             const FormatConfig & config,
@@ -114,9 +121,10 @@ public:
             const FormatConfig &config,
             Config::Parser *parser,
             QString *error);
-    static bool fromParser(const Config::Parser &parser,
-                           FormatFileConfig *fileConfig,
-                           QString *error);
+    static bool fromParser(
+            const Config::Parser &parser,
+            FormatFileConfig *fileConfig,
+            QString *error);
     static QList<QPair<QString, QString > > expandPrevious(
             const QList<QPair<QString, QString > > & entries);
 

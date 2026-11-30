@@ -14,7 +14,9 @@ namespace {
 // Collects unprotected comments completely
 // contained in `[offset, offset+length)`.
 QList<FormatComment > unprotectedCommentsInRange(
-        const FormatDocument *document, int offset, int length)
+        const FormatDocument *document,
+        int offset,
+        int length)
 {
     QList<FormatComment > comments;
     const int end = offset + length;
@@ -108,8 +110,9 @@ int lineNumberAtOffset(const QByteArray & text, int offset)
 
 // Lexes `text`, returning non-comment tokens
 // and optionally collecting comments.
-Symbols tokenizeCode(const QByteArray & text,
-                     QList<FormatComment > *comments = Q_NULLPTR)
+Symbols tokenizeCode(
+        const QByteArray & text,
+        QList<FormatComment > *comments = Q_NULLPTR)
 {
     const Symbols all = qMove(FormatLexer::tokenize(
         text,
@@ -175,7 +178,8 @@ QList<AttachedComment > attachComments(
     QVector<int > precedingTokens(comments.size(), -1);
     QVector<int > followingTokens(comments.size(), symbolCount);
     QVector<AttachedComment::Placement > placements(
-        comments.size(), AttachedComment::Inline
+        comments.size(),
+        AttachedComment::Inline
     );
 
     // Records the nearest preceding and following code token per comment.
@@ -468,7 +472,8 @@ QByteArray restoreCommentsInReplacement(
         // Runs DP longest-common-subsequence matching across changed middle.
         if (midBefore > 0 && midAfter > 0) {
             QVector<QVector<int > > shared(
-                midBefore + 1, QVector<int >(midAfter + 1, 0)
+                midBefore + 1,
+                QVector<int >(midAfter + 1, 0)
             );
             // Builds LCS length table backward across `midBefore x midAfter`.
             for (int b = midBefore - 1; b >= 0; --b) {

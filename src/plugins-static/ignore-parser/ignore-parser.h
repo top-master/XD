@@ -23,14 +23,16 @@ public:
     void addIgnoreFileName(const QString & name);
     void addExplicitPath(const QString & path);
 
-    static bool parseRule(const QString & line,
-                          const QString & base,
-                          IgnoreRule *rule);
+    static bool parseRule(
+            const QString & line,
+            const QString & base,
+            IgnoreRule *rule);
 
     bool isIgnored(const QString & path, bool isDirectory);
     QString excludingRule(const QString & path, bool isDirectory);
-    QStringList findFiles(const QString & directory,
-                          const QStringList & nameFilters);
+    QStringList findFiles(
+            const QString & directory,
+            const QStringList & nameFilters);
 
 private:
 

@@ -23,8 +23,9 @@ public:
 
 protected:
 
-    void runGroup(FormatDocument *document,
-                  const QList<int > & group) const Q_DECL_OVERRIDE;
+    void runGroup(
+            FormatDocument *document,
+            const QList<int > & group) const Q_DECL_OVERRIDE;
 };
 
 #endif // RULES_STUB_LINE_H

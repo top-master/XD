@@ -407,6 +407,30 @@ bool pick(int token, int k, const Document *document)
     return false;
 }
 
+// CASE	condition-wrap-nested-defaults.cpp
+bool pick(int token, int k, const Document *document)
+{
+    {
+        {
+            if ((token == LPAREN
+                    || token == LBRACK)
+                && document->match(k) > k
+            ) {
+                return true;
+            }
+            if ((first == second
+                    || third == fourth
+                    || fifth == sixth
+                    || seventh == eighth)
+                && ready
+            ) {
+                return false;
+            }
+        }
+    }
+    return false;
+}
+
 // CASE	condition-wrap-split.cpp
 void poll(bool hasData, bool isBuffered, int socketType, Engine *engine)
 {
@@ -1683,6 +1707,39 @@ QString markerOf(const QString & text, Context *context)
     return marker;
 }
 
+// CASE	args-wrap-user-lines-defaults.cpp
+QString markerOf(const QString & text, Context *context)
+{
+    QString marker;
+    QString error;
+    if ( ! Config::Choice::resolve(
+        text, QStringList(), QStringList(),
+        context, &marker, &error
+    )) {
+        return QString();
+    }
+    if (isReady && Config::Choice::resolve(
+        text,
+        QStringList(),
+        QStringList(),
+        context,
+        &marker,
+        &error)
+    ) {
+        return marker;
+    }
+    if ( ! Config::Choice::resolve(
+            text, QStringList(), QStringList(),
+            context, &marker, &error)
+        && isReady
+    ) {
+        return QString();
+    }
+    reportEveryValue(firstArgumentValue, secondArgumentValue, thirdValue,
+                     fourthArgumentValue, fifthArgumentValue);
+    return marker;
+}
+
 // CASE	operator-wrap-binary-head.cpp
 void record()
 {
@@ -1749,6 +1806,17 @@ void dispatch()
         && (kind == CLASS
             || kind == STRUCT
         )
+        && parcelIsAvailable()
+    ) {
+        send();
+    }
+}
+// CASE	condition-per-bundle-defaults.cpp
+void dispatch()
+{
+    if (ready
+        && (kind == CLASS
+            || kind == STRUCT)
         && parcelIsAvailable()
     ) {
         send();
@@ -1834,6 +1902,12 @@ static bool isNumberMathChain(
         const FormatDocument *document,
         int first,
         int last)
+{
+    return first < last;
+}
+// CASE	param-wrap-signature-at-defaults.cpp
+static bool isNumberMathChain(
+        const FormatDocument *document, int first, int last)
 {
     return first < last;
 }

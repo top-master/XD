@@ -101,7 +101,8 @@ QString FormatDocPlacementRule::headerSource(const QString & path) const
     Checks where @a group sits, and reports a misplaced documentation.
 */
 void FormatDocPlacementRule::runGroup(
-        FormatDocument *document, const QList<int > & group) const
+        FormatDocument *document,
+        const QList<int > & group) const
 {
     const FormatComment & first = document->comments().at(group.first());
     const int lastIndex = group.last();

@@ -30,7 +30,8 @@
     trailing doc-comment (`///<`) becomes a leading one (`///`).
 */
 void FormatTrailingCommentRule::runGroup(
-        FormatDocument *document, const QList<int > & group) const
+        FormatDocument *document,
+        const QList<int > & group) const
 {
     const int index = group.first();
     const FormatComment & comment = document->comments().at(index);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "config-condition.h"
+#include "config-scanner.h"
 #include "config-scopes.h"
 #include "config-choice.h"
 #include "format-agent-guides.h"
@@ -8234,6 +8235,8 @@ void tst_FormatRules::testFixtures_shouldMatchAfter_data()
         const QList<QByteArray > fields = file.readLine().trimmed().split('\t');
         QCOMPARE(fields.size(), 5);
         QCOMPARE(fields.at(0), QByteArray("// CASE"));
+        // Keeps a case's settings from reaching the case that follows it.
+        configuration.clear();
         const qint64 position = file.pos();
         if (file.readLine() == "// @formatter:\n") {
             QCOMPARE(file.readLine(), QByteArray("// ```\n"));
@@ -8286,6 +8289,8 @@ void tst_FormatRules::testFixtures_shouldMatchAfter()
     const QString path = QFileInfo(fixture).absolutePath()
         + QLatin1Char('/')
         + name;
+    // Keeps the settings files of the project they live in out of the cases.
+    const Config::RootOverride root(path, QFileInfo(fixture).absolutePath());
     FormatConfig config;
 
     // Formats it with those rules and settings, on those lines.

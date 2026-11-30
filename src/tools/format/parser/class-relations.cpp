@@ -25,13 +25,15 @@
 
 namespace FormatRelations {
 
-static bool superIsBase(const FormatDocument *document,
-                        int brace,
-                        const QByteArray &base);
+static bool superIsBase(
+        const FormatDocument *document,
+        int brace,
+        const QByteArray &base);
 static bool isNewClass(const FormatDocument *document, int brace);
-static bool isNeeded(const FormatDocument *document,
-                     int brace,
-                     const QByteArray &base);
+static bool isNeeded(
+        const FormatDocument *document,
+        int brace,
+        const QByteArray &base);
 static bool willHaveSuper(
         const FormatDocument *document,
         int brace,
@@ -61,7 +63,9 @@ public:
     { return &m_place->configAt(m_place->symbols().at(m_token).from); }
 
     inline bool argumentCount(
-            int depth, int argument, qreal *count) const Q_DECL_OVERRIDE_IL
+            int depth,
+            int argument,
+            qreal *count) const Q_DECL_OVERRIDE_IL
     {
         FormatScopeConditions conditions(m_place);
         *count = conditions.argumentCount(m_token, depth, argument);
@@ -75,15 +79,17 @@ public:
         return true;
     }
 
-    inline bool isTarget(const QString & kind,
-                         bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool isTarget(
+            const QString & kind,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         FormatScopeConditions conditions(m_place);
         return conditions.targetIs(m_token, kind, value);
     }
 
-    inline bool predicate(const QString &name,
-                          bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool predicate(
+            const QString &name,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         Config::Cache::skip();
         // Resolves `isNewClass`, `isNeeded`, `hasSuperTypedef`, or scope flag.
@@ -129,8 +135,9 @@ static QString cleanPath(const QString &path)
 }
 
 // Finds sibling header and source files and quoted `#include` targets.
-QStringList relatedFiles(const FormatDocument *document,
-                         const FormatFileConfig &fileConfig)
+QStringList relatedFiles(
+        const FormatDocument *document,
+        const FormatFileConfig &fileConfig)
 {
     // Returns empty when scanning an unsaved or in-memory buffer.
     if (document->path().isEmpty()) {
@@ -178,9 +185,10 @@ QStringList relatedFiles(const FormatDocument *document,
 
 // Reads and parses a related file, loading
 // config and line selection if requested.
-FormatDocument *readRelated(const QString &path,
-                            const FormatConfig &config,
-                            bool withSelection)
+FormatDocument *readRelated(
+        const QString &path,
+        const FormatConfig &config,
+        bool withSelection)
 {
     const QString snap = config.snapshots.value(cleanPath(path), path);
     QByteArray text;
@@ -500,9 +508,10 @@ static bool sameType(
 
 // Verifies that `brace` declares `typedef <base>
 // super;` or `using super = <base>;`.
-static bool superIsBase(const FormatDocument *document,
-                        int brace,
-                        const QByteArray &base)
+static bool superIsBase(
+        const FormatDocument *document,
+        int brace,
+        const QByteArray &base)
 {
     const int close = document->match(brace);
     // Scans direct class declarations looking for `typedef`/`using super`.
@@ -568,7 +577,9 @@ static bool isNewClass(const FormatDocument *document, int brace)
 
 // Collects enclosing namespace and optional class names wrapping `token`.
 static QList<QByteArray > enclosingNames(
-        const FormatDocument *document, int token, bool includeClasses)
+        const FormatDocument *document,
+        int token,
+        bool includeClasses)
 {
     QList<QByteArray > names;
     // Scans earlier brace scopes that enclose `token`.
@@ -659,7 +670,9 @@ int findQualifiedClass(const FormatDocument *document, const QByteArray &name)
 
 // Resolves the fully qualified owning class name of an out-of-line `member`.
 static QByteArray qualifiedMemberOwner(
-        const FormatDocument *document, int member, int position)
+        const FormatDocument *document,
+        int member,
+        int position)
 {
     int cursor = member - 1;
     // Steps left over `~` on out-of-line destructor definitions.
@@ -725,9 +738,10 @@ static QByteArray qualifiedMemberOwner(
 }
 
 // Determines the qualified owning class for reference token `token`.
-QByteArray ownerOf(const FormatDocument *document,
-                   FormatScopeConditions *scopes,
-                   int token)
+QByteArray ownerOf(
+        const FormatDocument *document,
+        FormatScopeConditions *scopes,
+        int token)
 {
     const int classBody = enclosingClassBody(document, token);
     // Uses the innermost enclosing class body when `token` sits inline.
@@ -929,9 +943,10 @@ bool isShadowed(
 
 // Returns true if any method of `className`
 // qualifies members via `base` or `super`.
-static bool usesBase(const FormatDocument *document,
-                     const QByteArray &className,
-                     const QByteArray &base)
+static bool usesBase(
+        const FormatDocument *document,
+        const QByteArray &className,
+        const QByteArray &base)
 {
     FormatScopeConditions scopes(document);
     // Scans identifiers and `::` prefixes for `super::` or `Base::` accesses.
@@ -970,9 +985,10 @@ static bool usesBase(const FormatDocument *document,
 }
 
 // Returns true when `class` uses its base qualifier in self or related files.
-static bool isNeeded(const FormatDocument *document,
-                     int brace,
-                     const QByteArray &base)
+static bool isNeeded(
+        const FormatDocument *document,
+        int brace,
+        const QByteArray &base)
 {
     const QByteArray className = qualifiedClass(document, brace);
     // Cannot check out-of-line references on unnamed classes.
@@ -1005,9 +1021,10 @@ static bool isNeeded(const FormatDocument *document,
 }
 
 // Evaluates `structure.typedefSuper` (`always`, `never`, or `if-needed`).
-bool wantsTypedef(const FormatDocument *document,
-                  int brace,
-                  const QByteArray &base)
+bool wantsTypedef(
+        const FormatDocument *document,
+        int brace,
+        const QByteArray &base)
 {
     const int offset = document->symbols().at(brace).from;
     const FormatFileConfig &fileConfig = document->configAt(offset);

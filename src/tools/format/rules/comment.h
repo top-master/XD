@@ -22,8 +22,9 @@ public:
 
 protected:
 
-    virtual void runGroup(FormatDocument *document,
-                          const QList<int > & group) const = 0;
+    virtual void runGroup(
+            FormatDocument *document,
+            const QList<int > & group) const = 0;
 };
 
 #endif // RULES_COMMENT_H

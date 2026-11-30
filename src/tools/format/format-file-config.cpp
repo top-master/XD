@@ -383,8 +383,9 @@ class FormatExtensionsMatcher : public Config::ValueMatcher
 {
 public:
 
-    Config::Match match(const QString & value,
-                        const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
+    Config::Match match(
+            const QString & value,
+            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
     {
         Q_ASSERT(context != Q_NULLPTR);
         Q_UNUSED(context);
@@ -500,11 +501,13 @@ class FormatReplacementMatcher : public Config::ValueMatcher
     typedef Config::ValueMatcher super;
 public:
 
-    Config::Match match(const QString & value,
-                        const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    Config::Match match(
+            const QString & value,
+            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
-    QString explain(const QString & value,
-                    const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+    QString explain(
+            const QString & value,
+            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
 };
 
 /*!
@@ -655,12 +658,10 @@ FormatSchema::FormatSchema()
     );
     structure.addKey(
         QString(QLL("wrapArgsOver")),
-        Config::Matchers()
-            << Config::Numbers::create(
+        Config::Matchers() << Config::Numbers::create(
                 1,
                 std::numeric_limits<qint64 >::max(),
-                1
-            )
+                1)
             << Config::Boolean::create(),
         QString(QLL("3")),
         QHash<QString, QString >(),
@@ -942,7 +943,8 @@ QVariant FormatFileConfig::resolveCached(
     Resolves @a key from these settings at @a context.
 */
 QVariant FormatFileConfig::resolveSetting(
-        const QString & key, const Config::Evaluator::Context *context) const
+        const QString & key,
+        const Config::Evaluator::Context *context) const
 {
     // Breaks cyclic `cfg.<key>` references cleanly with an explicit error.
     if (Config::Cache::isResolving(key)) {
@@ -1059,7 +1061,9 @@ static bool compileCondition(
         const QStringList *words = Q_NULLPTR)
 {
     const Config::Evaluator::CompileContext context(
-        FormatScopeConditions::names(), words, mismatch
+        FormatScopeConditions::names(),
+        words,
+        mismatch
     );
     const QStringList compiled = Config::Condition::compile(text, &context);
     // Rejects under critical mismatch mode or logs while keeping defaults.
@@ -1128,7 +1132,9 @@ QString FormatFileConfig::defaultReplaceSuperSites()
     returns false, with @a error, for a setting outside of the schema.
 */
 bool FormatFileConfig::readConfig(
-        Config::Parser *parser, const FormatConfig & config, QString *error)
+        Config::Parser *parser,
+        const FormatConfig & config,
+        QString *error)
 {
     // Applies `--config-add` override files in command-line order.
     for (int i = 0; i < config.adds.size(); ++i) {
@@ -1261,7 +1267,9 @@ static bool compileSetting(
         QString *error)
 {
     const Config::Evaluator::CompileContext context(
-        FormatScopeConditions::names(), Q_NULLPTR, mismatch
+        FormatScopeConditions::names(),
+        Q_NULLPTR,
+        mismatch
     );
     const QStringList compiled = parser.schema().compile(
         key,
@@ -1478,7 +1486,9 @@ bool FormatFileConfig::fromParser(
     const QStringList superNames = FormatFileConfig::superConditionNames()
         + FormatScopeConditions::names();
     const Config::Evaluator::CompileContext superContext(
-        superNames, &superChoices, mismatch
+        superNames,
+        &superChoices,
+        mismatch
     );
     Config::Condition::compile(fileConfig->typedefSuper, &superContext);
     // Rejects or resets `typedefSuper` on case mismatch before final compile.
@@ -1756,7 +1766,8 @@ static bool resolveLintChoice(
     choice that cannot pick one is logged, and gives `override`.
 */
 QString FormatFileConfig::inlineMarker(
-        const QString & value, const FormatFileConfig & config)
+        const QString & value,
+        const FormatFileConfig & config)
 {
     const QString text = value.trimmed();
     const Config::Evaluator::CompileContext empty;
@@ -1803,7 +1814,8 @@ QStringList FormatFileConfig::compactChoices()
     @a config; a choice that cannot pick one is logged, and gives `warn`.
 */
 FormatFileConfig::LintLevel FormatFileConfig::lintLevel(
-        const QString & value, const FormatFileConfig & config)
+        const QString & value,
+        const FormatFileConfig & config)
 {
     QString level;
     // Defaults unresolvable `[Lint]` level expressions to `LintWarn`.
@@ -1830,7 +1842,8 @@ FormatFileConfig::LintLevel FormatFileConfig::lintLevel(
     without a `|` the key's @a defaultValue.
 */
 FormatSpacing FormatFileConfig::toSpacing(
-        const QString & value, const QString & defaultValue)
+        const QString & value,
+        const QString & defaultValue)
 {
     QString head;
     QString fallback;

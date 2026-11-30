@@ -39,7 +39,8 @@
     (see reachesWrapArgsAt()).
 */
 FormatConditionLayout::FormatConditionLayout(
-        const FormatDocument *document, FormatScopeConditions *conditions)
+        const FormatDocument *document,
+        FormatScopeConditions *conditions)
     : m_document(document), m_conditions(conditions)
 {
 }
@@ -388,7 +389,9 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
     later line with its own.
 */
 QList<QByteArray > FormatConditionLayout::layoutHead(
-        int first, int last, int indent) const
+        int first,
+        int last,
+        int indent) const
 {
     return this->layoutHead(first, last, indent, indent);
 }

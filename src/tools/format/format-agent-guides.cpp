@@ -96,7 +96,8 @@ FormatAgentGuides::~FormatAgentGuides()
     rule has no template, or when the file cannot be written.
 */
 QString FormatAgentGuides::write(
-        const QString & path, const FormatIssue & request)
+        const QString & path,
+        const FormatIssue & request)
 {
     QFile source(
         QLL(":/assets/") + FormatAgentGuides::templateName(request.rule)
@@ -178,7 +179,8 @@ QString FormatAgentGuides::targetOf(const QByteArray & rule)
     ```
 */
 QString FormatAgentGuides::keepTarget(
-        const QString & text, const QString & target)
+        const QString & text,
+        const QString & target)
 {
     const QStringList lines = text.split(QLatin1Char('\n'));
     QStringList kept;

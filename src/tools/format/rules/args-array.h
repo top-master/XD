@@ -13,7 +13,8 @@ class FormatArgsArray : public Config::ArrayObj
 public:
 
     explicit FormatArgsArray(
-            const QStringList & arguments, QObject *parent = Q_NULLPTR);
+            const QStringList & arguments,
+            QObject *parent = Q_NULLPTR);
 };
 
 #endif // RULES_ARGS_ARRAY_H

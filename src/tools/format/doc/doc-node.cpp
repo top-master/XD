@@ -130,7 +130,9 @@ const DocNode *DocArena::concat(const DocNode *a, const DocNode *b)
 }
 
 const DocNode *DocArena::concat(
-        const DocNode *a, const DocNode *b, const DocNode *c)
+        const DocNode *a,
+        const DocNode *b,
+        const DocNode *c)
 {
     QVector<const DocNode * > parts;
     parts.reserve(3);
@@ -230,7 +232,8 @@ const DocNode *DocArena::alignWidth(int spaces, const DocNode *contents)
     printing @a contents.
 */
 const DocNode *DocArena::alignString(
-        const QByteArray & str, const DocNode *contents)
+        const QByteArray & str,
+        const DocNode *contents)
 {
     // Skips alignment wrapping when `contents` is empty.
     if ( ! contents || contents == m_emptyText) {
@@ -294,7 +297,9 @@ const DocNode *DocArena::markAsRoot(const DocNode *contents)
     ```
 */
 const DocNode *DocArena::group(
-        const DocNode *contents, bool shouldBreak, const QByteArray & id)
+        const DocNode *contents,
+        bool shouldBreak,
+        const QByteArray & id)
 {
     DocNode *node = this->allocNode(DocNode::Group);
     node->contents = contents ? contents : m_emptyText;
@@ -309,7 +314,8 @@ const DocNode *DocArena::group(
     falling back to the final state when none fits flat.
 */
 const DocNode *DocArena::conditionalGroup(
-        const QVector<const DocNode * > & states, const QByteArray & id)
+        const QVector<const DocNode * > & states,
+        const QByteArray & id)
 {
     // Returns empty singleton when no candidate states exist.
     if (states.isEmpty()) {
@@ -357,7 +363,9 @@ const DocNode *DocArena::ifBreak(
     (or fits when @a negate is true).
 */
 const DocNode *DocArena::indentIfBreak(
-        const DocNode *contents, const QByteArray & groupId, bool negate)
+        const DocNode *contents,
+        const QByteArray & groupId,
+        bool negate)
 {
     // Omits conditional indent nodes wrapping empty content.
     if ( ! contents || contents == m_emptyText) {
@@ -445,7 +453,8 @@ const DocNode *DocArena::label(const QByteArray & name, const DocNode *contents)
     Inserts @a separator between every adjacent pair of @a items.
 */
 const DocNode *DocArena::join(
-        const DocNode *separator, const QVector<const DocNode * > & items)
+        const DocNode *separator,
+        const QVector<const DocNode * > & items)
 {
     QVector<const DocNode * > parts;
     parts.reserve(qMax(0, items.size() * 2 - 1));

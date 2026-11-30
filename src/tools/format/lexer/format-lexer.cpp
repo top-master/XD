@@ -287,7 +287,9 @@ int countNewlines(const char *from, const char *to)
 }
 
 const char *tryScanRawString(
-        const QByteArray & input, int startOffset, int *linesInside)
+        const QByteArray & input,
+        int startOffset,
+        int *linesInside)
 {
     const int size = input.size();
     // Requires at least `R"()"` characters to form a raw string literal.
@@ -405,9 +407,10 @@ const char *tryScanTripleString(
     return end;
 }
 
-Token scanCStyleOperator(const char * & cur,
-                         const char *end,
-                         bool splitAngleScope)
+Token scanCStyleOperator(
+        const char * & cur,
+        const char *end,
+        bool splitAngleScope)
 {
     const char c0 = cur[0];
     const char c1 = (cur + 1 < end) ? cur[1] : '\0';
@@ -1188,7 +1191,8 @@ Symbols FormatLexer::tokenize(const QByteArray & input, const Options & options)
     language, marking trailing comments relative to preceding code tokens.
 */
 QList<FormatComment > FormatLexer::scanComments(
-        const QByteArray & input, FormatLanguage::Id language)
+        const QByteArray & input,
+        FormatLanguage::Id language)
 {
     QList<FormatComment > result;
     // Returns an empty comment list immediately for empty inputs.

@@ -16,7 +16,9 @@ class FormatOffsetContext : public FormatConditionContext
 public:
 
     inline FormatOffsetContext(
-            const FormatDocument *document, int offset, int token)
+            const FormatDocument *document,
+            int offset,
+            int token)
         : m_document(document), m_offset(offset), m_token(token) {}
 
     inline QStringList onNames() const Q_DECL_OVERRIDE_IL
@@ -25,8 +27,9 @@ public:
     inline const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE_IL
     { return &m_document->configAt(m_offset); }
 
-    inline bool predicate(const QString & name,
-                          bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool predicate(
+            const QString & name,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         Config::Cache::skip();
         // Checks whether the byte offset belongs to a selected change line.
@@ -53,7 +56,9 @@ public:
     }
 
     inline bool argumentCount(
-            int depth, int argument, qreal *count) const Q_DECL_OVERRIDE_IL
+            int depth,
+            int argument,
+            qreal *count) const Q_DECL_OVERRIDE_IL
     {
         // Guards `m_token` bounds before querying argument count metrics.
         if (m_token >= m_document->symbols().size()) {
@@ -65,7 +70,8 @@ public:
     }
 
     inline bool conditionCount(
-            const QString & per, qreal *count) const Q_DECL_OVERRIDE_IL
+            const QString & per,
+            qreal *count) const Q_DECL_OVERRIDE_IL
     {
         // Guards `m_token` bounds before counting control condition terms.
         if (m_token >= m_document->symbols().size()) {
@@ -91,8 +97,9 @@ public:
         return true;
     }
 
-    inline bool isTarget(const QString & kind,
-                         bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool isTarget(
+            const QString & kind,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         // Guards `m_token` bounds before querying target classification.
         if (m_token >= m_document->symbols().size()) {
@@ -249,9 +256,10 @@ static bool choiceAlwaysAt(
     Returns true when `structure.compact` resolves to `always` at
     @a offset of @a document.
 */
-bool compactAlwaysAt(const FormatDocument *document,
-                     int offset,
-                     const bool *isComplex)
+bool compactAlwaysAt(
+        const FormatDocument *document,
+        int offset,
+        const bool *isComplex)
 {
     const FormatFileConfig & config = document->configAt(offset);
     return choiceAlwaysAt(
@@ -268,9 +276,10 @@ bool compactAlwaysAt(const FormatDocument *document,
     Returns true when `structure.reusePadding` resolves to `always` at
     @a offset of @a document.
 */
-bool reusePaddingAt(const FormatDocument *document,
-                    int offset,
-                    const bool *isComplex)
+bool reusePaddingAt(
+        const FormatDocument *document,
+        int offset,
+        const bool *isComplex)
 {
     const FormatFileConfig & config = document->configAt(offset);
     return choiceAlwaysAt(
@@ -365,9 +374,10 @@ bool isControlHead(const FormatDocument *document, int index)
     @a document is a call or parenthesized group in the same binary or
     conditional chain.
 */
-int precedingChainOperator(const FormatDocument *document,
-                           int next,
-                           bool respectPlacement)
+int precedingChainOperator(
+        const FormatDocument *document,
+        int next,
+        bool respectPlacement)
 {
     const Token token = document->token(next);
     const int close = next - 1;
@@ -809,9 +819,10 @@ QList<int > loosestOperators(
     of `[Structure] wrapMax` the line uses up to right after the token.
     A list may break after such a `(`; a value may move below such an `=`.
 */
-bool reachesWrapArgsAt(const FormatDocument *document,
-                       FormatScopeConditions *conditions,
-                       int token)
+bool reachesWrapArgsAt(
+        const FormatDocument *document,
+        FormatScopeConditions *conditions,
+        int token)
 {
     const FormatFileConfig &fileConfig = document->configAt(
         document->symbols().at(token).from
@@ -912,7 +923,9 @@ QList<QByteArray > comparisonLines(
     argument, and adds no empty one.
 */
 QList<QPair<int, int > > splitArguments(
-        const FormatDocument *document, int open, int close)
+        const FormatDocument *document,
+        int open,
+        int close)
 {
     QList<QPair<int, int > > arguments;
     // Returns an empty list for empty brackets like `()`.
@@ -1356,9 +1369,10 @@ bool layoutChainOperand(
     statement (whose body follows it) keep their lines. Returns whether the
     edit was queued.
 */
-bool joinsClosingLine(const FormatDocument *document,
-                      int index,
-                      QVector<AstTransformState::SpanRewrite > *edits)
+bool joinsClosingLine(
+        const FormatDocument *document,
+        int index,
+        QVector<AstTransformState::SpanRewrite > *edits)
 {
     const Token token = document->token(index);
     // Keeps logical operators on their own continuation lines.

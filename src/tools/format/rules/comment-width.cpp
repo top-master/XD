@@ -17,7 +17,8 @@
     Builds the comment settings at @a offset in @a document.
 */
 static FormatFileConfig commentSettingsAt(
-        const FormatDocument *document, int offset)
+        const FormatDocument *document,
+        int offset)
 {
     FormatFileConfig config = document->configAt(offset);
     const QVariant begin = settingValueAt(
@@ -384,7 +385,8 @@ QStringList FormatCommentWidthRule::wrap(
     (see isCodeWord()), within `wrapMax` and `wrapExtendsForKeywords` columns.
 */
 bool FormatCommentWidthRule::fits(
-        const QString & line, const FormatFileConfig & fileConfig)
+        const QString & line,
+        const FormatFileConfig & fileConfig)
 {
     // Accept any line whose length stays within the base maximum column width.
     if (line.size() <= fileConfig.commentWrapMax) {
@@ -407,7 +409,8 @@ bool FormatCommentWidthRule::fits(
     and reports each such line that no wrap fixes.
 */
 void FormatCommentWidthRule::runGroup(
-        FormatDocument *document, const QList<int > & group) const
+        FormatDocument *document,
+        const QList<int > & group) const
 {
     bool trailing = false;
     // Detect whether any comment in the group trails code on the same line.

@@ -29,7 +29,8 @@
     plain English word and the group is more than that one word.
 */
 void FormatCommentCaseRule::runGroup(
-        FormatDocument *document, const QList<int > & group) const
+        FormatDocument *document,
+        const QList<int > & group) const
 {
     const QList<FormatCommentLine > lines = groupLines(document, group);
     // Ignore commented-out code blocks and single-word marker labels.

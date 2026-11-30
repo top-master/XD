@@ -20,7 +20,8 @@
     @a includePaths not known yet, then wakes a takeUnparsed() that waits.
 */
 void FormatProjectFiles::add(
-        const QStringList & files, const QStringList & includePaths)
+        const QStringList & files,
+        const QStringList & includePaths)
 {
     QMutexLocker locker(&this->m_mutex);
     // Queues each newly discovered file path once, preserving arrival order.

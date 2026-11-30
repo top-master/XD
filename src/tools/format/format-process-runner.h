@@ -14,14 +14,16 @@ class FormatProcessRunner : public FormatRunner
     typedef FormatRunner super;
 public:
 
-    FormatProcessRunner(const Formatter *formatter,
-                        const FormatOptions & options);
+    FormatProcessRunner(
+            const Formatter *formatter,
+            const FormatOptions & options);
 
     QList<FormatFileResult > run(const QStringList & files) Q_DECL_OVERRIDE;
 
     static QByteArray encode(const FormatFileResult & result);
-    static bool decode(const QByteArray & line,
-                       QList<FormatFileResult > *results);
+    static bool decode(
+            const QByteArray & line,
+            QList<FormatFileResult > *results);
     static bool decodeEnd(const QByteArray & line, QString *path);
 
 private:

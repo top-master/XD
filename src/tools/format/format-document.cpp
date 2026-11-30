@@ -101,17 +101,19 @@ public:
     {
     }
 
-    bool argumentCount(int depth,
-                       int argument,
-                       qreal *count) const Q_DECL_OVERRIDE;
+    bool argumentCount(
+            int depth,
+            int argument,
+            qreal *count) const Q_DECL_OVERRIDE;
 
     inline QStringList onNames() const Q_DECL_OVERRIDE_IL
     {
         return FormatScopeConditions::names();
     }
 
-    inline bool predicate(const QString &name,
-                          bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool predicate(
+            const QString &name,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         Config::Cache::skip();
         return m_conditions->nameHolds(m_open, name, value);
@@ -141,8 +143,9 @@ public:
         return true;
     }
 
-    inline bool isTarget(const QString & kind,
-                         bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool isTarget(
+            const QString & kind,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         return m_conditions->targetIs(m_open, kind, value);
     }
@@ -266,7 +269,8 @@ int FormatDocument::joinArgsAt(
     @a error.
 */
 bool FormatDocument::setInlineConfiguration(
-        const FormatConfig &config, QString *error)
+        const FormatConfig &config,
+        QString *error)
 {
     const QList<FormatConfigDirective > directives = configDirectives(this);
     // Clears region caches fast when the document has no inline directives.
@@ -823,7 +827,8 @@ bool FormatDocument::isAccessLabel(int colon) const
     ```
 */
 FormatDocument::Scope FormatDocument::classifyBrace(
-        int index, Scope enclosing) const
+        int index,
+        Scope enclosing) const
 {
     // Treats braces nested inside enums or initializers as `InitScope`.
     if (enclosing == EnumScope || enclosing == InitScope) {
@@ -1332,7 +1337,9 @@ bool FormatDocument::isOnlyWhitespace(int from, int to) const
     breaks when @a allowNewlines is set) and unprotected comments.
 */
 bool FormatDocument::isCodeWhitespace(
-        int from, int to, bool allowNewlines) const
+        int from,
+        int to,
+        bool allowNewlines) const
 {
     int comment = this->commentAfter(from);
     // Steps back one entry when a comment straddles the `from` boundary.
@@ -1645,7 +1652,8 @@ bool FormatDocument::isSpanEditable(int offset, int length) const
     optionally refreshes tokens and comments once for comment checks.
 */
 void FormatDocument::resetTextAndAnalyze(
-        const QByteArray & text, bool reanalyze)
+        const QByteArray & text,
+        bool reanalyze)
 {
     // Skips work when the formatted buffer already equals `text`.
     if (m_text == text) {
@@ -1666,7 +1674,9 @@ void FormatDocument::resetTextAndAnalyze(
 }
 
 void FormatDocument::spliceTextKeepTokens(
-        int offset, int length, const QByteArray & text)
+        int offset,
+        int length,
+        const QByteArray & text)
 {
     // Guards against invalid or out-of-bounds splice arguments.
     if (offset < 0 || length < 0 || offset > m_text.size() - length) {
@@ -1825,7 +1835,9 @@ void FormatDocument::spliceTextKeepTokens(
     without queueing delayed edits or re-lexing C++ code tokens.
 */
 bool FormatDocument::rewriteCommentSpan(
-        int offset, int length, const QByteArray & text)
+        int offset,
+        int length,
+        const QByteArray & text)
 {
     // Skips edits targeting uneditable or selected-out byte ranges.
     if ( ! this->isOffsetEditable(offset, length)) {
@@ -2019,7 +2031,9 @@ void FormatDocument::setPass(int pass)
     non-null), hence the caller skips it.
 */
 FormatSpacing FormatDocument::onSetting(
-        const FormatSpacing & setting, int index, QByteArray *replacedLine)
+        const FormatSpacing & setting,
+        int index,
+        QByteArray *replacedLine)
 {
     // Returns plain token spacings unchanged when no regex rule is attached.
     if ( ! setting.isRegExp()) {
@@ -2061,7 +2075,9 @@ FormatSpacing FormatDocument::onSetting(
     or shrinks with it.
 */
 void FormatDocument::shiftIssues(
-        QList<FormatIssue > *issues, int line, int delta)
+        QList<FormatIssue > *issues,
+        int line,
+        int delta)
 {
     // Updates line numbers on each issue located at or below `line`.
     for (int k = 0; k < issues->size(); ++k) {

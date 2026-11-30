@@ -168,8 +168,9 @@ void transformNodeBasic(
 }
 
 // Orders span rewrites by start offset, then end offset, for filtering.
-bool spanLessThan(const AstTransformState::SpanRewrite & a,
-                  const AstTransformState::SpanRewrite & b)
+bool spanLessThan(
+        const AstTransformState::SpanRewrite & a,
+        const AstTransformState::SpanRewrite & b)
 {
     // Orders earlier start byte offsets ahead of later ones.
     if (a.from != b.from) {
@@ -347,9 +348,10 @@ typedef QVector<AstTransformState::SpanRewrite > SpanList;
 
 // Appends `group` atomically if every span
 // is valid, editable, and changes text.
-void addAtomicGroup(const FormatDocument *doc,
-                    const SpanList & group,
-                    SpanList *out)
+void addAtomicGroup(
+        const FormatDocument *doc,
+        const SpanList & group,
+        SpanList *out)
 {
     // Skips empty rewrite groups immediately.
     if (group.isEmpty()) {
@@ -842,7 +844,9 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
                                 )
                             );
                             FormatExpressionLayout exprLayout(
-                                source, &conditions, 0
+                                source,
+                                &conditions,
+                                0
                             );
                             const int trailingWidth =
                                 closingTrailingWidth(source, close);
@@ -1153,7 +1157,8 @@ void collectReplaceTypes(FormatDocument *source, SpanList *out)
         // Compiles the cached `replace.types.target` filter expression once.
         if (program->isEmpty()) {
             Config::Evaluator::MismatchScope scope(
-                &context, Config::NameMismatchIgnore
+                &context,
+                Config::NameMismatchIgnore
             );
             *program = Config::Condition::compile(
                 config.replaceTypesTarget,
@@ -2012,7 +2017,9 @@ void collectNamespaceBraces(const FormatDocument *source, SpanList *out)
 // Appends `inline ` before `start` and pads
 // wrapped parameter continuation lines.
 void buildAddInlineKeywordSpans(
-        const FormatDocument *document, int start, SpanList *group)
+        const FormatDocument *document,
+        int start,
+        SpanList *group)
 {
     const QByteArray keyword("inline ");
     const int startOffset = document->symbols().at(start).from;
@@ -2210,7 +2217,9 @@ void collectInlineKeywords(const FormatDocument *source, SpanList *out)
 // ```
 // Moves trailing `:` and `,` to line starts and aligns ctor initializers.
 void collectLeadInitializers(
-        const FormatDocument *source, bool alignOnly, SpanList *out)
+        const FormatDocument *source,
+        bool alignOnly,
+        SpanList *out)
 {
     int initializerSkipUntil = 0;
     // Scans `) :` tokens starting candidate constructor initializer lists.
@@ -4804,9 +4813,10 @@ void recordShiftContinuations(
 // // After:  int C::f() { return this->member + this->other; }
 // ```
 // Adds or strips `this->` on member accesses and records indent shifts.
-void collectQualifyMembers(const FormatDocument *source,
-                           SpanList *out,
-                           QHash<int, int > *pendingLineShift)
+void collectQualifyMembers(
+        const FormatDocument *source,
+        SpanList *out,
+        QHash<int, int > *pendingLineShift)
 {
     FormatScopeConditions conditions(source);
     // Evaluates every identifier token outside preprocessor directives.
@@ -5478,9 +5488,10 @@ void collectNotSpace(const FormatDocument *source, SpanList *out)
 // // After:  } // Namespace `Foo`.
 // ```
 // Collects trailing namespace-closing comments across top-level declarations.
-void collectNamespaceLabels(const FormatDocument *source,
-                            const AstNode *root,
-                            AstTransformState *state)
+void collectNamespaceLabels(
+        const FormatDocument *source,
+        const AstNode *root,
+        AstTransformState *state)
 {
     // Stops recursion when the AST subtree pointer `root` is null.
     if ( ! root) {
@@ -5606,7 +5617,9 @@ void AstTransforms::apply(
     the resulting transform state for `AstPrinter::buildDoc`.
 */
 AstTransformState AstTransforms::runDiagnosticsAndTransforms(
-        FormatDocument *document, AstNode *root, const Options & options)
+        FormatDocument *document,
+        AstNode *root,
+        const Options & options)
 {
     AstTransformState state;
     // Returns an empty transform state when no valid document is supplied.

@@ -58,21 +58,25 @@ public:
         return m_place ? m_place->fileConfig() : Q_NULLPTR;
     }
 
-    inline bool predicate(const QString & name,
-                          bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool predicate(
+            const QString & name,
+            bool *value) const Q_DECL_OVERRIDE_IL
     {
         return m_place && m_place->predicate(name, value);
     }
 
     inline bool argumentCount(
-            int depth, int argument, qreal *count) const Q_DECL_OVERRIDE_IL
+            int depth,
+            int argument,
+            qreal *count) const Q_DECL_OVERRIDE_IL
     { return m_place && m_place->argumentCount(depth, argument, count); }
 
     inline bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE_IL
     { return m_place && m_place->spaceRemaining(percent); }
 
-    inline bool isTarget(const QString & kind,
-                         bool *value) const Q_DECL_OVERRIDE_IL
+    inline bool isTarget(
+            const QString & kind,
+            bool *value) const Q_DECL_OVERRIDE_IL
     { return m_place && m_place->isTarget(kind, value); }
 
 private:
@@ -253,9 +257,10 @@ QStringList candidates(const QString & written, const QStringList & scopes)
     Binds @a arguments to the numbered placeholders in @a key and writes
     them to @a bound. A key without a parameter list takes every call.
 */
-static bool bindArguments(const QString & key,
-                          const QStringList & arguments,
-                          QStringList *bound)
+static bool bindArguments(
+        const QString & key,
+        const QStringList & arguments,
+        QStringList *bound)
 {
     const int open = key.indexOf(QLatin1Char('('));
     // Passes all arguments straight through when `key` has no parameter list.
@@ -693,7 +698,8 @@ static QVariant resolveMember(
     Config::Object, such as a plain number, counts as no such name.
 */
 static Config::Object *scopeObject(
-        const QString & name, const FormatConditionContext *context)
+        const QString & name,
+        const FormatConditionContext *context)
 {
     const Config::Scopes::Member member =
         Config::Scopes::find(Config::Condition::canonicalName(name));
@@ -782,9 +788,10 @@ static bool stepsText(
     and `$$` stands for a `$`. Returns false for an argument the call lacks,
     or a member the object does not offer.
 */
-static bool fillTemplate(const QString & pattern,
-                         const QStringList & arguments,
-                         QString *result)
+static bool fillTemplate(
+        const QString & pattern,
+        const QStringList & arguments,
+        QString *result)
 {
     const QRegExp identifier(QString(QLL("^[A-Za-z_][A-Za-z0-9_]*")));
     FormatArgsArray args(arguments);
@@ -909,9 +916,10 @@ static bool fillTemplate(const QString & pattern,
 /*!
     Fills the placeholders of @a pattern with QString::arg() and @a arguments.
 */
-static bool fillPositions(const QString & pattern,
-                          const QStringList & arguments,
-                          QString *result)
+static bool fillPositions(
+        const QString & pattern,
+        const QStringList & arguments,
+        QString *result)
 {
     QRegExp placeholder(QString(QLL("%L?([0-9]{1,2})")));
     QSet<int > positions;

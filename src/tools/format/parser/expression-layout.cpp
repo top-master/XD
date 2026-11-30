@@ -61,7 +61,9 @@ static bool isMathOperator(Token token)
     brackets and operands of other operators form separate chains.
 */
 static bool isNumberMathChain(
-        const FormatDocument *document, int first, int last)
+        const FormatDocument *document,
+        int first,
+        int last)
 {
     int count = 0;
     bool hasNumber = false;
@@ -315,7 +317,8 @@ QByteArray FormatExpressionLayout::layout(
             // Breaks the ternary head when it stays on line 1 past `wrap`.
             if (lines.first() == head && column + textWidth(head) > wrap) {
                 const FormatConditionLayout conditionLayout(
-                    m_document, m_conditions
+                    m_document,
+                    m_conditions
                 );
                 const QList<QByteArray > headLines = conditionLayout.layoutHead(
                     first,
@@ -397,7 +400,9 @@ QByteArray FormatExpressionLayout::layout(
         // Wraps the left-hand side first when `lhs =` already reaches `wrap`.
         if (column + textWidth(head) >= wrap) {
             FormatExpressionLayout left(
-                m_document, m_conditions, textWidth(this->pad())
+                m_document,
+                m_conditions,
+                textWidth(this->pad())
             );
             // Makes the left side and its ` =` end before the wrap column,
             // not only before `wrapMax`.
@@ -1488,7 +1493,9 @@ int FormatExpressionLayout::operandCall(int first, int last) const
     line and the first operand at the original column.
 */
 bool FormatExpressionLayout::logicalGroupNeedsBreak(
-        int first, int last, int column) const
+        int first,
+        int last,
+        int column) const
 {
     // Guards against empty or single-token slices.
     if (first < 0 || last <= first) {
@@ -1565,7 +1572,9 @@ bool FormatExpressionLayout::logicalGroupNeedsBreak(
     starting at @p first from @p column under `[Structure] target = any`.
 */
 int FormatExpressionLayout::bundleForceLimit(
-        int first, const QList<int > & operators, int column) const
+        int first,
+        const QList<int > & operators,
+        int column) const
 {
     // Preserves inherited limit for non-logical operator chains.
     if (operators.isEmpty()
@@ -2320,7 +2329,9 @@ QByteArray FormatExpressionLayout::layoutChainRest(
     of that line, and @p headFirst its first one.
 */
 int FormatExpressionLayout::chainStepsIn(
-        int headFirst, int headLast, const QByteArray & head) const
+        int headFirst,
+        int headLast,
+        const QByteArray & head) const
 {
     // Respects explicit padding depth after inline binary or stream operators.
     if (head.contains('\n')) {
@@ -2390,7 +2401,8 @@ QByteArray FormatExpressionLayout::layoutGroup(
     }
     const QList<int > operators = this->chainOperators(open + 1, close - 1);
     const LogicalLimitGuard limitGuard(
-        &m_logicalBundleLimit, m_logicalBundleLimit
+        &m_logicalBundleLimit,
+        m_logicalBundleLimit
     );
     const int innerOffset = m_document->symbols().at(open).from;
     // Evaluates local bundle limit inside non-`pair-root` parenthesized groups.
@@ -2827,7 +2839,8 @@ QByteArray FormatExpressionLayout::itemText(
     next item's line, as a user writes a list with leading commas.
 */
 bool FormatExpressionLayout::commaStartsNextLine(
-        const QList<QPair<int, int > > & items, int last) const
+        const QList<QPair<int, int > > & items,
+        int last) const
 {
     // Returns false when `last` is already the final item in the list.
     if (last + 1 >= items.size()) {
@@ -2844,7 +2857,8 @@ bool FormatExpressionLayout::commaStartsNextLine(
     sits between two adjacent string literals (which spell one string).
 */
 bool FormatExpressionLayout::breaksOnlyBetweenLiterals(
-        int first, int last) const
+        int first,
+        int last) const
 {
     // Scans each adjacent token pair for line breaks not between literals.
     for (int i = first + 1; i <= last; ++i) {

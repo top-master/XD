@@ -37,7 +37,8 @@ public slots:
 private:
 
     typedef bool (FormatConditionContext::*Question)(
-            const QString & name, bool *value) const;
+            const QString & name,
+            bool *value) const;
 
     QVariant ask(Question question, const QString & name) const;
 };

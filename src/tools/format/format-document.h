@@ -38,8 +38,9 @@ public:
         InitScope
     };
 
-    explicit FormatDocument(const QByteArray & text,
-                            const QString & path = QString());
+    explicit FormatDocument(
+            const QByteArray & text,
+            const QString & path = QString());
 
     inline FormatLanguage::Id language() const { return m_language; }
     inline const QVector<int > &lineStarts() const { return m_lineStarts; }
@@ -76,7 +77,8 @@ public:
         m_ruleCaches.clear();
     }
     inline QVariant ruleCache(
-            const FormatRule *rule, const QByteArray &key) const
+            const FormatRule *rule,
+            const QByteArray &key) const
     {
         return m_ruleCaches.value(rule).value(key);
     }
@@ -99,9 +101,10 @@ public:
     QStringList quotedIncludes() const;
     inline void setAgentMode(bool agentMode) { m_agentMode = agentMode; }
     void setPass(int pass);
-    FormatSpacing onSetting(const FormatSpacing & setting,
-                            int index,
-                            QByteArray *replacedLine = Q_NULLPTR);
+    FormatSpacing onSetting(
+            const FormatSpacing & setting,
+            int index,
+            QByteArray *replacedLine = Q_NULLPTR);
 
     int lineOf(int offset) const;
     int lineStart(int line) const;

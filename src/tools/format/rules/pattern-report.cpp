@@ -23,7 +23,8 @@
     Reports the first match on each prose line of @a group.
 */
 void FormatPatternReportRule::runGroup(
-        FormatDocument *document, const QList<int > & group) const
+        FormatDocument *document,
+        const QList<int > & group) const
 {
     // Skip plain comments when the rule applies only to documentation blocks.
     if (this->m_docOnly

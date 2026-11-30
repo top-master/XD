@@ -32,7 +32,8 @@ class FormatLanguageInfo
 public:
 
     static FormatLanguage::Id detect(
-            const QString & path, const QByteArray & text = QByteArray());
+            const QString & path,
+            const QByteArray & text = QByteArray());
     static QString name(FormatLanguage::Id language);
     static FormatCommentStyle commentStyle(FormatLanguage::Id language);
     static bool supportsCodeFormatting(FormatLanguage::Id language);

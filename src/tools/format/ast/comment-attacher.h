@@ -13,9 +13,10 @@ class AstCommentAttacher
 {
 public:
 
-    static void attach(AstNode *root,
-                       QVector<AstComment * > *comments,
-                       const QByteArray & source);
+    static void attach(
+            AstNode *root,
+            QVector<AstComment * > *comments,
+            const QByteArray & source);
 };
 
 #endif // AST_COMMENT_ATTACHER_H

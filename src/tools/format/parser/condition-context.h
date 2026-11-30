@@ -31,7 +31,8 @@ public:
     virtual const FormatFileConfig *fileConfig() const;
     const Config::Settings *settings() const Q_DECL_OVERRIDE;
     QVariant resolveAtPercent(
-            const QStringList & program, int percent) const Q_DECL_OVERRIDE;
+            const QStringList & program,
+            int percent) const Q_DECL_OVERRIDE;
     static void registerObjects();
     static void setGlobalObjects(Config::Scopes::Scope *scope);
     static void setCountObjects(Config::Scopes::Scope *scope);
@@ -51,9 +52,10 @@ public:
 
     QStringList onNames() const Q_DECL_OVERRIDE;
     bool predicate(const QString & name, bool *value) const Q_DECL_OVERRIDE;
-    bool argumentCount(int depth,
-                       int argument,
-                       qreal *count) const Q_DECL_OVERRIDE;
+    bool argumentCount(
+            int depth,
+            int argument,
+            qreal *count) const Q_DECL_OVERRIDE;
     bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
     bool isTarget(const QString & kind, bool *value) const Q_DECL_OVERRIDE;
     inline const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE_IL

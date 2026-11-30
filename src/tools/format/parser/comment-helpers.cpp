@@ -17,7 +17,8 @@
     least one (an empty one for an empty comment).
 */
 QList<FormatCommentLine > commentLines(
-        const FormatDocument *document, int index)
+        const FormatDocument *document,
+        int index)
 {
     QList<FormatCommentLine > lines;
     const FormatComment & comment = document->comments().at(index);
@@ -141,7 +142,8 @@ QList<FormatCommentLine > commentLines(
     Builds the content lines of the comment group @a group of @a document.
 */
 QList<FormatCommentLine > groupLines(
-        const FormatDocument *document, const QList<int > & group)
+        const FormatDocument *document,
+        const QList<int > & group)
 {
     QList<FormatCommentLine > lines;
     // Appends extracted lines from every comment member in `group`.
@@ -241,9 +243,10 @@ QVector<bool > fencedLines(const QList<FormatCommentLine > & lines)
     Builds @a text with @a map applied to each part outside of backticks; the
     parts in backticks (inline code) stay as they are.
 */
-QString mapProse(const QString & text,
-                 QString (*map)(const QString &, const void *),
-                 const void *context)
+QString mapProse(
+        const QString & text,
+        QString (*map)(const QString &, const void *),
+        const void *context)
 {
     QString result;
     int from = 0;
@@ -275,7 +278,8 @@ QString mapProse(const QString & text,
     comment forms a group of its own.
 */
 QList<QList<int > > commentGroups(
-        const FormatDocument *document, bool splitProtected)
+        const FormatDocument *document,
+        bool splitProtected)
 {
     QList<QList<int > > groups;
     // Coalesces consecutive vertically aligned non-trailing `//` comments.

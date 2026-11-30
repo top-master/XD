@@ -291,6 +291,32 @@ bool isActive(const Item *item)
 }
 
 // CASE	condition-wrap-nested.cpp	condition-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// compact = is-root ? always : never
+// ```
+bool pick(int token, int k, const Document *document)
+{
+    {
+        {
+            if ((token == LPAREN || token == LBRACK) && document->match(k) > k) {
+                return true;
+            }
+            if ((first == second || third == fourth || fifth == sixth || seventh == eighth) && ready) {
+                return false;
+            }
+        }
+    }
+    return false;
+}
+
+// CASE	condition-wrap-nested-defaults.cpp	condition-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// compact = always
+// ```
 bool pick(int token, int k, const Document *document)
 {
     {
@@ -1007,6 +1033,11 @@ namespace Fake { void touch() { if (m_count) { ++m_count; }
 } }
 
 // CASE	body-braces-source.cpp	body-braces		1
+// @formatter:
+// ```
+// [Structure]
+// bodyBraces = is-header && !is-non-header
+// ```
 class DummyEngine
 {
 public:
@@ -1060,6 +1091,11 @@ void inspect()
 }
 
 // CASE	line-join-member-access.cpp	line-join		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// ```
 void inspect()
 {
     send(value
@@ -1068,6 +1104,11 @@ void inspect()
 }
 
 // CASE	line-join.cpp	line-join,condition-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// ```
 void run(Document *document, int open, int close)
 {
     const QByteArray text = sourceText(document,
@@ -1117,6 +1158,11 @@ void report()
 }
 
 // CASE	member-chain-ternary.cpp			1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// ```
 void report()
 {
     log(
@@ -1128,6 +1174,11 @@ void report()
 }
 
 // CASE	operator-wrap-dot-any.cpp			1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// ```
 void chooseActiveConfig()
 {
     serviceConfig = QNetworkConfigurationManager().configurationFromIdentifier(
@@ -1162,6 +1213,11 @@ void collect()
 }
 
 // CASE	short-call-adjacent-literals.cpp			1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// ```
 void announce()
 {
     publish(
@@ -1283,16 +1339,37 @@ void inspect()
     const int result = substantialMeasurementForDrawing + 1;
 }
 // CASE	numeric-operator-chain.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     const int result = substantialMeasurementForDrawing + 1 + adjustment + 2;
 }
 // CASE	numeric-operator-separate-portions.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     stream << substantialMeasurementForDrawing + 1 + adjustment << spare + reserve;
 }
 // CASE	comparison-continuation-indent.cpp	line-join,condition-wrap,condition-close		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     if (index + offset > maximumPermittedSequenceLengthForThisRequest || ready()) {
@@ -1300,6 +1377,13 @@ void inspect()
     }
 }
 // CASE	numeric-operator-mixed.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     stream << substantialMeasurementForDrawing * 2 + adjustment + 0x10;
@@ -1318,6 +1402,14 @@ void inspect()
     const auto item = registry->findRecord(service->locateItem(currentObject).offset).firstMember.extremelyVerbosePropertyNameForDelivery;
 }
 // CASE	subchain-maximum-never.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// wrapBegin = 50
+// wrapMax = 60
+// wrapSubChain = never
+// ```
 void inspect()
 {
     const auto item = registry->findRecord(service->locateItem(currentObject).offset).firstMember.extraordinarilyVerbosePropertyNameForThisSpecificDeliveryRecord;
@@ -1475,6 +1567,39 @@ void dispatch()
 // ```
 // [Structure]
 // wrapArgsOver = 3
+// compact = is-root ? always : never
+// ```
+QString markerOf(const QString & text, Context *context)
+{
+    QString marker;
+    QString error;
+    if ( ! Config::Choice::resolve(text, QStringList(), QStringList(),
+                                   context, &marker, &error)
+    ) {
+        return QString();
+    }
+    if (isReady && Config::Choice::resolve(text, QStringList(), QStringList(),
+                                           context, &marker, &error)
+    ) {
+        return marker;
+    }
+    if ( ! Config::Choice::resolve(text, QStringList(), QStringList(),
+                                   context, &marker, &error)
+        && isReady
+    ) {
+        return QString();
+    }
+    reportEveryValue(firstArgumentValue, secondArgumentValue, thirdValue,
+                     fourthArgumentValue, fifthArgumentValue);
+    return marker;
+}
+
+// CASE	args-wrap-user-lines-defaults.cpp	args-wrap,condition-close		1
+// @formatter:
+// ```
+// [Structure]
+// wrapArgsOver = 3
+// compact = always
 // ```
 QString markerOf(const QString & text, Context *context)
 {
@@ -1592,6 +1717,22 @@ void dispatch()
 // target = any
 // wrapBegin = 50
 // wrapConditionsPer = pair-bundle
+// compact = is-root ? always : never
+// ```
+void dispatch()
+{
+    if (ready && (kind == CLASS || kind == STRUCT) && parcelIsAvailable()) {
+        send();
+    }
+}
+// CASE	condition-per-bundle-defaults.cpp	line-join,condition-wrap,condition-close		1
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// wrapBegin = 50
+// wrapConditionsPer = pair-bundle
+// compact = always
 // ```
 void dispatch()
 {
@@ -1686,6 +1827,21 @@ void Runner::prepare(const Config &config, int i)
     }
 }
 // CASE	param-wrap-signature-at.cpp	param-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapArgsOver = is-signature ? 1 : 3
+// ```
+static bool isNumberMathChain(const FormatDocument *document, int first, int last)
+{
+    return first < last;
+}
+// CASE	param-wrap-signature-at-defaults.cpp	param-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapArgsOver = 3
+// ```
 static bool isNumberMathChain(const FormatDocument *document, int first, int last)
 {
     return first < last;
@@ -1855,6 +2011,11 @@ void f()
     }
 }
 // CASE	nested-ternary-conditions.cpp			0
+// @formatter:
+// ```
+// [Structure]
+// target = any
+// ```
 void f()
 {
     this->m_context->m_lastCE = rest == QLL(")") ? QString(QLL("a ( is missing"))
