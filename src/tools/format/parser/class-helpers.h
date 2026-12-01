@@ -27,15 +27,27 @@ QSet<QByteArray > declaredLocalNames(
         int to);
 bool endsType(Token token);
 bool isMacroName(const QByteArray & name);
-QList<int > classBodyTokens(const FormatDocument *document, int brace);
+QList<int > classBodyTokens(
+        const FormatDocument *document,
+        int brace);
 FormatClassMembers collectMembers(
         const FormatDocument *document,
         int brace,
         const QByteArray & className);
-bool isMacroArgument(const FormatDocument *document, int index);
-int findClassBody(const FormatDocument *document, const QByteArray & className);
-int contentEndOf(const FormatDocument *document, int index);
-int enclosingClassBody(const FormatDocument *document, int index);
-QByteArray classNameOf(const FormatDocument *document, int brace);
+bool isMacroArgument(
+        const FormatDocument *document,
+        int index);
+int findClassBody(
+        const FormatDocument *document,
+        const QByteArray & className);
+int contentEndOf(
+        const FormatDocument *document,
+        int index);
+int enclosingClassBody(
+        const FormatDocument *document,
+        int index);
+QByteArray classNameOf(
+        const FormatDocument *document,
+        int brace);
 
 #endif // PARSER_CLASS_HELPERS_H

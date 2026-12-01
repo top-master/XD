@@ -31,11 +31,13 @@ static const uint pastLastCodePoint = uint(QChar::LastValidCodePoint) + 1;
 */
 
 /*!
-    Builds the value of the @a count digits of @a base (8 or 16) of @a text
-    at @a from (all of its digits there, when @a count is 0) into @a value,
+    Builds the value of the @a count digits of @a base (8 for octal, 16 for
+    hexadecimal) of @a text at @a from (all of its digits there, when @a count
+    is 0) into @a value,
     and the number of digits it read into @a read; returns false, with
     @a value 0, when a digit is missing. A value past U+10FFFF stays right
-    past it, however many digits follow, rather than wrap (see isCodePoint()).
+    past it, whatever the digits after it say, rather than wrap (see
+    isCodePoint()).
 */
 bool Config::Escape::readDigits(
         const QString & text,
@@ -124,7 +126,9 @@ bool Config::Escape::unquote(
     `\'`, `\"`, `\?`, `\\`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t`, and
     `\v`; returns false for any other @a name.
 */
-bool Config::Escape::simple(char name, char *value)
+bool Config::Escape::simple(
+        char name,
+        char *value)
 {
     static const char names[] = "'\"?\\abfnrtv";
     static const char values[] = "'\"?\\\a\b\f\n\r\t\v";
@@ -140,10 +144,12 @@ bool Config::Escape::simple(char name, char *value)
 }
 
 /*!
-    Appends the character of @a codePoint to @a text, as a surrogate pair
-    past U+FFFF.
+    Appends the character of @a codePoint to @a text, as a
+    surrogate pair past U+FFFF.
 */
-void Config::Escape::appendCodePoint(QString *text, uint codePoint)
+void Config::Escape::appendCodePoint(
+        QString *text,
+        uint codePoint)
 {
     // Encode supplementary code points as UTF-16
     // surrogate pairs, else single `QChar`.

@@ -143,11 +143,14 @@ struct AstTransformState
     {
     }
 
-    // Byte span overrides `[from, to)` -> replacement bytes (non-overlapping).
+    /// Byte span overrides `[from, to)` -> replacement bytes (non-overlapping).
     struct SpanRewrite
     {
         inline SpanRewrite() : from(0), to(0) {}
-        inline SpanRewrite(int f, int t, const QByteArray & b)
+        inline SpanRewrite(
+                int f,
+                int t,
+                const QByteArray & b)
             : from(f), to(t), bytes(b)
         {
         }
@@ -164,7 +167,7 @@ struct AstTransformState
     QVector<SpanRewrite > spanRewrites;
     QVector<QPair<int, int > > finalLineRanges;
 
-    // Node structural annotations lowered to `DocNode` IR by `AstPrinter`.
+    /// Node structural annotations lowered to `DocNode` IR by `AstPrinter`.
     QHash<const AstNode *, QByteArray > namespaceLabels;
     QHash<const AstNode *, int > namespaceLabelReplaceEnd;
 };

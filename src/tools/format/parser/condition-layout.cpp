@@ -54,7 +54,8 @@ QByteArray FormatConditionLayout::layoutCondition(
         int open,
         int close,
         int indent,
-        int column) const
+        int column
+    ) const
 {
     return this->group(
         open,
@@ -81,7 +82,9 @@ typedef QPair<int, int > ConditionRange;
     arguments of a call, or an index, rather than a group of operands: a `[`
     always does, and so does a `(` right after a name, a `>`, or a `)`.
 */
-static bool opensCall(const FormatDocument *document, int open)
+static bool opensCall(
+        const FormatDocument *document,
+        int open)
 {
     // Index brackets always belong to an array subscript rather than grouping.
     if (document->token(open) == LBRACK) {
@@ -158,7 +161,10 @@ void unwrapConditionGroup(
 
     Builds none for `line`, which group() asks at each line instead.
 */
-QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
+QSet<int > FormatConditionLayout::forcedOperators(
+        int open,
+        int close
+    ) const
 {
     QSet<int > forced;
     const int offset = m_document->symbols().at(open).from;
@@ -207,7 +213,10 @@ QSet<int > FormatConditionLayout::forcedOperators(int open, int close) const
             ++arguments.last();
         } else if (token == ANDAND || token == OROR) {
             // Maps each logical operator to its configured counting range.
-            ConditionRange range(open, -1);
+            ConditionRange range(
+                open,
+                -1
+            );
             // Uses the innermost bracket or argument scope under `pair` mode.
             if (per == QLL("pair") && ! brackets.isEmpty()) {
                 const int inner = brackets.last();
@@ -306,7 +315,10 @@ static int conditionRank(Token token)
     )
     ```
 */
-QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
+QByteArray FormatConditionLayout::layoutPlain(
+        int open,
+        int close
+    ) const
 {
     QList<int > found = loosestOperators(
         m_document,
@@ -368,7 +380,10 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
             }
         }
     }
-    const QByteArray pad(indent + 8, ' ');
+    const QByteArray pad(
+        indent + 8,
+        ' '
+    );
     QByteArray text = "(" + sourceText(
         m_document,
         open + 1,
@@ -391,7 +406,8 @@ QByteArray FormatConditionLayout::layoutPlain(int open, int close) const
 QList<QByteArray > FormatConditionLayout::layoutHead(
         int first,
         int last,
-        int indent) const
+        int indent
+    ) const
 {
     return this->layoutHead(first, last, indent, indent);
 }
@@ -400,7 +416,8 @@ QList<QByteArray > FormatConditionLayout::layoutHead(
         int first,
         int last,
         int indent,
-        int column) const
+        int column
+    ) const
 {
     const int wrap = wrapColumn(
         m_document,
@@ -422,7 +439,10 @@ QList<QByteArray > FormatConditionLayout::layoutHead(
     at @a open opens and the `)` at @a close closes, outside
     of the groups nested in it.
 */
-QList<int > FormatConditionLayout::operators(int open, int close) const
+QList<int > FormatConditionLayout::operators(
+        int open,
+        int close
+    ) const
 {
     QList<int > found;
     // Scans top-level tokens inside `(open, close)`, skipping nested groups.
@@ -479,7 +499,8 @@ QByteArray FormatConditionLayout::group(
         bool isCondition,
         const QSet<int > & forced,
         int trailing,
-        bool inlineClose) const
+        bool inlineClose
+    ) const
 {
     const QList<int > ops = this->operators(open, close);
     // Unwraps redundant outer `( ! ((...)))` layers for top-level conditions.
@@ -708,7 +729,8 @@ QByteArray FormatConditionLayout::atom(
         int last,
         int indent,
         int column,
-        bool *isComplex) const
+        bool *isComplex
+    ) const
 {
     const QByteArray text = sourceText(m_document, first, last);
     const bool isParenthesized = m_document->token(first) == LPAREN
@@ -760,7 +782,11 @@ QByteArray FormatConditionLayout::atom(
                 first,
                 comparison
             ) + ' ';
-            FormatExpressionLayout value(m_document, m_conditions, indent);
+            FormatExpressionLayout value(
+                m_document,
+                m_conditions,
+                indent
+            );
             const QByteArray right = value.layout(
                 comparison + 1,
                 last,
@@ -885,7 +911,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
         int indent,
         int wrap,
         int tier,
-        bool startsStatement) const
+        bool startsStatement
+    ) const
 {
     const QByteArray text = sourceText(m_document, first, last);
     int operands = 1;

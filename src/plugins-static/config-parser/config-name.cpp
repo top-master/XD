@@ -36,7 +36,8 @@ QSharedPointer<const Config::ValueMatcher > Config::Name::create(bool takesCall)
 */
 Config::Match Config::Name::match(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);

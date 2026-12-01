@@ -38,7 +38,9 @@ private:
             const QStringList & qmakeArguments,
             QString *error,
             int depth);
-    static QString absolute(const QString & folder, const QString & path);
+    static QString absolute(
+            const QString & folder,
+            const QString & path);
 
     QStringList m_files;
     QStringList m_includePaths;

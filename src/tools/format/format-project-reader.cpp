@@ -32,7 +32,9 @@ FormatProjectReader::FormatProjectReader(
     Reads every project for the spec at @a index, and adds its files and
     include folders; returns false, with @a error, when qmake fails.
 */
-bool FormatProjectReader::readSpec(int index, QString *error)
+bool FormatProjectReader::readSpec(
+        int index,
+        QString *error)
 {
     const QStringList arguments = QStringList()
         << QString(QLL("-spec"))

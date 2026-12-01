@@ -35,16 +35,31 @@ public:
             int open,
             int close,
             int indent,
-            int column) const;
-    QByteArray layoutPlain(int open, int close) const;
-    QList<QByteArray > layoutHead(int first, int last, int indent) const;
+            int column
+        ) const;
+    QByteArray layoutPlain(
+            int open,
+            int close
+        ) const;
+    QList<QByteArray > layoutHead(
+            int first,
+            int last,
+            int indent
+        ) const;
     QList<QByteArray > layoutHead(
             int first,
             int last,
             int indent,
-            int column) const;
-    QList<int > operators(int open, int close) const;
-    QSet<int > forcedOperators(int open, int close) const;
+            int column
+        ) const;
+    QList<int > operators(
+            int open,
+            int close
+        ) const;
+    QSet<int > forcedOperators(
+            int open,
+            int close
+        ) const;
 
 private:
 
@@ -56,13 +71,15 @@ private:
             bool isCondition,
             const QSet<int > & forced,
             int trailing,
-            bool inlineClose = false) const;
+            bool inlineClose = false
+        ) const;
     QByteArray atom(
             int first,
             int last,
             int indent,
             int column,
-            bool *isComplex) const;
+            bool *isComplex
+        ) const;
     QList<QByteArray > headLines(
             int first,
             int last,
@@ -70,7 +87,8 @@ private:
             int indent,
             int wrap,
             int tier,
-            bool startsStatement) const;
+            bool startsStatement
+        ) const;
 
     const FormatDocument *m_document;
     FormatScopeConditions *m_conditions;

@@ -13,7 +13,10 @@ class Logger
 {
 public:
 
-    Logger(const QString & name, QIODevice *output, QIODevice *errors);
+    Logger(
+            const QString & name,
+            QIODevice *output,
+            QIODevice *errors);
 
     void logLine(const QString & line);
     void logRaw(const QByteArray & bytes);
@@ -23,7 +26,9 @@ public:
 
     inline void setStyled(bool styled) { m_styled = styled; }
     inline void setWidth(int width) { m_width = width; }
-    static QStringList wrap(const QString & text, int width);
+    static QStringList wrap(
+            const QString & text,
+            int width);
 
 private:
     QString m_name;

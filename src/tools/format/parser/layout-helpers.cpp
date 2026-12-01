@@ -29,7 +29,8 @@ public:
 
     inline bool predicate(
             const QString & name,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         Config::Cache::skip();
         // Checks whether the byte offset belongs to a selected change line.
@@ -58,7 +59,8 @@ public:
     inline bool argumentCount(
             int depth,
             int argument,
-            qreal *count) const Q_DECL_OVERRIDE_IL
+            qreal *count
+        ) const Q_DECL_OVERRIDE_IL
     {
         // Guards `m_token` bounds before querying argument count metrics.
         if (m_token >= m_document->symbols().size()) {
@@ -71,7 +73,8 @@ public:
 
     inline bool conditionCount(
             const QString & per,
-            qreal *count) const Q_DECL_OVERRIDE_IL
+            qreal *count
+        ) const Q_DECL_OVERRIDE_IL
     {
         // Guards `m_token` bounds before counting control condition terms.
         if (m_token >= m_document->symbols().size()) {
@@ -99,7 +102,8 @@ public:
 
     inline bool isTarget(
             const QString & kind,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         // Guards `m_token` bounds before querying target classification.
         if (m_token >= m_document->symbols().size()) {
@@ -120,7 +124,9 @@ private:
     `[Structure] wrapBegin` column, never past `[Structure] wrapMax`; a line
     wider than it does not fit. Uses the settings at @a offset.
 */
-int wrapColumn(const FormatDocument *document, int offset)
+int wrapColumn(
+        const FormatDocument *document,
+        int offset)
 {
     const FormatFileConfig & fileConfig = document->configAt(offset);
     const int maximum = wrapMaxAt(document, offset);
@@ -137,7 +143,9 @@ int wrapColumn(const FormatDocument *document, int offset)
     Builds the column no line may pass, `[Structure] wrapMax` at @a offset;
     at least 1, hence a share of it never divides by zero.
 */
-int wrapMaxAt(const FormatDocument *document, int offset)
+int wrapMaxAt(
+        const FormatDocument *document,
+        int offset)
 {
     const FormatFileConfig &config = document->configAt(offset);
     const QString key = QString(QLL("structure.wrapMax"));
@@ -178,7 +186,11 @@ QVariant settingValueAt(
         }
     } else {
         // Evaluates rule expression through `FormatOffsetContext` at `offset`.
-        const FormatOffsetContext context(document, offset, token);
+        const FormatOffsetContext context(
+            document,
+            offset,
+            token
+        );
         const QVariant value = config.resolveSetting(key, &context);
         // Returns resolved value when offset expression yields a valid result.
         if (value.isValid()) {
@@ -192,7 +204,9 @@ QVariant settingValueAt(
     Returns true when `structure.operatorPlacement` resolves to `middle` at
     @a offset of @a document.
 */
-bool operatorsInMiddleAt(const FormatDocument *document, int offset)
+bool operatorsInMiddleAt(
+        const FormatDocument *document,
+        int offset)
 {
     const bool middle = document->configAt(offset).operatorsInMiddle;
     return settingValueAt(
@@ -208,7 +222,9 @@ bool operatorsInMiddleAt(const FormatDocument *document, int offset)
     Returns true when `structure.target` resolves to `any` at @a offset of
     @a document.
 */
-bool codeTargetAnyAt(const FormatDocument *document, int offset)
+bool codeTargetAnyAt(
+        const FormatDocument *document,
+        int offset)
 {
     const bool any = document->configAt(offset).codeTarget
             == FormatFileConfig::CodeTargetAny;
@@ -241,7 +257,11 @@ static bool choiceAlwaysAt(
     }
     // Falls back to `program` through `FormatOffsetContext`.
     if ( ! program.isEmpty()) {
-        const FormatOffsetContext context(document, offset, token);
+        const FormatOffsetContext context(
+            document,
+            offset,
+            token
+        );
         const QVariant resolved =
             FormatFileConfig::resolve(key, program, &context);
         // Accepts valid resolved choice string (`always` vs `never`).
@@ -295,7 +315,9 @@ bool reusePaddingAt(
 /*!
     Returns the column @a steps (4 spaces each) past @a indent.
 */
-int continuationIndent(int indent, int steps)
+int continuationIndent(
+        int indent,
+        int steps)
 {
     return indent + 4 * steps;
 }
@@ -303,7 +325,9 @@ int continuationIndent(int indent, int steps)
 /*!
     Builds spaces up to the column @a steps past @a indent.
 */
-QByteArray continuationPad(int indent, int steps)
+QByteArray continuationPad(
+        int indent,
+        int steps)
 {
     return QByteArray(continuationIndent(indent, steps), ' ');
 }
@@ -330,7 +354,9 @@ bool isBinaryOperator(Token token)
     Tells whether the token at @a index of @a document is inside the
     parentheses of a control statement.
 */
-bool isControlHead(const FormatDocument *document, int index)
+bool isControlHead(
+        const FormatDocument *document,
+        int index)
 {
     // Scans backward skipping balanced expressions to enclosing control head.
     for (int i = index - 1; i >= 0; --i) {
@@ -448,7 +474,9 @@ bool isClosingLine(const QByteArray & text)
     Tells whether the closing @a bracket of @a document opened on an earlier
     line than its own.
 */
-bool closesEarlierLine(const FormatDocument *document, int bracket)
+bool closesEarlierLine(
+        const FormatDocument *document,
+        int bracket)
 {
     const Token token = document->token(bracket);
     const int open = document->match(bracket);
@@ -589,7 +617,9 @@ bool hasMisplacedLines(
     `L"`, `R"`, and the like), which the tokenizer reads as a name right
     before the string.
 */
-bool startsWithStringLiteral(const FormatDocument *document, int token)
+bool startsWithStringLiteral(
+        const FormatDocument *document,
+        int token)
 {
     // Guards `token` bounds before indexing document tokens.
     if (token < 0 || token >= document->symbols().size()) {
@@ -633,7 +663,10 @@ bool startsWithStringLiteral(const FormatDocument *document, int token)
     Builds the text of @a document from the start of the token @a first up to
     the end of the token @a last, as the file spells it.
 */
-QByteArray sourceText(const FormatDocument *document, int first, int last)
+QByteArray sourceText(
+        const FormatDocument *document,
+        int first,
+        int last)
 {
     // Returns empty byte array when the token range is empty or inverted.
     if (last < first) {
@@ -703,7 +736,10 @@ static bool opensTemplate(Token token)
     the `<` at @a angle of @a document, before @a end; -1 when a `(`, `&&`,
     `||`, `?` or `;` comes first, hence the `<` compares.
 */
-int templateClose(const FormatDocument *document, int angle, int end)
+int templateClose(
+        const FormatDocument *document,
+        int angle,
+        int end)
 {
     int depth = 0;
     // Balances `<`, `>`, and `>>` until depth returns to 0 or expression ends.
@@ -902,7 +938,10 @@ QList<QByteArray > comparisonLines(
     ) {
         return QList<QByteArray >() << text;
     }
-    const QByteArray pad(indent + step, ' ');
+    const QByteArray pad(
+        indent + step,
+        ' '
+    );
     QList<QByteArray > lines;
     lines << sourceText(document, first, operators.first() - 1);
     // Emits each comparison operator slice on an indented continuation line.
@@ -993,7 +1032,10 @@ QList<QByteArray > ternaryLines(
     if (column + textWidth(oneLine) + trailing <= wrap) {
         return QList<QByteArray >() << oneLine;
     }
-    const QByteArray colonPad(column + textWidth(head) + 1, ' ');
+    const QByteArray colonPad(
+        column + textWidth(head) + 1,
+        ' '
+    );
     // Aligns `:` beneath `?` when both lines remain within `wrap`.
     if (column + textWidth(head) + 1 + textWidth(middle) <= wrap
         && textWidth(colonPad) + textWidth(tail) + trailing <= wrap
@@ -1016,7 +1058,9 @@ QList<QByteArray > ternaryLines(
     a destructor, or an operator, such as `operator==`, `operator()`,
     or a conversion (`operator bool`, `operator QString`).
 */
-bool isDeclarationParen(const FormatDocument *document, int paren)
+bool isDeclarationParen(
+        const FormatDocument *document,
+        int paren)
 {
     const FormatDocument::Scope scope = document->scopeOf(paren);
     // Rejects `(` tokens inside scopes that cannot contain declarations.
@@ -1208,7 +1252,9 @@ bool isDeclarationParen(const FormatDocument *document, int paren)
     Tells whether the `:` at @a index of @a document belongs to a `?` of its
     own statement, rather than starting an initializer list or a label.
 */
-static bool isTernaryColon(const FormatDocument *document, int index)
+static bool isTernaryColon(
+        const FormatDocument *document,
+        int index)
 {
     // Walks backward skipping inner groups until matching `?` or delimiter.
     for (int k = index - 1; k >= 0; --k) {
@@ -1286,7 +1332,11 @@ bool layoutChainOperand(
         const bool keepInline = ! startsLine && ! conditional;
         const int layoutIndent = keepInline
             ? textWidth(document->indentOf(line)) : textWidth(pad);
-        FormatExpressionLayout layout(document, conditions, layoutIndent);
+        FormatExpressionLayout layout(
+            document,
+            conditions,
+            layoutIndent
+        );
         const int lineStart = document->lineStart(line);
         const int operatorColumn = keepInline
             ? textWidth(document->codeSlice(lineStart, from)) + 1
@@ -1364,10 +1414,10 @@ bool layoutChainOperand(
 /*!
     Joins the line that the operator at @a index of @a document leads to the
     line before it, when that one holds only closing brackets and the joined
-    line fits `wrapMax`. The `&&` and `||` operators, a prefix `++` or
-    `--`, a `:` without its `?`, a block's `}`, and the head of a control
-    statement (whose body follows it) keep their lines. Returns whether the
-    edit was queued.
+    line fits `wrapMax`. The `&&` and `||` operators, a prefix `++` or `--`, a
+    `:` without its `?`, a block's `}`, and the head of a control statement
+    (whose body follows it) keep their lines. Returns whether
+    the edit was queued.
 */
 bool joinsClosingLine(
         const FormatDocument *document,
@@ -1737,7 +1787,9 @@ bool logicalBreakBeforeCall(
     -1 for any other list. Such a body opens and closes on the list's line,
     right after the function's head.
 */
-int inlineFunctionBody(const FormatDocument *document, int paren)
+int inlineFunctionBody(
+        const FormatDocument *document,
+        int paren)
 {
     // Finds the brace that holds the list.
     int brace = -1;
@@ -1781,7 +1833,9 @@ int inlineFunctionBody(const FormatDocument *document, int paren)
     Tells whether the `(` at @a paren of @a document opens the arguments of
     a member initializer inside a constructor's initializer list.
 */
-static bool isMemberInitializerParen(const FormatDocument *document, int paren)
+static bool isMemberInitializerParen(
+        const FormatDocument *document,
+        int paren)
 {
     // Walks backward across initializer list items seeking `) :` ctor head.
     for (int k = paren - 2; k >= 1; --k) {
@@ -1828,7 +1882,9 @@ static bool isMemberInitializerParen(const FormatDocument *document, int paren)
     Tells whether the `(` at @a paren of @a document opens a function or
     constructor call rather than a declaration or `connect`/`disconnect`.
 */
-bool isFunctionCallParen(const FormatDocument *document, int paren)
+bool isFunctionCallParen(
+        const FormatDocument *document,
+        int paren)
 {
     int nameIndex = paren - 1;
     // Walks backward across trailing `<...>` template arguments before `(`.
@@ -1893,7 +1949,9 @@ bool isFunctionCallParen(const FormatDocument *document, int paren)
     Tells whether the parenthesized call at @a open of @a document sits
     inside an `&&` or `||` chain, hence an orphaned `)` pulls back inline.
 */
-bool isCallInConditionChain(const FormatDocument *document, int open)
+bool isCallInConditionChain(
+        const FormatDocument *document,
+        int open)
 {
     const int close = document->match(open);
     // Needs a valid non-empty bracket pair with room on the left for callee.
@@ -1974,7 +2032,9 @@ bool isCallInConditionChain(const FormatDocument *document, int open)
     Builds the index of the `if`, `while`, `for`, or `switch` whose head holds
     the `(` at @a paren of @a document, or -1 when it sits in no such head.
 */
-int controlKeywordFor(const FormatDocument *document, int paren)
+int controlKeywordFor(
+        const FormatDocument *document,
+        int paren)
 {
     // Scans backward from `paren` through enclosing groups to the head `(`.
     for (int k = paren - 1; k > 0; --k) {
@@ -2182,7 +2242,9 @@ bool expandInlineBody(
     keyword (or the keyword governs no body of its own, as `else if` and the
     `while` of a `do` loop do not).
 */
-int controlBodyStart(const FormatDocument *document, int keyword)
+int controlBodyStart(
+        const FormatDocument *document,
+        int keyword)
 {
     const Token token = document->token(keyword);
     // Skips `else if` (handled by its `if`) and returns plain `else` body.
@@ -2401,7 +2463,9 @@ void braceStatementBody(
     `); }`: another closing bracket before it, and nothing else on its line
     but closing brackets and `;`.
 */
-bool closesBracketChain(const FormatDocument *document, int close)
+bool closesBracketChain(
+        const FormatDocument *document,
+        int close)
 {
     const int line = document->symbolLine(close);
     const int first = document->firstSymbolOfLine(line);
@@ -2426,8 +2490,12 @@ bool closesBracketChain(const FormatDocument *document, int close)
     return start == RBRACE || start == RPAREN || start == RBRACK;
 }
 
-// Returns true when `group` aligns continuation items beneath its first item.
-static bool groupKeepsIndent(const FormatDocument *document, int group)
+/*!
+    Returns true when `group` aligns continuation items beneath its first item.
+*/
+static bool groupKeepsIndent(
+        const FormatDocument *document,
+        int group)
 {
     const Token token = document->token(group);
     // Preserves align-under-first for braced initializer and enum lists.
@@ -2456,7 +2524,9 @@ static bool groupKeepsIndent(const FormatDocument *document, int group)
     is no preprocessor line. Directive lines and matched brackets on the way
     are passed over, since a directive ends no statement.
 */
-static int statementLine(const FormatDocument *document, int from)
+static int statementLine(
+        const FormatDocument *document,
+        int from)
 {
     int k = from;
     // Walks backward skipping directives and balanced groups to delimiter.
@@ -2575,7 +2645,10 @@ int continuationGroup(
     Tells whether @a index inside @a group of @a document sits in the middle
     condition clause of a `for (init; cond; step)` header.
 */
-bool isForCondition(const FormatDocument *document, int group, int index)
+bool isForCondition(
+        const FormatDocument *document,
+        int group,
+        int index)
 {
     // Only considers `for (` control header parameter groups.
     if (document->token(group - 1) != FOR) {
@@ -2727,7 +2800,10 @@ int leadRank(Token token)
     Builds the tokens @p first up to @p last of @a document on one line,
     turning gaps at newlines into spaces outside tight brackets and members.
 */
-QByteArray oneLineTokens(const FormatDocument *document, int first, int last)
+QByteArray oneLineTokens(
+        const FormatDocument *document,
+        int first,
+        int last)
 {
     QByteArray text;
     // Concatenates tokens and normalized intra-token whitespace gaps.
@@ -2767,7 +2843,9 @@ QByteArray oneLineTokens(const FormatDocument *document, int first, int last)
     Tells whether the bracket at @p open of @a document opens a call's
     arguments or a brace initializer list.
 */
-bool isListOpenToken(const FormatDocument *document, int open)
+bool isListOpenToken(
+        const FormatDocument *document,
+        int open)
 {
     const Token before = document->token(open - 1);
     // Recognizes function, template-call, and callable-index parentheses.

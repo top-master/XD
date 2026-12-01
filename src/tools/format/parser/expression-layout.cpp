@@ -135,7 +135,9 @@ static bool isLogicalBundleOperator(Token token)
     return token == ANDAND || token == OROR;
 }
 
-static QString conditionsPerAt(const FormatDocument *document, int offset)
+static QString conditionsPerAt(
+        const FormatDocument *document,
+        int offset)
 {
     return settingValueAt(
         document,
@@ -151,7 +153,9 @@ struct LogicalLimitGuard
 {
     int *target;
     int saved;
-    inline LogicalLimitGuard(int *slot, int nextValue)
+    inline LogicalLimitGuard(
+            int *slot,
+            int nextValue)
         : target(slot), saved(*slot)
     {
         *target = nextValue;
@@ -419,7 +423,11 @@ QByteArray FormatExpressionLayout::layout(
             : textWidth(this->pad());
         const int endColumn = isHeadBroken ? lastLineWidth(head)
                                            : column + textWidth(head);
-        FormatExpressionLayout right(m_document, m_conditions, indent);
+        FormatExpressionLayout right(
+            m_document,
+            m_conditions,
+            indent
+        );
         const QByteArray value = right.layout(
             assignment + 1,
             last,
@@ -1082,7 +1090,10 @@ QByteArray FormatExpressionLayout::layoutList(
     spaces between tokens as the file has them, a line break turned into one
     space (or none, inside the brackets and before a comma).
 */
-QByteArray FormatExpressionLayout::oneLine(int first, int last) const
+QByteArray FormatExpressionLayout::oneLine(
+        int first,
+        int last
+    ) const
 {
     return oneLineTokens(m_document, first, last);
 }
@@ -1134,7 +1145,10 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
     }
     // Rejects two-link chains whose middle condition mixes outer `&&`/`||`.
     if (links.size() == 2) {
-        const FormatConditionLayout nestedLayout(m_document, m_conditions);
+        const FormatConditionLayout nestedLayout(
+            m_document,
+            m_conditions
+        );
         // Leaves mixed logical-plus-ternary chains to standard condition wrap.
         if ( ! nestedLayout.operators(
                 links.at(0).colon,
@@ -1155,7 +1169,10 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
     }
 
     const int baseIndent = textWidth(this->pad());
-    const FormatConditionLayout conditionLayout(m_document, m_conditions);
+    const FormatConditionLayout conditionLayout(
+        m_document,
+        m_conditions
+    );
     const QByteArray head0 = this->oneLine(
         links.first().first,
         links.first().question - 1
@@ -1211,7 +1228,10 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
     // Emits each remaining ternary link, stepping indentation deeper per hop.
     for (int i = startLink; i < links.size(); ++i) {
         const TernaryLink & link = links.at(i);
-        const QByteArray stepPad(stepIndent, ' ');
+        const QByteArray stepPad(
+            stepIndent,
+            ' '
+        );
         QByteArray mid = "? "
             + this->oneLine(link.question + 1, link.colon - 1);
         // Wraps the `?` true-branch expression if it overflows `wrapMax`.
@@ -1304,7 +1324,10 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
     Tells whether the tokens @p first up to @p last hold a binary chain
     operator at any depth, an operator that operatorPrecedence() ranks.
 */
-bool FormatExpressionLayout::hasChain(int first, int last) const
+bool FormatExpressionLayout::hasChain(
+        int first,
+        int last
+    ) const
 {
     // Scans every token pair for a binary operator after an operand end.
     for (int i = first + 1; i <= last; ++i) {
@@ -1323,7 +1346,10 @@ bool FormatExpressionLayout::hasChain(int first, int last) const
     class lays out at their top: binary operators outside of every bracket,
     or a call or brace list whose last item holds such a chain in turn.
 */
-bool FormatExpressionLayout::hasOuterChain(int first, int last) const
+bool FormatExpressionLayout::hasOuterChain(
+        int first,
+        int last
+    ) const
 {
     // Accepts immediately when the top level already contains chain operators.
     if ( ! this->chainOperators(first, last).isEmpty()) {
@@ -1380,7 +1406,10 @@ bool FormatExpressionLayout::hasOuterChain(int first, int last) const
             > wrapMaxAt(source, from);
     ```
 */
-QList<int > FormatExpressionLayout::chainOperators(int first, int last) const
+QList<int > FormatExpressionLayout::chainOperators(
+        int first,
+        int last
+    ) const
 {
     QList<int > operators;
     int loosest = 0;
@@ -1472,7 +1501,10 @@ QList<int > FormatExpressionLayout::chainOperators(int first, int last) const
     Finds the opening parenthesis when the entire operand is a call, including
     calls through a member, so that its arguments can wrap at this level.
 */
-int FormatExpressionLayout::operandCall(int first, int last) const
+int FormatExpressionLayout::operandCall(
+        int first,
+        int last
+    ) const
 {
     const int open = m_document->match(last);
     // Rejects operands that do not end in a matched call parenthesis.
@@ -1495,7 +1527,8 @@ int FormatExpressionLayout::operandCall(int first, int last) const
 bool FormatExpressionLayout::logicalGroupNeedsBreak(
         int first,
         int last,
-        int column) const
+        int column
+    ) const
 {
     // Guards against empty or single-token slices.
     if (first < 0 || last <= first) {
@@ -1574,7 +1607,8 @@ bool FormatExpressionLayout::logicalGroupNeedsBreak(
 int FormatExpressionLayout::bundleForceLimit(
         int first,
         const QList<int > & operators,
-        int column) const
+        int column
+    ) const
 {
     // Preserves inherited limit for non-logical operator chains.
     if (operators.isEmpty()
@@ -1620,7 +1654,8 @@ bool FormatExpressionLayout::operatorLinesFit(
         int last,
         const QList<int > & operators,
         int column,
-        int trailing) const
+        int trailing
+    ) const
 {
     const int firstOperator = operators.first();
     bool breaksFit = this->fits(
@@ -2331,7 +2366,8 @@ QByteArray FormatExpressionLayout::layoutChainRest(
 int FormatExpressionLayout::chainStepsIn(
         int headFirst,
         int headLast,
-        const QByteArray & head) const
+        const QByteArray & head
+    ) const
 {
     // Respects explicit padding depth after inline binary or stream operators.
     if (head.contains('\n')) {
@@ -2482,7 +2518,9 @@ QByteArray FormatExpressionLayout::layoutGroup(
     or a word such as `noexcept`, `Q_DECL_OVERRIDE_IL`, or `final` does;
     a `;`, a `{`, or a `:` does not.
 */
-static bool isSpecifierAfter(const FormatDocument *document, int close)
+static bool isSpecifierAfter(
+        const FormatDocument *document,
+        int close)
 {
     const int line = document->symbolLine(close);
     // Looks at the words that stay on the line of the `)`.
@@ -2552,8 +2590,7 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
         && text.endsWith(suffix)
         && ! m_document->hasCommentBetween(
             m_document->symbolEnd(open),
-            m_document->symbols().at(close).from
-        )
+            m_document->symbols().at(close).from)
         && isSpecifierAfter(m_document, close)
         && m_conditions->wrapSpecifiers(open)
     ) {
@@ -2890,7 +2927,8 @@ QByteArray FormatExpressionLayout::itemText(
 */
 bool FormatExpressionLayout::commaStartsNextLine(
         const QList<QPair<int, int > > & items,
-        int last) const
+        int last
+    ) const
 {
     // Returns false when `last` is already the final item in the list.
     if (last + 1 >= items.size()) {
@@ -2908,7 +2946,8 @@ bool FormatExpressionLayout::commaStartsNextLine(
 */
 bool FormatExpressionLayout::breaksOnlyBetweenLiterals(
         int first,
-        int last) const
+        int last
+    ) const
 {
     // Scans each adjacent token pair for line breaks not between literals.
     for (int i = first + 1; i <= last; ++i) {
@@ -2932,7 +2971,10 @@ bool FormatExpressionLayout::breaksOnlyBetweenLiterals(
     more than `[Structure] wrapArgsOver`, or when `[Structure] wrapArgsAt`
     holds at the list's opening.
 */
-bool FormatExpressionLayout::mayBreakList(int open, int itemCount) const
+bool FormatExpressionLayout::mayBreakList(
+        int open,
+        int itemCount
+    ) const
 {
     const FormatFileConfig &fileConfig = m_document->configAt(
         m_document->symbols().at(open).from
@@ -3011,7 +3053,8 @@ bool FormatExpressionLayout::fits(
         int column,
         const QByteArray & text,
         int trailing,
-        int token) const
+        int token
+    ) const
 {
     int width = column;
     const int lastBreak = text.lastIndexOf('\n');

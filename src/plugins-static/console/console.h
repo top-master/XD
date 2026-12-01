@@ -11,12 +11,16 @@ class Console
 {
 public:
 
-    Console(QIODevice *input, QIODevice *output);
+    Console(
+            QIODevice *input,
+            QIODevice *output);
 
     bool confirm(const QString & message);
     QString prompt(const QString & message);
     QString promptMulti(const QString & message);
-    void setTerminal(int inputFd, bool styled);
+    void setTerminal(
+            int inputFd,
+            bool styled);
     void page(const QString & text);
 
 private:

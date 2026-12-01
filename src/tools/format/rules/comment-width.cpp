@@ -174,7 +174,9 @@ static bool isParagraphBreak(const QByteArray & text)
     code and parts no command from its word (see endsWithDocWordCommand()),
     or the end of @a text.
 */
-static int nextSpace(const QString & text, int from)
+static int nextSpace(
+        const QString & text,
+        int from)
 {
     bool inCode = false;
     // Track inline backtick pairing from the beginning of text through from.
@@ -410,7 +412,8 @@ bool FormatCommentWidthRule::fits(
 */
 void FormatCommentWidthRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     bool trailing = false;
     // Detect whether any comment in the group trails code on the same line.
@@ -524,7 +527,8 @@ bool FormatCommentWidthRule::rewrap(
         const QList<FormatCommentLine > & lines,
         int first,
         int count,
-        const QByteArray & nextPrefix) const
+        const QByteArray & nextPrefix
+    ) const
 {
     // Checks for a line past the column limit.
     const FormatFileConfig fileConfig =

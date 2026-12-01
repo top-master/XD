@@ -27,7 +27,9 @@ public:
 
 public slots:
 
-    QVariant argCount(int depth, int argument = 0);
+    QVariant argCount(
+            int depth,
+            int argument = 0);
     QVariant count(const QString & per);
     QVariant chainContents(int index);
     QVariant hasStd(const QString & standard);
@@ -38,9 +40,13 @@ private:
 
     typedef bool (FormatConditionContext::*Question)(
             const QString & name,
-            bool *value) const;
+            bool *value
+        ) const;
 
-    QVariant ask(Question question, const QString & name) const;
+    QVariant ask(
+            Question question,
+            const QString & name
+        ) const;
 };
 
 #endif // PARSER_CONDITION_OBJECT_H

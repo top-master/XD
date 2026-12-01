@@ -73,7 +73,9 @@ bool isMacroName(const QByteArray & name)
     whose `{` is at @a brace of @a document, leaving out the
     bodies nested in it.
 */
-QList<int > classBodyTokens(const FormatDocument *document, int brace)
+QList<int > classBodyTokens(
+        const FormatDocument *document,
+        int brace)
 {
     QList<int > tokens;
     const int close = document->match(brace);
@@ -249,7 +251,9 @@ FormatClassMembers collectMembers(
     start of its statement; a macro may paste or quote the name, such as
     `SIGNAL(valueChanged(int))` or `QT_PREPEND_NAMESPACE(qHash)`.
 */
-bool isMacroArgument(const FormatDocument *document, int index)
+bool isMacroArgument(
+        const FormatDocument *document,
+        int index)
 {
     // Walks backward skipping nested balanced groups to an enclosing `(`.
     for (int k = index - 1; k >= 0; --k) {
@@ -282,7 +286,9 @@ bool isMacroArgument(const FormatDocument *document, int index)
     Finds the body of the class named @a className in @a document, and builds
     the index of its `{`, or -1 when the document defines no such class.
 */
-int findClassBody(const FormatDocument *document, const QByteArray & className)
+int findClassBody(
+        const FormatDocument *document,
+        const QByteArray & className)
 {
     // Searches all `ClassScope` braces for the class matching `className`.
     for (int i = 0; i < document->symbols().size(); ++i) {
@@ -301,7 +307,9 @@ int findClassBody(const FormatDocument *document, const QByteArray & className)
     Builds the index of the `{` of the innermost class body of @a document
     that holds the token at @a index, or -1 when none does.
 */
-int enclosingClassBody(const FormatDocument *document, int index)
+int enclosingClassBody(
+        const FormatDocument *document,
+        int index)
 {
     int depth = 0;
     // Walks backward tracking brace nesting until hitting a `ClassScope` `{`.
@@ -328,7 +336,9 @@ int enclosingClassBody(const FormatDocument *document, int index)
     @a document, after any export macro (`class Q_CORE_EXPORT QFile`); empty
     for an unnamed class.
 */
-QByteArray classNameOf(const FormatDocument *document, int brace)
+QByteArray classNameOf(
+        const FormatDocument *document,
+        int brace)
 {
     int templateDepth = 0;
     // Scans the class header ahead of `{` for `class` or `struct` and name.
@@ -365,7 +375,9 @@ QByteArray classNameOf(const FormatDocument *document, int brace)
     Builds the offset where the line of the token at @a index of @a document
     ends, before its carriage return when it has one.
 */
-int contentEndOf(const FormatDocument *document, int index)
+int contentEndOf(
+        const FormatDocument *document,
+        int index)
 {
     const int line = document->symbolEndLine(index);
     int end = document->lineEnd(line);
@@ -523,7 +535,9 @@ int functionDeclarationStart(
     @a document opens captures `this`: it names `this` or `*this`, or it
     starts with the default capture `=` or `&`.
 */
-static bool capturesThis(const FormatDocument *document, int bracket)
+static bool capturesThis(
+        const FormatDocument *document,
+        int bracket)
 {
     const int close = document->match(bracket);
     const Token first = document->token(bracket + 1);
@@ -557,7 +571,10 @@ static bool capturesThis(const FormatDocument *document, int bracket)
 /*!
     Tells whether a token is inside a lambda that does not capture `this`.
 */
-bool insideUncapturedLambda(const FormatDocument *document, int body, int index)
+bool insideUncapturedLambda(
+        const FormatDocument *document,
+        int body,
+        int index)
 {
     // Scans forward from `body` checking lambda bodies wrapping `index`.
     for (int token = body + 1; token < index; ++token) {

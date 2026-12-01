@@ -27,10 +27,14 @@ class Settings
 {
 public:
 
-    QString value(const Schema & schema, const QString & name) const;
+    QString value(
+            const Schema & schema,
+            const QString & name
+        ) const;
     QString value(
             const QRef<const Schema > & schema,
-            const QString & name) const;
+            const QString & name
+        ) const;
 
     /*!
         Gives each setting (`<section>.<key>`, lower-cased) the value that
@@ -40,8 +44,8 @@ public:
 
     /*!
         Gives each open section (lower-cased, see Config::Section::setOpen())
-        its keys, with their values, in the order they came, a key given
-        twice included.
+        its keys, with their values, in the order they came, a key
+        given twice included.
     */
     QHash<QString, QList<QPair<QString, QString > > > openEntries;
 };

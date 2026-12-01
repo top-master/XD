@@ -98,7 +98,9 @@ class MismatchScope
     Q_DISABLE_COPY(MismatchScope)
 public:
 
-    Q_ALWAYS_INLINE MismatchScope(const CompileContext *context, int mode)
+    Q_ALWAYS_INLINE MismatchScope(
+            const CompileContext *context,
+            int mode)
         : m_context(context), m_mode(mode), m_previousMode(0), m_open(false)
     { this->open(); }
     Q_ALWAYS_INLINE ~MismatchScope() { this->close(); }
@@ -143,11 +145,15 @@ public:
     inline void markResolveFailed(const QString & error) const
     { m_lastResolvePassed = false; m_lastError = error; }
     inline bool hasPlace() const { return m_hasPlace; }
-    virtual bool predicate(const QString &name, bool *value) const;
+    virtual bool predicate(
+            const QString &name,
+            bool *value
+        ) const;
     virtual const Settings *settings() const;
     virtual QVariant resolveAtPercent(
             const QStringList & program,
-            int percent) const;
+            int percent
+        ) const;
 
 private:
 

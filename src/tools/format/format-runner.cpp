@@ -144,7 +144,9 @@ QList<FormatFileResult > FormatRunner::run(const QStringList & files)
     the bytes. FormatRunner writes through QSaveFile, which replaces the
     original directory entry and leaves the linked content intact.
 */
-static bool snapshotFile(const QString &original, const QString &copy)
+static bool snapshotFile(
+        const QString &original,
+        const QString &copy)
 {
     // Tries creating an OS hard link first when source is a regular file.
     if ( ! QFileInfo(original).isSymLink()) {
@@ -171,7 +173,9 @@ static bool snapshotFile(const QString &original, const QString &copy)
     return QFile::copy(original, copy);
 }
 
-bool FormatRunner::prepareRun(const QStringList &files, QString *error)
+bool FormatRunner::prepareRun(
+        const QStringList &files,
+        QString *error)
 {
     FormatConfig &config = this->m_options.config;
     // Resets stale snapshot state from prior runs on the same runner.
@@ -264,7 +268,8 @@ bool FormatRunner::prepareRun(const QStringList &files, QString *error)
 
 QList<FormatFileResult > FormatRunner::runFailure(
         const QStringList &files,
-        const QString &error) const
+        const QString &error
+    ) const
 {
     QList<FormatFileResult > results;
     // Emits failure result records for every file in the aborted batch.

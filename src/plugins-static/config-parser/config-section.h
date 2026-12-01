@@ -51,9 +51,15 @@ public:
             const QHash<QString, QString > & aliases = QHash<QString, QString >(),
             Key::Setup setup = Q_NULLPTR,
             bool referenceThreshold = false);
-    void extend(const Section & base, const QStringList & names);
-    void extendPrefixed(const Section & base, const QString & prefix);
-    void addFollower(const QString & name, const QString & baseName);
+    void extend(
+            const Section & base,
+            const QStringList & names);
+    void extendPrefixed(
+            const Section & base,
+            const QString & prefix);
+    void addFollower(
+            const QString & name,
+            const QString & baseName);
     void setOpen(const Matchers & matchers);
 
     inline bool isOpen() const { return ! m_openMatchers.isEmpty(); }

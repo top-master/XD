@@ -132,7 +132,11 @@ struct AstNode
     }
 
     void addChild(AstNode *child);
-    void setSpan(int startOff, int endOff, int firstTok = -1, int lastTok = -1);
+    void setSpan(
+            int startOff,
+            int endOff,
+            int firstTok = -1,
+            int lastTok = -1);
 
     Kind kind;
     int startOffset;

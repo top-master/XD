@@ -12,15 +12,23 @@
 #include <QtCore/QPair>
 #include <QtCore/QVector>
 
-int wrapColumn(const FormatDocument *document, int offset);
-int wrapMaxAt(const FormatDocument *document, int offset);
+int wrapColumn(
+        const FormatDocument *document,
+        int offset);
+int wrapMaxAt(
+        const FormatDocument *document,
+        int offset);
 QVariant settingValueAt(
         const FormatDocument *document,
         int offset,
         const QString & key,
         const QVariant & fallback);
-bool operatorsInMiddleAt(const FormatDocument *document, int offset);
-bool codeTargetAnyAt(const FormatDocument *document, int offset);
+bool operatorsInMiddleAt(
+        const FormatDocument *document,
+        int offset);
+bool codeTargetAnyAt(
+        const FormatDocument *document,
+        int offset);
 bool compactAlwaysAt(
         const FormatDocument *document,
         int offset,
@@ -29,32 +37,47 @@ bool reusePaddingAt(
         const FormatDocument *document,
         int offset,
         const bool *isComplex = Q_NULLPTR);
-int continuationIndent(int indent, int steps = 1);
-QByteArray continuationPad(int indent, int steps = 1);
+int continuationIndent(
+        int indent,
+        int steps = 1);
+QByteArray continuationPad(
+        int indent,
+        int steps = 1);
 bool isBinaryOperator(Token token);
-bool isControlHead(const FormatDocument *document, int index);
+bool isControlHead(
+        const FormatDocument *document,
+        int index);
 int precedingChainOperator(
         const FormatDocument *document,
         int next,
         bool respectPlacement = true);
 bool isClosingLine(const QByteArray & text);
 int comparisonRank(Token token);
-bool closesEarlierLine(const FormatDocument *document, int bracket);
+bool closesEarlierLine(
+        const FormatDocument *document,
+        int bracket);
 bool hasMisplacedLines(
         const FormatDocument *document,
         int open,
         int close,
         int indent,
         int extraPad = 0);
-bool startsWithStringLiteral(const FormatDocument *document, int token);
-QByteArray sourceText(const FormatDocument *document, int first, int last);
+bool startsWithStringLiteral(
+        const FormatDocument *document,
+        int token);
+QByteArray sourceText(
+        const FormatDocument *document,
+        int first,
+        int last);
 bool findTernary(
         const FormatDocument *document,
         int first,
         int last,
         int *question,
         int *colon);
-bool isDeclarationParen(const FormatDocument *document, int paren);
+bool isDeclarationParen(
+        const FormatDocument *document,
+        int paren);
 class FormatScopeConditions;
 
 bool keepsUserLines(
@@ -75,11 +98,21 @@ bool logicalBreakBeforeCall(
         int open,
         int *operatorIndex,
         QByteArray *indent);
-int inlineFunctionBody(const FormatDocument *document, int paren);
-bool isFunctionCallParen(const FormatDocument *document, int paren);
-bool isCallInConditionChain(const FormatDocument *document, int open);
-int controlKeywordFor(const FormatDocument *document, int paren);
-int controlBodyStart(const FormatDocument *document, int keyword);
+int inlineFunctionBody(
+        const FormatDocument *document,
+        int paren);
+bool isFunctionCallParen(
+        const FormatDocument *document,
+        int paren);
+bool isCallInConditionChain(
+        const FormatDocument *document,
+        int open);
+int controlKeywordFor(
+        const FormatDocument *document,
+        int paren);
+int controlBodyStart(
+        const FormatDocument *document,
+        int keyword);
 bool expandInlineBody(
         const FormatDocument *document,
         int keyword,
@@ -96,14 +129,19 @@ int continuationGroup(
         int index,
         int *base,
         bool *keepsIndent);
-bool isForCondition(const FormatDocument *document, int group, int index);
+bool isForCondition(
+        const FormatDocument *document,
+        int group,
+        int index);
 int conditionSteps(
         const FormatDocument *document,
         int group,
         int base,
         int index);
 int leadRank(Token token);
-bool closesBracketChain(const FormatDocument *document, int close);
+bool closesBracketChain(
+        const FormatDocument *document,
+        int close);
 bool findWholeStatement(
         const FormatDocument *document,
         int line,
@@ -137,7 +175,10 @@ QList<int > loosestOperators(
         int (*rankOf)(Token),
         int fromRank,
         int *rank);
-int templateClose(const FormatDocument *document, int angle, int end);
+int templateClose(
+        const FormatDocument *document,
+        int angle,
+        int end);
 QList<QPair<int, int > > splitArguments(
         const FormatDocument *document,
         int open,
@@ -150,7 +191,12 @@ QList<QByteArray > ternaryLines(
         int column,
         int trailing,
         int wrap);
-QByteArray oneLineTokens(const FormatDocument *document, int first, int last);
-bool isListOpenToken(const FormatDocument *document, int open);
+QByteArray oneLineTokens(
+        const FormatDocument *document,
+        int first,
+        int last);
+bool isListOpenToken(
+        const FormatDocument *document,
+        int open);
 
 #endif // PARSER_LAYOUT_HELPERS_H

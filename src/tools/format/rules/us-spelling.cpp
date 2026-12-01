@@ -10,7 +10,9 @@
     Builds @a text with each British spelling of a common word written the
     US way, keeping an upper-case first letter.
 */
-static QString mapSpelling(const QString & text, const void *)
+static QString mapSpelling(
+        const QString & text,
+        const void *)
 {
     static const char *const pairs[][2] = {
         { "colour", "color" },

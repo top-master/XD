@@ -59,7 +59,10 @@ bool isBuiltinType(Token token)
     Tells whether the gap between the tokens at @a before and @a after of
     @a document holds only spaces, tabs, and unprotected inline comments.
 */
-bool isSameLineGap(const FormatDocument *document, int before, int after)
+bool isSameLineGap(
+        const FormatDocument *document,
+        int before,
+        int after)
 {
     return document->isCodeWhitespace(
         document->symbolEnd(before),
@@ -72,7 +75,9 @@ bool isSameLineGap(const FormatDocument *document, int before, int after)
     Builds the offset where the 1-based @a line of @a document ends, before
     its carriage return when it has one.
 */
-int contentEnd(const FormatDocument *document, int line)
+int contentEnd(
+        const FormatDocument *document,
+        int line)
 {
     int end = document->lineEnd(line);
     // Strips the trailing CR from a CRLF line ending.
@@ -89,7 +94,9 @@ int contentEnd(const FormatDocument *document, int line)
     token @a index of @a document, stepping over bracket groups, or -1 when a
     brace or the end of the code comes first.
 */
-int statementEnd(const FormatDocument *document, int index)
+int statementEnd(
+        const FormatDocument *document,
+        int index)
 {
     // Scans forward from `index` until `;` or an enclosing block delimiter.
     for (int i = index; i < document->symbols().size(); ++i) {
@@ -131,7 +138,9 @@ int statementEnd(const FormatDocument *document, int index)
     // Returns index of `{`, skipping `[x]` and `(int y) mutable`.
     ```
 */
-int lambdaBody(const FormatDocument *document, int bracket)
+int lambdaBody(
+        const FormatDocument *document,
+        int bracket)
 {
     // Rejects tokens other than a matched `[`.
     if (document->token(bracket) != LBRACK
@@ -301,7 +310,9 @@ int textWidth(const QByteArray & text)
     int masked = flags & mask;
     ```
 */
-bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
+bool isReferenceDeclaration(
+        const FormatDocument *document,
+        int ampersand)
 {
     // Walks back over the type's tokens.
     int start = ampersand - 1;
@@ -421,7 +432,9 @@ bool isReferenceDeclaration(const FormatDocument *document, int ampersand)
     variable: its type is followed by a name and then by a `;`, `=`, `[`,
     `{` or `(` (which may start the variable's initializer).
 */
-bool isStaticVariable(const FormatDocument *document, int index)
+bool isStaticVariable(
+        const FormatDocument *document,
+        int index)
 {
     int depth = 0;
     // Scans after `static` over a possibly templated type until the declarator.
@@ -478,7 +491,9 @@ bool isStaticVariable(const FormatDocument *document, int index)
     MyType value = qMove(other.takeValue());
     ```
 */
-void reportStatementShapes(FormatDocument *document, int start)
+void reportStatementShapes(
+        FormatDocument *document,
+        int start)
 {
     const FormatDocument::Scope scope = document->scopeOf(start);
     // Ignores declarations and file-scope tokens outside function bodies.
@@ -639,7 +654,9 @@ void reportStatementShapes(FormatDocument *document, int start)
     body, or one whose head says `inline` or `Q_ALWAYS_INLINE`; @a brace is
     the body's `{` in @a document.
 */
-void reportLongInlineBody(FormatDocument *document, int brace)
+void reportLongInlineBody(
+        FormatDocument *document,
+        int brace)
 {
     bool isInline = document->scopeOf(brace) == FormatDocument::ClassScope;
     // Scans the function head for explicit `inline` or `Q_ALWAYS_INLINE`.

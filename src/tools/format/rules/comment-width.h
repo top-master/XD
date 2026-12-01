@@ -32,13 +32,16 @@ public:
             int nextWidth,
             int column,
             const FormatFileConfig & fileConfig);
-    static bool fits(const QString & line, const FormatFileConfig & fileConfig);
+    static bool fits(
+            const QString & line,
+            const FormatFileConfig & fileConfig);
 
 protected:
 
     void runGroup(
             FormatDocument *document,
-            const QList<int > & group) const Q_DECL_OVERRIDE;
+            const QList<int > & group
+        ) const Q_DECL_OVERRIDE;
 
 private:
 
@@ -47,7 +50,8 @@ private:
             const QList<FormatCommentLine > & lines,
             int first,
             int count,
-            const QByteArray & nextPrefix) const;
+            const QByteArray & nextPrefix
+        ) const;
 };
 
 #endif // RULES_COMMENT_WIDTH_H

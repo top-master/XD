@@ -16,10 +16,7 @@
 /*!
     Names the file that writeUsage() fills in from the `ai-start.md` asset,
     the name an agent looks for its instructions under (see
-    FormatAgentGuides::usageName()).
-
-    IMPORTANT: the name stays `AGENTS.md`, even though the rule against
-    naming that file flags this line. An agent reads a file of that name as
+    FormatAgentGuides::usageName()). An agent reads a file of that name as
     its instructions without being told to, and the file lives in the run's
     own temporary folder, outside every repository.
 */

@@ -23,11 +23,15 @@ public:
 
 protected:
 
-    QVariant cache(const FormatDocument *document, const QByteArray &key) const;
+    QVariant cache(
+            const FormatDocument *document,
+            const QByteArray &key
+        ) const;
     void setCache(
             FormatDocument *document,
             const QByteArray &key,
-            const QVariant &value) const;
+            const QVariant &value
+        ) const;
 };
 
 #endif // FORMAT_RULE_H

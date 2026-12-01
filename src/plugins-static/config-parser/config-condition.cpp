@@ -53,7 +53,9 @@ static QString foldedName(const QString & name)
     writes names: with the `-` or `_` sign it uses before each word, else as
     it is; hence a suggestion reads in the user's own style.
 */
-static QString spelledLike(const QString & canonical, const QString & spelling)
+static QString spelledLike(
+        const QString & canonical,
+        const QString & spelling)
 {
     QChar separator;
     // Detect the separator style (`-` or `_`) preferred by `spelling`.
@@ -334,7 +336,9 @@ private:
         return 0;
     }
 
-    inline bool expression(int minRank, bool isValue = false)
+    inline bool expression(
+            int minRank,
+            bool isValue = false)
     {
         const QString before = m_previous;
         const QString token = peek();
@@ -563,13 +567,17 @@ private:
             const QStringList & known,
             const QStringList & functions,
             QString *meant);
-    bool resolve(const QString &spelling, QString *name);
+    bool resolve(
+            const QString &spelling,
+            QString *name);
     bool isDefined(const QString &token) const;
     bool bareWord();
     QString wordAt() const;
     bool endsWhole();
     QStringList knownNames() const;
-    bool decodeQuoted(const QString &token, QString *text);
+    bool decodeQuoted(
+            const QString &token,
+            QString *text);
     bool valueWord(const QString &token);
     QString undefinedReason(const QString &token);
     bool text(const QString &token);
@@ -687,7 +695,9 @@ QStringList ExpressionCompiler::knownNames() const
     string literal (see Config::Escape), into @a text; returns false, with
     the compile error for a bad escape.
 */
-bool ExpressionCompiler::decodeQuoted(const QString &token, QString *text)
+bool ExpressionCompiler::decodeQuoted(
+        const QString &token,
+        QString *text)
 {
     QString reason;
     // Reject unterminated string tokens missing a closing double quote.
@@ -711,7 +721,9 @@ bool ExpressionCompiler::decodeQuoted(const QString &token, QString *text)
     Finds the known name that @a spelling means in another case into
     @a name (see resolveMismatch()), handled as the compiler's mode says.
 */
-bool ExpressionCompiler::resolve(const QString &spelling, QString *name)
+bool ExpressionCompiler::resolve(
+        const QString &spelling,
+        QString *name)
 {
     return this->resolveMismatch(
         spelling,
@@ -1174,7 +1186,8 @@ QSharedPointer<const Config::ValueMatcher > Config::Condition::create(
 */
 QVariant Config::Condition::settingValue(
         const QString & value,
-        const Evaluator::Context *context) const
+        const Evaluator::Context *context
+    ) const
 {
     QSharedPointer<Scopes::Scope > scope;
     // Register setting-specific scope helpers before compiling the condition.
@@ -1248,7 +1261,8 @@ QVariant Config::Condition::settingValue(
 */
 Config::Match Config::Condition::matchLiteral(
         const QString &,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -1257,7 +1271,8 @@ Config::Match Config::Condition::matchLiteral(
 
 Config::Match Config::Condition::match(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -1361,11 +1376,10 @@ QString Config::Condition::describe() const
 
 /*!
     Compiles @a input over the names of @a context into @a program, which
-    resolve() runs: a condition, whose percent terms it takes from 0% to
-    100% (see checkPercents()), or a choice of the context's enum keys;
-    a key that takes no percent has its matcher reject one. Returns an
-    empty list
-    and records the compile error in @a context for an invalid text.
+    resolve() runs: a condition, whose percent terms it takes from 0% to 100%
+    (see checkPercents()), or a choice of the context's enum keys; a key that
+    takes no percent has its matcher reject one. Returns an empty list and
+    records the compile error in @a context for an invalid text.
 
     In a choice, each whole value is one of the words, a number, or an
     expression that gives one, such as `cfg.joinArgs`; resolve() then gives
@@ -1390,7 +1404,10 @@ QStringList Config::Condition::compile(
     context->m_lastCE.clear();
     context->m_lastCompile = CompileRes();
     QStringList program;
-    ExpressionCompiler compiler(input, context);
+    ExpressionCompiler compiler(
+        input,
+        context
+    );
     // Mark `Compiled` only if both parsing and
     // percent-range validation succeed.
     if (compiler.compile(&program)
@@ -1480,8 +1497,13 @@ struct Calculation
     bool isBool;
 };
 
-bool calculate(const QStringList &program, Lookup *lookup, Operand *result);
-Calculation calculateResult(const QStringList &program, Lookup *lookup);
+bool calculate(
+        const QStringList &program,
+        Lookup *lookup,
+        Operand *result);
+Calculation calculateResult(
+        const QStringList &program,
+        Lookup *lookup);
 
 /*!
     Tells whether the name @a name holds, as the context answers it, else as
@@ -1532,7 +1554,10 @@ QVariant Config::Condition::resolve(
         const Evaluator::Context *context)
 {
     Q_ASSERT(context);
-    Evaluator::Lookup lookup(holding, context);
+    Evaluator::Lookup lookup(
+        holding,
+        context
+    );
     const Evaluator::Calculation result =
         Evaluator::calculateResult(program, &lookup);
     context->m_lastResolvePassed = result.passed;
@@ -1562,7 +1587,10 @@ QVariant Config::Condition::eval(
         const ValueMatcher *fallback)
 {
     Q_ASSERT(context);
-    Evaluator::MismatchScope scope(context, NameMismatchError);
+    Evaluator::MismatchScope scope(
+        context,
+        NameMismatchError
+    );
     const QStringList program = Condition::compile(text, context);
     scope.close();
     // Try literal fallback matching if expression compilation failed.
@@ -1641,8 +1669,7 @@ QString Config::Condition::canonicalName(const QString & name)
 /*!
     @enum Config::Condition::Result
 
-    Says what a key takes from what its condition resolves to (see
-    convert()).
+    Says what a key takes from what its condition resolves to (see convert()).
 
     @value ResultHolds Whether the condition holds, such as for a key that
         decides where a rule applies.
@@ -1716,7 +1743,9 @@ public:
     Builds into @a result the number @a operand starts with; returns false
     when it has no numeric prefix.
 */
-static bool operandNumber(const Operand &operand, qreal *result)
+static bool operandNumber(
+        const Operand &operand,
+        qreal *result)
 {
     // Null operands have no numeric representation.
     if (operand.isNull) {
@@ -1818,7 +1847,9 @@ bool Operand::equals(const Operand & other) const
     when the number it stands for (see operandNumber()) is not zero.
     Returns false for a text.
 */
-static bool operandHolds(const Operand &operand, bool *holds)
+static bool operandHolds(
+        const Operand &operand,
+        bool *holds)
 {
     qreal number = 0;
     // Reject operands that cannot convert to a numeric truth value.
@@ -1833,7 +1864,9 @@ static bool operandHolds(const Operand &operand, bool *holds)
     Runs the `@expression` @a program as calculate() does, and builds what
     it leaves as a value and whether it passed.
 */
-Calculation calculateResult(const QStringList &program, Lookup *lookup)
+Calculation calculateResult(
+        const QStringList &program,
+        Lookup *lookup)
 {
     Calculation result;
     Operand operand;
@@ -1865,7 +1898,10 @@ namespace {
     text. Returns false when a
     term misses what it needs.
 */
-bool calculate(const QStringList &program, Lookup *lookup, Operand *result)
+bool calculate(
+        const QStringList &program,
+        Lookup *lookup,
+        Operand *result)
 {
     const Config::Evaluator::Context *context = lookup->context();
     QList<Operand > stack;

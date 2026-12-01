@@ -29,7 +29,9 @@ class PercentContext : public FormatConditionContext
     typedef FormatConditionContext super;
 public:
 
-    inline PercentContext(const FormatConditionContext *place, qreal percent)
+    inline PercentContext(
+            const FormatConditionContext *place,
+            qreal percent)
         : m_place(place), m_percent(percent)
     {
     }
@@ -39,7 +41,8 @@ public:
 
     inline bool predicate(
             const QString &name,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         return m_place->predicate(name, value);
     }
@@ -50,12 +53,14 @@ public:
     inline bool argumentCount(
             int depth,
             int argument,
-            qreal *count) const Q_DECL_OVERRIDE_IL
+            qreal *count
+        ) const Q_DECL_OVERRIDE_IL
     { return m_place->argumentCount(depth, argument, count); }
 
     inline bool conditionCount(
             const QString & per,
-            qreal *count) const Q_DECL_OVERRIDE_IL
+            qreal *count
+        ) const Q_DECL_OVERRIDE_IL
     { return m_place->conditionCount(per, count); }
 
     inline bool hasMoreArgs(bool *value) const Q_DECL_OVERRIDE_IL
@@ -69,12 +74,14 @@ public:
 
     inline bool hasStandard(
             const QString & standard,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     { return m_place->hasStandard(standard, value); }
 
     inline bool hasCompiler(
             const QString & compiler,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     { return m_place->hasCompiler(compiler, value); }
 
     inline bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE_IL
@@ -85,7 +92,8 @@ public:
 
     inline bool isTarget(
             const QString & kind,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         return m_place->isTarget(kind, value);
     }
@@ -111,7 +119,10 @@ QVariant FormatPercentResolver::resolve(
         const FormatConditionContext *place,
         int percent)
 {
-    const PercentContext context(place, percent);
+    const PercentContext context(
+        place,
+        percent
+    );
     const QVariant holds = Config::Condition::resolve(
         program,
         QSet<QString >(),

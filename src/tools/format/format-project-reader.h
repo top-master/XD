@@ -27,7 +27,10 @@ public:
         const QStringList & specs
     );
 
-    bool readSpec(int index, QString *error);
+    bool readSpec(
+        int index,
+        QString *error
+    );
     void readFrom(int index);
     inline QString error() const { return m_error; }
 

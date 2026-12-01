@@ -60,8 +60,15 @@ public:
     inline int lineCount() const { return m_lineStarts.size(); }
     inline const FormatFileConfig &config() const { return m_fileConfig; }
     const FormatFileConfig &configAt(int offset) const;
-    int joinArgsAt(int open, int argument, int column, bool isWrapping) const;
-    bool setInlineConfiguration(const FormatConfig &config, QString *error);
+    int joinArgsAt(
+            int open,
+            int argument,
+            int column,
+            bool isWrapping
+        ) const;
+    bool setInlineConfiguration(
+            const FormatConfig &config,
+            QString *error);
     inline bool hasInlineConfiguration() const { return m_inlineConfigured; }
     inline bool hasDisabledFormatting() const { return ! m_disabledRanges.isEmpty(); }
     inline QString inlineConfigurationError() const { return m_inlineError; }
@@ -78,7 +85,8 @@ public:
     }
     inline QVariant ruleCache(
             const FormatRule *rule,
-            const QByteArray &key) const
+            const QByteArray &key
+        ) const
     {
         return m_ruleCaches.value(rule).value(key);
     }
@@ -125,7 +133,10 @@ public:
     int firstSymbolOfLine(int line) const;
     int lastSymbolOfLine(int line) const;
     bool isDirectiveLine(int line) const;
-    bool spansDirective(int from, int to) const;
+    bool spansDirective(
+            int from,
+            int to
+        ) const;
     QByteArray commentText(int index) const;
     int commentLine(int index) const;
     int commentEndLine(int index) const;
@@ -133,20 +144,48 @@ public:
     bool isInlineConfigComment(int index) const;
     bool isFormattingDisabled(int offset) const;
     int commentAfter(int offset) const;
-    bool hasCommentBetween(int from, int to) const;
-    bool hasProtectedCommentBetween(int from, int to) const;
-    bool overlapsComment(int from, int to) const;
-    bool isOnlyWhitespace(int from, int to) const;
-    bool isCodeWhitespace(int from, int to, bool allowNewlines = true) const;
-    QByteArray codeSlice(int from, int to, bool keepWidth = false) const;
+    bool hasCommentBetween(
+            int from,
+            int to
+        ) const;
+    bool hasProtectedCommentBetween(
+            int from,
+            int to
+        ) const;
+    bool overlapsComment(
+            int from,
+            int to
+        ) const;
+    bool isOnlyWhitespace(
+            int from,
+            int to
+        ) const;
+    bool isCodeWhitespace(
+            int from,
+            int to,
+            bool allowNewlines = true
+        ) const;
+    QByteArray codeSlice(
+            int from,
+            int to,
+            bool keepWidth = false
+        ) const;
     QByteArray codeLineText(int line) const;
 
     void setLineRanges(const QVector<QPair<int, int > > & ranges);
     bool isLineSelected(int line) const;
-    bool isSpanEditable(int offset, int length) const;
-    void resetTextAndAnalyze(const QByteArray & text, bool reanalyze = true);
+    bool isSpanEditable(
+            int offset,
+            int length
+        ) const;
+    void resetTextAndAnalyze(
+            const QByteArray & text,
+            bool reanalyze = true);
 
-    bool rewriteCommentSpan(int offset, int length, const QByteArray & text);
+    bool rewriteCommentSpan(
+            int offset,
+            int length,
+            const QByteArray & text);
     bool promoteTrailingComment(
             int removeFrom,
             int removeLength,
@@ -174,17 +213,31 @@ public:
     inline void setIssues(const QList<FormatIssue > & issues) { m_issues = issues; }
     inline void setRequests(const QList<FormatIssue > & requests) { m_requests = requests; }
     void truncateIssues(int count);
-    static void shiftIssues(QList<FormatIssue > *issues, int line, int delta);
+    static void shiftIssues(
+            QList<FormatIssue > *issues,
+            int line,
+            int delta);
 
 private:
 
-    bool isOffsetEditable(int offset, int length) const;
-    void spliceTextKeepTokens(int offset, int length, const QByteArray & text);
+    bool isOffsetEditable(
+            int offset,
+            int length
+        ) const;
+    void spliceTextKeepTokens(
+            int offset,
+            int length,
+            const QByteArray & text);
     void analyze();
-    void appendComment(const Symbol & symbol, int previousCodeLine);
+    void appendComment(
+            const Symbol & symbol,
+            int previousCodeLine);
     void analyzeBrackets();
     void analyzeLines();
-    Scope classifyBrace(int index, Scope enclosing) const;
+    Scope classifyBrace(
+            int index,
+            Scope enclosing
+        ) const;
 
     QByteArray m_text;
     QString m_path;

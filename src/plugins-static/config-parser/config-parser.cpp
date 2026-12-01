@@ -88,8 +88,8 @@ Q_GLOBAL_STATIC(Config::Schema, emptySchema)
 } // namespace
 
 /*!
-    Builds the schema this parser checks against, or an empty schema when none
-    was given.
+    Builds the schema this parser checks against, or an empty schema
+    when none was given.
 */
 const Config::Schema &Config::Parser::schema() const
 {
@@ -169,9 +169,10 @@ static LineScan scanLine(const QByteArray & line)
 
 /*!
     Tells whether the `.ini` line @a line goes on in the next one, as `.ini`
-    files take it: a value in double quotes goes on past a line break, and
-    so does a line that ends in a `\` (an escaped line break), or one that
-    stands in `{` while no `}` closes it yet (see bracedValue()). A `;`
+    files take it: a value in double quotes goes on past a line break, a line
+    that ends in a `\` (an escaped line break) goes on too, and a line that
+    stands in `{` while no `}` closes it yet goes on as well (see
+    bracedValue()). A `;`
     outside double quotes starts a comment, which ends the line, and a line
     that starts with `;` or `#` is a comment as a whole, which never goes on.
 */
@@ -393,7 +394,9 @@ static QString bracedValue(const QString & text)
     with @a error naming the file, for a key or a value that the
     schema does not take (see readData()).
 */
-bool Config::Parser::readFile(const QString & file, QString *error)
+bool Config::Parser::readFile(
+        const QString & file,
+        QString *error)
 {
     const QString origin = QDir::fromNativeSeparators(file);
     QFile input(file);
@@ -695,10 +698,9 @@ bool Config::LayeredParser::apply(
 /*!
     Adds permanent @a lines from @a origin, reporting errors in @a error.
 
-    They come after every scope open so far; hence they change the
-    permanent layer and each scope's alike, read once, and a scope's value
-    of a key they set gives way to theirs. The layers stay as they were on
-    an error.
+    They come after every scope open so far; hence they change the permanent
+    layer and each scope's alike, read once, and a scope's value of a key they
+    set gives way to theirs. The layers stay as they were on an error.
 */
 bool Config::LayeredParser::addLines(
         const Lines &lines,
@@ -788,7 +790,9 @@ bool Config::Parser::readLevels(
     Config::Escape); a value without quotes stays as it is, hence a regular
     expression's backslashes need no doubling there.
 */
-bool Config::Parser::assign(const QString & assignment, QString *error)
+bool Config::Parser::assign(
+        const QString & assignment,
+        QString *error)
 {
     const int equals = assignment.indexOf(QLatin1Char('='));
     // Reject CLI-style assignments missing a non-empty key before `=`.
@@ -866,7 +870,8 @@ const Config::Evaluator::Context *Config::Parser::setContext(
 */
 QString Config::Settings::value(
         const Config::Schema & schema,
-        const QString & name) const
+        const QString & name
+    ) const
 {
     Config::Key key = schema.key(name);
     QHash<QString, QString >::const_iterator found = values.constFind(
@@ -883,7 +888,8 @@ QString Config::Settings::value(
 
 QString Config::Settings::value(
         const QRef<const Config::Schema > & schema,
-        const QString & name) const
+        const QString & name
+    ) const
 {
     return schema ? this->value(*schema, name) : QString();
 }
@@ -901,10 +907,10 @@ QList<QPair<QString, QString > > Config::Parser::openEntries(
 }
 
 /*!
-    Stores @a value as the setting @a name, a key the schema checked, and,
-    for a key of the open @a section (else empty), as its @a entry there
-    (see openEntries()); a Config::LayeredParser stores it in each layer a
-    read aims at.
+    Stores @a value as the setting @a name, a key the schema checked, and, for a
+    key of the open @a section (else empty), as its @a entry there (see
+    openEntries()); a Config::LayeredParser stores it in each
+    layer a read aims at.
 */
 void Config::Parser::store(
         const QString & name,
@@ -1016,7 +1022,8 @@ bool Config::Parser::set(
 */
 Config::Match Config::Parser::matchValue(
         const Config::Key & key,
-        const QString & value) const
+        const QString & value
+    ) const
 {
     Config::Match out;
     const QString resolved = key.aliases.value(value.toLower(), value);

@@ -32,8 +32,8 @@ public:
     inline explicit Code(const QString & text) : QString(text) {}
 
     /*!
-        Builds the code that @a text spells in Latin-1, as a schema default
-        does.
+        Builds the code that @a text spells in Latin-1, as a
+        schema default does.
     */
     Q_ALWAYS_INLINE explicit Code(const char * text)
         : QString(QString::fromLatin1(text)) {}

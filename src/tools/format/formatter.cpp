@@ -60,7 +60,9 @@ QList<const FormatRule * > Formatter::rules() const
     order), or every rule for an empty list; returns false, with @a error
     naming it, when a name matches no rule.
 */
-bool Formatter::selectRules(const QStringList & names, QString *error)
+bool Formatter::selectRules(
+        const QStringList & names,
+        QString *error)
 {
     QList<const FormatRule * > selected;
     // Validates every requested rule name before updating selection.
@@ -101,10 +103,14 @@ FormatResult Formatter::format(
         const QString & path,
         const QStringList & lineSpecs,
         const FormatConfig & config,
-        bool agentMode) const
+        bool agentMode
+    ) const
 {
     FormatResult result;
-    FormatDocument document(text, path);
+    FormatDocument document(
+        text,
+        path
+    );
     FormatConfig activeConfig = config;
     // Ensures single-file runs still populate `scheduledFiles` with `path`.
     if (activeConfig.scheduledFiles.isEmpty() && ! path.isEmpty()) {

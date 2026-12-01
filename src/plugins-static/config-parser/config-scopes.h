@@ -56,7 +56,9 @@ QSharedPointer<Scope > push();
 void popUntil(int scope);
 int count();
 Member find(const QString & name);
-Member member(Object *object, const QString & name);
+Member member(
+        Object *object,
+        const QString & name);
 QStringList names();
 QVariant resolve(
         const Member & member,

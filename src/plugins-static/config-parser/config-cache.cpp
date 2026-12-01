@@ -36,7 +36,8 @@ Q_GLOBAL_STATIC(QThreadStorage<CacheState >, cacheState)
 QVariant Config::Cache::get(
         const QString & key,
         const QStringList & program,
-        bool *found) const
+        bool *found
+    ) const
 {
     const QHash<QString, Entry >::const_iterator entry =
         this->m_values.constFind(key);
@@ -60,8 +61,8 @@ QVariant Config::Cache::get(
 }
 
 /*!
-    Keeps @a value for @a key and @a program when it does not depend on
-    the place.
+    Keeps @a value for @a key and @a program when it does not
+    depend on the place.
 */
 void Config::Cache::add(
         const QString & key,
@@ -152,8 +153,8 @@ bool Config::Cache::isResolving(const QString & key)
 }
 
 /*!
-    Tells whether the last setting evaluated in this thread was @a key and
-    read its place.
+    Tells whether the last setting evaluated in this thread was @a key
+    and read its place.
 */
 bool Config::Cache::skipsFor(const QString & key)
 {

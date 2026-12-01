@@ -295,7 +295,9 @@ QByteArray FormatProcessRunner::encode(const FormatFileResult & result)
     Tells whether @a line is the `end` line of a result that encode() wrote,
     and if so, sets @a path to the result's file.
 */
-bool FormatProcessRunner::decodeEnd(const QByteArray & line, QString *path)
+bool FormatProcessRunner::decodeEnd(
+        const QByteArray & line,
+        QString *path)
 {
     const QList<QByteArray > fields = line.split('\t');
     // Requires a two-field tab record tagged with `"end"`.

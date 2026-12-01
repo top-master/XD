@@ -92,7 +92,9 @@ QStringList Config::Scanner::levelFolders(
     Takes over the root of @a path with @a root, after keeping the root that
     Config::Scanner::findRoot() finds for it now, which it puts back.
 */
-Config::RootOverride::RootOverride(const QString & path, const QString & root)
+Config::RootOverride::RootOverride(
+        const QString & path,
+        const QString & root)
     : m_previous(Config::Scanner::findRoot(path))
 {
     *rootOverride = root;

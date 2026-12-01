@@ -302,7 +302,9 @@ QStringList Project::Parser::words(const QString & line)
     Builds the absolute, clean form of @a path, a relative one resolved
     against @a folder.
 */
-QString Project::Parser::absolute(const QString & folder, const QString & path)
+QString Project::Parser::absolute(
+        const QString & folder,
+        const QString & path)
 {
     return QDir::cleanPath(QDir(folder)
         .absoluteFilePath(QDir::fromNativeSeparators(path)));

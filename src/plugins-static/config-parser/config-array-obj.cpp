@@ -15,7 +15,9 @@
 /*!
     Builds the array of @a items, a child of @a parent.
 */
-Config::ArrayObj::ArrayObj(const QStringList & items, QObject *parent)
+Config::ArrayObj::ArrayObj(
+        const QStringList & items,
+        QObject *parent)
     : super(parent), m_items(items)
 {
 }

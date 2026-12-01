@@ -27,7 +27,9 @@ class FormatRunner
 {
 public:
 
-    FormatRunner(const Formatter *formatter, const FormatOptions & options);
+    FormatRunner(
+            const Formatter *formatter,
+            const FormatOptions & options);
     virtual ~FormatRunner();
 
     static QStringList kinds();
@@ -45,10 +47,13 @@ public:
 protected:
 
     int jobCount(int fileCount) const;
-    bool prepareRun(const QStringList &files, QString *error);
+    bool prepareRun(
+            const QStringList &files,
+            QString *error);
     QList<FormatFileResult > runFailure(
             const QStringList &files,
-            const QString &error) const;
+            const QString &error
+        ) const;
 
     const Formatter *m_formatter;
     FormatOptions m_options;

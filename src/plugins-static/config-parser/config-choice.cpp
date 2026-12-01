@@ -50,7 +50,8 @@ QStringList Config::Choice::enumKeys() const
 */
 Config::Match Config::Choice::match(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -78,7 +79,8 @@ Config::Match Config::Choice::match(
 
 Config::Match Config::Choice::matchLiteral(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -124,7 +126,8 @@ Config::Match Config::Choice::matchLiteral(
 */
 QString Config::Choice::explain(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     return this->match(value, context).error;
 }
@@ -183,7 +186,8 @@ QString Config::Choice::describe() const
 */
 QVariant Config::Choice::settingValue(
         const QString & value,
-        const Evaluator::Context *context) const
+        const Evaluator::Context *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     const Evaluator::CompileContext compiler(
@@ -220,7 +224,10 @@ QVariant Config::Choice::resolve(
 {
     Q_ASSERT(context);
     const QString text = expression.trimmed();
-    Evaluator::MismatchScope scope(context, NameMismatchIgnore);
+    Evaluator::MismatchScope scope(
+        context,
+        NameMismatchIgnore
+    );
     const QStringList program = Condition::compile(text, context);
     scope.close();
     // Record a formatted compile failure on

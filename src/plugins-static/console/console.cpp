@@ -24,7 +24,9 @@
     Builds the console that reads the answers from @a input, and writes
     the questions to @a output.
 */
-Console::Console(QIODevice *input, QIODevice *output)
+Console::Console(
+        QIODevice *input,
+        QIODevice *output)
     : m_input(input), m_output(output), m_terminalFd(-1), m_styled(false)
 {
 }
@@ -47,7 +49,9 @@ bool Console::confirm(const QString & message)
     @a inputFd (-1 for none), for page() to read it key by key, and whether
     its output shows colors (@a styled).
 */
-void Console::setTerminal(int inputFd, bool styled)
+void Console::setTerminal(
+        int inputFd,
+        bool styled)
 {
     this->m_terminalFd = inputFd;
     this->m_styled = styled;

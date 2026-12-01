@@ -11,8 +11,10 @@
 
 namespace {
 
-// Collects unprotected comments completely
-// contained in `[offset, offset+length)`.
+/*!
+    Collects unprotected comments completely
+    contained in `[offset, offset+length)`.
+*/
 QList<FormatComment > unprotectedCommentsInRange(
         const FormatDocument *document,
         int offset,
@@ -33,8 +35,13 @@ QList<FormatComment > unprotectedCommentsInRange(
     return comments;
 }
 
-// Returns true when `text[from..to)` contains only spaces or tabs.
-bool isHorizontalGap(const QByteArray & text, int from, int to)
+/*!
+    Returns true when `text[from..to)` contains only spaces or tabs.
+*/
+bool isHorizontalGap(
+        const QByteArray & text,
+        int from,
+        int to)
 {
     // Checks every byte between adjacent comments for horizontal whitespace.
     for (int i = from; i < to; ++i) {
@@ -47,8 +54,13 @@ bool isHorizontalGap(const QByteArray & text, int from, int to)
     return true;
 }
 
-// Returns true when `text[from..to)` only has spaces or opening brackets.
-bool isTieBreakerGap(const QByteArray & text, int from, int to)
+/*!
+    Returns true when `text[from..to)` only has spaces or opening brackets.
+*/
+bool isTieBreakerGap(
+        const QByteArray & text,
+        int from,
+        int to)
 {
     // Walks backward-anchoring tie gap between inline comment and next token.
     for (int i = from; i < to; ++i) {
@@ -68,8 +80,12 @@ bool isTieBreakerGap(const QByteArray & text, int from, int to)
     return true;
 }
 
-// Counts leading spaces and tabs at the line holding `offset`.
-int lineIndentLength(const QByteArray & text, int offset)
+/*!
+    Counts leading spaces and tabs at the line holding `offset`.
+*/
+int lineIndentLength(
+        const QByteArray & text,
+        int offset)
 {
     int start = text.lastIndexOf('\n', offset > 0 ? offset - 1 : 0);
     start = start < 0 ? 0 : start + 1;
@@ -85,16 +101,24 @@ int lineIndentLength(const QByteArray & text, int offset)
     return width;
 }
 
-// Extracts the leading indentation bytes of the line holding `offset`.
-QByteArray indentAtOffset(const QByteArray & text, int offset)
+/*!
+    Extracts the leading indentation bytes of the line holding `offset`.
+*/
+QByteArray indentAtOffset(
+        const QByteArray & text,
+        int offset)
 {
     int start = text.lastIndexOf('\n', offset > 0 ? offset - 1 : 0);
     start = start < 0 ? 0 : start + 1;
     return text.mid(start, lineIndentLength(text, offset));
 }
 
-// Computes the 1-based line number of byte `offset` in `text`.
-int lineNumberAtOffset(const QByteArray & text, int offset)
+/*!
+    Computes the 1-based line number of byte `offset` in `text`.
+*/
+int lineNumberAtOffset(
+        const QByteArray & text,
+        int offset)
 {
     int line = 1;
     const int limit = qMin(offset, text.size());
@@ -108,8 +132,10 @@ int lineNumberAtOffset(const QByteArray & text, int offset)
     return line;
 }
 
-// Lexes `text`, returning non-comment tokens
-// and optionally collecting comments.
+/*!
+    Lexes `text`, returning non-comment tokens
+    and optionally collecting comments.
+*/
 Symbols tokenizeCode(
         const QByteArray & text,
         QList<FormatComment > *comments = Q_NULLPTR)
@@ -175,8 +201,14 @@ QList<AttachedComment > attachComments(
     const QByteArray & source = document->text();
     const int end = offset + length;
     const int symbolCount = document->symbols().size();
-    QVector<int > precedingTokens(comments.size(), -1);
-    QVector<int > followingTokens(comments.size(), symbolCount);
+    QVector<int > precedingTokens(
+        comments.size(),
+        -1
+    );
+    QVector<int > followingTokens(
+        comments.size(),
+        symbolCount
+    );
     QVector<AttachedComment::Placement > placements(
         comments.size(),
         AttachedComment::Inline
@@ -431,7 +463,10 @@ QByteArray restoreCommentsInReplacement(
     const QList<AttachedComment > attached =
         attachComments(document, offset, length, firstBefore, beforeCount);
 
-    QVector<int > destinations(beforeCount, -1);
+    QVector<int > destinations(
+        beforeCount,
+        -1
+    );
     // Aligns pre-rewrite and post-rewrite token streams using trim + LCS.
     if (beforeCount > 0 && afterCount > 0) {
         QVector<QByteArray > beforeTokens;

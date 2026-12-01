@@ -13,8 +13,13 @@ class FormatFileConfig;
 class FormatScopeConditions;
 
 namespace FormatRelations {
-QByteArray baseName(const FormatDocument *document, int brace, bool *isStruct);
-bool hasSuper(const FormatDocument *document, int brace);
+QByteArray baseName(
+        const FormatDocument *document,
+        int brace,
+        bool *isStruct);
+bool hasSuper(
+        const FormatDocument *document,
+        int brace);
 bool wantsTypedef(
         const FormatDocument *document,
         int brace,
@@ -32,7 +37,9 @@ int matchBase(
         const QByteArray &base,
         bool allowGlobal);
 QByteArray baseIdentifier(const QByteArray &base);
-int findQualifiedClass(const FormatDocument *document, const QByteArray &name);
+int findQualifiedClass(
+        const FormatDocument *document,
+        const QByteArray &name);
 QByteArray ownerOf(
         const FormatDocument *document,
         FormatScopeConditions *scopes,

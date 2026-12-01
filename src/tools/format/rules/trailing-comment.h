@@ -25,7 +25,8 @@ protected:
 
     void runGroup(
             FormatDocument *document,
-            const QList<int > & group) const Q_DECL_OVERRIDE;
+            const QList<int > & group
+        ) const Q_DECL_OVERRIDE;
 };
 
 #endif // RULES_TRAILING_COMMENT_H

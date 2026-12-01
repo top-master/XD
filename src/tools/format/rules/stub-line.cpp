@@ -33,7 +33,8 @@
 */
 void FormatStubLineRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     const QList<FormatCommentLine > lines = groupLines(document, group);
     // Ignore single-line comments and blocks that look like commented-out code.

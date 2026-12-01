@@ -11,7 +11,9 @@ enum CommentLinePosition {
     InlineRemaining
 };
 
-bool hasNewlineBeforeOnLine(const QByteArray & source, int offset)
+bool hasNewlineBeforeOnLine(
+        const QByteArray & source,
+        int offset)
 {
     int i = qMin(offset, source.size()) - 1;
     // Walks backward past spaces and tabs looking for a preceding line break.
@@ -30,7 +32,9 @@ bool hasNewlineBeforeOnLine(const QByteArray & source, int offset)
     return true;
 }
 
-bool hasNewlineAfterOnLine(const QByteArray & source, int endOffset)
+bool hasNewlineAfterOnLine(
+        const QByteArray & source,
+        int endOffset)
 {
     int i = qMax(0, endOffset);
     // Walks forward past horizontal whitespace checking for an EOL break.
@@ -49,7 +53,10 @@ bool hasNewlineAfterOnLine(const QByteArray & source, int endOffset)
     return true;
 }
 
-bool onlyTieBreakerCharsBetween(const QByteArray & source, int from, int to)
+bool onlyTieBreakerCharsBetween(
+        const QByteArray & source,
+        int from,
+        int to)
 {
     const int safeFrom = qMax(0, from);
     const int safeTo = qMin(to, source.size());
@@ -172,7 +179,9 @@ void assignComment(
     target->comments.append(comment);
 }
 
-bool handleEmptyContainer(AstNode *enclosing, AstComment *comment)
+bool handleEmptyContainer(
+        AstNode *enclosing,
+        AstComment *comment)
 {
     // Leaves non-empty containers for neighbor-based attachment rules.
     if ( ! enclosing || ! enclosing->children.isEmpty()) {
@@ -289,8 +298,8 @@ bool handleInlineSpecific(
     @internal
 
     Attaches every comment in @a comments onto its enclosing, preceding, or
-    following AST node in one binary-search pass with brace and control-flow
-    tie breaking.
+    following AST node in one binary-search pass with brace and
+    control-flow tie breaking.
 */
 
 /*!

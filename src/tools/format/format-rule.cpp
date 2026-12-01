@@ -34,7 +34,8 @@ FormatRule::~FormatRule()
 
 QVariant FormatRule::cache(
         const FormatDocument *document,
-        const QByteArray &key) const
+        const QByteArray &key
+    ) const
 {
     return document->ruleCache(this, key);
 }
@@ -42,7 +43,8 @@ QVariant FormatRule::cache(
 void FormatRule::setCache(
         FormatDocument *document,
         const QByteArray &key,
-        const QVariant &value) const
+        const QVariant &value
+    ) const
 {
     document->setRuleCache(this, key, value);
 }

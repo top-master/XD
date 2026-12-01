@@ -26,11 +26,14 @@ protected:
 
     void runGroup(
             FormatDocument *document,
-            const QList<int > & group) const Q_DECL_OVERRIDE;
+            const QList<int > & group
+        ) const Q_DECL_OVERRIDE;
 
 private:
 
-    QString (*m_map)(const QString &, const void *);
+    QString (*m_map)(
+            const QString &,
+            const void *);
 };
 
 #endif // RULES_PROSE_H

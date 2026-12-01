@@ -103,7 +103,8 @@ Config::Key Config::Schema::key(const QString & name) const
 bool Config::Schema::isExpression(
         const QString & name,
         const QString & text,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     const Config::Key field = this->key(name);
     // Keys whose matchers forbid expressions are always treated as literals.
@@ -158,7 +159,8 @@ bool Config::Schema::isExpression(
 QStringList Config::Schema::compile(
         const Config::Key & found,
         const QString & text,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context);
     // Fail compilation immediately for settings marked literal-only.
@@ -198,7 +200,8 @@ QStringList Config::Schema::compile(
 QVariant Config::Schema::eval(
         const QString & name,
         const QString & text,
-        const Evaluator::Context *context) const
+        const Evaluator::Context *context
+    ) const
 {
     Q_ASSERT(context);
     const QStringList program = this->compile(name, text, context);
@@ -217,7 +220,8 @@ QVariant Config::Schema::eval(
 QVariant Config::Schema::reference(
         const QString & name,
         const QString & text,
-        const Evaluator::Context *context) const
+        const Evaluator::Context *context
+    ) const
 {
     // Evaluate non-threshold keys directly instead
     // of probing percentage cutoffs.
@@ -263,7 +267,8 @@ QVariant Config::Schema::reference(
 QVariant Config::Schema::resolve(
         const QString & name,
         const QStringList & program,
-        const Evaluator::Context *context) const
+        const Evaluator::Context *context
+    ) const
 {
     Q_ASSERT(context);
     const Config::Key found = this->key(name);
@@ -348,7 +353,8 @@ QStringList Config::Schema::programFor(const QString & name) const
 */
 QVariant Config::Schema::convert(
         const QString & name,
-        const QVariant & resolved) const
+        const QVariant & resolved
+    ) const
 {
     const Config::Key found = this->key(name);
     QVariant canonical = resolved;

@@ -30,7 +30,9 @@ QList<FormatCommentLine > groupLines(
         const FormatDocument *document,
         const QList<int > & group);
 bool isNamespaceLabel(const QByteArray &comment);
-bool commentNamesNamespace(const QByteArray &comment, const QByteArray &name);
+bool commentNamesNamespace(
+        const QByteArray &comment,
+        const QByteArray &name);
 bool isSingleWord(const QList<FormatCommentLine > & lines);
 bool looksLikeCode(const QList<FormatCommentLine > & lines);
 QVector<bool > fencedLines(const QList<FormatCommentLine > & lines);
@@ -41,8 +43,12 @@ QString mapProse(
 QList<QList<int > > commentGroups(
         const FormatDocument *document,
         bool splitProtected = true);
-bool isClosingLabel(const FormatDocument *document, int index);
-bool isInlineLabel(const FormatDocument *document, int index);
+bool isClosingLabel(
+        const FormatDocument *document,
+        int index);
+bool isInlineLabel(
+        const FormatDocument *document,
+        int index);
 QList<QPair<int, int > > tableRanges(const FormatDocument *document);
 QString proseOnly(const QString & text);
 bool isCodeWord(const QString & word);

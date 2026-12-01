@@ -57,7 +57,9 @@ class FormatThread : public QThread
     typedef QThread super;
 public:
 
-    inline FormatThread(const FormatRunner *runner, FormatThreadQueue *queue)
+    inline FormatThread(
+            const FormatRunner *runner,
+            FormatThreadQueue *queue)
         : m_runner(runner), m_queue(queue)
     {
     }

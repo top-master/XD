@@ -26,12 +26,19 @@ protected:
 
     void runGroup(
             FormatDocument *document,
-            const QList<int > & group) const Q_DECL_OVERRIDE;
+            const QList<int > & group
+        ) const Q_DECL_OVERRIDE;
 
 private:
 
-    QList<int > tags(const FormatDocument *document, int comment) const;
-    char fileSign(const FormatDocument *document, char fallback) const;
+    QList<int > tags(
+            const FormatDocument *document,
+            int comment
+        ) const;
+    char fileSign(
+            const FormatDocument *document,
+            char fallback
+        ) const;
 };
 
 #endif // RULES_DOC_TAG_SIGN_H

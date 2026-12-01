@@ -225,7 +225,10 @@ bool looksLikeCode(const QList<FormatCommentLine > & lines)
 */
 QVector<bool > fencedLines(const QList<FormatCommentLine > & lines)
 {
-    QVector<bool > fenced(lines.size(), false);
+    QVector<bool > fenced(
+        lines.size(),
+        false
+    );
     bool inFence = false;
     // Toggles fenced code block state across opening and closing ``` lines.
     for (int i = 0; i < lines.size(); ++i) {
@@ -500,7 +503,9 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
     line, which keeps its trailing comment: a line whose code is only braces
     and semicolons, or an `#else` or `#endif` directive.
 */
-bool isClosingLabel(const FormatDocument *document, int index)
+bool isClosingLabel(
+        const FormatDocument *document,
+        int index)
 {
     const FormatComment & comment = document->comments().at(index);
     // Rejects own-line comments that do not trail code on the same line.
@@ -536,7 +541,9 @@ bool isClosingLabel(const FormatDocument *document, int index)
     inside a line of code (such as a block comment that names the parameter
     an argument passes): code stands on both sides of it.
 */
-bool isInlineLabel(const FormatDocument *document, int index)
+bool isInlineLabel(
+        const FormatDocument *document,
+        int index)
 {
     const FormatComment & comment = document->comments().at(index);
     const int end = comment.offset + comment.length;
@@ -723,7 +730,9 @@ bool isNamespaceLabel(const QByteArray & comment)
     Tells whether @a comment names @a name as a whole word, as a comment
     that someone wrote for the `}` of that namespace does.
 */
-bool commentNamesNamespace(const QByteArray & comment, const QByteArray & name)
+bool commentNamesNamespace(
+        const QByteArray & comment,
+        const QByteArray & name)
 {
     const QString escaped = QRegularExpression::escape(QString::fromUtf8(name));
     const QRegularExpression word(QLL("\\b") + escaped + QLL("\\b"));

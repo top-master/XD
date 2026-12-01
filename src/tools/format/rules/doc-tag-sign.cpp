@@ -141,7 +141,8 @@ static bool isCommand(const QByteArray & word)
 */
 void FormatDocTagSignRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     // Picks the sign: the setting's for a doc-comment whose lines are all
     // selected while others are not, else the file's.
@@ -207,7 +208,8 @@ void FormatDocTagSignRule::runGroup(
 */
 QList<int > FormatDocTagSignRule::tags(
         const FormatDocument *document,
-        int comment) const
+        int comment
+    ) const
 {
     QList<int > offsets;
     const FormatComment & entry = document->comments().at(comment);
@@ -270,7 +272,8 @@ QList<int > FormatDocTagSignRule::tags(
 */
 char FormatDocTagSignRule::fileSign(
         const FormatDocument *document,
-        char fallback) const
+        char fallback
+    ) const
 {
     int ats = 0;
     int backslashes = 0;

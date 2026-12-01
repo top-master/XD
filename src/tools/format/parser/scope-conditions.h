@@ -26,7 +26,10 @@ public:
 
     inline const FormatDocument *document() const { return m_document; }
 
-    bool holds(const QString & key, const QStringList & program, int token);
+    bool holds(
+            const QString & key,
+            const QStringList & program,
+            int token);
     bool holds(
             const QString & key,
             const QStringList & program,
@@ -39,30 +42,65 @@ public:
             qreal percentUsed,
             const QStringList & fallback);
     int operatorPadding(int token);
-    bool compactAlwaysAt(int token, const bool *isComplex = Q_NULLPTR);
-    bool reusePaddingAt(int token, const bool *isComplex = Q_NULLPTR);
-    bool joinsChain(int first, int last, const QList<int > & operators);
-    bool argsOver(int token, int count);
-    bool argsOver(int token, int count, qreal spaceRemaining);
+    bool compactAlwaysAt(
+            int token,
+            const bool *isComplex = Q_NULLPTR);
+    bool reusePaddingAt(
+            int token,
+            const bool *isComplex = Q_NULLPTR);
+    bool joinsChain(
+            int first,
+            int last,
+            const QList<int > & operators);
+    bool argsOver(
+            int token,
+            int count);
+    bool argsOver(
+            int token,
+            int count,
+            qreal spaceRemaining);
     bool argsOverIsRule(int token);
     bool wrapSpecifiers(int token);
-    bool conditionsOver(int token, int count);
-    bool conditionsOver(int token, int count, qreal spaceRemaining);
-    int conditionsLimit(int token, int count);
-    int conditionsLimit(int token, int count, qreal spaceRemaining);
+    bool conditionsOver(
+            int token,
+            int count);
+    bool conditionsOver(
+            int token,
+            int count,
+            qreal spaceRemaining);
+    int conditionsLimit(
+            int token,
+            int count);
+    int conditionsLimit(
+            int token,
+            int count,
+            qreal spaceRemaining);
     QVariant resolveAt(
             const QString & key,
             const QStringList & program,
             int token);
-    QVariant settingAt(const QString & key, int token);
-    int argumentCount(int token, int depth, int argument = 0) const;
-    int conditionArgumentCount(int token, int depth, int argument = 0) const;
+    QVariant settingAt(
+            const QString & key,
+            int token);
+    int argumentCount(
+            int token,
+            int depth,
+            int argument = 0
+        ) const;
+    int conditionArgumentCount(
+            int token,
+            int depth,
+            int argument = 0
+        ) const;
     bool conditionCount(
             int token,
             const QString & per,
             const int *knownCount,
-            qreal *count) const;
-    void reserve(int token, int column);
+            qreal *count
+        ) const;
+    void reserve(
+            int token,
+            int column);
     bool isComplex(int token) const;
     qreal spaceRemaining(int token) const;
     bool nameHolds(
@@ -70,7 +108,11 @@ public:
             const QString & name,
             bool *value,
             const bool *isComplex = Q_NULLPTR);
-    bool targetIs(int token, const QString & kind, bool *value) const;
+    bool targetIs(
+            int token,
+            const QString & kind,
+            bool *value
+        ) const;
     QSet<QString > holding(int token);
     FormatMemberScope scopeOf(int token);
     FormatMemberScope functionScope(int brace);
@@ -94,10 +136,21 @@ private:
             int count,
             const qreal *spaceRemaining,
             bool condition);
-    int limitOf(int token, int count, const qreal *spaceRemaining);
-    int countTargets(int target, int depth, int argument, bool condition) const;
+    int limitOf(
+            int token,
+            int count,
+            const qreal *spaceRemaining);
+    int countTargets(
+            int target,
+            int depth,
+            int argument,
+            bool condition
+        ) const;
     int argumentTarget(int token) const;
-    qreal remainingSpace(int token, bool direct = false) const;
+    qreal remainingSpace(
+            int token,
+            bool direct = false
+        ) const;
     int enclosingFunctionBody(int token) const;
     FormatClassMembers membersOf(const QByteArray & className);
     QSet<QByteArray > baseMembersOf(const FormatClassMembers & members);

@@ -14,7 +14,9 @@ class Scanner
 public:
 
     static QString findRoot(const QString & path);
-    static QStringList levelFolders(const QString & root, const QString & path);
+    static QStringList levelFolders(
+            const QString & root,
+            const QString & path);
     static QStringList levelFiles(
             const QString & path,
             const QString & fileName);
@@ -31,7 +33,9 @@ class RootOverride
 {
 public:
 
-    RootOverride(const QString & path, const QString & root);
+    RootOverride(
+            const QString & path,
+            const QString & root);
     ~RootOverride();
 
 private:

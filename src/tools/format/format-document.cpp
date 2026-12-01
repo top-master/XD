@@ -34,7 +34,9 @@
     Builds the document of @a text, the content of the file at @a path (which
     rules that look at the file's folder use, and which may be empty).
 */
-FormatDocument::FormatDocument(const QByteArray & text, const QString & path)
+FormatDocument::FormatDocument(
+        const QByteArray & text,
+        const QString & path)
     : m_text(text), m_path(path), m_language(FormatLanguage::Cpp)
     , m_inlineConfigured(false), m_pass(0), m_agentMode(false)
     , m_commentChanged(false)
@@ -50,7 +52,9 @@ namespace {
     @a offset.
 */
 template <typename T >
-int startsUpTo(const QVector<QPair<int, T > > & ranges, int offset)
+int startsUpTo(
+        const QVector<QPair<int, T > > & ranges,
+        int offset)
 {
     int low = 0;
     int high = ranges.size();
@@ -104,7 +108,8 @@ public:
     bool argumentCount(
             int depth,
             int argument,
-            qreal *count) const Q_DECL_OVERRIDE;
+            qreal *count
+        ) const Q_DECL_OVERRIDE;
 
     inline QStringList onNames() const Q_DECL_OVERRIDE_IL
     {
@@ -113,7 +118,8 @@ public:
 
     inline bool predicate(
             const QString &name,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         Config::Cache::skip();
         return m_conditions->nameHolds(m_open, name, value);
@@ -145,7 +151,8 @@ public:
 
     inline bool isTarget(
             const QString & kind,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         return m_conditions->targetIs(m_open, kind, value);
     }
@@ -182,7 +189,11 @@ int JoinArgsContext::count() const
     positive depth without an argument selects the argument in question; at
     depth 1, an argument that holds no call takes no arguments.
 */
-bool JoinArgsContext::argumentCount(int depth, int argument, qreal *count) const
+bool JoinArgsContext::argumentCount(
+        int depth,
+        int argument,
+        qreal *count
+    ) const
 {
     // Defaults positive relative depths with zero index to `m_argument + 1`.
     if (depth > 0 && argument == 0) {
@@ -221,7 +232,8 @@ int FormatDocument::joinArgsAt(
         int open,
         int argument,
         int column,
-        bool isWrapping) const
+        bool isWrapping
+    ) const
 {
     const FormatFileConfig &fileConfig = this->configAt(
         this->symbols().at(open).from
@@ -310,7 +322,10 @@ bool FormatDocument::setInlineConfiguration(
     if (disabledActive) {
         disabledRanges.append(qMakePair(disabledStart, m_text.size() + 1));
     }
-    QVector<bool > matched(directives.size(), false);
+    QVector<bool > matched(
+        directives.size(),
+        false
+    );
     QList<int > openings;
     // Matches scoped begin and end rule directive pairs via a stack.
     for (int i = 0; i < directives.size(); ++i) {
@@ -621,7 +636,9 @@ AstParseResult FormatDocument::buildAst(AstArena *arena) const
     @a previousCodeLine, the line where the code token before it ends (0
     when there is none before it).
 */
-void FormatDocument::appendComment(const Symbol & symbol, int previousCodeLine)
+void FormatDocument::appendComment(
+        const Symbol & symbol,
+        int previousCodeLine)
 {
     FormatComment comment;
     comment.offset = symbol.from;
@@ -828,7 +845,8 @@ bool FormatDocument::isAccessLabel(int colon) const
 */
 FormatDocument::Scope FormatDocument::classifyBrace(
         int index,
-        Scope enclosing) const
+        Scope enclosing
+    ) const
 {
     // Treats braces nested inside enums or initializers as `InitScope`.
     if (enclosing == EnumScope || enclosing == InitScope) {
@@ -1161,7 +1179,10 @@ bool FormatDocument::isDirectiveLine(int line) const
     @a from and @a to, the lines that hold them included; an edit that joins
     or moves code across such a line would break the directive.
 */
-bool FormatDocument::spansDirective(int from, int to) const
+bool FormatDocument::spansDirective(
+        int from,
+        int to
+    ) const
 {
     const int last = this->lineOf(qMax(from, to));
     // Checks every source line overlapped by `[from, to]` for `#` directives.
@@ -1254,7 +1275,10 @@ int FormatDocument::commentAfter(int offset) const
 /*!
     Tells whether a comment starts between the offsets @a from and @a to.
 */
-bool FormatDocument::hasCommentBetween(int from, int to) const
+bool FormatDocument::hasCommentBetween(
+        int from,
+        int to
+    ) const
 {
     // Empty or inverted ranges contain no comments.
     if (to <= from) {
@@ -1266,10 +1290,13 @@ bool FormatDocument::hasCommentBetween(int from, int to) const
 }
 
 /*!
-    Tells whether a protected comment starts between the offsets @a from
-    and @a to.
+    Tells whether a protected comment starts between the offsets @a from and
+    @a to.
 */
-bool FormatDocument::hasProtectedCommentBetween(int from, int to) const
+bool FormatDocument::hasProtectedCommentBetween(
+        int from,
+        int to
+    ) const
 {
     // Empty or inverted ranges contain no protected comments.
     if (to <= from) {
@@ -1290,7 +1317,10 @@ bool FormatDocument::hasProtectedCommentBetween(int from, int to) const
     Tells whether any comment partially crosses either boundary of the
     half-open byte range [@a from, @a to).
 */
-bool FormatDocument::overlapsComment(int from, int to) const
+bool FormatDocument::overlapsComment(
+        int from,
+        int to
+    ) const
 {
     const int first = this->commentAfter(from);
     // Checks whether the comment starting before `from` extends past `from`.
@@ -1319,7 +1349,10 @@ bool FormatDocument::overlapsComment(int from, int to) const
     Tells whether the text between the offsets @a from and @a to is only
     spaces, tabs, carriage returns, and newlines.
 */
-bool FormatDocument::isOnlyWhitespace(int from, int to) const
+bool FormatDocument::isOnlyWhitespace(
+        int from,
+        int to
+    ) const
 {
     // Rejects the span at the first non-whitespace byte encountered.
     for (int i = from; i < to; ++i) {
@@ -1339,7 +1372,8 @@ bool FormatDocument::isOnlyWhitespace(int from, int to) const
 bool FormatDocument::isCodeWhitespace(
         int from,
         int to,
-        bool allowNewlines) const
+        bool allowNewlines
+    ) const
 {
     int comment = this->commentAfter(from);
     // Steps back one entry when a comment straddles the `from` boundary.
@@ -1417,7 +1451,11 @@ bool FormatDocument::isCodeWhitespace(
 // // After:
 // foo(a           , b)
 // ```
-QByteArray FormatDocument::codeSlice(int from, int to, bool keepWidth) const
+QByteArray FormatDocument::codeSlice(
+        int from,
+        int to,
+        bool keepWidth
+    ) const
 {
     from = qBound(0, from, this->m_text.size());
     to = qBound(from, to, this->m_text.size());
@@ -1588,7 +1626,10 @@ bool FormatDocument::isFormattingDisabled(int offset) const
     return low > 0 && offset < m_disabledRanges.at(low - 1).second;
 }
 
-bool FormatDocument::isOffsetEditable(int offset, int length) const
+bool FormatDocument::isOffsetEditable(
+        int offset,
+        int length
+    ) const
 {
     // Requires the target offset line itself to be selected for edits.
     if ( ! this->isLineSelected(this->lineOf(offset))) {
@@ -1630,7 +1671,10 @@ bool FormatDocument::isOffsetEditable(int offset, int length) const
     Tells whether [@a offset, @a offset + @a length) lies on a selected line
     and outside disabled or inline-configuration ranges.
 */
-bool FormatDocument::isSpanEditable(int offset, int length) const
+bool FormatDocument::isSpanEditable(
+        int offset,
+        int length
+    ) const
 {
     // Rejects negative or out-of-bounds spans safely.
     if (offset < 0 || length < 0 || offset > m_text.size() - length) {
@@ -1951,7 +1995,11 @@ void FormatDocument::report(
     ) {
         return;
     }
-    FormatIssue issue(line, QByteArray(rule), message);
+    FormatIssue issue(
+        line,
+        QByteArray(rule),
+        message
+    );
     issue.isError = isError;
     this->m_issues.append(issue);
 }

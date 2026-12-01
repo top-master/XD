@@ -15,7 +15,9 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, asWithPattern, (QString(QLL("\\b([
 /*!
     Builds @a text with `as with` written as `just like`.
 */
-static QString mapAsWith(const QString & text, const void *)
+static QString mapAsWith(
+        const QString & text,
+        const void *)
 {
     QString result = text;
     QRegularExpressionMatchIterator it = asWithPattern()->globalMatch(text);

@@ -91,7 +91,8 @@ bool Config::Replacement::parse(
 */
 QString Config::Replacement::apply(
         const QRegularExpression & pattern,
-        const QString & subject) const
+        const QString & subject
+    ) const
 {
     QString result;
     int last = 0;

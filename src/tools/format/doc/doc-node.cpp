@@ -120,7 +120,9 @@ const DocNode *DocArena::concat(const QVector<const DocNode * > & parts)
     return node;
 }
 
-const DocNode *DocArena::concat(const DocNode *a, const DocNode *b)
+const DocNode *DocArena::concat(
+        const DocNode *a,
+        const DocNode *b)
 {
     QVector<const DocNode * > parts;
     parts.reserve(2);
@@ -210,7 +212,9 @@ const DocNode *DocArena::indent(const DocNode *contents)
 /*!
     Aligns @a contents by @a spaces spaces relative to the enclosing indent.
 */
-const DocNode *DocArena::alignWidth(int spaces, const DocNode *contents)
+const DocNode *DocArena::alignWidth(
+        int spaces,
+        const DocNode *contents)
 {
     // Returns empty singleton rather than aligning empty content.
     if ( ! contents || contents == m_emptyText) {
@@ -437,7 +441,9 @@ const DocNode *DocArena::trim()
     return m_trimNode;
 }
 
-const DocNode *DocArena::label(const QByteArray & name, const DocNode *contents)
+const DocNode *DocArena::label(
+        const QByteArray & name,
+        const DocNode *contents)
 {
     // Returns empty singleton rather than labeling empty content.
     if ( ! contents || contents == m_emptyText) {

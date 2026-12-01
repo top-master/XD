@@ -25,7 +25,8 @@ QStringList FormatReplaceTypesContext::onNames() const
 */
 bool FormatReplaceTypesContext::predicate(
         const QString & name,
-        bool *value) const
+        bool *value
+    ) const
 {
     // Guards document pointer and token index before looking up predicates.
     if ( ! m_document
@@ -42,7 +43,8 @@ bool FormatReplaceTypesContext::predicate(
 bool FormatReplaceTypesContext::argumentCount(
         int depth,
         int argument,
-        qreal *count) const
+        qreal *count
+    ) const
 {
     // Guards document pointer and token index before counting call args.
     if ( ! m_document
@@ -72,7 +74,8 @@ bool FormatReplaceTypesContext::spaceRemaining(qreal *percent) const
 
 bool FormatReplaceTypesContext::isTarget(
         const QString & kind,
-        bool *value) const
+        bool *value
+    ) const
 {
     // Guards document pointer and token index before checking list target.
     if ( ! m_document
@@ -113,7 +116,11 @@ bool FormatConditionContext::value(qreal *) const
     take, of the argument @a argument (one-based, or zero for every
     argument); returns false when the place has no argument list.
 */
-bool FormatConditionContext::argumentCount(int, int, qreal *) const
+bool FormatConditionContext::argumentCount(
+        int,
+        int,
+        qreal *
+    ) const
 {
     return false;
 }
@@ -123,7 +130,10 @@ bool FormatConditionContext::argumentCount(int, int, qreal *) const
     named by @a per at the place; returns false when @a per is unknown or
     no target exists there.
 */
-bool FormatConditionContext::conditionCount(const QString &, qreal *) const
+bool FormatConditionContext::conditionCount(
+        const QString &,
+        qreal *
+    ) const
 {
     return false;
 }
@@ -132,7 +142,10 @@ bool FormatConditionContext::conditionCount(const QString &, qreal *) const
     Builds in @a length the content width inside delimiters of chain segment
     @a index; returns false when the place is not a chain.
 */
-bool FormatConditionContext::chainContents(int, qreal *) const
+bool FormatConditionContext::chainContents(
+        int,
+        qreal *
+    ) const
 {
     return false;
 }
@@ -205,7 +218,8 @@ static bool listsName(
 */
 bool FormatConditionContext::hasStandard(
         const QString & standard,
-        bool *value) const
+        bool *value
+    ) const
 {
     return listsName(
         this,
@@ -224,7 +238,8 @@ bool FormatConditionContext::hasStandard(
 */
 bool FormatConditionContext::hasCompiler(
         const QString & compiler,
-        bool *value) const
+        bool *value
+    ) const
 {
     return listsName(
         this,
@@ -236,12 +251,14 @@ bool FormatConditionContext::hasCompiler(
 }
 
 /*!
-    Tells in @a value whether the list at the place is of the kind @a kind
-    (see FormatScopeConditions::targetIs()), asked each time a condition
-    calls `is()`; returns false when the place is no list, or the kind is
-    unknown.
+    Tells in @a value whether the list at the place is of the kind @a kind (see
+    FormatScopeConditions::targetIs()), asked each time a condition calls
+    `is()`; returns false when the place is no list, or the kind is unknown.
 */
-bool FormatConditionContext::isTarget(const QString &, bool *) const
+bool FormatConditionContext::isTarget(
+        const QString &,
+        bool *
+    ) const
 {
     return false;
 }
@@ -266,7 +283,8 @@ const Config::Settings *FormatConditionContext::settings() const
 
 QVariant FormatConditionContext::resolveAtPercent(
         const QStringList & program,
-        int percent) const
+        int percent
+    ) const
 {
     return FormatPercentResolver::resolve(program, this, percent);
 }

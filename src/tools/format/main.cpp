@@ -131,7 +131,8 @@ public:
 
     inline bool predicate(
             const QString & name,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         // Evaluates constant `always` and `never` predicates directly.
         if (name == QLL("always") || name == QLL("never")) {
@@ -179,7 +180,10 @@ static bool matchesSource(
     const QString key = QString(QLL("general.extensions"));
     // Re-evaluates dynamic `[General] extensions` expressions per file path.
     if (fileConfig.hasExpression(key)) {
-        const FileSelectionContext context(path, &fileConfig);
+        const FileSelectionContext context(
+            path,
+            &fileConfig
+        );
         const QVariant extensions = fileConfig.resolveSetting(
             key,
             &context
@@ -684,9 +688,14 @@ static int logResults(
     Runs the tool: reads the command line, collects the files, formats them
     with the chosen runner, and prints the results.
 */
-int main(int argc, char *argv[])
+int main(
+        int argc,
+        char *argv[])
 {
-    QCoreApplication app(argc, argv);
+    QCoreApplication app(
+        argc,
+        argv
+    );
     QCoreApplication::setApplicationName(QString(QLL("format")));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(QT_VERSION_STR));
 
@@ -699,11 +708,18 @@ int main(int argc, char *argv[])
     errors.open(2, QIODevice::WriteOnly | QIODevice::Unbuffered);
     QFile input;
     input.open(0, QIODevice::ReadOnly | QIODevice::Unbuffered);
-    Logger logger(QCoreApplication::applicationName(), &output, &errors);
+    Logger logger(
+        QCoreApplication::applicationName(),
+        &output,
+        &errors
+    );
     logger.setStyled(isTerminal(2));
     const int columns = qgetenv("COLUMNS").toInt();
     logger.setWidth(columns > 0 ? columns : 80);
-    Console console(&input, &errors);
+    Console console(
+        &input,
+        &errors
+    );
     console.setTerminal(isTerminal(0) ? 0 : -1, isTerminal(2));
 
     // Declares the options.
@@ -991,7 +1007,12 @@ int main(int argc, char *argv[])
         specs << runtimeSpec();
     }
     FormatProjectFiles projectFiles;
-    FormatProjectReader reader(&projectFiles, projects, qmake, specs);
+    FormatProjectReader reader(
+        &projectFiles,
+        projects,
+        qmake,
+        specs
+    );
     // Reads the primary spec synchronously so CLI project errors fail early.
     if ( ! projects.isEmpty() && ! reader.readSpec(0, &error)) {
         logger.logError(error);

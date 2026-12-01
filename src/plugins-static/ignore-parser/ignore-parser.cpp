@@ -200,7 +200,9 @@ bool IgnoreParser::parseRule(
     @a isDirectory is set: either the path itself, or a folder on the way to
     it from its project's root.
 */
-bool IgnoreParser::isIgnored(const QString & path, bool isDirectory)
+bool IgnoreParser::isIgnored(
+        const QString & path,
+        bool isDirectory)
 {
     const QString absolute = QDir::cleanPath(QFileInfo(path)
         .absoluteFilePath());
@@ -251,7 +253,9 @@ bool IgnoreParser::isIgnored(const QString & path, bool isDirectory)
     rule that leaves out a folder on the way to it, or else the path's own;
     an empty string when the ignore files keep it.
 */
-QString IgnoreParser::excludingRule(const QString & path, bool isDirectory)
+QString IgnoreParser::excludingRule(
+        const QString & path,
+        bool isDirectory)
 {
     const QString absolute = QDir::cleanPath(QFileInfo(path)
         .absoluteFilePath());

@@ -112,11 +112,10 @@ bool Config::RegExp::parse(
 }
 
 /*!
-    Parses @a value as parse() does, and gives why it fails to @a reason:
-    a missing closing `/`, text after the value other than a fallback, an
-    empty pattern, a pattern that is no valid regular expression (with what
-    is wrong, and where), or a replacement that names a group the pattern
-    does not have.
+    Parses @a value as parse() does, and gives why it fails to @a reason: a
+    missing closing `/`, text after the value other than a fallback, an empty
+    pattern, a pattern that is no valid regular expression (with what is wrong,
+    and where), or a replacement that names a group the pattern does not have.
 */
 bool Config::RegExp::read(
         const QString & value,
@@ -201,7 +200,8 @@ bool Config::RegExp::read(
 */
 Config::Match Config::RegExp::match(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -231,7 +231,8 @@ Config::Match Config::RegExp::match(
 */
 QString Config::RegExp::explain(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);

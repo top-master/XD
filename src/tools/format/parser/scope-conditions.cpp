@@ -119,17 +119,25 @@ public:
 
     inline QStringList onNames() const Q_DECL_OVERRIDE_IL
     { return FormatScopeConditions::names(); }
-    bool predicate(const QString &name, bool *value) const Q_DECL_OVERRIDE;
+    bool predicate(
+            const QString &name,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
     bool value(qreal *value) const Q_DECL_OVERRIDE;
     bool argumentCount(
             int depth,
             int argument,
-            qreal *count) const Q_DECL_OVERRIDE;
+            qreal *count
+        ) const Q_DECL_OVERRIDE;
     bool conditionCount(
             const QString & per,
-            qreal *count) const Q_DECL_OVERRIDE;
+            qreal *count
+        ) const Q_DECL_OVERRIDE;
     bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
-    bool isTarget(const QString & kind, bool *value) const Q_DECL_OVERRIDE;
+    bool isTarget(
+            const QString & kind,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
     const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE;
 
 private:
@@ -142,7 +150,10 @@ private:
     const bool *m_isComplex;
 };
 
-bool ArgumentContext::predicate(const QString &name, bool *value) const
+bool ArgumentContext::predicate(
+        const QString &name,
+        bool *value
+    ) const
 {
     Config::Cache::skip();
     return this->m_scope->nameHolds(
@@ -160,7 +171,11 @@ bool ArgumentContext::value(qreal *value) const
     return true;
 }
 
-bool ArgumentContext::argumentCount(int depth, int argument, qreal *count) const
+bool ArgumentContext::argumentCount(
+        int depth,
+        int argument,
+        qreal *count
+    ) const
 {
     *count = this->m_condition
         ? this->m_scope->conditionArgumentCount(this->m_token, depth, argument)
@@ -168,7 +183,10 @@ bool ArgumentContext::argumentCount(int depth, int argument, qreal *count) const
     return true;
 }
 
-bool ArgumentContext::conditionCount(const QString & per, qreal *count) const
+bool ArgumentContext::conditionCount(
+        const QString & per,
+        qreal *count
+    ) const
 {
     return this->m_scope->conditionCount(
         this->m_token,
@@ -186,7 +204,10 @@ bool ArgumentContext::spaceRemaining(qreal *percent) const
     return true;
 }
 
-bool ArgumentContext::isTarget(const QString & kind, bool *value) const
+bool ArgumentContext::isTarget(
+        const QString & kind,
+        bool *value
+    ) const
 {
     return this->m_scope->targetIs(this->m_token, kind, value);
 }
@@ -305,10 +326,19 @@ public:
 
     inline QStringList onNames() const Q_DECL_OVERRIDE_IL
     { return FormatScopeConditions::names(); }
-    bool predicate(const QString & name, bool *value) const Q_DECL_OVERRIDE;
-    bool chainContents(int index, qreal *length) const Q_DECL_OVERRIDE;
+    bool predicate(
+            const QString & name,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
+    bool chainContents(
+            int index,
+            qreal *length
+        ) const Q_DECL_OVERRIDE;
     bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
-    bool isTarget(const QString & kind, bool *value) const Q_DECL_OVERRIDE;
+    bool isTarget(
+            const QString & kind,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
     const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE;
 
 private:
@@ -318,7 +348,10 @@ private:
     const QList<int > & m_operators;
 };
 
-bool ChainContext::predicate(const QString & name, bool *value) const
+bool ChainContext::predicate(
+        const QString & name,
+        bool *value
+    ) const
 {
     Config::Cache::skip();
     // Resolves `isChainComplex` directly from the chain's
@@ -335,7 +368,10 @@ bool ChainContext::predicate(const QString & name, bool *value) const
     return this->m_scope->nameHolds(this->m_first, name, value);
 }
 
-bool ChainContext::chainContents(int index, qreal *length) const
+bool ChainContext::chainContents(
+        int index,
+        qreal *length
+    ) const
 {
     Config::Cache::skip();
     return chainSegmentContentWidth(
@@ -354,7 +390,10 @@ bool ChainContext::spaceRemaining(qreal *percent) const
     return true;
 }
 
-bool ChainContext::isTarget(const QString & kind, bool *value) const
+bool ChainContext::isTarget(
+        const QString & kind,
+        bool *value
+    ) const
 {
     return this->m_scope->targetIs(this->m_first, kind, value);
 }
@@ -465,12 +504,13 @@ bool FormatScopeConditions::holdsAt(
 }
 
 /*!
-    Tells whether the signature that the `(` at @a open starts has a body,
-    and hence is a definition: its `)` leads to a `{` body, or to a `:`
-    initializer list before one, rather than to the `;` that ends a
-    declaration.
+    Tells whether the signature that the `(` at @a open starts has a body, and
+    hence is a definition: its `)` leads to a `{` body, or to a `:` initializer
+    list before one, rather than to the `;` that ends a declaration.
 */
-static bool signatureHasBody(const FormatDocument *document, int open)
+static bool signatureHasBody(
+        const FormatDocument *document,
+        int open)
 {
     const int close = document->match(open);
     // Rejects signatures without a closing `)`.
@@ -515,7 +555,9 @@ static bool signatureHasBody(const FormatDocument *document, int open)
     };
     ```
 */
-static bool isRootConditionToken(const FormatDocument *document, int token)
+static bool isRootConditionToken(
+        const FormatDocument *document,
+        int token)
 {
     // Guards token index bounds before inspecting keyword context.
     if (token < 0 || token >= document->symbols().size()) {
@@ -564,7 +606,9 @@ static bool hasTernaryInSpan(
     return false;
 }
 
-static bool isComplexConditionGroup(const FormatDocument *document, int token)
+static bool isComplexConditionGroup(
+        const FormatDocument *document,
+        int token)
 {
     // Normalizes keyword tokens onto their following `(` group opener.
     int open = token;
@@ -1006,7 +1050,10 @@ FormatClassMembers FormatScopeConditions::membersOf(
             ) {
                 continue;
             }
-            const FormatDocument other(header.readAll(), header.fileName());
+            const FormatDocument other(
+                header.readAll(),
+                header.fileName()
+            );
             const int found = findClassBody(&other, className);
             // Extracts members from the first matching class definition found.
             if (found >= 0) {
@@ -1052,7 +1099,9 @@ QSet<QByteArray > FormatScopeConditions::baseMembersOf(
 }
 
 namespace {
-static bool isArgumentTarget(const FormatDocument *document, int open)
+static bool isArgumentTarget(
+        const FormatDocument *document,
+        int open)
 {
     // Requires `open` to be a matched `(` with a preceding callee or keyword.
     if (open < 1
@@ -1116,7 +1165,9 @@ static QList<QPair<int, int > > targetItems(
     return items;
 }
 
-static int enclosingArgumentTarget(const FormatDocument *document, int token)
+static int enclosingArgumentTarget(
+        const FormatDocument *document,
+        int token)
 {
     // Scans backward for the innermost matched argument target holding `token`.
     for (int i = token - 1; i >= 1; --i) {
@@ -1128,7 +1179,9 @@ static int enclosingArgumentTarget(const FormatDocument *document, int token)
     return -1;
 }
 
-static int enclosingConditionTarget(const FormatDocument *document, int token)
+static int enclosingConditionTarget(
+        const FormatDocument *document,
+        int token)
 {
     // Scans backward for a call or multi-operand condition enclosing `token`.
     for (int i = token - 1; i >= 1; --i) {
@@ -1146,7 +1199,9 @@ static int enclosingConditionTarget(const FormatDocument *document, int token)
     return -1;
 }
 
-static int rootConditionTarget(const FormatDocument *document, int token)
+static int rootConditionTarget(
+        const FormatDocument *document,
+        int token)
 {
     int root = enclosingConditionTarget(document, token + 1);
     // Walks outward through enclosing targets until an `if`/`while` or top.
@@ -1263,7 +1318,10 @@ int FormatScopeConditions::argumentTarget(int token) const
     return enclosingArgumentTarget(m_document, token);
 }
 
-qreal FormatScopeConditions::remainingSpace(int token, bool direct) const
+qreal FormatScopeConditions::remainingSpace(
+        int token,
+        bool direct
+    ) const
 {
     const int open = direct ? token : this->argumentTarget(token);
     // Returns zero remaining space when no target `(` exists around `token`.
@@ -1288,7 +1346,9 @@ qreal FormatScopeConditions::remainingSpace(int token, bool direct) const
     token of that line then counts from that column. A later reserve() moves
     the mark to its own line.
 */
-void FormatScopeConditions::reserve(int token, int column)
+void FormatScopeConditions::reserve(
+        int token,
+        int column)
 {
     m_reservedLine = m_document->symbolLine(token);
     m_reservedColumn = column;
@@ -1329,7 +1389,8 @@ qreal FormatScopeConditions::spaceRemaining(int token) const
 bool FormatScopeConditions::targetIs(
         int token,
         const QString & kind,
-        bool *value) const
+        bool *value
+    ) const
 {
     const Token own = m_document->token(token);
     const int open = own == LBRACE || own == LPAREN
@@ -1360,7 +1421,8 @@ bool FormatScopeConditions::targetIs(
 int FormatScopeConditions::argumentCount(
         int token,
         int depth,
-        int argument) const
+        int argument
+    ) const
 {
     return this->countTargets(
         this->argumentTarget(token),
@@ -1374,7 +1436,8 @@ bool FormatScopeConditions::conditionCount(
         int token,
         const QString & per,
         const int *knownCount,
-        qreal *count) const
+        qreal *count
+    ) const
 {
     // Guards token index bounds before counting logical condition operands.
     if (token < 0 || token >= m_document->symbols().size()) {
@@ -1441,7 +1504,8 @@ bool FormatScopeConditions::conditionCount(
 int FormatScopeConditions::conditionArgumentCount(
         int token,
         int depth,
-        int argument) const
+        int argument
+    ) const
 {
     // Requires a balanced `(` opener before counting condition branches.
     if (token < 0
@@ -1458,7 +1522,8 @@ int FormatScopeConditions::countTargets(
         int target,
         int depth,
         int argument,
-        bool condition) const
+        bool condition
+    ) const
 {
     // Aborts when initial target index or argument slot is invalid.
     if (target < 0 || argument < 0) {
@@ -1530,7 +1595,9 @@ int FormatScopeConditions::countTargets(
     @a count arguments; `spaceRemaining` is measured from the target's
     column, only when the setting reaches it.
 */
-bool FormatScopeConditions::argsOver(int token, int count)
+bool FormatScopeConditions::argsOver(
+        int token,
+        int count)
 {
     return this->countOver(token, count, Q_NULLPTR, false);
 }
@@ -1539,12 +1606,17 @@ bool FormatScopeConditions::argsOver(int token, int count)
     Evaluates the argument-count setting at @a token, as the argsOver()
     above does, with @a spaceRemaining as `spaceRemaining`.
 */
-bool FormatScopeConditions::argsOver(int token, int count, qreal spaceRemaining)
+bool FormatScopeConditions::argsOver(
+        int token,
+        int count,
+        qreal spaceRemaining)
 {
     return this->countOver(token, count, &spaceRemaining, false);
 }
 
-bool FormatScopeConditions::conditionsOver(int token, int count)
+bool FormatScopeConditions::conditionsOver(
+        int token,
+        int count)
 {
     return this->countOver(token, count, Q_NULLPTR, true);
 }
@@ -1566,7 +1638,9 @@ bool FormatScopeConditions::conditionsOver(
     Builds 0 for as many as fit. A condition that holds gives 1, one that
     does not gives 0, and one missing a value gives the setting's number.
 */
-int FormatScopeConditions::conditionsLimit(int token, int count)
+int FormatScopeConditions::conditionsLimit(
+        int token,
+        int count)
 {
     return this->limitOf(token, count, Q_NULLPTR);
 }
@@ -1643,7 +1717,9 @@ QVariant FormatScopeConditions::resolveAt(
     return resolveOf(key, program, &context);
 }
 
-QVariant FormatScopeConditions::settingAt(const QString & key, int token)
+QVariant FormatScopeConditions::settingAt(
+        const QString & key,
+        int token)
 {
     const ArgumentContext context(
         this,
@@ -1704,7 +1780,9 @@ bool FormatScopeConditions::choiceAlwaysAt(
     return fallbackAlways;
 }
 
-bool FormatScopeConditions::compactAlwaysAt(int token, const bool *isComplex)
+bool FormatScopeConditions::compactAlwaysAt(
+        int token,
+        const bool *isComplex)
 {
     const FormatFileConfig & config = m_document->configAt(
         m_document->symbols().at(token).from
@@ -1718,7 +1796,9 @@ bool FormatScopeConditions::compactAlwaysAt(int token, const bool *isComplex)
     );
 }
 
-bool FormatScopeConditions::reusePaddingAt(int token, const bool *isComplex)
+bool FormatScopeConditions::reusePaddingAt(
+        int token,
+        const bool *isComplex)
 {
     const FormatFileConfig & config = m_document->configAt(
         m_document->symbols().at(token).from
@@ -1746,7 +1826,12 @@ bool FormatScopeConditions::joinsChain(
         return config.joinChain == FormatFileConfig::CompactAlways;
     }
     const bool fallback = config.joinChain == FormatFileConfig::CompactAlways;
-    const ChainContext context(this, first, last, operators);
+    const ChainContext context(
+        this,
+        first,
+        last,
+        operators
+    );
     const QVariant resolved = resolveOf(
         QString(QLL("structure.joinChain")),
         config.joinChainCondition,
@@ -1773,11 +1858,10 @@ bool FormatScopeConditions::wrapSpecifiers(int token)
 }
 
 /*!
-    Tells whether `structure.wrapArgsOver` answers a boolean rule at the
-    list whose `(` is at @a token, instead of a count threshold: a rule
-    such as `argCount(0) > 3` holds or does not, while a threshold such as
-    `is-signature ? 1 : 3` gives how many arguments may share a line (see
-    countOver()).
+    Tells whether `structure.wrapArgsOver` answers a boolean rule at the list
+    whose `(` is at @a token, instead of a count threshold: a rule such as
+    `argCount(0) > 3` holds or does not, while a threshold such as `is-signature
+    ? 1 : 3` gives how many arguments may share a line (see countOver()).
 
     The resolved value tells the two apart: a rule converts to a boolean
     (see Config::Schema::resolve()), and a threshold stays a number.

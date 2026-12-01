@@ -34,7 +34,8 @@ public:
     QVariant get(
             const QString & key,
             const QStringList & program,
-            bool *found = Q_NULLPTR) const;
+            bool *found = Q_NULLPTR
+        ) const;
     void add(
             const QString & key,
             const QStringList & program,

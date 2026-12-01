@@ -102,7 +102,8 @@ QString FormatDocPlacementRule::headerSource(const QString & path) const
 */
 void FormatDocPlacementRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     const FormatComment & first = document->comments().at(group.first());
     const int lastIndex = group.last();

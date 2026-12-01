@@ -43,7 +43,11 @@ void AstNode::addChild(AstNode *child)
     Records byte offsets @a startOff .. @a endOff and token bounds @a firstTok
     .. @a lastTok on this node.
 */
-void AstNode::setSpan(int startOff, int endOff, int firstTok, int lastTok)
+void AstNode::setSpan(
+        int startOff,
+        int endOff,
+        int firstTok,
+        int lastTok)
 {
     this->startOffset = startOff;
     this->endOffset = endOff;

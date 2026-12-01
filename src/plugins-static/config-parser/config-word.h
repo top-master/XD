@@ -19,7 +19,8 @@ public:
 
     Match match(
             const QString & value,
-            const Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QStringList enumKeys() const Q_DECL_OVERRIDE;
 

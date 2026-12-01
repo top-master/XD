@@ -556,9 +556,8 @@ Config::Scopes::Member Config::Scopes::member(
 }
 
 /*!
-    Calls @a member with @a arguments, for the place @a context stands for
-    (see Config::Object::context()). An invalid value means it gives no
-    result there.
+    Calls @a member with @a arguments, for the place @a context stands for (see
+    Config::Object::context()). An invalid value means it gives no result there.
 */
 QVariant Config::Scopes::resolve(
         const Member & member,

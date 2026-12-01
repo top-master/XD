@@ -11,8 +11,8 @@
 
     @warning Because we run a program no matter if it results to Boolean or
         Integer or Real-number, we can simply check the type of the resulting
-        QVariant and there's no need to analyze and/or predict a programs
-        outcome.
+        QVariant and there's no need to analyze and/or predict
+        a programs outcome.
 */
 bool Config::Evaluator::isBooleanProgram(const QStringList & program)
 {

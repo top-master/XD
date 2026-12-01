@@ -84,8 +84,13 @@ public:
     const DocNode *text(const QByteArray & bytes);
     const DocNode *verbatim(const QByteArray & bytes);
     const DocNode *concat(const QVector<const DocNode * > & parts);
-    const DocNode *concat(const DocNode *a, const DocNode *b);
-    const DocNode *concat(const DocNode *a, const DocNode *b, const DocNode *c);
+    const DocNode *concat(
+            const DocNode *a,
+            const DocNode *b);
+    const DocNode *concat(
+            const DocNode *a,
+            const DocNode *b,
+            const DocNode *c);
     const DocNode *concat(
             const DocNode *a,
             const DocNode *b,
@@ -105,8 +110,12 @@ public:
             const DocNode *e,
             const DocNode *f);
     const DocNode *indent(const DocNode *contents);
-    const DocNode *alignWidth(int spaces, const DocNode *contents);
-    const DocNode *alignString(const QByteArray & str, const DocNode *contents);
+    const DocNode *alignWidth(
+            int spaces,
+            const DocNode *contents);
+    const DocNode *alignString(
+            const QByteArray & str,
+            const DocNode *contents);
     const DocNode *dedent(const DocNode *contents);
     const DocNode *dedentToRoot(const DocNode *contents);
     const DocNode *markAsRoot(const DocNode *contents);
@@ -136,7 +145,9 @@ public:
     const DocNode *lineSuffixBoundary();
     const DocNode *breakParent();
     const DocNode *trim();
-    const DocNode *label(const QByteArray & name, const DocNode *contents);
+    const DocNode *label(
+            const QByteArray & name,
+            const DocNode *contents);
     const DocNode *join(
             const DocNode *separator,
             const QVector<const DocNode * > & items);

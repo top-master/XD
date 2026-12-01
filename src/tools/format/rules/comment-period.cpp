@@ -31,7 +31,8 @@
 */
 void FormatCommentPeriodRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     const QList<FormatCommentLine > lines = groupLines(document, group);
     // Ignore commented-out code blocks and single-word labels.

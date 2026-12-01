@@ -86,7 +86,9 @@ static QString backtickNames(
     backtickNames()), for a plain comment; @a context is the set of names
     that the code uses.
 */
-static QString mapCodeNames(const QString & text, const void *context)
+static QString mapCodeNames(
+        const QString & text,
+        const void *context)
 {
     return backtickNames(
         text,
@@ -100,7 +102,9 @@ static QString mapCodeNames(const QString & text, const void *context)
     doc-comment, which leaves its other names bare; @a context is the set of
     names the code uses.
 */
-static QString mapAccessChains(const QString & text, const void *context)
+static QString mapAccessChains(
+        const QString & text,
+        const void *context)
 {
     return backtickNames(
         text,
@@ -133,7 +137,8 @@ static QString mapAccessChains(const QString & text, const void *context)
 */
 void FormatCodeBackticksRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     const bool isDoc = document->comments().at(group.first()).isDoc();
     const QList<FormatCommentLine > lines = groupLines(document, group);

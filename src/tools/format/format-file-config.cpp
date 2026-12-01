@@ -286,8 +286,7 @@ QStringList FormatFileConfig::superChoices()
 }
 
 /*!
-    Builds the levels a `[Lint]` key picks from: `ignore`, `warn`, and
-    `error`.
+    Builds the levels a `[Lint]` key picks from: `ignore`, `warn`, and `error`.
 */
 QStringList FormatFileConfig::lintLevels()
 {
@@ -296,7 +295,9 @@ QStringList FormatFileConfig::lintLevels()
         << QString(QLL("error"));
 }
 
-static bool extensionPattern(const QString &text, QRegularExpression *pattern)
+static bool extensionPattern(
+        const QString &text,
+        QRegularExpression *pattern)
 {
     QString value = text.trimmed();
     // Unwraps `regexp/.../`, `/.../`, `regexp:...`, or regex metacharacters.
@@ -397,7 +398,8 @@ public:
 
     Config::Match match(
             const QString & value,
-            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE
+            const Config::Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE
     {
         Q_ASSERT(context != Q_NULLPTR);
         Q_UNUSED(context);
@@ -459,7 +461,8 @@ public:
 
     inline Config::Match match(
             const QString & value,
-            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE_IL
+            const Config::Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE_IL
     {
         Q_ASSERT(context != Q_NULLPTR);
         Q_UNUSED(context);
@@ -515,11 +518,13 @@ public:
 
     Config::Match match(
             const QString & value,
-            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+            const Config::Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
     QString explain(
             const QString & value,
-            const Config::Evaluator::CompileContext *context) const Q_DECL_OVERRIDE;
+            const Config::Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
 };
 
 /*!
@@ -527,7 +532,8 @@ public:
 */
 Config::Match FormatReplacementMatcher::match(
         const QString & value,
-        const Config::Evaluator::CompileContext *context) const
+        const Config::Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Config::Match out;
@@ -554,7 +560,8 @@ QString FormatReplacementMatcher::describe() const
 */
 QString FormatReplacementMatcher::explain(
         const QString & value,
-        const Config::Evaluator::CompileContext *context) const
+        const Config::Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -940,7 +947,8 @@ int FormatFileConfig::countOf(const QVariant & count)
 QVariant FormatFileConfig::resolveCached(
         const QString & key,
         const QStringList & program,
-        const Config::Evaluator::Context *context) const
+        const Config::Evaluator::Context *context
+    ) const
 {
     bool found = false;
     QVariant value = this->m_cache.get(key, program, &found);
@@ -964,7 +972,8 @@ QVariant FormatFileConfig::resolveCached(
 */
 QVariant FormatFileConfig::resolveSetting(
         const QString & key,
-        const Config::Evaluator::Context *context) const
+        const Config::Evaluator::Context *context
+    ) const
 {
     // Breaks cyclic `cfg.<key>` references cleanly with an explicit error.
     if (Config::Cache::isResolving(key)) {
@@ -1054,7 +1063,9 @@ bool FormatFileConfig::hasExpression(const QString & key) const
     Logs @a error, a condition that did not compile; @a mismatched tells a
     name mismatch, which `[Code] nameMismatch = error` logs as an error.
 */
-static void reportCondition(const QString & error, bool mismatched)
+static void reportCondition(
+        const QString & error,
+        bool mismatched)
 {
     // Routes explicit name mismatches through `qCritical`; others `qWarning`.
     if (mismatched) {
@@ -1066,9 +1077,8 @@ static void reportCondition(const QString & error, bool mismatched)
 
 /*!
     Compiles the condition @a text into @a program, over the names of
-    FormatScopeConditions or, when @a words is given, the choice of those
-    words (see Config::Condition::compile()); a text that does not compile
-    leaves
+    FormatScopeConditions or, when @a words is given, the choice of those words
+    (see Config::Condition::compile()); a text that does not compile leaves
     @a program at its default, and is logged. A name that differs from a
     known one in case alone is handled as @a mismatch says; for `critical`,
     returns false with @a error, and the file keeps its text.
@@ -1674,15 +1684,13 @@ bool FormatFileConfig::fromParser(
             QString(QLL("structure.wrapSpecifiers")),
             &fileConfig->wrapSpecifiers,
             mismatch,
-            error
-        )
+            error)
         && readProgram(
             parser,
             QString(QLL("structure.bodyBraces")),
             &fileConfig->bodyBraces,
             mismatch,
-            error
-        )
+            error)
         && readProgram(
             parser,
             QString(QLL("relations.thisMode")),
@@ -1828,8 +1836,8 @@ QStringList FormatFileConfig::wrapMistakesWords()
 }
 
 /*!
-    Lists the words a `[Structure] compact` condition may pick: `never` and
-    `always`.
+    Lists the words a `[Structure] compact` condition may pick:
+    `never` and `always`.
 */
 QStringList FormatFileConfig::compactChoices()
 {

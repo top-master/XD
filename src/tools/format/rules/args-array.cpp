@@ -16,7 +16,9 @@
 /*!
     Builds the array of @a arguments, a child of @a parent.
 */
-FormatArgsArray::FormatArgsArray(const QStringList & arguments, QObject *parent)
+FormatArgsArray::FormatArgsArray(
+        const QStringList & arguments,
+        QObject *parent)
     : super(arguments, parent)
 {
 }

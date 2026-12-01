@@ -406,7 +406,9 @@ void breakParentGroup(QVector<const DocNode * > & groupStack)
 
 struct TraverseFrame
 {
-    inline TraverseFrame(const DocNode *n = Q_NULLPTR, bool ex = false)
+    inline TraverseFrame(
+            const DocNode *n = Q_NULLPTR,
+            bool ex = false)
         : node(n), exiting(ex)
     {
     }
@@ -415,7 +417,9 @@ struct TraverseFrame
     bool exiting;
 };
 
-void pushChild(QVector<TraverseFrame > & stack, const DocNode *child)
+void pushChild(
+        QVector<TraverseFrame > & stack,
+        const DocNode *child)
 {
     // Pushes non-null child nodes onto the break-propagation stack.
     if (child) {
@@ -435,8 +439,8 @@ void pushChild(QVector<TraverseFrame > & stack, const DocNode *child)
 
 /*!
     Propagates `BreakParent` directives up through enclosing non-conditional
-    groups so outer layouts break consistently when an inner construct forces a
-    line break.
+    groups so outer layouts break consistently when an inner construct
+    forces a line break.
 */
 void DocPrinter::propagateBreaks(const DocNode *root)
 {
@@ -536,7 +540,9 @@ void DocPrinter::propagateBreaks(const DocNode *root)
     // Broken fit (width <): `foo(\n    a,\n    b\n);`
     ```
 */
-QByteArray DocPrinter::print(const DocNode *root, const Options & options)
+QByteArray DocPrinter::print(
+        const DocNode *root,
+        const Options & options)
 {
     // Returns empty byte array cleanly when root doc is null.
     if ( ! root) {
@@ -711,8 +717,16 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             }
             const int remainingWidth = options.printWidth - pos;
             const DocNode *content = parts.at(idx);
-            const PrintCommand contentFlat(cmd.indent, ModeFlat, content);
-            const PrintCommand contentBreak(cmd.indent, ModeBreak, content);
+            const PrintCommand contentFlat(
+                cmd.indent,
+                ModeFlat,
+                content
+            );
+            const PrintCommand contentBreak(
+                cmd.indent,
+                ModeBreak,
+                content
+            );
 
             // Prints final trailing content item flat or broken by fit check.
             if (remainingCount == 1) {
@@ -733,8 +747,16 @@ QByteArray DocPrinter::print(const DocNode *root, const Options & options)
             }
 
             const DocNode *whitespace = parts.at(idx + 1);
-            const PrintCommand wsFlat(cmd.indent, ModeFlat, whitespace);
-            const PrintCommand wsBreak(cmd.indent, ModeBreak, whitespace);
+            const PrintCommand wsFlat(
+                cmd.indent,
+                ModeFlat,
+                whitespace
+            );
+            const PrintCommand wsBreak(
+                cmd.indent,
+                ModeBreak,
+                whitespace
+            );
 
             // Prints final content plus trailing whitespace pair.
             if (remainingCount == 2) {

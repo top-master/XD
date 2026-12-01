@@ -8,7 +8,9 @@
 
 namespace {
 
-int lineOfOffset(const QVector<int > & lineStarts, int offset)
+int lineOfOffset(
+        const QVector<int > & lineStarts,
+        int offset)
 {
     int low = 0;
     int high = lineStarts.size();
@@ -91,7 +93,9 @@ private:
         return m_arena->text(bytes);
     }
 
-    const DocNode *wrapComments(const AstNode *node, const DocNode *core)
+    const DocNode *wrapComments(
+            const AstNode *node,
+            const DocNode *core)
     {
         // Fast-path nodes that have no attached comments.
         if (node->comments.isEmpty()) {
@@ -221,7 +225,10 @@ private:
         return m_arena->concat(parts);
     }
 
-    QByteArray joinedTokenSlice(int firstTok, int lastTok) const
+    QByteArray joinedTokenSlice(
+            int firstTok,
+            int lastTok
+        ) const
     {
         // Guard against out-of-range or inverted token spans.
         if (firstTok < 0
@@ -618,7 +625,9 @@ private:
     DocArena *m_arena;
 };
 
-bool nodeStartLessThan(const AstNode *a, const AstNode *b)
+bool nodeStartLessThan(
+        const AstNode *a,
+        const AstNode *b)
 {
     // Orders AST nodes by ascending start offset, then wider enclosing span.
     if (a->startOffset != b->startOffset) {
@@ -657,7 +666,9 @@ public:
 
 private:
 
-    void advanceCursorTo(int limit, QVector<const DocNode * > *out)
+    void advanceCursorTo(
+            int limit,
+            QVector<const DocNode * > *out)
     {
         const QVector<AstTransformState::SpanRewrite > & spans =
             m_state.spanRewrites;
@@ -728,7 +739,8 @@ private:
     QVector<const AstNode * > orderedChildren(
             const AstNode *node,
             int rangeStart,
-            int rangeEnd) const
+            int rangeEnd
+        ) const
     {
         QVector<const AstNode * > children;
         const AstNode *singles[] = {
@@ -899,7 +911,13 @@ const DocNode *AstPrinter::buildDoc(
     if ( ! root || ! arena) {
         return Q_NULLPTR;
     }
-    AstDocBuilder builder(source, symbols, lineStarts, config, arena);
+    AstDocBuilder builder(
+        source,
+        symbols,
+        lineStarts,
+        config,
+        arena
+    );
     return builder.build(root);
 }
 
@@ -948,13 +966,17 @@ const DocNode *AstPrinter::buildDoc(
     if ( ! arena) {
         return Q_NULLPTR;
     }
-    TransformDocBuilder builder(state, document, arena);
+    TransformDocBuilder builder(
+        state,
+        document,
+        arena
+    );
     return builder.build(root);
 }
 
 /*!
-    Lowers @a root with @a state for @a document into Doc IR and prints it in
-    one pass.
+    Lowers @a root with @a state for @a document into Doc IR and
+    prints it in one pass.
 */
 QByteArray AstPrinter::print(
         const AstNode *root,

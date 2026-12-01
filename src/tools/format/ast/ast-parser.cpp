@@ -6,7 +6,9 @@
 
 namespace {
 
-int lineOfOffset(const QVector<int > & lineStarts, int offset)
+int lineOfOffset(
+        const QVector<int > & lineStarts,
+        int offset)
 {
     int low = 0;
     int high = lineStarts.size();
@@ -264,7 +266,11 @@ private:
             && m_directiveLines.at(line);
     }
 
-    inline void setTokenSpan(AstNode *node, int firstTok, int lastTok) const
+    inline void setTokenSpan(
+            AstNode *node,
+            int firstTok,
+            int lastTok
+        ) const
     {
         // Skips span assignment when the token bounds are empty or invalid.
         if (firstTok < 0
@@ -281,7 +287,10 @@ private:
         );
     }
 
-    inline int matchToken(int openTok, int limitTok) const
+    inline int matchToken(
+            int openTok,
+            int limitTok
+        ) const
     {
         // Reuses precomputed bracket matches when within `limitTok`.
         if (openTok >= 0 && openTok < m_matches.size()) {
@@ -323,7 +332,10 @@ private:
         return -1;
     }
 
-    inline int skipTemplateArgs(int langleTok, int limitTok) const
+    inline int skipTemplateArgs(
+            int langleTok,
+            int limitTok
+        ) const
     {
         // Requires `langleTok` to start on `<`.
         if (this->tokenAt(langleTok) != LANGLE) {
@@ -368,7 +380,10 @@ private:
         return -1;
     }
 
-    inline AstNode *parseDirective(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseDirective(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int endTok = startTok;
         // Consumes adjacent directive tokens belonging to the same directive.
@@ -384,7 +399,10 @@ private:
         return dir;
     }
 
-    inline AstNode *parseNamespace(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseNamespace(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int k = startTok + 1;
         QByteArray nsName;
@@ -428,7 +446,10 @@ private:
         );
     }
 
-    inline AstNode *parseLinkageSpec(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseLinkageSpec(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int k = startTok + 2;
         // Parses `extern "C" { ... }` when a brace follows the ABI string.
@@ -462,7 +483,10 @@ private:
         );
     }
 
-    inline AstNode *parseTemplateDecl(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseTemplateDecl(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         const int rangle = this->skipTemplateArgs(startTok + 1, limitTok);
         // Falls back to a raw statement if `<...>` does not close cleanly.
@@ -618,7 +642,10 @@ private:
         return cls;
     }
 
-    inline AstNode *tryParseAccessSpec(int startTok, int limitTok, int *nextTok)
+    inline AstNode *tryParseAccessSpec(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int k = startTok + 1;
         // Advances past optional `slots` keyword after access specifier.
@@ -640,7 +667,10 @@ private:
         return Q_NULLPTR;
     }
 
-    inline AstNode *parseQtMacro(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseQtMacro(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int endTok = startTok;
         // Includes optional `(...)` arguments after Qt meta-object macro.
@@ -996,7 +1026,9 @@ private:
         }
     }
 
-    inline AstNode *parseCompound(int openBrace, int closeBrace)
+    inline AstNode *parseCompound(
+            int openBrace,
+            int closeBrace)
     {
         AstNode *block = this->parseTranslationUnit(
             openBrace + 1,
@@ -1010,7 +1042,10 @@ private:
         return block;
     }
 
-    inline AstNode *parseStatement(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseStatement(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         // Returns null when no tokens remain before `limitTok`.
         if (startTok > limitTok) {
@@ -1034,7 +1069,10 @@ private:
         );
     }
 
-    inline AstNode *parseIfStmt(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseIfStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int lparen = startTok + 1;
         // Advances over optional `constexpr` token to the `(` of `if (...)`.
@@ -1108,7 +1146,10 @@ private:
         return stmt;
     }
 
-    inline AstNode *parseForStmt(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseForStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         const int lparen = startTok + 1;
         const int rparen = (lparen <= limitTok
@@ -1146,7 +1187,10 @@ private:
         return stmt;
     }
 
-    inline AstNode *parseWhileStmt(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseWhileStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         const int lparen = startTok + 1;
         const int rparen = (lparen <= limitTok
@@ -1180,7 +1224,10 @@ private:
         return stmt;
     }
 
-    inline AstNode *parseDoWhileStmt(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseDoWhileStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         AstNode *stmt = m_arena->createNode(AstNode::WhileStmt);
         stmt->isDoWhile = true;
@@ -1220,7 +1267,10 @@ private:
         return stmt;
     }
 
-    inline AstNode *parseSwitchStmt(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseSwitchStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         const int lparen = startTok + 1;
         const int rparen = (lparen <= limitTok
@@ -1254,7 +1304,10 @@ private:
         return stmt;
     }
 
-    inline AstNode *parseTryStmt(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseTryStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         AstNode *stmt = m_arena->createNode(AstNode::TryStmt);
         int cursor = startTok + 1;
@@ -1298,7 +1351,10 @@ private:
         return stmt;
     }
 
-    inline AstNode *parseReturnStmt(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseReturnStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int endTok = startTok + 1;
         int depth = 0;
@@ -1336,7 +1392,10 @@ private:
         return ret;
     }
 
-    inline AstNode *parseCaseLabel(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseCaseLabel(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int k = startTok + 1;
         // Scans up to `:` or a recovery delimiter ending a label header.
@@ -1361,7 +1420,10 @@ private:
         return c;
     }
 
-    inline AstNode *parseExprStatement(int startTok, int limitTok, int *nextTok)
+    inline AstNode *parseExprStatement(
+            int startTok,
+            int limitTok,
+            int *nextTok)
     {
         int endTok = startTok;
         int depth = 0;
@@ -1461,14 +1523,19 @@ private:
         return node;
     }
 
-    inline AstNode *makeSpanNode(AstNode::Kind kind, int firstTok, int lastTok)
+    inline AstNode *makeSpanNode(
+            AstNode::Kind kind,
+            int firstTok,
+            int lastTok)
     {
         AstNode *node = m_arena->createNode(kind);
         this->setTokenSpan(node, firstTok, lastTok);
         return node;
     }
 
-    inline AstNode *parseExpression(int firstTok, int lastTok)
+    inline AstNode *parseExpression(
+            int firstTok,
+            int lastTok)
     {
         // Produces an empty `RawSpan` placeholder for zero-length slices.
         if (firstTok > lastTok) {
@@ -1492,7 +1559,9 @@ private:
         return this->parseBinaryOrTernary(firstTok, lastTok);
     }
 
-    inline AstNode *parseBinaryOrTernary(int firstTok, int lastTok)
+    inline AstNode *parseBinaryOrTernary(
+            int firstTok,
+            int lastTok)
     {
         // Finds lowest-precedence top-level operator
         // (assignment, binary, or ternary).
@@ -1651,7 +1720,9 @@ private:
         return this->parsePostfixOrPrimary(firstTok, lastTok);
     }
 
-    inline AstNode *parsePostfixOrPrimary(int firstTok, int lastTok)
+    inline AstNode *parsePostfixOrPrimary(
+            int firstTok,
+            int lastTok)
     {
         const Token first = this->tokenAt(firstTok);
         // Wraps leading prefix unary operators around their inner operand.
@@ -1855,7 +1926,8 @@ private:
             int firstTok,
             int closeTok,
             Token openTok,
-            Token closeToken) const
+            Token closeToken
+        ) const
     {
         int depth = 0;
         // Scans backward from `closeTok` counting bracket nesting depth.

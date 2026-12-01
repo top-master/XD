@@ -46,17 +46,24 @@ public:
     explicit Parser(const QRef<const Schema > & schema);
     virtual ~Parser();
 
-    bool readFile(const QString & file, QString *error);
+    bool readFile(
+            const QString & file,
+            QString *error);
     bool readData(
             const QByteArray &data,
             const QString &origin,
             QString *error);
-    bool readData(QIODevice *device, const QString &origin, QString *error);
+    bool readData(
+            QIODevice *device,
+            const QString &origin,
+            QString *error);
     bool readLevels(
             const QString & path,
             const QString & fileName,
             QString *error);
-    bool assign(const QString & assignment, QString *error);
+    bool assign(
+            const QString & assignment,
+            QString *error);
     QString value(const QString & name) const;
     QString rawValue(const QString & name) const;
     const Evaluator::Context *setContext(
@@ -98,7 +105,10 @@ private:
             const QString & shown,
             const QString & value,
             QString *error);
-    Match matchValue(const Key & key, const QString & value) const;
+    Match matchValue(
+            const Key & key,
+            const QString & value
+        ) const;
 
     QRef<const Schema > m_schema;
     mutable const Evaluator::Context *m_context;
@@ -111,8 +121,14 @@ public:
 
     explicit LayeredParser(const Parser &base);
 
-    bool addLines(const Lines &lines, const QString &origin, QString *error);
-    bool pushLines(const Lines &lines, const QString &origin, QString *error);
+    bool addLines(
+            const Lines &lines,
+            const QString &origin,
+            QString *error);
+    bool pushLines(
+            const Lines &lines,
+            const QString &origin,
+            QString *error);
     bool popLines(QString *error);
 
 protected:
@@ -121,11 +137,15 @@ protected:
             const QString & name,
             const QString & section,
             const QString & entry,
-            const QString & value) Q_DECL_OVERRIDE;
+            const QString & value
+        ) Q_DECL_OVERRIDE;
 
 private:
 
-    bool apply(const Lines &lines, const QString &origin, QString *error);
+    bool apply(
+            const Lines &lines,
+            const QString &origin,
+            QString *error);
 
     /// Lets each layer below the innermost one (the permanent one first,
     /// then each outer scope) take the reads aimed at it; Parser's own

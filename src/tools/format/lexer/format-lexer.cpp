@@ -48,7 +48,9 @@ inline bool matchKeywordLiteral(
 #define FORMAT_KW(lit, tok) \
     if (matchKeywordLiteral(text, len, lit, int(sizeof(lit) - 1))) return tok;
 
-Token lookupCppKeyword(const char *text, int len)
+Token lookupCppKeyword(
+        const char *text,
+        int len)
 {
     // Rejects empty identifier slices before indexing `text[0]`.
     if (len <= 0) {
@@ -198,7 +200,9 @@ Token lookupCppKeyword(const char *text, int len)
     return IDENTIFIER;
 }
 
-Token lookupDirectiveKeyword(const char *text, int len)
+Token lookupDirectiveKeyword(
+        const char *text,
+        int len)
 {
     FORMAT_KW("define", PP_DEFINE)
     FORMAT_KW("elif", PP_ELIF)
@@ -215,7 +219,9 @@ Token lookupDirectiveKeyword(const char *text, int len)
 
 #undef FORMAT_KW
 
-const char *scanLineEnding(const char *cur, const char *end)
+const char *scanLineEnding(
+        const char *cur,
+        const char *end)
 {
     // Consumes `\r` and optional paired `\n` for CRLF line endings.
     if (cur < end && *cur == '\r') {
@@ -233,7 +239,10 @@ const char *scanLineEnding(const char *cur, const char *end)
     return cur;
 }
 
-const char *scanQuotedString(const char *cur, const char *end, char quote)
+const char *scanQuotedString(
+        const char *cur,
+        const char *end,
+        char quote)
 {
     // Steps past the opening `"` or `'` quote character.
     if (cur < end && *cur == quote) {
@@ -266,7 +275,9 @@ const char *scanQuotedString(const char *cur, const char *end, char quote)
     return cur;
 }
 
-int countNewlines(const char *from, const char *to)
+int countNewlines(
+        const char *from,
+        const char *to)
 {
     int count = 0;
     // Counts LF, CR, and CRLF line breaks across `[from, to)`.
@@ -606,7 +617,9 @@ Token scanCStyleOperator(
     }
 }
 
-Token scanNumberLiteral(const char * & cur, const char *end)
+Token scanNumberLiteral(
+        const char * & cur,
+        const char *end)
 {
     // Scans leading-dot floating-point literals such as `.5f`.
     if (*cur == '.' && cur + 1 < end && isDigitChar(cur[1])) {
@@ -740,7 +753,9 @@ Token scanNumberLiteral(const char * & cur, const char *end)
 /*!
     Tokenizes @a input according to @a options without shared global state.
 */
-Symbols FormatLexer::tokenize(const QByteArray & input, const Options & options)
+Symbols FormatLexer::tokenize(
+        const QByteArray & input,
+        const Options & options)
 {
     Symbols symbols;
     // Returns an empty token list immediately for empty input buffers.
@@ -1201,7 +1216,10 @@ QList<FormatComment > FormatLexer::scanComments(
     }
 
     const FormatCommentStyle style = FormatLanguageInfo::commentStyle(language);
-    Options opts(true, language);
+    Options opts(
+        true,
+        language
+    );
     const Symbols all = FormatLexer::tokenize(input, opts);
 
     QVector<int > lineStarts;

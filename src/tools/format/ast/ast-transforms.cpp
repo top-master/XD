@@ -26,8 +26,12 @@
 
 namespace {
 
-// Returns true when `offset` falls inside any disabled transform span.
-bool isInDisabledRange(const QVector<QPair<int, int > > & ranges, int offset)
+/*!
+    Returns true when `offset` falls inside any disabled transform span.
+*/
+bool isInDisabledRange(
+        const QVector<QPair<int, int > > & ranges,
+        int offset)
 {
     // Checks each disabled half-open `[first, second)` byte interval.
     for (int i = 0; i < ranges.size(); ++i) {
@@ -39,8 +43,12 @@ bool isInDisabledRange(const QVector<QPair<int, int > > & ranges, int offset)
     return false;
 }
 
-// Binary-searches `lineStarts` for the 1-based line holding byte `offset`.
-int lineOfOffset(const QVector<int > & lineStarts, int offset)
+/*!
+    Binary-searches `lineStarts` for the 1-based line holding byte `offset`.
+*/
+int lineOfOffset(
+        const QVector<int > & lineStarts,
+        int offset)
 {
     int low = 0;
     int high = lineStarts.size();
@@ -58,7 +66,9 @@ int lineOfOffset(const QVector<int > & lineStarts, int offset)
     return qMax(1, low);
 }
 
-// Returns true when `[startOffset, endOffset)` overlaps selected line ranges.
+/*!
+    Returns true when `[startOffset, endOffset)` overlaps selected line ranges.
+*/
 bool isSpanSelected(
         const QVector<QPair<int, int > > & lineRanges,
         const QVector<int > & lineStarts,
@@ -86,7 +96,9 @@ bool isSpanSelected(
     return false;
 }
 
-// Recursively marks AST selection flags, control-brace needs, and labels.
+/*!
+    Recursively marks AST selection flags, control-brace needs, and labels.
+*/
 void transformNodeBasic(
         AstNode *node,
         QVector<AstComment * > *comments,
@@ -167,7 +179,9 @@ void transformNodeBasic(
     }
 }
 
-// Orders span rewrites by start offset, then end offset, for filtering.
+/*!
+    Orders span rewrites by start offset, then end offset, for filtering.
+*/
 bool spanLessThan(
         const AstTransformState::SpanRewrite & a,
         const AstTransformState::SpanRewrite & b)
@@ -179,8 +193,12 @@ bool spanLessThan(
     return a.to < b.to;
 }
 
-// Finds the leading method or `operator` name token before `paren`.
-int declarationName(int paren, const FormatDocument *document)
+/*!
+    Finds the leading method or `operator` name token before `paren`.
+*/
+int declarationName(
+        int paren,
+        const FormatDocument *document)
 {
     int name = paren - 1;
     bool isOperator = false;
@@ -225,7 +243,9 @@ int declarationName(int paren, const FormatDocument *document)
     return name;
 }
 
-// Adjusts wrapped signature lines when trailing comments sit inside `(...)`.
+/*!
+    Adjusts wrapped signature lines when trailing comments sit inside `(...)`.
+*/
 QList<QByteArray > commentedSignatureLines(
         const FormatDocument *document,
         int paren,
@@ -346,8 +366,10 @@ QList<QByteArray > commentedSignatureLines(
 
 typedef QVector<AstTransformState::SpanRewrite > SpanList;
 
-// Appends `group` atomically if every span
-// is valid, editable, and changes text.
+/*!
+    Appends `group` atomically if every span
+    is valid, editable, and changes text.
+*/
 void addAtomicGroup(
         const FormatDocument *doc,
         const SpanList & group,
@@ -381,7 +403,9 @@ void addAtomicGroup(
     }
 }
 
-// Appends one validated, editable span rewrite when `bytes` alters `doc`.
+/*!
+    Appends one validated, editable span rewrite when `bytes` alters `doc`.
+*/
 void addSingleSpan(
         const FormatDocument *doc,
         int from,
@@ -406,7 +430,9 @@ void addSingleSpan(
     }
 }
 
-// Shifts line ranges and pending issues to track line-count edits in reverse.
+/*!
+    Shifts line ranges and pending issues to track line-count edits in reverse.
+*/
 void shiftRangesAndIssues(
         const FormatDocument *doc,
         const SpanList & nonOverlapping,
@@ -449,9 +475,13 @@ void shiftRangesAndIssues(
     }
 }
 
-// Sorts candidate rewrites and keeps the earliest
-// non-overlapping effective set.
-SpanList filterNonOverlapping(const FormatDocument *doc, const SpanList & input)
+/*!
+    Sorts candidate rewrites and keeps the earliest
+    non-overlapping effective set.
+*/
+SpanList filterNonOverlapping(
+        const FormatDocument *doc,
+        const SpanList & input)
 {
     SpanList sorted = input;
     qSort(sorted.begin(), sorted.end(), spanLessThan);
@@ -487,8 +517,12 @@ public:
     {
     }
 
-    // Materializes accepted spans and optionally re-parses the next document.
-    bool commitPhase(const SpanList & rawSpans, bool buildNextDoc = true)
+    /*!
+        Materializes accepted spans and optionally re-parses the next document.
+    */
+    bool commitPhase(
+            const SpanList & rawSpans,
+            bool buildNextDoc = true)
     {
         // Skips re-parsing cleanly when the pass proposed no spans at all.
         if (rawSpans.isEmpty()) {
@@ -560,7 +594,9 @@ public:
 };
 
 /// Counts same-line closing brackets plus `;`, `,`, or ` {` after `close`.
-static int closingTrailingWidth(const FormatDocument *source, int close)
+static int closingTrailingWidth(
+        const FormatDocument *source,
+        int close)
 {
     const int line = source->symbolEndLine(close);
     int k = close + 1;
@@ -592,7 +628,9 @@ static int closingTrailingWidth(const FormatDocument *source, int close)
 // int x = foo(a, b);
 // ```
 // Joins unnecessarily wrapped multi-line expressions prior to wrapping passes.
-void collectLineJoin(const FormatDocument *source, SpanList *out)
+void collectLineJoin(
+        const FormatDocument *source,
+        SpanList *out)
 {
     int joinedUntil = 0;
     // Scans expression statements outward from each unjoined starting token.
@@ -918,16 +956,18 @@ void collectLineJoin(const FormatDocument *source, SpanList *out)
     }
 }
 
-// ```
-// // Before: #include "local.h"
-// // After:  #include "./local.h"
-// ```
-//
-// ```
-// // Before: #ifdef QT_MOC_RUN
-// // After:  #ifdef Q_MOC_RUN
-// ```
-// Prepends `./` to sibling quoted includes and normalizes `Q_MOC_RUN`.
+/*!
+    ```
+    // Before: #include "local.h"
+    // After:  #include "./local.h"
+    ```
+
+    ```
+    // Before: #ifdef QT_MOC_RUN
+    // After:  #ifdef Q_MOC_RUN
+    ```
+    Prepends `./` to sibling quoted includes and normalizes `Q_MOC_RUN`.
+*/
 void collectRelativeIncludesAndMoc(
         const FormatDocument *source,
         bool adjustIncludes,
@@ -1070,12 +1110,16 @@ void collectMoveOperators(
     }
 }
 
-// ```
-// // Before: QString::fromLatin1("ok")
-// // After:  QLL("ok")   // When configured in `replace.types`.
-// ```
-// Applies or reports configured `replace.types` call substitutions.
-void collectReplaceTypes(FormatDocument *source, SpanList *out)
+/*!
+    ```
+    // Before: QString::fromLatin1("ok")
+    // After:  QLL("ok")   // When configured in `replace.types`.
+    ```
+    Applies or reports configured `replace.types` call substitutions.
+*/
+void collectReplaceTypes(
+        FormatDocument *source,
+        SpanList *out)
 {
     int mappingSkipUntil = 0;
     QHash<QString, QStringList > programs;
@@ -1152,7 +1196,11 @@ void collectReplaceTypes(FormatDocument *source, SpanList *out)
             continue;
         }
 
-        const FormatReplaceTypesContext context(source, index, &config);
+        const FormatReplaceTypesContext context(
+            source,
+            index,
+            &config
+        );
         QStringList *program = &(programs[config.replaceTypesTarget]);
         // Compiles the cached `replace.types.target` filter expression once.
         if (program->isEmpty()) {
@@ -1242,12 +1290,16 @@ void collectReplaceTypes(FormatDocument *source, SpanList *out)
     }
 }
 
-// ```
-// // Before: QList<QPair<int, int>>
-// // After:  QList<QPair<int, int > >
-// ```
-// Inserts MSVC-safe spaces before template closing `>` and splits `>>`.
-void collectTemplateCloseSpace(const FormatDocument *source, SpanList *out)
+/*!
+    ```
+    // Before: QList<QPair<int, int>>
+    // After:  QList<QPair<int, int > >
+    ```
+    Inserts MSVC-safe spaces before template closing `>` and splits `>>`.
+*/
+void collectTemplateCloseSpace(
+        const FormatDocument *source,
+        SpanList *out)
 {
     // Scans `<` tokens outside directives for template argument lists.
     for (int index = 1; index < source->symbols().size(); ++index) {
@@ -1367,8 +1419,12 @@ void collectTemplateCloseSpace(const FormatDocument *source, SpanList *out)
     }
 }
 
-// Runs early structural lint rules before super and bracing transforms.
-void runEarlyDiagnostics(FormatDocument *source, const AstRuleOptions & options)
+/*!
+    Runs early structural lint rules before super and bracing transforms.
+*/
+void runEarlyDiagnostics(
+        FormatDocument *source,
+        const AstRuleOptions & options)
 {
     QList<int > lambdaBodies;
     int declarationStart = 0;
@@ -1644,7 +1700,9 @@ void runEarlyDiagnostics(FormatDocument *source, const AstRuleOptions & options)
 // // After:  class Sub : public Base { Q_OBJECT typedef Base super; };
 // ```
 // Inserts missing `typedef <Base> super;` declarations in derived classes.
-void collectSuperTypedefs(FormatDocument *source, SpanList *out)
+void collectSuperTypedefs(
+        FormatDocument *source,
+        SpanList *out)
 {
     const FormatConfig & runConfig = source->formatConfig();
     const FormatFileConfig & fileConfig = source->config();
@@ -1751,7 +1809,9 @@ void collectSuperTypedefs(FormatDocument *source, SpanList *out)
 // // After:  void Sub::paint() { super::paint(); }
 // ```
 // Replaces explicit base-class qualifiers with `super` where allowed.
-void collectSuperReferences(const FormatDocument *source, SpanList *out)
+void collectSuperReferences(
+        const FormatDocument *source,
+        SpanList *out)
 {
     const FormatConfig & runConfig = source->formatConfig();
     const FormatFileConfig & defaultConfig = source->config();
@@ -1926,7 +1986,9 @@ void collectSuperReferences(const FormatDocument *source, SpanList *out)
 // }
 // ```
 // Breaks inline namespace braces onto dedicated boundary lines.
-void collectNamespaceBraces(const FormatDocument *source, SpanList *out)
+void collectNamespaceBraces(
+        const FormatDocument *source,
+        SpanList *out)
 {
     // Scans `namespace` definitions excluding `using namespace` directives.
     for (int i = 0; i < source->symbols().size(); ++i) {
@@ -2014,8 +2076,10 @@ void collectNamespaceBraces(const FormatDocument *source, SpanList *out)
     }
 }
 
-// Appends `inline ` before `start` and pads
-// wrapped parameter continuation lines.
+/*!
+    Appends `inline ` before `start` and pads
+    wrapped parameter continuation lines.
+*/
 void buildAddInlineKeywordSpans(
         const FormatDocument *document,
         int start,
@@ -2054,7 +2118,9 @@ void buildAddInlineKeywordSpans(
     }
 }
 
-// Removes or replaces an override marker token according to `marker`.
+/*!
+    Removes or replaces an override marker token according to `marker`.
+*/
 void buildSetOverrideMarkerSpans(
         const FormatDocument *document,
         int overrideToken,
@@ -2087,8 +2153,12 @@ void buildSetOverrideMarkerSpans(
     ));
 }
 
-// Adds missing `inline` keywords and normalizes override markers per class.
-void collectInlineKeywords(const FormatDocument *source, SpanList *out)
+/*!
+    Adds missing `inline` keywords and normalizes override markers per class.
+*/
+void collectInlineKeywords(
+        const FormatDocument *source,
+        SpanList *out)
 {
     // Visits every `ClassScope` brace body across the token stream.
     for (int brace = 0; brace < source->symbols().size(); ++brace) {
@@ -2452,7 +2522,9 @@ void collectControlBraces(
 //     + d;
 // ```
 // Wraps overflowing top-level operator expressions onto continuation lines.
-void collectWrapOperators(FormatDocument *source, SpanList *out)
+void collectWrapOperators(
+        FormatDocument *source,
+        SpanList *out)
 {
     FormatScopeConditions conditions(source);
     // Evaluates statements beginning at the first token of each source line.
@@ -2548,7 +2620,11 @@ static QByteArray formatTernaryBranch(
     if (branchLast < branchFirst) {
         return QByteArray();
     }
-    FormatExpressionLayout exprLayout(source, conditions, branchIndent);
+    FormatExpressionLayout exprLayout(
+        source,
+        conditions,
+        branchIndent
+    );
     const QByteArray plain = exprLayout.oneLine(branchFirst, branchLast);
     // Leaves the branch flat when `branchIndent` + `? ` / `: ` fits `limit`.
     if (branchIndent + 2 + textWidth(plain) + trailing <= limit) {
@@ -2571,10 +2647,15 @@ static QByteArray formatTernaryBranch(
 //     : longFalseValue;
 // ```
 // Wraps overflowing and nested ternary expressions onto continuation lines.
-void collectWrapTernaries(const FormatDocument *source, SpanList *out)
+void collectWrapTernaries(
+        const FormatDocument *source,
+        SpanList *out)
 {
     FormatScopeConditions conditions(source);
-    const FormatConditionLayout layout(source, &conditions);
+    const FormatConditionLayout layout(
+        source,
+        &conditions
+    );
     // Scans line-leading tokens for single-line or chained ternary statements.
     for (int index = 0; index < source->symbols().size(); ++index) {
         const int line = source->symbolLine(index);
@@ -2764,7 +2845,11 @@ void collectWrapTernaries(const FormatDocument *source, SpanList *out)
             &nestedQuestion,
             &nestedColon
         )) {
-            FormatExpressionLayout exprLayout(source, &conditions, indent);
+            FormatExpressionLayout exprLayout(
+                source,
+                &conditions,
+                indent
+            );
             const QByteArray chained = exprLayout.layoutTernaryChain(
                 first,
                 last - 1,
@@ -2952,7 +3037,9 @@ void collectWrapTernaries(const FormatDocument *source, SpanList *out)
 //         Qt::QueuedConnection);
 // ```
 // Pairs sender and receiver arguments cleanly in Qt `connect` calls.
-void collectConnectLayout(const FormatDocument *source, SpanList *out)
+void collectConnectLayout(
+        const FormatDocument *source,
+        SpanList *out)
 {
     int connectSkipUntil = 0;
     // Scans call identifiers for 4-arg or 5-arg `connect` and `disconnect`.
@@ -3041,7 +3128,10 @@ void collectConnectLayout(const FormatDocument *source, SpanList *out)
         const int column = QString::fromUtf8(
             source->codeSlice(source->lineStart(line), source->symbolEnd(open))
         ).size();
-        const QByteArray pad(column, ' ');
+        const QByteArray pad(
+            column,
+            ' '
+        );
         const QByteArray rest = source->codeSlice(
             source->symbolEnd(close),
             contentEndOf(source, close)
@@ -3093,7 +3183,9 @@ void collectConnectLayout(const FormatDocument *source, SpanList *out)
 //               const QString &last) {
 // ```
 // Wraps long or already-broken function parameter declarations cleanly.
-void collectWrapParameters(const FormatDocument *source, SpanList *out)
+void collectWrapParameters(
+        const FormatDocument *source,
+        SpanList *out)
 {
     int parameterSkipUntil = 0;
     FormatScopeConditions conditions(source);
@@ -3191,7 +3283,11 @@ void collectWrapParameters(const FormatDocument *source, SpanList *out)
                 ->programFor(QString(QLL("structure.wrapSignatureAt")))
         );
         const QByteArray pad = source->indentOf(line) + "        ";
-        FormatExpressionLayout layout(source, &conditions, 0);
+        FormatExpressionLayout layout(
+            source,
+            &conditions,
+            0
+        );
         QList<QByteArray > lines;
         bool fits = false;
         // Re-wraps already-split signatures or
@@ -3322,7 +3418,9 @@ void collectWrapParameters(const FormatDocument *source, SpanList *out)
     }
 }
 
-// Wraps overflowing function call and braced initializer argument lists.
+/*!
+    Wraps overflowing function call and braced initializer argument lists.
+*/
 bool collectWrapArgumentsPass(
         FormatDocument *source,
         bool allowPreBreak,
@@ -3418,7 +3516,11 @@ bool collectWrapArgumentsPass(
                 != previousOperator;
         const int extraPad = inlineOperator
             ? conditions.operatorPadding(previousOperator) : 0;
-        FormatExpressionLayout layout(source, &conditions, indent);
+        FormatExpressionLayout layout(
+            source,
+            &conditions,
+            indent
+        );
         layout.setKeepsCommentedLines(commentedList);
         const int column = textWidth(source->codeSlice(
             lineStart,
@@ -3506,9 +3608,7 @@ bool collectWrapArgumentsPass(
             && ( ! conditions.argsOverIsRule(i)
                 ? isBrace
                     || (endsInChain
-                        && ( ! isSplit
-                            || argumentsBelow
-                            || lineOverflowsMax))
+                        && ( ! isSplit || argumentsBelow || lineOverflowsMax))
                     || over
                     || reachesWrapArgsAt(source, &conditions, i)
                     || exceedsMax
@@ -3665,11 +3765,16 @@ bool collectWrapArgumentsPass(
 //     && delta) {
 // ```
 // Wraps `if` and `while` conditions onto continuation lines at operators.
-void collectWrapConditions(FormatDocument *source, SpanList *out)
+void collectWrapConditions(
+        FormatDocument *source,
+        SpanList *out)
 {
     int conditionSkipUntil = 0;
     FormatScopeConditions conditions(source);
-    const FormatConditionLayout layout(source, &conditions);
+    const FormatConditionLayout layout(
+        source,
+        &conditions
+    );
     // Scans `if (` and `while (` control headers sequentially across tokens.
     for (int i = 0; i < source->symbols().size(); ++i) {
         // Skips nested conditions already rewritten inside an outer header.
@@ -3836,7 +3941,9 @@ void collectWrapConditions(FormatDocument *source, SpanList *out)
 // ) {
 // ```
 // Places closing `) {` of multi-line control headers per `compact` policy.
-void collectCloseConditions(const FormatDocument *source, SpanList *out)
+void collectCloseConditions(
+        const FormatDocument *source,
+        SpanList *out)
 {
     // Scans `if`, `while`, `for`, and `switch` multi-line control headers.
     for (int index = 0; index < source->symbols().size(); ++index) {
@@ -3939,11 +4046,13 @@ void collectCloseConditions(const FormatDocument *source, SpanList *out)
     }
 }
 
-// ```
-// // Before: const QString&name
-// // After:  const QString & name
-// ```
-// Applies `types.refSuffix` and `types.moveSuffix` spacing around `&` and `&&`.
+/*!
+    ```
+    // Before: const QString&name
+    // After:  const QString & name
+    ```
+    Applies `types.refSuffix` and `types.moveSuffix` spacing around `&` and `&&`.
+*/
 void collectSpaceReferences(
         FormatDocument *source,
         bool regexpOnly,
@@ -4047,8 +4156,12 @@ void collectSpaceReferences(
     }
 }
 
-// Runs late diagnostics for static objects, ref locals, and flags.
-void runLateDiagnostics(FormatDocument *source, const AstRuleOptions & options)
+/*!
+    Runs late diagnostics for static objects, ref locals, and flags.
+*/
+void runLateDiagnostics(
+        FormatDocument *source,
+        const AstRuleOptions & options)
 {
     // Scans tokens sequentially for each enabled late diagnostic check.
     for (int i = 0; i < source->symbols().size(); ++i) {
@@ -4328,8 +4441,12 @@ void runLateDiagnostics(FormatDocument *source, const AstRuleOptions & options)
     }
 }
 
-// Walks backward from `token` to find the enclosing `ClassScope` `{` token.
-static int enclosingClassBrace(const FormatDocument *source, int token)
+/*!
+    Walks backward from `token` to find the enclosing `ClassScope` `{` token.
+*/
+static int enclosingClassBrace(
+        const FormatDocument *source,
+        int token)
 {
     int depth = 0;
     // Scans backward across balanced braces until a `ClassScope` `{` is hit.
@@ -4355,16 +4472,24 @@ static int enclosingClassBrace(const FormatDocument *source, int token)
     return -1;
 }
 
-// Returns the expected class-member indent relative to its enclosing `{` line.
-static QByteArray classMemberIndent(const FormatDocument *source, int token)
+/*!
+    Returns the expected class-member indent relative to its enclosing `{` line.
+*/
+static QByteArray classMemberIndent(
+        const FormatDocument *source,
+        int token)
 {
     const int brace = enclosingClassBrace(source, token);
     const int line = source->symbolLine(brace >= 0 ? brace : token);
     return source->indentOf(line) + "    ";
 }
 
-// Extracts the class or struct identifier naming the enclosing class body.
-static QByteArray enclosingClassName(const FormatDocument *source, int token)
+/*!
+    Extracts the class or struct identifier naming the enclosing class body.
+*/
+static QByteArray enclosingClassName(
+        const FormatDocument *source,
+        int token)
 {
     const int brace = enclosingClassBrace(source, token);
     // Needs an opening brace with at least one preceding header token.
@@ -4417,8 +4542,12 @@ static QByteArray enclosingClassName(const FormatDocument *source, int token)
     return QByteArray();
 }
 
-// Returns true when `first` begins a compact Qt or macro member line.
-static bool isClassMacroMember(const FormatDocument *source, int first)
+/*!
+    Returns true when `first` begins a compact Qt or macro member line.
+*/
+static bool isClassMacroMember(
+        const FormatDocument *source,
+        int first)
 {
     // Guards `first` bounds before reading token metadata.
     if (first < 0 || first >= source->symbols().size()) {
@@ -4464,9 +4593,13 @@ static bool isClassMacroMember(const FormatDocument *source, int first)
         || source->symbolLine(after) > source->symbolEndLine(close);
 }
 
-// Returns true when `first` starts a data
-// member declaration instead of a method.
-static bool isClassVariableMember(const FormatDocument *source, int first)
+/*!
+    Returns true when `first` starts a data
+    member declaration instead of a method.
+*/
+static bool isClassVariableMember(
+        const FormatDocument *source,
+        int first)
 {
     // Checks bounds of `first` before reading the leading declaration token.
     if (first < 0 || first >= source->symbols().size()) {
@@ -4566,7 +4699,9 @@ static bool isClassVariableMember(const FormatDocument *source, int first)
 // b = 2;
 // ```
 // Splits same-line statements and normalizes access-specifier blank lines.
-void collectSplitStatements(const FormatDocument *source, SpanList *out)
+void collectSplitStatements(
+        const FormatDocument *source,
+        SpanList *out)
 {
     // Scans all tokens for access labels or same-line semicolon splits.
     for (int index = 0; index + 1 < source->symbols().size(); ++index) {
@@ -5441,12 +5576,16 @@ void collectContinuationIndentAndExpandBodies(
     }
 }
 
-// ```
-// // Before: !flag &&!!flag
-// // After:  ! flag && ! ! flag
-// ```
-// Inserts spaces around `!` logical-not operators when missing.
-void collectNotSpace(const FormatDocument *source, SpanList *out)
+/*!
+    ```
+    // Before: !flag &&!!flag
+    // After:  ! flag && ! ! flag
+    ```
+    Inserts spaces around `!` logical-not operators when missing.
+*/
+void collectNotSpace(
+        const FormatDocument *source,
+        SpanList *out)
 {
     // Visits every token outside directives and `operator!` declarations.
     for (int index = 0; index < source->symbols().size(); ++index) {
@@ -5485,11 +5624,13 @@ void collectNotSpace(const FormatDocument *source, SpanList *out)
     }
 }
 
-// ```
-// // Before: } // foo
-// // After:  } // Namespace `Foo`.
-// ```
-// Collects trailing namespace-closing comments across top-level declarations.
+/*!
+    ```
+    // Before: } // foo
+    // After:  } // Namespace `Foo`.
+    ```
+    Collects trailing namespace-closing comments across top-level declarations.
+*/
 void collectNamespaceLabels(
         const FormatDocument *source,
         const AstNode *root,

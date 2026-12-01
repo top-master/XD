@@ -240,7 +240,9 @@ struct FormatSymbol
     {
     }
 
-    inline FormatSymbol(int line, Token tk)
+    inline FormatSymbol(
+            int line,
+            Token tk)
         : lineNum(line), token(tk), from(0), len(-1)
     {
     }

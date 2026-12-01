@@ -24,7 +24,8 @@
 */
 void FormatProseRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     const QList<FormatCommentLine > lines = groupLines(document, group);
     const QVector<bool > fenced = fencedLines(lines);

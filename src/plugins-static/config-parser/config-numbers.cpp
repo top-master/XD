@@ -23,7 +23,10 @@
     Builds the matcher of up to @a maximumCount numbers (any count for 0),
     each from @a minimum to @a maximum.
 */
-Config::Numbers::Numbers(qint64 minimum, qint64 maximum, int maximumCount)
+Config::Numbers::Numbers(
+        qint64 minimum,
+        qint64 maximum,
+        int maximumCount)
     : m_minimum(minimum), m_maximum(maximum), m_maximumCount(maximumCount)
 {
 }
@@ -69,7 +72,8 @@ QList<qint64 > Config::Numbers::parse(const QString & value)
 */
 Config::Match Config::Numbers::match(
         const QString & value,
-        const Evaluator::CompileContext *context) const
+        const Evaluator::CompileContext *context
+    ) const
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
@@ -145,7 +149,8 @@ QVariant Config::Numbers::convert(const QVariant & resolved) const
 */
 QVariant Config::Numbers::settingValue(
         const QString & value,
-        const Evaluator::Context *) const
+        const Evaluator::Context *
+    ) const
 {
     const QList<qint64 > numbers = Config::Numbers::parse(value);
     return numbers.size() == 1 ? QVariant(double(numbers.first()))

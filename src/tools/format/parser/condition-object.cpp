@@ -119,7 +119,9 @@ QVariant FormatConditionObject::isWrapping() const
     argument @a argument (one-based, or zero for every argument), or an
     invalid value where the place has no argument list.
 */
-QVariant FormatConditionObject::argCount(int depth, int argument)
+QVariant FormatConditionObject::argCount(
+        int depth,
+        int argument)
 {
     Config::Cache::skip();
     const FormatConditionContext *format =
@@ -204,7 +206,8 @@ QVariant FormatConditionObject::is(const QString & kind)
 */
 QVariant FormatConditionObject::ask(
         Question question,
-        const QString & name) const
+        const QString & name
+    ) const
 {
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());

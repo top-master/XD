@@ -31,7 +31,8 @@
 */
 void FormatTrailingCommentRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     const int index = group.first();
     const FormatComment & comment = document->comments().at(index);

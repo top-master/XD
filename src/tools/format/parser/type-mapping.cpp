@@ -60,7 +60,8 @@ public:
 
     inline bool predicate(
             const QString & name,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     {
         return m_place && m_place->predicate(name, value);
     }
@@ -68,7 +69,8 @@ public:
     inline bool argumentCount(
             int depth,
             int argument,
-            qreal *count) const Q_DECL_OVERRIDE_IL
+            qreal *count
+        ) const Q_DECL_OVERRIDE_IL
     { return m_place && m_place->argumentCount(depth, argument, count); }
 
     inline bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE_IL
@@ -76,7 +78,8 @@ public:
 
     inline bool isTarget(
             const QString & kind,
-            bool *value) const Q_DECL_OVERRIDE_IL
+            bool *value
+        ) const Q_DECL_OVERRIDE_IL
     { return m_place && m_place->isTarget(kind, value); }
 
 private:
@@ -112,14 +115,19 @@ static QRegExp keyPattern(const QString & key)
     Tells whether the last part of the key @a key (after its last `::`) may
     match the identifier @a last.
 */
-bool lastPartMatches(const QString & key, const QString & last)
+bool lastPartMatches(
+        const QString & key,
+        const QString & last)
 {
     const QString name = fullName(key).section(QLatin1Char('('), 0, 0);
     const int scope = name.lastIndexOf(QLL("::"));
     return keyPattern(name.mid(scope < 0 ? 0 : scope + 2)).exactMatch(last);
 }
 
-QString readName(const FormatDocument *document, int from, int *end)
+QString readName(
+        const FormatDocument *document,
+        int from,
+        int *end)
 {
     QString name;
     int k = from;
@@ -148,7 +156,9 @@ QString readName(const FormatDocument *document, int from, int *end)
     }
     return name;
 }
-QStringList visibleScopes(const FormatDocument *document, int index)
+QStringList visibleScopes(
+        const FormatDocument *document,
+        int index)
 {
     QStringList names;
     QList<QStringList > usings;
@@ -238,7 +248,9 @@ QStringList visibleScopes(const FormatDocument *document, int index)
     Builds the full names that the name @a written (as the source spells it)
     may stand for in a location that sees @a scopes.
 */
-QStringList candidates(const QString & written, const QStringList & scopes)
+QStringList candidates(
+        const QString & written,
+        const QStringList & scopes)
 {
     // Resolves leading `::` names directly at global scope.
     if (written.startsWith(QLL("::"))) {
@@ -348,7 +360,9 @@ int mappingOf(
     Builds the shortest spelling of the full name @a name in a location that
     sees @a scopes: the qualifier of a scope it sees is left out.
 */
-QString shortestName(const QString & name, const QStringList & scopes)
+QString shortestName(
+        const QString & name,
+        const QStringList & scopes)
 {
     const QStringList parts = fullName(name).split(QString(QLL("::")));
     // Tries stripping the longest enclosing prefix visible in `scopes` first.
@@ -367,7 +381,9 @@ QString shortestName(const QString & name, const QStringList & scopes)
     Tells whether the `:` before the token at @a index of @a document ends the
     first branch of a `?:`: a `?` comes before that `:` in the same expression.
 */
-static bool isTernaryElse(const FormatDocument *document, int index)
+static bool isTernaryElse(
+        const FormatDocument *document,
+        int index)
 {
     // Scans backward from `:` over balanced brackets looking for `?`.
     for (int k = index - 2; k >= 0; --k) {
@@ -405,7 +421,9 @@ static bool isTernaryElse(const FormatDocument *document, int index)
     function: the innermost `{` still open before it opens the body of a
     function, or a block within such a body.
 */
-static bool inFunctionBody(const FormatDocument *document, int index)
+static bool inFunctionBody(
+        const FormatDocument *document,
+        int index)
 {
     // Walks backward past balanced groups to locate the innermost open `{`.
     for (int k = index - 1; k >= 0; --k) {
@@ -437,7 +455,9 @@ static bool inFunctionBody(const FormatDocument *document, int index)
     or starts a statement in a function's body. A constructor's declaration
     and a `new` are none.
 */
-bool isCall(const FormatDocument *document, int index)
+bool isCall(
+        const FormatDocument *document,
+        int index)
 {
     // Guards against index zero having no preceding token to inspect.
     if (index < 1) {
@@ -491,7 +511,10 @@ static QString sourceArgument(const QString & text)
     Builds the arguments of the call whose parentheses are the tokens
     @a open and @a close of @a document, each as the source writes it.
 */
-QStringList callArguments(const FormatDocument *document, int open, int close)
+QStringList callArguments(
+        const FormatDocument *document,
+        int open,
+        int close)
 {
     QStringList arguments;
     int first = open + 1;
@@ -615,7 +638,9 @@ static QStringList splitArguments(const QString & inner)
     template passes to a member of `args`: each a C++ string literal or a
     whole number. Returns false for any other argument.
 */
-static bool literalValues(const QString & text, QVariantList *values)
+static bool literalValues(
+        const QString & text,
+        QVariantList *values)
 {
     QStringList pieces;
     QString piece;
@@ -676,9 +701,9 @@ static bool literalValues(const QString & text, QVariantList *values)
 }
 
 /*!
-    Resolves what the member @a name of @a object gives with @a values, at
-    the place @a context stands for. Builds an invalid value if it has no
-    result there.
+    Resolves what the member @a name of @a object gives with @a values, at the
+    place @a context stands for. Builds an invalid value if it
+    has no result there.
 */
 static QVariant resolveMember(
         Config::Object *object,
@@ -977,7 +1002,10 @@ bool replacement(
             FormatTemplateObject::argumentScope(value);
         Q_UNUSED(scope);
         FormatArgsArray args(bound);
-        const FormatCallTemplateContext context(&args, place);
+        const FormatCallTemplateContext context(
+            &args,
+            place
+        );
         const Config::Name fallback(true);
         const QVariant resolved =
             Config::Condition::eval(value, &context, &fallback);

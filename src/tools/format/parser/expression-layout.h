@@ -44,14 +44,23 @@ public:
             const QByteArray & pad,
             int limit,
             bool *fits);
-    QByteArray oneLine(int first, int last) const;
+    QByteArray oneLine(
+            int first,
+            int last
+        ) const;
     QByteArray layoutTernaryChain(
             int first,
             int last,
             int column,
             int trailing);
-    bool hasChain(int first, int last) const;
-    bool hasOuterChain(int first, int last) const;
+    bool hasChain(
+            int first,
+            int last
+        ) const;
+    bool hasOuterChain(
+            int first,
+            int last
+        ) const;
     inline bool brokeUngrouped() const { return m_brokeUngrouped; }
     inline void setKeepsCommentedLines(bool keeps)
     { m_keepsCommentedLines = keeps; }
@@ -66,19 +75,31 @@ private:
         bool preserveText;
         bool wrapItems;
     };
-    QList<int > chainOperators(int first, int last) const;
-    bool logicalGroupNeedsBreak(int first, int last, int column) const;
+    QList<int > chainOperators(
+            int first,
+            int last
+        ) const;
+    bool logicalGroupNeedsBreak(
+            int first,
+            int last,
+            int column
+        ) const;
     int bundleForceLimit(
             int first,
             const QList<int > & operators,
-            int column) const;
-    int operandCall(int first, int last) const;
+            int column
+        ) const;
+    int operandCall(
+            int first,
+            int last
+        ) const;
     bool operatorLinesFit(
             int first,
             int last,
             const QList<int > & operators,
             int column,
-            int trailing) const;
+            int trailing
+        ) const;
     QByteArray layoutChain(
             int first,
             int last,
@@ -100,8 +121,13 @@ private:
     int chainStepsIn(
             int headFirst,
             int headLast,
-            const QByteArray & head) const;
-    QByteArray layoutGroup(int open, int close, int column, int trailing);
+            const QByteArray & head
+        ) const;
+    QByteArray layoutGroup(
+            int open,
+            int close,
+            int column,
+            int trailing);
     QByteArray layoutArray(
             int open,
             int close,
@@ -118,12 +144,23 @@ private:
             int joinCount,
             const LineLayout & layout,
             bool *fits);
-    QByteArray itemText(int first, int last, int column, int trailing);
+    QByteArray itemText(
+            int first,
+            int last,
+            int column,
+            int trailing);
     bool commaStartsNextLine(
             const QList<QPair<int, int > > & items,
-            int last) const;
-    bool breaksOnlyBetweenLiterals(int first, int last) const;
-    bool mayBreakList(int open, int itemCount) const;
+            int last
+        ) const;
+    bool breaksOnlyBetweenLiterals(
+            int first,
+            int last
+        ) const;
+    bool mayBreakList(
+            int open,
+            int itemCount
+        ) const;
     bool isListOpen(int open) const;
     QList<QList<int > > lineGroups(const QList<int > & starts) const;
     QByteArray pad() const;
@@ -131,7 +168,8 @@ private:
             int column,
             const QByteArray & text,
             int trailing,
-            int token) const;
+            int token
+        ) const;
 
     const FormatDocument *m_document;
     FormatScopeConditions *m_conditions;

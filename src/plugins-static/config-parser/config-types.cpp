@@ -48,8 +48,7 @@ Q_GLOBAL_STATIC(LiveObjects, liveObjects)
 /*!
     Builds the Config::Object that @a value holds, as a pointer to a QObject
     whose meta-type Qt knows, while that object lives, else null; hence a
-    pointer that names no object, or an object of another class, is never
-    used.
+    pointer that names no object, or an object of another class, is never used.
 */
 Config::Object *Config::Types::object(const QVariant & value)
 {

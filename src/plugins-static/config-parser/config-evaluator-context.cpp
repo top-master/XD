@@ -66,7 +66,10 @@ QStringList Config::Evaluator::CompileContext::onEnumKeys() const
     for a call `name()`; returns false when the context does not know the
     name, which leaves it to that set.
 */
-bool Config::Evaluator::Context::predicate(const QString &, bool *) const
+bool Config::Evaluator::Context::predicate(
+        const QString &,
+        bool *
+    ) const
 {
     return false;
 }
@@ -83,7 +86,8 @@ const Config::Settings *Config::Evaluator::Context::settings() const
 */
 QVariant Config::Evaluator::Context::resolveAtPercent(
         const QStringList &,
-        int) const
+        int
+    ) const
 {
     return QVariant();
 }

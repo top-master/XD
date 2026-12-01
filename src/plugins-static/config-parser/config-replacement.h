@@ -24,7 +24,8 @@ public:
 
     QString apply(
             const QRegularExpression & pattern,
-            const QString & subject) const;
+            const QString & subject
+        ) const;
 
 private:
     QStringList m_literals;

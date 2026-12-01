@@ -18,21 +18,41 @@ class FormatConditionContext : public Config::Evaluator::Context
 public:
 
     virtual bool value(qreal *value) const;
-    virtual bool argumentCount(int depth, int argument, qreal *count) const;
-    virtual bool conditionCount(const QString & per, qreal *count) const;
-    virtual bool chainContents(int index, qreal *length) const;
+    virtual bool argumentCount(
+            int depth,
+            int argument,
+            qreal *count
+        ) const;
+    virtual bool conditionCount(
+            const QString & per,
+            qreal *count
+        ) const;
+    virtual bool chainContents(
+            int index,
+            qreal *length
+        ) const;
     virtual bool spaceRemaining(qreal *percent) const;
     virtual bool hasMoreArgs(bool *value) const;
     virtual bool isWrapping(bool *value) const;
     virtual FormatArgsArray *callArguments() const;
-    virtual bool hasStandard(const QString & standard, bool *value) const;
-    virtual bool hasCompiler(const QString & compiler, bool *value) const;
-    virtual bool isTarget(const QString & kind, bool *value) const;
+    virtual bool hasStandard(
+            const QString & standard,
+            bool *value
+        ) const;
+    virtual bool hasCompiler(
+            const QString & compiler,
+            bool *value
+        ) const;
+    virtual bool isTarget(
+            const QString & kind,
+            bool *value
+        ) const;
     virtual const FormatFileConfig *fileConfig() const;
     const Config::Settings *settings() const Q_DECL_OVERRIDE;
     QVariant resolveAtPercent(
             const QStringList & program,
-            int percent) const Q_DECL_OVERRIDE;
+            int percent
+        ) const Q_DECL_OVERRIDE;
     static void registerObjects();
     static void setGlobalObjects(Config::Scopes::Scope *scope);
     static void setCountObjects(Config::Scopes::Scope *scope);
@@ -51,13 +71,20 @@ public:
         : m_document(document), m_token(token), m_config(config) {}
 
     QStringList onNames() const Q_DECL_OVERRIDE;
-    bool predicate(const QString & name, bool *value) const Q_DECL_OVERRIDE;
+    bool predicate(
+            const QString & name,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
     bool argumentCount(
             int depth,
             int argument,
-            qreal *count) const Q_DECL_OVERRIDE;
+            qreal *count
+        ) const Q_DECL_OVERRIDE;
     bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
-    bool isTarget(const QString & kind, bool *value) const Q_DECL_OVERRIDE;
+    bool isTarget(
+            const QString & kind,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
     inline const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE_IL
     { return this->m_config; }
 
