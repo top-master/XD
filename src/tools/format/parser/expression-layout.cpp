@@ -2477,6 +2477,39 @@ QByteArray FormatExpressionLayout::layoutGroup(
 }
 
 /*!
+    Tells whether words that tell more about the signature follow its `)`
+    at @a close of @a document, on the same line: a `const`, a `volatile`,
+    or a word such as `noexcept`, `Q_DECL_OVERRIDE_IL`, or `final` does;
+    a `;`, a `{`, or a `:` does not.
+*/
+static bool isSpecifierAfter(const FormatDocument *document, int close)
+{
+    const int line = document->symbolLine(close);
+    // Looks at the words that stay on the line of the `)`.
+    for (int k = close + 1; k < document->symbols().size(); ++k) {
+        // Stops at the first token of the next line.
+        if (document->symbolLine(k) != line) {
+            return false;
+        }
+        const Token token = document->token(k);
+        // Treats a `;`, a `{`, or a `:` as ending the signature alone.
+        if (token == SEMIC || token == LBRACE || token == COLON) {
+            return false;
+        }
+        // Skips the `(...)` of attribute lists before the words after them.
+        if ((token == LPAREN || token == LBRACK)
+            && document->match(k) > k
+        ) {
+            k = document->match(k);
+            continue;
+        }
+        // Accepts a qualifier or a word such as `Q_DECL_OVERRIDE_IL`.
+        return token == IDENTIFIER || token == CONST || token == VOLATILE;
+    }
+    return false;
+}
+
+/*!
     Builds item lines at @p open with the supplied @p prefix, @p suffix,
     indentation @p pad and width @p limit. When @p breaksAfterOpen is set,
     the first item starts on a new line. With @p wrapping, lays out
@@ -2502,7 +2535,7 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
     layout.preserveText = true;
     layout.wrapItems = false;
     *fits = true;
-    const QByteArray text = this->listLines(
+    QByteArray text = this->listLines(
         open,
         close,
         splitArguments(m_document, open, close),
@@ -2512,6 +2545,23 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
         layout,
         fits
     );
+    // Puts the `)` and the words after it on a line of their own, one step
+    // past the signature's head, where `[Structure] wrapSpecifiers` asks.
+    if (text.contains('\n')
+        && ! suffix.isEmpty()
+        && text.endsWith(suffix)
+        && ! m_document->hasCommentBetween(
+            m_document->symbolEnd(open),
+            m_document->symbols().at(close).from
+        )
+        && isSpecifierAfter(m_document, close)
+        && m_conditions->wrapSpecifiers(open)
+    ) {
+        const QByteArray closePad = pad.size() >= 4
+            ? pad.left(pad.size() - 4) : pad;
+        text.chop(suffix.size());
+        text += '\n' + closePad + suffix;
+    }
     return text.split('\n');
 }
 

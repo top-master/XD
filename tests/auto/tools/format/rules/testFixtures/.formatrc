@@ -1,0 +1,4 @@
+# Settings that the fixture cases share.
+
+[Structure]
+target = any

@@ -121,6 +121,8 @@ struct LineScan
     bool inQuotes;
     /// Tells that the line ends in a `\`, alone or before its line feed.
     bool escapedEnd;
+    /// Counts the `{` less the `}` that stand outside double quotes.
+    int braces;
 };
 
 /*!
@@ -130,11 +132,11 @@ struct LineScan
 */
 static LineScan scanLine(const QByteArray & line)
 {
-    LineScan scan = { -1, int(line.size()), false, false };
+    LineScan scan = { -1, int(line.size()), false, false, 0 };
     // Scan bytes left to right for unquoted `=`, comments, and escapes.
     for (int i = 0; i < line.size(); ++i) {
         const char c = line.at(i);
-        // Handle escapes, quotes, first separator `=`, and `;` comments.
+        // Handle escapes, quotes, braces, first separator `=`, and comments.
         if (c == '\\') {
             // Detect trailing backslash line continuations
             // before skipping escaped byte.
@@ -150,6 +152,9 @@ static LineScan scanLine(const QByteArray & line)
         } else if (c == '"') {
             // Toggle quoted-string tracking when crossing unescaped quotes.
             scan.inQuotes = ! scan.inQuotes;
+        } else if ( ! scan.inQuotes && (c == '{' || c == '}')) {
+            // Counts braces that stay open past the line's end.
+            scan.braces += c == '{' ? 1 : -1;
         } else if (c == '=' && ! scan.inQuotes && scan.equals < 0) {
             // Record the first unquoted assignment delimiter.
             scan.equals = i;
@@ -165,9 +170,10 @@ static LineScan scanLine(const QByteArray & line)
 /*!
     Tells whether the `.ini` line @a line goes on in the next one, as `.ini`
     files take it: a value in double quotes goes on past a line break, and
-    so does a line that ends in a `\` (an escaped line break). A `;` outside
-    double quotes starts a comment, which ends the line, and a line that
-    starts with `;` or `#` is a comment as a whole, which never goes on.
+    so does a line that ends in a `\` (an escaped line break), or one that
+    stands in `{` while no `}` closes it yet (see bracedValue()). A `;`
+    outside double quotes starts a comment, which ends the line, and a line
+    that starts with `;` or `#` is a comment as a whole, which never goes on.
 */
 static bool continuesOnNextLine(const QByteArray & line)
 {
@@ -176,7 +182,9 @@ static bool continuesOnNextLine(const QByteArray & line)
         return false;
     }
     const LineScan scan = scanLine(line);
-    return scan.escapedEnd || (scan.comment == line.size() && scan.inQuotes);
+    return scan.escapedEnd
+        || scan.braces > 0
+        || (scan.comment == line.size() && scan.inQuotes);
 }
 
 /*!
@@ -348,6 +356,36 @@ static QString iniValue(const QByteArray & text)
     return value;
 }
 
+/*!
+    Builds the value @a text of an `.ini` line that stands in `{` and `}`,
+    which may run over several lines (see continuesOnNextLine()): each line
+    is trimmed and they join with a space, the braces left out; any other
+    value reads as it is.
+*/
+static QString bracedValue(const QString & text)
+{
+    const QString trimmed = text.trimmed();
+    // Leaves values outside braces untouched.
+    if (trimmed.size() < 2
+        || ! trimmed.startsWith(QLatin1Char('{'))
+        || ! trimmed.endsWith(QLatin1Char('}'))
+    ) {
+        return text;
+    }
+    QStringList parts;
+    const QStringList lines = trimmed.mid(1, trimmed.size() - 2)
+        .split(QLatin1Char('\n'));
+    // Joins each line of the braces with a single space.
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString line = lines.at(i).trimmed();
+        // Leaves out the empty lines around a braced value.
+        if ( ! line.isEmpty()) {
+            parts << line;
+        }
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
 } // namespace
 
 /*!
@@ -501,6 +539,8 @@ bool Config::Parser::readLine(
     const QByteArray valueText = text.mid(equals + 1, end - equals - 1);
     QString value = this->m_schema->key(name).open
         ? QString::fromUtf8(valueText).trimmed() : iniValue(valueText);
+    // Takes out the `{` and `}` of a value that runs over several lines.
+    value = bracedValue(value);
 
     // Decodes a value all in double quotes.
     QString reason;

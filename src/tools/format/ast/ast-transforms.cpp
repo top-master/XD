@@ -3149,17 +3149,19 @@ void collectWrapParameters(const FormatDocument *source, SpanList *out)
                         == source->symbolEndLine(items.at(item).second);
             }
         } else {
-            // Requires an inline signature line to
-            // exceed `limit` before wrapping.
+            // Breaks a signature that holds more parameters than
+            // `[Structure] wrapArgsOver` lets it, such as one per line for
+            // a signature, or one whose line exceeds `limit`.
+            const bool over = conditions.argsOver(index, items.size());
             eligible = eligible
-                && textWidth(source->codeLineText(line)) > limit;
+                && (over || textWidth(source->codeLineText(line)) > limit);
             const int last = source->lastSymbolOfLine(line);
             // Checks width up to inline `{` when
             // an inline body shares the line.
             for (int token = closing + 1; token <= last && eligible; ++token) {
                 // Uses width before `{` as the signature length when inline.
                 if (source->token(token) == LBRACE) {
-                    eligible = textWidth(source->codeSlice(
+                    eligible = over || textWidth(source->codeSlice(
                         source->lineStart(line),
                         source->symbols().at(token).from,
                         true

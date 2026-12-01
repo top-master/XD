@@ -547,6 +547,11 @@ private:
 };
 
 // CASE	line-join-long.cpp	line-join,condition-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// target = long
+// ```
 void run(Document *document, int open, int close)
 {
     if (open > 0
@@ -1076,11 +1081,6 @@ namespace Fake { void touch() { if (m_count) { ++m_count; }
 } }
 
 // CASE	line-join-logical.cpp	line-join		1
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void inspect()
 {
     if ((check(
@@ -1091,11 +1091,6 @@ void inspect()
 }
 
 // CASE	line-join-member-access.cpp	line-join		1
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void inspect()
 {
     send(value
@@ -1104,11 +1099,6 @@ void inspect()
 }
 
 // CASE	line-join.cpp	line-join,condition-wrap,args-wrap		1
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void run(Document *document, int open, int close)
 {
     const QByteArray text = sourceText(document,
@@ -1158,11 +1148,6 @@ void report()
 }
 
 // CASE	member-chain-ternary.cpp			1
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void report()
 {
     log(
@@ -1174,11 +1159,6 @@ void report()
 }
 
 // CASE	operator-wrap-dot-any.cpp			1
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void chooseActiveConfig()
 {
     serviceConfig = QNetworkConfigurationManager().configurationFromIdentifier(
@@ -1213,11 +1193,6 @@ void collect()
 }
 
 // CASE	short-call-adjacent-literals.cpp			1
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void announce()
 {
     publish(
@@ -1265,7 +1240,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapArgsOver = 1
 // ```
 void inspect()
@@ -1276,7 +1250,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapArgsOver = argCount(0) > 3 && (spaceRemaining <= 18.75% || isSignature)
 // ```
 void prepare()
@@ -1293,7 +1266,6 @@ void prepare()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 1
 // ```
@@ -1307,7 +1279,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = never
 // ```
@@ -1318,6 +1289,11 @@ void dispatch()
     }
 }
 // CASE	condition-preserve-policy.cpp	line-join		1
+// @formatter:
+// ```
+// [Structure]
+// target = long
+// ```
 void dispatch()
 {
     if (parcelReady()
@@ -1330,7 +1306,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // ```
@@ -1342,7 +1317,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // ```
@@ -1354,7 +1328,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // ```
@@ -1366,7 +1339,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // ```
@@ -1380,7 +1352,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // ```
@@ -1392,7 +1363,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // wrapSubChain = never
@@ -1405,7 +1375,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // wrapSubChain = never
@@ -1418,7 +1387,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // wrapSubChain = wrap-begin
@@ -1431,7 +1399,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // wrapSubChain = wrap-end
@@ -1449,7 +1416,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = always
 // ```
 void inspect()
@@ -1460,7 +1426,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = never
 // ```
 void inspect()
@@ -1471,7 +1436,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = wrap-begin
 // ```
 void inspect()
@@ -1482,7 +1446,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = wrap-end
 // ```
 void inspect()
@@ -1566,6 +1529,7 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
+// target = long
 // wrapArgsOver = 3
 // compact = is-root ? always : never
 // ```
@@ -1598,6 +1562,7 @@ QString markerOf(const QString & text, Context *context)
 // @formatter:
 // ```
 // [Structure]
+// target = long
 // wrapArgsOver = 3
 // compact = always
 // ```
@@ -1671,7 +1636,6 @@ void result()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 4
 // ```
@@ -1685,7 +1649,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = spaceRemaining < 20% ? 1 : 2
 // wrapConditionsPer = line
@@ -1700,7 +1663,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsPer = pair
 // ```
@@ -1714,7 +1676,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsPer = pair-bundle
 // compact = is-root ? always : never
@@ -1729,7 +1690,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsPer = pair-bundle
 // compact = always
@@ -1744,7 +1704,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 3
 // wrapConditionsPer = pair-bundle
@@ -1759,7 +1718,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 3
 // wrapConditionsPer = pair-root
@@ -1930,11 +1888,6 @@ void inspect()
     }
 }
 // CASE	declaration-block-comments.cpp			0
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 MyType<X /* The x. */, Y /* The y. */, Z /* The z. */> myFunc(int arg1 /* The arg1 */, MyType<X /* a. */, Y /* b. */, Z /* c. */> arg2 /* The arg2 */) Q_THROWS(?) /* A good function may sometimes throw. */ {
 }
 // CASE	declaration-mixed-comments.cpp			0
@@ -1986,11 +1939,6 @@ LongReturnType myFunction(
     const SomeRidiculouslyLongTypeNameWithMoreThanEightyCharactersAndExtraQualifiers & /* Value. */ value,
     int other /* Other. */);
 // CASE	ternary-call-closing.cpp			0
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void f()
 {
     const QVariant converted = this->convert(number ? QVariant(numeric) : QVariant(literal));
@@ -2011,11 +1959,6 @@ void f()
     }
 }
 // CASE	nested-ternary-conditions.cpp			0
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void f()
 {
     this->m_context->m_lastCE = rest == QLL(")") ? QString(QLL("a ( is missing"))
@@ -2029,7 +1972,6 @@ void f()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapConditionsOver = 1
 // ```
 void f()
@@ -2040,7 +1982,6 @@ void f()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapConditionsOver = 99
 // ```
 void f()
@@ -2051,7 +1992,6 @@ void f()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapConditionsOver = 1
 // ```
 void f()
@@ -2062,7 +2002,6 @@ void f()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapConditionsOver = 99
 // ```
 void f()
@@ -2078,7 +2017,6 @@ void f()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapConditionsOver = 2
 // wrapConditionsPer = line
 // ```

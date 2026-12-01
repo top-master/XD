@@ -86,6 +86,11 @@
       holds (see FormatExpressionLayout); the other `wrapArgs` keys still
       apply there. `spaceUsed > cfg.wrapArgsAt * 0.875` without a
       `.formatrc`: past 87.5% of the share `wrapArgsAt` gives at the place;
+    * `wrapSpecifiers` (`[Structure]`): `true` puts the `)` of a signature
+      that broke over lines, and the words after it, such as `const` or
+      `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the
+      head, and `false` leaves them at the last parameter (see
+      FormatExpressionLayout); `argCount(0) > 1` without a `.formatrc`;
     * `wrapArgsOver` (`[Structure]`): how many arguments, or parameters, a
       list holds at most before it may always break, whatever
       `wrapArgsAt` says (see FormatExpressionLayout).
@@ -187,6 +192,13 @@ static const char defaultWrapChainAtText[] = "spaceUsed > 40%";
 */
 static const char defaultWrapSignatureAtText[] =
     "spaceUsed > cfg.wrapArgsAt * 0.875";
+
+/*!
+    Spells the default `[Structure] wrapSpecifiers` (see FormatFileConfig):
+    a signature that broke over lines puts its `)` and the words after it
+    on a line of their own once it holds more than one parameter.
+*/
+static const char defaultWrapSpecifiersText[] = "argCount(0) > 1";
 
 /*!
     Spells the default `[Structure] wrapConditionsOver` (see
@@ -652,6 +664,14 @@ FormatSchema::FormatSchema()
         QString(QLL("wrapSignatureAt")),
         Config::Matchers() << Config::Boolean::create(),
         Config::Code(defaultWrapSignatureAtText),
+        QHash<QString, QString >(),
+        Q_NULLPTR,
+        true
+    );
+    structure.addKey(
+        QString(QLL("wrapSpecifiers")),
+        Config::Matchers() << Config::Boolean::create(),
+        Config::Code(defaultWrapSpecifiersText),
         QHash<QString, QString >(),
         Q_NULLPTR,
         true
@@ -1651,10 +1671,18 @@ bool FormatFileConfig::fromParser(
             &compactWords)
         && readProgram(
             parser,
+            QString(QLL("structure.wrapSpecifiers")),
+            &fileConfig->wrapSpecifiers,
+            mismatch,
+            error
+        )
+        && readProgram(
+            parser,
             QString(QLL("structure.bodyBraces")),
             &fileConfig->bodyBraces,
             mismatch,
-            error)
+            error
+        )
         && readProgram(
             parser,
             QString(QLL("relations.thisMode")),

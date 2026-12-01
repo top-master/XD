@@ -52,6 +52,10 @@ FormatScopeConditions::FormatScopeConditions(const FormatDocument *document)
     * `is-header`: the file is a header (see FormatDocument::isHeader()),
       and `is-non-header`: it is not;
     * `is-signature`: the enclosing call is a declaration parameter list;
+    * `is-declaration`, also spelled `is-decl`: the signature's parameter
+      list, of a declaration or a definition alike;
+    * `is-definition`, also spelled `is-def`: the same, and its `)` leads
+      to a `{` body, or to a `:` initializer list before one;
     * `is-root`: the token is a control head or its direct opening `(`;
     * `is-complex`: the condition group holds parenthesized operands,
       a ternary, or multi-line or wrapped comparisons;
@@ -70,6 +74,10 @@ QStringList FormatScopeConditions::names()
         << QString(QLL("is-header"))
         << QString(QLL("is-non-header"))
         << QString(QLL("is-signature"))
+        << QString(QLL("is-declaration"))
+        << QString(QLL("is-definition"))
+        << QString(QLL("is-decl"))
+        << QString(QLL("is-def"))
         << QString(QLL("is-root"))
         << QString(QLL("is-complex"))
         << QString(QLL("is-chain-complex"));
@@ -457,6 +465,43 @@ bool FormatScopeConditions::holdsAt(
 }
 
 /*!
+    Tells whether the signature that the `(` at @a open starts has a body,
+    and hence is a definition: its `)` leads to a `{` body, or to a `:`
+    initializer list before one, rather than to the `;` that ends a
+    declaration.
+*/
+static bool signatureHasBody(const FormatDocument *document, int open)
+{
+    const int close = document->match(open);
+    // Rejects signatures without a closing `)`.
+    if (close <= open) {
+        return false;
+    }
+    // Steps over the words after `)`, such as `const` or a macro.
+    for (int k = close + 1; k < document->symbols().size(); ++k) {
+        const Token token = document->token(k);
+        // Treats a body `{` or an initializer `:` as a definition.
+        if (token == LBRACE || token == COLON) {
+            return true;
+        }
+        // Stops at the `;` that ends a declaration.
+        if (token == SEMIC) {
+            return false;
+        }
+        // Skips over the `(...)` of `noexcept` before looking further.
+        if (token == LPAREN || token == LBRACK) {
+            const int match = document->match(k);
+            // Stops when an unbalanced bracket ends the scan.
+            if (match <= k) {
+                return false;
+            }
+            k = match;
+        }
+    }
+    return false;
+}
+
+/*!
     Tells in @a value whether the name @a name of names() holds at the token
     @a token, in the form without case, `_` and `-` that
     Config::Condition::compile() gives it; returns false for a name that is
@@ -658,6 +703,20 @@ bool FormatScopeConditions::nameHolds(
         *value = target >= 0 && isDeclarationParen(m_document, target);
         return true;
     }
+    // Tells whether the signature at `token` holds a parameter list, and,
+    // for `is-definition`, whether a body follows its `)`.
+    if (name == QLL("isDeclaration") || name == QLL("isDecl")
+        || name == QLL("isDefinition") || name == QLL("isDef")
+    ) {
+        const int target = this->argumentTarget(token);
+        const bool signature = target >= 0
+            && isDeclarationParen(m_document, target);
+        const bool definition = name == QLL("isDefinition")
+            || name == QLL("isDef");
+        *value = signature
+            && ( ! definition || signatureHasBody(m_document, target));
+        return true;
+    }
     // Resolves whether the enclosing member function is outline or template.
     if (name == QLL("isOutline") || name == QLL("isTemplate")) {
         const FormatMemberScope scope = this->scopeOf(token);
@@ -698,9 +757,16 @@ QSet<QString > FormatScopeConditions::holding(int token)
 {
     QSet<QString > holding;
     const QStringList all = FormatScopeConditions::names();
-    // Evaluates every registered condition name at `token`.
+    QSet<QString > seen;
+    // Evaluates every registered condition name at `token`, once per name
+    // it shares with its alias.
     for (int i = 0; i < all.size(); ++i) {
         const QString name = Config::Condition::canonicalName(all.at(i));
+        // Skips the alias of a name that already answered.
+        if (seen.contains(name)) {
+            continue;
+        }
+        seen.insert(name);
         bool value = false;
         // Records each condition whose evaluated value is true.
         if (this->nameHolds(token, name, &value) && value) {
@@ -1687,6 +1753,23 @@ bool FormatScopeConditions::joinsChain(
         &context
     );
     return resolved.isValid() ? resolved.toString() == QLL("always") : fallback;
+}
+
+/*!
+    Tells whether the `)` of the signature at @a token, and the words that
+    follow it, take a line of their own: `[Structure] wrapSpecifiers`, or
+    its default without a `.formatrc`.
+*/
+bool FormatScopeConditions::wrapSpecifiers(int token)
+{
+    const FormatFileConfig & config = m_document->configAt(
+        m_document->symbols().at(token).from
+    );
+    return this->holds(
+        QString(QLL("structure.wrapSpecifiers")),
+        config.wrapSpecifiers,
+        token
+    );
 }
 
 /*!

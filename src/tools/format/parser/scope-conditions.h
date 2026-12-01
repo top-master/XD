@@ -45,6 +45,7 @@ public:
     bool argsOver(int token, int count);
     bool argsOver(int token, int count, qreal spaceRemaining);
     bool argsOverIsRule(int token);
+    bool wrapSpecifiers(int token);
     bool conditionsOver(int token, int count);
     bool conditionsOver(int token, int count, qreal spaceRemaining);
     int conditionsLimit(int token, int count);

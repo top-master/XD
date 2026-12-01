@@ -165,6 +165,18 @@ refSuffix = keep-as-is
 moveSuffix = " "
 ```
 
+A value that stands in `{` and `}` may run over several lines; the reader
+joins its lines with a space and leaves the braces out, hence a long
+condition reads as it would on one line:
+
+```
+[Structure]
+wrapSpecifiers = {
+    is-definition && argCount(0) > 4 ? true :
+    is-declaration && argCount(0) > 1 ? true : false
+}
+```
+
 - `extensions` (in `[General]`): the source extensions selected by a
   directory, project, or `--git` scan. Give a comma-separated list such as
   `h, cpp, mm`, a bracketed list such as `[h, cpp, mm]`, or a regular
@@ -331,6 +343,14 @@ moveSuffix = " "
   `wrapArgsAt` is `spaceUsed > 40%`. A condition may read
   `cfg.wrapChainAt`, `cfg.wrapArgsAt`, and `cfg.wrapSignatureAt` as such a
   percent, the `spaceUsed` past which the key holds at the place.
+- `wrapSpecifiers` (in `[Structure]`): `true` puts the `)` of a signature
+  whose parameters broke over lines, and the words after it, such as
+  `const` or `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the
+  head of the signature; `false` leaves them at the last parameter. The
+  default is `argCount(0) > 1`, hence a broken list of more than one
+  parameter; a condition may pick the signatures, as
+  `is-definition ? true : false` does. A `)`, a `{`, or a `:` right after
+  the `)` names no word to move, so the line stays there.
 - `wrapArgsOver` (in `[Structure]`): how many arguments, or parameters, a
   list holds at most before it may always break, whatever `wrapArgsAt`
   says; the default is `3`. It can also be a condition evaluated at the
@@ -345,7 +365,9 @@ moveSuffix = " "
   parenthesis, from 0 to 1, measured only when the condition reaches it,
   and `spaceUsed` is 1 less it; a percent is that share of 1 (`18.75%` is
   0.1875), hence `spaceRemaining * cfg.wrapMax` gives the columns left.
-  `isSignature` identifies a function declaration or definition.
+  `isSignature` identifies a function declaration or definition, and so
+  does `isDeclaration` (`isDecl`), while `isDefinition` (`isDef`) holds
+  where a body follows its `)`.
   A condition decides whether the target's argument list may be wrapped and
   preserves an existing list when it is false, including with `target=any`.
   A name is case-sensitive; a `-` or `_` sign in it drops out and
@@ -796,6 +818,17 @@ The code rules lay out a few constructs on their own:
   ```
   void Widget::reloadEverythingNow(
           const QString & name, int id, const QObject *receiver);
+  ```
+
+  Where `[Structure] wrapSpecifiers` holds, the closing `)` and the words
+  after it, such as `const` or a macro, take a line of their own, one step
+  past the head of the signature:
+
+  ```
+  inline bool predicate(
+          const QString & name,
+          bool * value
+      ) const Q_DECL_OVERRIDE_IL
   ```
 
   A list the user broke over lines keeps its line groups: they stay under

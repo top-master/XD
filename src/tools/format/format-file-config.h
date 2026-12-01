@@ -47,6 +47,8 @@ public:
             ->programFor(QString::fromLatin1("structure.wrapChainAt"));
         wrapSignatureAt = FormatFileConfig::schema()
             ->programFor(QString::fromLatin1("structure.wrapSignatureAt"));
+        wrapSpecifiers = FormatFileConfig::schema()
+            ->programFor(QString::fromLatin1("structure.wrapSpecifiers"));
         wrapConditionsOverCondition = FormatFileConfig::schema()
             ->programFor(QString::fromLatin1("structure.wrapConditionsOver"));
         bodyBraces << QString::fromLatin1("always");
@@ -164,6 +166,7 @@ public:
     QStringList wrapChainAt;
     QStringList wrapArgsAt;
     QStringList wrapSignatureAt;
+    QStringList wrapSpecifiers;
     QString extensions;
     QString typedefSuper;
     QStringList typedefSuperProgram;

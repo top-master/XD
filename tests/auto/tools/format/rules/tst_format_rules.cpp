@@ -1934,7 +1934,7 @@ void tst_FormatRules::testFix_shouldRewrite_data()
             "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(const QString & name, int id) const;\n};\n"
         )
         << QByteArray(
-            "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(\n            const QString & name, int id) const;\n};\n"
+            "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(\n            const QString & name, int id\n        ) const;\n};\n"
         );
     QTest::newRow("param-wrap conversion operator")
         << QString(QLL("param-wrap"))
@@ -1942,7 +1942,7 @@ void tst_FormatRules::testFix_shouldRewrite_data()
             "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(int id, int count) const;\n"
         )
         << QByteArray(
-            "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(\n        int id, int count) const;\n"
+            "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(\n        int id, int count\n    ) const;\n"
         );
     QTest::newRow("param-wrap init list")
         << QString(QLL("param-wrap"))
@@ -5599,7 +5599,8 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "        : m_files(files)\n    {\n    }\n};\n")
         << QByteArray(
             "class Reader {\n    typedef bool (FormatConditionContext::*Question)(\n"
-                "            const QString & name, bool *value) const;\n"
+                "            const QString & name, bool *value\n"
+                "        ) const;\n"
                 "    inline Reader(\n"
                 "            FormatProjectFiles *files,\n"
                 "            const QStringList & projects,\n"
