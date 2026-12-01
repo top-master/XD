@@ -34,6 +34,7 @@ public:
     virtual bool spaceRemaining(qreal *percent) const;
     virtual bool hasMoreArgs(bool *value) const;
     virtual bool isWrapping(bool *value) const;
+    virtual bool argumentLines(int *lines) const;
     virtual FormatArgsArray *callArguments() const;
     virtual bool hasStandard(
             const QString & standard,

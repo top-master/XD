@@ -35,7 +35,8 @@
     the conditions are in use.
 */
 FormatScopeConditions::FormatScopeConditions(const FormatDocument *document)
-    : m_document(document), m_reservedLine(-1), m_reservedColumn(0)
+    : m_document(document), m_wrappedLines(-1)
+    , m_reservedLine(-1), m_reservedColumn(0)
 {
 }
 
@@ -134,6 +135,7 @@ public:
             qreal *count
         ) const Q_DECL_OVERRIDE;
     bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
+    bool argumentLines(int *lines) const Q_DECL_OVERRIDE;
     bool isTarget(
             const QString & kind,
             bool *value
@@ -201,6 +203,22 @@ bool ArgumentContext::spaceRemaining(qreal *percent) const
     *percent = this->m_spaceRemaining
         ? *this->m_spaceRemaining
         : this->m_scope->spaceRemaining(this->m_target);
+    return true;
+}
+
+/*!
+    Tells in @a lines how many lines the list being laid out takes once it is
+    wrapped, as the caller set it (see FormatScopeConditions::setWrappedLines()
+    ), or false while no line count is known yet.
+*/
+bool ArgumentContext::argumentLines(int *lines) const
+{
+    const int count = this->m_scope->wrappedLines();
+    // Answers nothing until the caller lays the list out.
+    if (count < 0) {
+        return false;
+    }
+    *lines = count;
     return true;
 }
 

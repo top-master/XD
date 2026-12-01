@@ -23,19 +23,25 @@
 */
 
 /*!
-    Builds the arguments of the call that the template in question turns, or
-    null where the place is no such call.
+    Builds the arguments of the call that the template in question turns; at
+    any other place, an empty list, whose `lineCount` still answers for the
+    list the tool lays out there.
 */
 FormatArgsArray *FormatTemplateObject::args() const
 {
     Config::Cache::skip();
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
-    // Guard against calls outside a format condition evaluation context.
-    if ( ! format) {
-        return Q_NULLPTR;
+    FormatArgsArray *arguments = format ? format->callArguments() : Q_NULLPTR;
+    // Offers an empty list where the place turns no call template, and as the
+    // condition compiles, where it has no place to ask.
+    if ( ! arguments) {
+        if (this->m_args.isNull()) {
+            this->m_args.reset(new FormatArgsArray(QStringList()));
+        }
+        arguments = this->m_args.data();
     }
-    return format->callArguments();
+    return arguments;
 }
 
 /*!

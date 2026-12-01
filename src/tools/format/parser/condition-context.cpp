@@ -290,6 +290,16 @@ QVariant FormatConditionContext::resolveAtPercent(
 }
 
 /*!
+    Tells in @a lines how many lines the argument list at the place takes
+    once the tool has wrapped it; false where the place has no such list, or
+    the answer is not known yet.
+*/
+bool FormatConditionContext::argumentLines(int *) const
+{
+    return false;
+}
+
+/*!
     Builds the arguments of the call that a call template turns, as written
     (see FormatTemplateObject), or null when the place is no such call.
 */

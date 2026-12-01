@@ -26,6 +26,11 @@ public:
 
     inline const FormatDocument *document() const { return m_document; }
 
+    /// Sets how many lines the list being laid out takes once it is wrapped.
+    inline void setWrappedLines(int lines) { m_wrappedLines = lines; }
+    /// Builds the line count of setWrappedLines(), or -1 before it is set.
+    inline int wrappedLines() const { return m_wrappedLines; }
+
     bool holds(
             const QString & key,
             const QStringList & program,
@@ -156,6 +161,7 @@ private:
     QSet<QByteArray > baseMembersOf(const FormatClassMembers & members);
 
     const FormatDocument *m_document;
+    int m_wrappedLines;
     int m_reservedLine;
     int m_reservedColumn;
     QHash<QByteArray, FormatClassMembers > m_classes;

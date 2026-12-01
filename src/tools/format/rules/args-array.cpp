@@ -3,6 +3,10 @@
 
 #include "./args-array.h"
 
+#include "../parser/condition-context.h"
+
+#include "config-cache.h"
+
 /*!
     @class FormatArgsArray
     @internal
@@ -10,7 +14,9 @@
     Offers the arguments of a call that `[Replace.types]` turns to its call
     template, as `args`: each argument as the source writes it, with the
     names of Config::ArrayObj, such as
-    `args[0]` and `args.join(", ")`.
+    `args[0]` and `args.join(", ")`. At any place, `args.lineCount` gives the
+    number of lines the argument list takes once the tool has wrapped it
+    (see FormatConditionContext::argumentLines()).
 */
 
 /*!
@@ -21,4 +27,22 @@ FormatArgsArray::FormatArgsArray(
         QObject *parent)
     : super(arguments, parent)
 {
+}
+
+/*!
+    Builds the number of lines the argument list at the place takes once the
+    tool has wrapped it, or an invalid value where the place has no such
+    list, or its line count is not known yet.
+*/
+QVariant FormatArgsArray::lineCount() const
+{
+    Config::Cache::skip();
+    const FormatConditionContext *format =
+        static_cast<const FormatConditionContext * >(this->context());
+    int lines = 0;
+    // Answers nothing where no list is being laid out.
+    if ( ! format || ! format->argumentLines(&lines)) {
+        return QVariant();
+    }
+    return lines;
 }

@@ -155,14 +155,18 @@ Config::Match Config::Boolean::match(
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
     Config::Match out;
-    // Accept `"true"` in any letter case and normalize to lowercase.
-    if (value.compare(QLL("true"), Qt::CaseInsensitive) == 0) {
+    // Accept `"true"` and its `"yes"` alias in any letter case.
+    if (value.compare(QLL("true"), Qt::CaseInsensitive) == 0
+        || value.compare(QLL("yes"), Qt::CaseInsensitive) == 0
+    ) {
         out.result = QString(QLL("true"));
         out.isValid = true;
         return out;
     }
-    // Accept `"false"` in any letter case and normalize to lowercase.
-    if (value.compare(QLL("false"), Qt::CaseInsensitive) == 0) {
+    // Accept `"false"` and its `"no"` alias in any letter case.
+    if (value.compare(QLL("false"), Qt::CaseInsensitive) == 0
+        || value.compare(QLL("no"), Qt::CaseInsensitive) == 0
+    ) {
         out.result = QString(QLL("false"));
         out.isValid = true;
         return out;
@@ -172,7 +176,7 @@ Config::Match Config::Boolean::match(
 
 QString Config::Boolean::describe() const
 {
-    return QString(QLL("true or false"));
+    return QString(QLL("true or false, or yes or no"));
 }
 
 /*!

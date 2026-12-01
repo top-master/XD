@@ -2573,16 +2573,30 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
     layout.preserveText = true;
     layout.wrapItems = false;
     *fits = true;
+    const QList<QPair<int, int > > arguments =
+        splitArguments(m_document, open, close);
     QByteArray text = this->listLines(
         open,
         close,
-        splitArguments(m_document, open, close),
+        arguments,
         ! wrapping,
         0,
         0,
         layout,
         fits
     );
+    // Counts the lines the list takes once it is wrapped, which a kept
+    // single-line text takes one per item when the caller breaks after `(`.
+    int wrappedLines = text.count('\n') + 1;
+    // Gives each item a line where the layout starts below `(`.
+    if (breaksAfterOpen && wrappedLines == 1 && ! arguments.isEmpty()) {
+        wrappedLines = arguments.size() + 1;
+    }
+    // Tells the condition the line count of the list as laid out above, hence
+    // `args.lineCount` counts the wrapped lines, not the ones before.
+    m_conditions->setWrappedLines(wrappedLines);
+    const bool wrapsSpecifiers = m_conditions->wrapSpecifiers(open);
+    m_conditions->setWrappedLines(-1);
     // Puts the `)` and the words after it on a line of their own, one step
     // past the signature's head, where `[Structure] wrapSpecifiers` asks.
     if (text.contains('\n')
@@ -2592,7 +2606,7 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
             m_document->symbolEnd(open),
             m_document->symbols().at(close).from)
         && isSpecifierAfter(m_document, close)
-        && m_conditions->wrapSpecifiers(open)
+        && wrapsSpecifiers
     ) {
         const QByteArray closePad = pad.size() >= 4
             ? pad.left(pad.size() - 4) : pad;

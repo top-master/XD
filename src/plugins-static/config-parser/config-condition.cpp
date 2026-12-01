@@ -499,6 +499,8 @@ private:
                     m_program << (QString(QLL("f:")) + name);
                 } else if (name == QLL("true")
                     || name == QLL("false")
+                    || name == QLL("yes")
+                    || name == QLL("no")
                     || m_names.contains(name)
                 ) {
                     // Emit variable and boolean opcodes for
@@ -557,8 +559,8 @@ private:
     inline bool knows(const QString &name) const
     {
         return m_names.contains(name)
-            || name == QLL("true")
-            || name == QLL("false")
+            || name == QLL("true") || name == QLL("yes")
+            || name == QLL("false") || name == QLL("no")
             || ! Config::Scopes::find(name).isNull();
     }
 
@@ -681,13 +683,15 @@ bool ExpressionCompiler::endsWhole()
 
 /*!
     Builds every name a condition knows, in its own spelling: the names of
-    the condition, the members of Config::Scopes, `true`, and `false`.
+    the condition, the members of Config::Scopes, `true`, and `false`, and
+    their `yes` and `no` aliases.
 */
 QStringList ExpressionCompiler::knownNames() const
 {
     return QStringList(this->m_names.values())
         + Config::Scopes::names()
-        + (QStringList() << QString(QLL("true")) << QString(QLL("false")));
+        + (QStringList() << QString(QLL("true")) << QString(QLL("false"))
+            << QString(QLL("yes")) << QString(QLL("no")));
 }
 
 /*!
@@ -1921,10 +1925,11 @@ bool calculate(
         } else if (item.startsWith(QLL("v:"))) {
             // Push boolean literals or evaluate named condition predicates.
             const QString name = item.mid(2);
-            // Resolve `true` -> 1, `false` -> 0, else query `lookup->holds()`.
-            if (name == QLL("true")) {
+            // Resolve `true` and `yes` -> 1, `false` and `no` -> 0, else
+            // query `lookup->holds()`.
+            if (name == QLL("true") || name == QLL("yes")) {
                 stack << Operand::boolean(true);
-            } else if (name == QLL("false")) {
+            } else if (name == QLL("false") || name == QLL("no")) {
                 // Push boolean false for the literal `false` condition term.
                 stack << Operand::boolean(false);
             } else {

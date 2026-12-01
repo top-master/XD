@@ -172,10 +172,12 @@ condition reads as it would on one line:
 ```
 [Structure]
 wrapSpecifiers = {
-    is-definition && argCount(0) > 4 ? true :
-    is-declaration && argCount(0) > 1 ? true : false
+    is-definition && args.lineCount > 4 ? yes :
+    is-declaration && args.lineCount > 1 ? yes : no
 }
 ```
+
+`yes` and `no` are aliases of `true` and `false`, for a yes-or-no key.
 
 - `extensions` (in `[General]`): the source extensions selected by a
   directory, project, or `--git` scan. Give a comma-separated list such as
@@ -349,8 +351,11 @@ wrapSpecifiers = {
   head of the signature; `false` leaves them at the last parameter. The
   default is `argCount(0) > 1`, hence a broken list of more than one
   parameter; a condition may pick the signatures, as
-  `is-definition ? true : false` does. A `)`, a `{`, or a `:` right after
-  the `)` names no word to move, so the line stays there.
+  `is-definition && args.lineCount > 4 ? true : is-declaration ? false : true`
+  does. The condition is asked right after the parameters are wrapped, hence
+  `args.lineCount` counts the lines the list takes as laid out, not the ones
+  it had before. A `)`, a `{`, or a `:` right after the `)` names no word to
+  move, so the line stays there.
 - `wrapArgsOver` (in `[Structure]`): how many arguments, or parameters, a
   list holds at most before it may always break, whatever `wrapArgsAt`
   says; the default is `3`. It can also be a condition evaluated at the
@@ -557,6 +562,10 @@ QLatin1String = isLiteral($1) ? "QLL(%1)" : null
   and so on are short for `args[0]`, `args[1]`, and so on; `$*` and `$@`,
   outside double quotes, for `args.join(", ")`; and `$$` stands for a `$`. A
   call that lacks an argument the template takes is reported.
+- `args.lineCount` gives the number of lines a signature's parameter list
+  takes once the tool has wrapped it, in a condition such as
+  `[Structure] wrapSpecifiers` that the tool asks at that point. In a call
+  template it answers nothing, as the call is not laid out yet.
 - A `*` in a key matches any part of a name. In a name or template value,
   each `*` stands for what it matched. In an expression, a `*` in the
   resulting call's name stands for it.

@@ -4,12 +4,12 @@
 #ifndef RULES_TEMPLATE_OBJECT_H
 #define RULES_TEMPLATE_OBJECT_H
 
+#include "./args-array.h"
 #include "config-object.h"
 #include "config-scopes.h"
 
+#include <QtCore/QScopedPointer>
 #include <QtCore/QString>
-
-class FormatArgsArray;
 
 class FormatTemplateObject : public Config::Object
 {
@@ -24,6 +24,9 @@ public:
     QVariant dynamicValue(const QByteArray & name) const Q_DECL_OVERRIDE;
     static QSharedPointer<Config::Scopes::Scope > argumentScope(
             const QString & text);
+
+private:
+    mutable QScopedPointer<FormatArgsArray > m_args;
 };
 
 #endif // RULES_TEMPLATE_OBJECT_H
