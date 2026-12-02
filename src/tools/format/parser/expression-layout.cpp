@@ -2548,6 +2548,38 @@ static bool isSpecifierAfter(
 }
 
 /*!
+    Builds how many lines hold arguments in @p text, the list that
+    layoutDeclaration() laid out: a line that ends with the `(` holds none, and
+    neither does one that starts with the `)`. With @p breaksAfterOpen, a list
+    that stays on one line gives each argument a line, and counts them.
+*/
+static int argumentLines(
+        const QByteArray & text,
+        const QList<QPair<int, int > > & arguments,
+        bool breaksAfterOpen)
+{
+    int lines = 0;
+    const QList<QByteArray > parts = text.split('\n');
+    for (int i = 0; i < parts.size(); ++i) {
+        const QByteArray part = parts.at(i).trimmed();
+        // Leaves out the line that holds the `(` and no argument yet.
+        if (part.isEmpty() || part.endsWith('(')) {
+            continue;
+        }
+        // Leaves out the line of the `)` and the words after it.
+        if (part.startsWith(')')) {
+            continue;
+        }
+        ++lines;
+    }
+    // Gives each argument a line where the layout starts below the `(`.
+    if (breaksAfterOpen && text.count('\n') == 0) {
+        lines = arguments.size();
+    }
+    return lines;
+}
+
+/*!
     Builds item lines at @p open with the supplied @p prefix, @p suffix,
     indentation @p pad and width @p limit. When @p breaksAfterOpen is set,
     the first item starts on a new line. With @p wrapping, lays out
@@ -2585,16 +2617,12 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
         layout,
         fits
     );
-    // Counts the lines the list takes once it is wrapped, which a kept
-    // single-line text takes one per item when the caller breaks after `(`.
-    int wrappedLines = text.count('\n') + 1;
-    // Gives each item a line where the layout starts below `(`.
-    if (breaksAfterOpen && wrappedLines == 1 && ! arguments.isEmpty()) {
-        wrappedLines = arguments.size() + 1;
-    }
-    // Tells the condition the line count of the list as laid out above, hence
-    // `args.lineCount` counts the wrapped lines, not the ones before.
-    m_conditions->setWrappedLines(wrappedLines);
+    // Tells the condition how many lines the arguments take once the list is
+    // laid out above, hence `args.lineCount` counts the wrapped lines, not the
+    // ones before, and leaves out the lines of the `(` and the `)` alone.
+    m_conditions->setWrappedLines(
+        argumentLines(text, arguments, breaksAfterOpen)
+    );
     const bool wrapsSpecifiers = m_conditions->wrapSpecifiers(open);
     m_conditions->setWrappedLines(-1);
     // Puts the `)` and the words after it on a line of their own, one step

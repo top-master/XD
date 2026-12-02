@@ -26,7 +26,7 @@ public:
 
     inline const FormatDocument *document() const { return m_document; }
 
-    /// Sets how many lines the list being laid out takes once it is wrapped.
+    /// Sets how many lines the arguments being laid out take once wrapped.
     inline void setWrappedLines(int lines) { m_wrappedLines = lines; }
     /// Builds the line count of setWrappedLines(), or -1 before it is set.
     inline int wrappedLines() const { return m_wrappedLines; }

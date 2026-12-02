@@ -15,8 +15,9 @@
     template, as `args`: each argument as the source writes it, with the
     names of Config::ArrayObj, such as
     `args[0]` and `args.join(", ")`. At any place, `args.lineCount` gives the
-    number of lines the argument list takes once the tool has wrapped it
-    (see FormatConditionContext::argumentLines()).
+    number of lines its arguments take once the tool has wrapped the list,
+    where a line that holds only the `(` or the `)` gives no count (see
+    FormatConditionContext::argumentLines()).
 */
 
 /*!
@@ -30,8 +31,8 @@ FormatArgsArray::FormatArgsArray(
 }
 
 /*!
-    Builds the number of lines the argument list at the place takes once the
-    tool has wrapped it, or an invalid value where the place has no such
+    Builds the number of lines the arguments at the place take once the tool
+    has wrapped the list, or an invalid value where the place has no such
     list, or its line count is not known yet.
 */
 QVariant FormatArgsArray::lineCount() const

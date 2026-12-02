@@ -290,9 +290,10 @@ QVariant FormatConditionContext::resolveAtPercent(
 }
 
 /*!
-    Tells in @a lines how many lines the argument list at the place takes
-    once the tool has wrapped it; false where the place has no such list, or
-    the answer is not known yet.
+    Tells in @a lines how many lines the arguments at the place take once the
+    tool has wrapped the list, where a line that holds only the `(` or the `)`
+    gives no count, and false where the place has no such list, or where the
+    count is not known yet at all.
 */
 bool FormatConditionContext::argumentLines(int *) const
 {

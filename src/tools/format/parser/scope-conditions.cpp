@@ -207,7 +207,7 @@ bool ArgumentContext::spaceRemaining(qreal *percent) const
 }
 
 /*!
-    Tells in @a lines how many lines the list being laid out takes once it is
+    Tells in @a lines how many lines the arguments being laid out take once
     wrapped, as the caller set it (see FormatScopeConditions::setWrappedLines()
     ), or false while no line count is known yet.
 */
