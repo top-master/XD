@@ -566,9 +566,9 @@ QLatin1String = isLiteral($1) ? "QLL(%1)" : null
 - `args.lineCount` gives the number of lines a signature's parameters take
   once the tool has wrapped the list, in a condition such as
   `[Structure] wrapSpecifiers` that the tool asks at that point. A list that
-  stays on one line counts one; a line that holds only the `(` or the `)`
-  counts nothing. In a call template it answers nothing, as the call is not
-  laid out yet.
+  stays on one line counts one; a line that holds only the `(` or the `)`,
+  with no argument on it, counts nothing. In a call template it answers
+  nothing, as the call is not laid out yet.
 - A `*` in a key matches any part of a name. In a name or template value,
   each `*` stands for what it matched. In an expression, a `*` in the
   resulting call's name stands for it.

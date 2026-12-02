@@ -2549,9 +2549,10 @@ static bool isSpecifierAfter(
 
 /*!
     Builds how many lines hold arguments in @p text, the list that
-    layoutDeclaration() laid out: a line that ends with the `(` holds none, and
-    neither does one that starts with the `)`. With @p breaksAfterOpen, a list
-    that stays on one line gives each argument a line, and counts them.
+    layoutDeclaration() laid out: a line that ends with the `(` counts none
+    unless an argument follows on it, and neither does one that starts with
+    the `)`. With @p breaksAfterOpen, a list that stays on one line gives each
+    argument a line, and counts them.
 */
 static int argumentLines(
         const QByteArray & text,
@@ -2566,7 +2567,7 @@ static int argumentLines(
         if (part.isEmpty() || part.endsWith('(')) {
             continue;
         }
-        // Leaves out the line of the `)` and the words after it.
+        // Leaves out a line that holds the `)` and no argument.
         if (part.startsWith(')')) {
             continue;
         }
@@ -2619,7 +2620,7 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
     );
     // Tells the condition how many lines the arguments take once the list is
     // laid out above, hence `args.lineCount` counts the wrapped lines, not the
-    // ones before, and leaves out the lines of the `(` and the `)` alone.
+    // ones before, and leaves out a line that holds only the `(` or the `)`.
     m_conditions->setWrappedLines(
         argumentLines(text, arguments, breaksAfterOpen)
     );

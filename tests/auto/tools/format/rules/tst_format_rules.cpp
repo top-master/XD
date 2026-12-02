@@ -7664,11 +7664,16 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     document.setConfig(config);
     qExpect(conditions.conditionsLimit(open, 3, 50))->toEqual(3);
 
-    // A key that `cfg` lacks is no condition.
-    QVERIFY( ! parser.readData(
+    // A key that `cfg` lacks compiles, since only the place a condition runs
+    // at names it, and answers nothing there, hence the key's own fallback,
+    // which a failed compile gives too.
+    QVERIFY2(parser.readData(
         "[Structure]\nwrapConditionsOver=cfg.missing\n", QLL("inline"),
         &error
-    ));
+    ), qPrintable(error));
+    QVERIFY(readSettings(parser, &config));
+    document.setConfig(config);
+    QCOMPARE(conditions.conditionsLimit(open, 3, 50), 1);
 }
 
 /// Lets only a count setting's condition say `value`: a condition compiles

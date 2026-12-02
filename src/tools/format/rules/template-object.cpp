@@ -25,10 +25,9 @@
 /*!
     Builds the arguments of the call that the template in question turns; at
     any other place, an empty list, whose `lineCount` still answers for the
-    list the tool lays out there. A condition that compiles asks this name
-    with no place, because it checks the members a dotted name reaches before
-    any token is laid out (see Config::Object::context()); the empty list is
-    what the name gives then.
+    list the tool lays out there. No condition asks this name as it compiles,
+    which would give it no place at all (see ExpressionCompiler::call());
+    hence the name always answers for the place it is asked at.
 */
 FormatArgsArray *FormatTemplateObject::args() const
 {
@@ -36,8 +35,8 @@ FormatArgsArray *FormatTemplateObject::args() const
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     FormatArgsArray *arguments = format ? format->callArguments() : Q_NULLPTR;
-    // Offers an empty list where the place turns no call template, and to a
-    // compiling condition, whose place does not exist yet.
+    // Offers an empty list where the place turns no call template, and where
+    // no place asks the name at all.
     if ( ! arguments) {
         if (this->m_args.isNull()) {
             this->m_args.reset(new FormatArgsArray(QStringList()));
