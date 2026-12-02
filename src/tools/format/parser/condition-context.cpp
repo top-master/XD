@@ -12,6 +12,8 @@
 #include "../rules/template-object.h"
 #include "config-cache.h"
 
+#include <QtCore/QMetaType>
+
 /*!
     Lists the predicates available to replacement conditions.
 */
@@ -312,10 +314,14 @@ FormatArgsArray *FormatConditionContext::callArguments() const
 /*!
     Lets the global scope of Config::Scopes get, at its first use, the
     objects whose names the tool's conditions use at every place (see
-    setGlobalObjects()).
+    setGlobalObjects()), and registers the type that `args` answers so a
+    condition that compiles finds `args.lineCount` on its class without
+    building a list (see Config::Scopes::member(const QMetaObject *, ...)).
 */
 void FormatConditionContext::registerObjects()
 {
+    // TRACE/tools/format #dotted steps; static meta-object.
+    qRegisterMetaType<FormatArgsArray *>("FormatArgsArray*");
     Config::Scopes::addGlobalSetup(&FormatConditionContext::setGlobalObjects);
 }
 

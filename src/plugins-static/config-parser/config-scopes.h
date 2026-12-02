@@ -8,6 +8,7 @@
 #include "./config-object.h"
 
 #include <QtCore/QList>
+#include <QtCore/QMetaObject>
 #include <QtCore/QSharedPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -22,14 +23,17 @@ class Member
 public:
 
     inline Member()
-        : object(Q_NULLPTR), isProperty(false)
+        : object(Q_NULLPTR), metaObject(Q_NULLPTR)
+        , resultMetaObject(Q_NULLPTR), isProperty(false)
         , minimumArguments(0), maximumArguments(0)
     {
     }
 
-    inline bool isNull() const { return ! object; }
+    inline bool isNull() const { return ! object && ! metaObject; }
 
     Object *object;
+    const QMetaObject *metaObject;
+    const QMetaObject *resultMetaObject;
     QString name;
     bool isProperty;
     int minimumArguments;
@@ -58,6 +62,9 @@ int count();
 Member find(const QString & name);
 Member member(
         Object *object,
+        const QString & name);
+Member member(
+        const QMetaObject *metaObject,
         const QString & name);
 QStringList names();
 QVariant resolve(

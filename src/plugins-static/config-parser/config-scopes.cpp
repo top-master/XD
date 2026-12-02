@@ -8,6 +8,7 @@
 
 #include <QtCore/QMetaMethod>
 #include <QtCore/QMetaProperty>
+#include <QtCore/QMetaType>
 #include <QtCore/QThreadStorage>
 #include <QtCore/QVector>
 #include <QtCore/QWeakPointer>
@@ -68,16 +69,13 @@ struct ObjectMember
 };
 
 /*!
-    Lists the members of @a object that an expression may call, in the order
-    a name finds them: each property that Config::Object or a subclass
-    declares, then each dynamic property (see
-    Config::Object::dynamicValue()), then each public slot; nothing of
-    QObject itself, and no signal.
+    Appends each property that Config::Object or a subclass of @a meta
+    declares to @a members, and nothing of QObject itself.
 */
-static QList<ObjectMember > membersOf(const Config::Object *object)
+static void appendProperties(
+        const QMetaObject *meta,
+        QList<ObjectMember> *members)
 {
-    QList<ObjectMember > members;
-    const QMetaObject *meta = object->metaObject();
     // Collect declared Qt properties introduced by `Config::Object` subclasses.
     for (int i = Config::Object::staticMetaObject.propertyOffset();
          i < meta->propertyCount();
@@ -90,20 +88,18 @@ static QList<ObjectMember > membersOf(const Config::Object *object)
                 QString::fromLatin1(meta->property(i).name())
             )
         };
-        members << member;
+        members->append(member);
     }
-    const QList<QByteArray > dynamicNames = object->dynamicPropertyNames();
-    // Collect dynamic property names attached to the object instance.
-    for (int i = 0; i < dynamicNames.size(); ++i) {
-        const ObjectMember member = {
-            ObjectMember::DynamicProperty,
-            i,
-            Config::Condition::canonicalName(
-                QString::fromLatin1(dynamicNames.at(i))
-            )
-        };
-        members << member;
-    }
+}
+
+/*!
+    Appends each public slot that a subclass of @a meta declares to
+    @a members, and no signal or private helper.
+*/
+static void appendSlots(
+        const QMetaObject *meta,
+        QList<ObjectMember> *members)
+{
     // Collect public slots declared on `Config::Object` subclasses.
     for (int i = Config::Object::staticMetaObject.methodOffset();
          i < meta->methodCount();
@@ -121,25 +117,68 @@ static QList<ObjectMember > membersOf(const Config::Object *object)
                     QString::fromLatin1(method.name())
                 )
             };
-            members << member;
+            members->append(member);
         }
     }
+}
+
+/*!
+    Lists the members of @a object that an expression may call, in the order
+    a name finds them: each property that Config::Object or a subclass
+    declares, then each dynamic property (see
+    Config::Object::dynamicValue()), then each public slot; nothing of
+    QObject itself, and no signal.
+*/
+static QList<ObjectMember > membersOf(const Config::Object *object)
+{
+    QList<ObjectMember > members;
+    const QMetaObject *meta = object->metaObject();
+    appendProperties(meta, &members);
+    const QList<QByteArray > dynamicNames = object->dynamicPropertyNames();
+    // Collect dynamic property names attached to the object instance.
+    for (int i = 0; i < dynamicNames.size(); ++i) {
+        const ObjectMember member = {
+            ObjectMember::DynamicProperty,
+            i,
+            Config::Condition::canonicalName(
+                QString::fromLatin1(dynamicNames.at(i))
+            )
+        };
+        members << member;
+    }
+    appendSlots(meta, &members);
+    return members;
+}
+
+/*!
+    Lists the declared members of @a meta that an expression may call, in the
+    order a name finds them: each property that Config::Object or a subclass
+    declares, then each public slot; nothing of QObject itself, and no
+    signal.
+*/
+static QList<ObjectMember > membersOf(const QMetaObject *meta)
+{
+    QList<ObjectMember > members;
+    appendProperties(meta, &members);
+    appendSlots(meta, &members);
     return members;
 }
 
 /*!
     Builds the member @a name (in the form Config::Condition::canonicalName()
-    gives) that @a object offers, else a null member (see membersOf()); a
+    gives) that @a meta declares, else a null member (see membersOf()); a
     property wins over a slot of the same name, and the slots of one name
-    give the range of argument counts they take.
+    give the range of argument counts they take. A member that answers an
+    object keeps the class of that object in resultMetaObject while its
+    return type is registered with QMetaType; hence a step after a `.` is
+    found on the class the member names, without an instance of it.
 */
-static Config::Scopes::Member memberOf(
-        Config::Object *object,
+static Config::Scopes::Member metaMemberOf(
+        const QMetaObject *meta,
+        const QList<ObjectMember> &members,
         const QString & name)
 {
     Config::Scopes::Member member;
-    const QList<ObjectMember > members = membersOf(object);
-    const QMetaObject *meta = object->metaObject();
     bool found = false;
     // Match `name` against properties or widen arity bounds across slots.
     for (int i = 0; i < members.size(); ++i) {
@@ -148,7 +187,7 @@ static Config::Scopes::Member memberOf(
         if (item.name != name) {
             continue;
         }
-        member.object = object;
+        member.metaObject = meta;
         member.name = name;
         // Let properties win immediately over
         // overloaded slots sharing the name.
@@ -156,26 +195,61 @@ static Config::Scopes::Member memberOf(
             member.isProperty = true;
             member.minimumArguments = 0;
             member.maximumArguments = 0;
+            // A dynamic property has no declared type to read here.
+            if (item.kind == ObjectMember::Property) {
+                member.resultMetaObject = QMetaType::metaObjectForType(
+                    meta->property(item.index).userType()
+                );
+            }
             return member;
         }
-        const int count = meta->method(item.index).parameterCount();
+        const QMetaMethod method = meta->method(item.index);
+        const int count = method.parameterCount();
         member.minimumArguments = found
             ? qMin(member.minimumArguments, count)
             : count;
         member.maximumArguments = found
             ? qMax(member.maximumArguments, count)
             : count;
+        if (count == 0) {
+            member.resultMetaObject = QMetaType::metaObjectForType(
+                method.returnType()
+            );
+        }
         found = true;
+    }
+    return member;
+}
+
+/*!
+    Builds the member @a name (in the form Config::Condition::canonicalName()
+    gives) that @a object offers, else a null member (see membersOf()).
+*/
+static Config::Scopes::Member memberOf(
+        Config::Object *object,
+        const QString & name)
+{
+    const QMetaObject *meta = object->metaObject();
+    Config::Scopes::Member member = metaMemberOf(
+        meta,
+        membersOf(object),
+        name
+    );
+    if ( ! member.isNull()) {
+        member.object = object;
+        return member;
     }
     // Fall back to virtual dynamic properties
     // provided by subclasses like CfgObject.
-    if ( ! found && object->hasDynamicValue(name.toLatin1())) {
-        member.object = object;
-        member.name = name;
-        member.isProperty = true;
-        member.minimumArguments = 0;
-        member.maximumArguments = 0;
+    if ( ! object->hasDynamicValue(name.toLatin1())) {
+        return member;
     }
+    member.metaObject = meta;
+    member.object = object;
+    member.name = name;
+    member.isProperty = true;
+    member.minimumArguments = 0;
+    member.maximumArguments = 0;
     return member;
 }
 
@@ -555,6 +629,28 @@ Config::Scopes::Member Config::Scopes::member(
     return memberOf(object, Config::Condition::canonicalName(name));
 }
 
+// TRACE/plugins-static/config-parser #dotted steps; static meta-object.
+/*!
+    Builds the member @a name, in any spelling that
+    Config::Condition::canonicalName() makes equal, that @a metaObject
+    declares, such as the next step of `args.lineCount`, else a null member
+    (see Member::isNull()). Needs no instance of the class.
+*/
+Config::Scopes::Member Config::Scopes::member(
+        const QMetaObject *metaObject,
+        const QString & name)
+{
+    // Guard against member lookups on an unknown class.
+    if ( ! metaObject) {
+        return Member();
+    }
+    return metaMemberOf(
+        metaObject,
+        membersOf(metaObject),
+        Config::Condition::canonicalName(name)
+    );
+}
+
 /*!
     Calls @a member with @a arguments, for the place @a context stands for (see
     Config::Object::context()). An invalid value means it gives no result there.
@@ -564,8 +660,9 @@ QVariant Config::Scopes::resolve(
         const Evaluator::Context *context,
         const QVariantList & arguments)
 {
-    // Return invalid immediately for unresolved or missing scope members.
-    if (member.isNull()) {
+    // Return invalid immediately for a missing member, or one found without
+    // an instance to call.
+    if (member.isNull() || ! member.object) {
         return QVariant();
     }
     const ContextGuard guard(context);

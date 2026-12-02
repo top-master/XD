@@ -1026,19 +1026,16 @@ bool ExpressionCompiler::choice(bool isValue)
     whose name is already read: its arguments in parentheses, which a
     property, or a slot that takes none, may leave out. A `.` after a member
     that takes no arguments goes on to a member of the object it answers,
-    such as `cfg.wrapMax`. A step after a `.` is not looked up as the
-    condition compiles: the object exists only at the place the condition
-    runs at, which names it then (see Config::Object::context()), hence a
-    step that answers nothing there leaves the condition no value, as a
-    compile error would.
+    such as `cfg.wrapMax`. Each step after a `.` is found as the condition
+    compiles: a property answers an object the tool already holds, which the
+    compile reads, while a slot may build the object it answers, so the
+    compile walks the class its return type names instead (see
+    Config::Scopes::member(const QMetaObject *, ...)).
 */
 bool ExpressionCompiler::call(const QString &name)
 {
     Config::Scopes::Member function = Config::Scopes::find(name);
     QString path = name;
-    // Tells whether the name ends at a member whose arguments this compile
-    // checks: a step after a `.` is left to the place the condition runs at.
-    bool known = true;
     // Traverse dotted property or sub-object member chains left to right.
     while (this->peek() == QLL(".")) {
         this->take(QString(QLL(".")));
@@ -1052,10 +1049,29 @@ bool ExpressionCompiler::call(const QString &name)
             return false;
         }
         this->take(step);
-        // Leaves the step to the place, which alone knows the object the
-        // path so far answers (see `Config::Object::context()`).
-        known = false;
-        path += QLatin1Char('.') + step;
+        // TRACE/plugins-static/config-parser #dotted steps; static meta-object.
+        // Reads a property's object, which the tool already holds; a slot's
+        // object may not exist yet, hence its return type names the class.
+        Config::Object *object = Q_NULLPTR;
+        if (function.isProperty) {
+            const QVariant resolved = Config::Scopes::resolve(
+                function,
+                Q_NULLPTR,
+                QVariantList()
+            );
+            object = Config::Types::object(resolved);
+            function = Config::Scopes::member(object, step);
+        } else {
+            function = Config::Scopes::member(
+                function.resultMetaObject,
+                step
+            );
+        }
+        // Fail compilation if the step is not a member of that class.
+        if (function.isNull()) {
+            return false;
+        }
+        path += QLatin1Char('.') + function.name;
     }
     int count = 0;
     // Parse optional comma-separated call arguments enclosed in parentheses.
@@ -1078,12 +1094,10 @@ bool ExpressionCompiler::call(const QString &name)
             }
         }
     }
-    // Validate supplied argument count against the arity bounds of a member
-    // that the name reaches without a step after a `.`.
-    if (known
-        && (count < function.minimumArguments
-            || count > function.maximumArguments
-        )
+    // Validate supplied argument count against the arity bounds of the
+    // member that the name reaches.
+    if (count < function.minimumArguments
+        || count > function.maximumArguments
     ) {
         const QString wanted = function.minimumArguments
                 == function.maximumArguments
