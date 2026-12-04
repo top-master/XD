@@ -41,5 +41,8 @@ bool isOperandEnd(Token token);
 bool isMemberAccess(Token token);
 int operatorPrecedence(Token token);
 int textWidth(const QByteArray & text);
+int textWidth(
+        const char *data,
+        int size);
 
 #endif // PARSER_CODE_HELPERS_H

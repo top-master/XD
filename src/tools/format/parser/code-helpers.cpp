@@ -291,9 +291,37 @@ int operatorPrecedence(Token token)
 /*!
     Builds the width of @a text in characters.
 */
-int textWidth(const QByteArray & text)
+int textWidth(
+        const char *data,
+        int size)
 {
-    return QString::fromUtf8(text).size();
+    int width = 0;
+    const char *cur = data;
+    const char *end = data + qMax(0, size);
+    // Counts the ASCII bytes directly, which code text holds most of.
+    while (cur < end && static_cast<unsigned char >(*cur) < 0x80) {
+        ++cur;
+        ++width;
+    }
+    // Counts each later character once per lead byte, and a character past the
+    // basic plane as the two UTF-16 units that it takes.
+    for (; cur < end; ++cur) {
+        const unsigned char byte = static_cast<unsigned char >(*cur);
+        // Skips the continuation bytes that a longer character holds.
+        if ((byte & 0xC0) != 0x80) {
+            width += byte >= 0xF0 ? 2 : 1;
+        }
+    }
+    return width;
+}
+
+/*!
+    Builds the width of @a text in the characters it shows.
+*/
+int textWidth(
+        const QByteArray & text)
+{
+    return textWidth(text.constData(), text.size());
 }
 
 /*!

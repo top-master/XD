@@ -44,7 +44,7 @@ QVariant Config::Cache::get(
     // Check whether an entry exists for `key`
     // with an identical compiled program.
     if (entry != this->m_values.constEnd()) {
-        // Return the cached result only when the compiled program tokens match.
+        // Returns the cached result only when the compiled program tokens match.
         if (entry->program == program) {
             // Report a cache hit when the caller requested a status flag.
             if (found) {

@@ -146,15 +146,8 @@ void FormatCodeBackticksRule::runGroup(
     if (looksLikeCode(lines)) {
         return;
     }
-    QSet<QString > names;
-    // Collect identifier tokens declared or
-    // used in the file for exact matching.
-    for (int i = 0; i < document->symbols().size(); ++i) {
-        // Record every identifier lexem for lookup inside comment prose.
-        if (document->token(i) == IDENTIFIER) {
-            names.insert(QString::fromLatin1(document->lexem(i)));
-        }
-    }
+    // Looks up the code's own names, which the document builds once per file.
+    const QSet<QString > & names = document->codeNames();
     const QVector<bool > fenced = fencedLines(lines);
     // Walk lines in reverse order so that span edits preserve earlier offsets.
     for (int i = lines.size() - 1; i >= 0; --i) {

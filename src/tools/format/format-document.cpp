@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "./format-document.h"
+#include "./parser/code-helpers.h"
 #include "./parser/comment-helpers.h"
 #include "./parser/condition-context.h"
 #include "./parser/layout-helpers.h"
@@ -39,7 +40,7 @@ FormatDocument::FormatDocument(
         const QString & path)
     : m_text(text), m_path(path), m_language(FormatLanguage::Cpp)
     , m_inlineConfigured(false), m_pass(0), m_agentMode(false)
-    , m_commentChanged(false)
+    , m_commentChanged(false), m_codeNamesBuilt(false), m_lineHint(-1)
 {
     this->analyze();
 }
@@ -538,6 +539,9 @@ void FormatDocument::analyze()
     this->m_symbols.clear();
     this->m_comments.clear();
     this->m_lineStarts.clear();
+    this->m_lineHint = -1;
+    this->m_codeNames.clear();
+    this->m_codeNamesBuilt = false;
 
     // Finds the line starts.
     this->m_lineStarts.append(0);
@@ -606,6 +610,30 @@ void FormatDocument::analyze()
 
     this->analyzeLines();
     this->analyzeBrackets();
+}
+
+/*!
+    Lists the plain names the code of the file uses, once per file: the
+    lexem of every identifier token, which a comment rule looks up to tell a
+    name of the code from a plain word.
+*/
+const QSet<QString > &FormatDocument::codeNames() const
+{
+    // Builds the set on the first ask, then reuses it for every later one.
+    if ( ! this->m_codeNamesBuilt) {
+        this->m_codeNames.reserve(this->m_symbols.size() / 2);
+        // Collects each identifier token's text, skipping other token kinds.
+        for (int i = 0; i < this->m_symbols.size(); ++i) {
+            // Keeps only identifiers, which a comment may name.
+            if (this->m_symbols.at(i).token == IDENTIFIER) {
+                this->m_codeNames.insert(
+                    QString::fromLatin1(this->lexem(i))
+                );
+            }
+        }
+        this->m_codeNamesBuilt = true;
+    }
+    return this->m_codeNames;
 }
 
 /*!
@@ -967,6 +995,25 @@ FormatDocument::Scope FormatDocument::classifyBrace(
 */
 int FormatDocument::lineOf(int offset) const
 {
+    // Reuses the line found last while `offset` still falls inside it, which
+    // a scan of the tokens or the lines asks for again and again.
+    const int count = this->m_lineStarts.size();
+    const int hint = this->m_lineHint;
+    // Tests the last line found, and walks forward from it to `offset`.
+    if (hint >= 0 && hint < count) {
+        int line = hint;
+        // Advances while the next line starts at or before `offset`.
+        while (line + 1 < count && this->m_lineStarts.at(line + 1) <= offset) {
+            ++line;
+        }
+        // Walks back when `offset` lies before the hinted line.
+        while (line > 0 && this->m_lineStarts.at(line) > offset) {
+            --line;
+        }
+        this->m_lineHint = line;
+        return line + 1;
+    }
+
     int low = 0;
     int high = this->m_lineStarts.size() - 1;
     // Binary-searches `m_lineStarts` for the latest line starting <= `offset`.
@@ -980,7 +1027,22 @@ int FormatDocument::lineOf(int offset) const
             high = middle - 1;
         }
     }
+    this->m_lineHint = low;
     return low + 1;
+}
+
+/*!
+    Builds the column that @a offset reaches on its line, counting the line's
+    characters from one, without building the line's text.
+*/
+int FormatDocument::columnAt(int offset) const
+{
+    const int start = this->lineStart(this->lineOf(offset));
+    // Measures the line's own bytes up to `offset` in place.
+    return textWidth(
+        this->m_text.constData() + start,
+        qMax(0, offset - start)
+    );
 }
 
 /*!
@@ -1011,12 +1073,16 @@ int FormatDocument::lineEnd(int line) const
 QByteArray FormatDocument::lineText(int line) const
 {
     const int start = this->lineStart(line);
-    QByteArray text = this->m_text.mid(start, this->lineEnd(line) - start);
-    // Strips trailing `\r` from CRLF line endings.
-    if (text.endsWith('\r')) {
-        text.chop(1);
+    int length = this->lineEnd(line) - start;
+    // Keeps an empty or inverted slice empty.
+    if (length < 0) {
+        length = 0;
     }
-    return text;
+    // Strips trailing `\r` from CRLF line endings.
+    if (length > 0 && this->m_text.at(start + length - 1) == '\r') {
+        --length;
+    }
+    return QByteArray::fromRawData(this->m_text.constData() + start, length);
 }
 
 /*!
@@ -1067,7 +1133,15 @@ int FormatDocument::symbolEndLine(int index) const
 QByteArray FormatDocument::lexem(int index) const
 {
     const Symbol & symbol = this->m_symbols.at(index);
-    return this->m_text.mid(symbol.from, symbol.len);
+    // Builds the token's text as a view of the file's bytes, without copying
+    // them; the tokens keep the buffer they were lexed from alive.
+    if (symbol.len <= 0
+        || symbol.from < 0
+        || symbol.from >= symbol.source.size()
+    ) {
+        return QByteArray();
+    }
+    return symbol.source.mid(symbol.from, symbol.len);
 }
 
 /*!
@@ -1201,6 +1275,14 @@ bool FormatDocument::spansDirective(
 QByteArray FormatDocument::commentText(int index) const
 {
     const FormatComment & comment = this->m_comments.at(index);
+    // Builds the comment's text as a view of the file's bytes, without
+    // copying them.
+    if (comment.length <= 0
+        || comment.offset < 0
+        || comment.offset >= this->m_text.size()
+    ) {
+        return QByteArray();
+    }
     return this->m_text.mid(comment.offset, comment.length);
 }
 
@@ -1705,6 +1787,8 @@ void FormatDocument::resetTextAndAnalyze(
     }
     m_text = text;
     m_ruleCaches.clear();
+    m_codeNames.clear();
+    m_codeNamesBuilt = false;
     m_commentChanged = false;
     // Re-lexes tokens and refreshes inline directives when requested.
     if (reanalyze) {
@@ -1739,6 +1823,7 @@ void FormatDocument::spliceTextKeepTokens(
     const int deltaLines = text.count('\n') - removedNewlines;
 
     m_text.replace(offset, length, text);
+    this->m_lineHint = -1;
 
     // Updates line starts around `[offset, offset + text.size())` without
     // scanning the full file again.

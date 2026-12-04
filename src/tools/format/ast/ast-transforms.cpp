@@ -571,8 +571,11 @@ public:
         nextDoc->setAgentMode(doc->agentMode());
         nextDoc->setIncludePaths(doc->includePaths());
         nextDoc->setConfig(doc->config());
-        // Re-evaluates inline `@Format rule` blocks when buffer contains rules.
-        if (nextText.contains("Format rule") || nextText.contains('@')) {
+        // Re-evaluates the inline `@Format rule` blocks of a file that has
+        // them; a splice neither adds a comment nor edits one.
+        if (doc->hasInlineConfiguration()
+            || nextText.contains("Format rule")
+        ) {
             QString ignoredError;
             nextDoc->setInlineConfiguration(
                 doc->formatConfig(),
@@ -3453,7 +3456,6 @@ bool collectWrapArgumentsPass(
             source->symbols().at(close).from
         );
         const int line = source->symbolLine(i);
-        const int lineStart = source->lineStart(line);
         const int from = source->symbols().at(i).from;
         const FormatFileConfig & fileConfig = source->configAt(from);
         const int closeFrom = source->symbols().at(close).from;
@@ -3522,12 +3524,19 @@ bool collectWrapArgumentsPass(
             indent
         );
         layout.setKeepsCommentedLines(commentedList);
-        const int column = textWidth(source->codeSlice(
-            lineStart,
-            from,
-            true
-        ));
-        const QByteArray oneLine = layout.oneLine(i, close);
+        const int column = source->columnAt(from);
+        // Builds the list's one-line form, and its width, only when a check
+        // below asks for them; most lists fit and need neither.
+        QByteArray oneLine;
+        int oneLineWidth = -1;
+        const auto listWidth = [&]() -> int {
+            // Measures the one-line form, building it on the first ask.
+            if (oneLineWidth < 0) {
+                oneLine = layout.oneLine(i, close);
+                oneLineWidth = textWidth(oneLine);
+            }
+            return oneLineWidth;
+        };
         const bool endsInChain = layout.hasChain(
             arguments.last().first,
             arguments.last().second
@@ -3580,7 +3589,7 @@ bool collectWrapArgumentsPass(
             // Wraps overflowing wrapper calls (`oneLine > wrapMax`) whose inner
             // call head itself already reaches `wrapBegin` (`wrapColumn`).
             wrapsOverflowingSingleArg = headEnd >= 0
-                && column + textWidth(oneLine)
+                && column + listWidth()
                     + closingTrailingWidth(source, close)
                         > wrapMaxAt(source, from)
                 && column
@@ -3601,7 +3610,7 @@ bool collectWrapArgumentsPass(
             && ! endsInChain
             && (isSplit
                 ? lineOverflowsMax
-                : column + textWidth(oneLine)
+                : column + listWidth()
                     + closingTrailingWidth(source, close)
                         > wrapMaxAt(source, from));
         const bool mayBreak = (hasMultipleOrChain || wrapsOverflowingSingleArg)
@@ -3614,7 +3623,7 @@ bool collectWrapArgumentsPass(
                     || exceedsMax
                 : over || wrapsOverflowingSingleArg);
         const bool needsBreak = mayBreak
-            && column + textWidth(oneLine) > wrapColumn(source, from);
+            && column + listWidth() > wrapColumn(source, from);
         const bool isMisplaced = mayBreak
             && hasMisplacedLines(source, i, close, indent, extraPad);
         // Leaves fitting lists untouched or only joins an orphaned `)`.
@@ -4956,6 +4965,8 @@ void collectQualifyMembers(
         QHash<int, int > *pendingLineShift)
 {
     FormatScopeConditions conditions(source);
+    // Keeps each body's local names, which its own members ask about again.
+    QHash<int, QSet<QByteArray > > shadowedCache;
     // Evaluates every identifier token outside preprocessor directives.
     for (int index = 0; index < source->symbols().size(); ++index) {
         // Skips non-identifiers and tokens on preprocessor directive lines.
@@ -4981,12 +4992,21 @@ void collectQualifyMembers(
             continue;
         }
         const int closing = source->match(scope.body);
-        QSet<QByteArray > shadowed = declaredLocalNames(
-            source,
-            scope.params + 1,
-            source->match(scope.params)
-        );
-        shadowed.unite(declaredLocalNames(source, scope.body + 1, closing));
+        QSet<QByteArray > shadowed;
+        const QHash<int, QSet<QByteArray > >::const_iterator knownShadows =
+            shadowedCache.constFind(scope.body);
+        // Collects the body's local names on its first member, then reuses them.
+        if (knownShadows == shadowedCache.constEnd()) {
+            shadowed = declaredLocalNames(
+                source,
+                scope.params + 1,
+                source->match(scope.params)
+            );
+            shadowed.unite(declaredLocalNames(source, scope.body + 1, closing));
+            shadowedCache.insert(scope.body, shadowed);
+        } else {
+            shadowed = *knownShadows;
+        }
         const Token before = index > 0 ? source->token(index - 1) : NOTOKEN;
         const Token after = source->token(index + 1);
         const bool hasThis = index >= 2

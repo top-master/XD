@@ -3,7 +3,22 @@
 
 #include "./config-name.h"
 
+#include <QtCore/QGlobalStatic>
 #include <QtCore/QRegExp>
+
+namespace {
+
+/// Matches a C++ name: identifiers joined by `::`, `*` standing for any part.
+Q_GLOBAL_STATIC_WITH_ARGS(QRegExp, plainName, (QString(QLL(
+    "(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*"
+))))
+
+/// Matches such a name, with any arguments of a call in parentheses after it.
+Q_GLOBAL_STATIC_WITH_ARGS(QRegExp, callName, (QString(QLL(
+    "(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*(\\(.*\\))?"
+))))
+
+} // namespace
 
 /*!
     @class Config::Name
@@ -42,19 +57,16 @@ Config::Match Config::Name::match(
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
     Config::Match out;
-    QString pattern = QString(QLL("(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*"));
-    // Extend the name grammar with an optional
-    // call-argument suffix when enabled.
-    if (this->m_takesCall) {
-        pattern += QLL("(\\(.*\\))?");
-    }
-    const QRegExp name(pattern);
-    // Reject trimmed values that do not match
-    // the qualified C++ identifier pattern.
-    if ( ! name.exactMatch(value.trimmed())) {
+    // Picks the grammar of a name, or of a name with a call after it.
+    const QRegExp & name = this->m_takesCall
+        ? *callName()
+        : *plainName();
+    const QString trimmed = value.trimmed();
+    // Rejects trimmed values that do not match the qualified name grammar.
+    if ( ! name.exactMatch(trimmed)) {
         return out;
     }
-    out.result = value.trimmed();
+    out.result = trimmed;
     out.isValid = true;
     return out;
 }

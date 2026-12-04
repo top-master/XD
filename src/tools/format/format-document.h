@@ -55,6 +55,7 @@ public:
     inline const QByteArray &text() const { return m_text; }
     inline const QString &path() const { return m_path; }
     inline const Symbols &symbols() const { return m_symbols; }
+    const QSet<QString > &codeNames() const;
     inline const QList<FormatComment > &comments() const { return m_comments; }
     inline const QList<FormatIssue > &issues() const { return m_issues; }
     inline int lineCount() const { return m_lineStarts.size(); }
@@ -115,6 +116,7 @@ public:
             QByteArray *replacedLine = Q_NULLPTR);
 
     int lineOf(int offset) const;
+    int columnAt(int offset) const;
     int lineStart(int line) const;
     int lineEnd(int line) const;
     QByteArray lineText(int line) const;
@@ -262,6 +264,9 @@ private:
     QVector<int > m_matches;
     QVector<int > m_scopes;
     QVector<int > m_braceScopes;
+    mutable QSet<QString > m_codeNames;
+    mutable bool m_codeNamesBuilt;
+    mutable int m_lineHint;
     QVector<int > m_lineFirstSymbols;
     QVector<int > m_lineLastSymbols;
     QVector<bool > m_directiveLines;

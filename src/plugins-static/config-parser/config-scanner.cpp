@@ -5,6 +5,10 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+#include <QtCore/QHash>
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
+#include <QtCore/QStringList>
 
 /*!
     @class Config::Scanner
@@ -18,6 +22,28 @@
 
 /// Holds the root that findRoot() returns in place of the one it finds.
 Q_GLOBAL_STATIC(QString, rootOverride)
+
+namespace {
+
+/// Keeps what one run found on disk, which it asks about for each file again.
+struct PathCache
+{
+    QMutex mutex;
+    QHash<QString, QString > roots;
+    QHash<QString, QStringList > files;
+};
+
+Q_GLOBAL_STATIC(PathCache, pathCache)
+
+/// Forgets what the cache kept, for a root that another place replaces.
+void clearPathCache()
+{
+    QMutexLocker locker(&pathCache()->mutex);
+    pathCache()->roots.clear();
+    pathCache()->files.clear();
+}
+
+} // namespace
 
 /*!
     Builds the root of the project that @a path belongs to: the folder that
@@ -33,17 +59,32 @@ QString Config::Scanner::findRoot(const QString & path)
     const QFileInfo info(path);
     const QString start = QDir::cleanPath(info.isDir() ? info.absoluteFilePath()
                                                        : info.absolutePath());
+    // Answers the folder's root again without walking up to it once more.
+    {
+        QMutexLocker locker(&pathCache()->mutex);
+        const QHash<QString, QString >::const_iterator known =
+            pathCache()->roots.constFind(start);
+        // Returns the root that the folder's earlier ask found.
+        if (known != pathCache()->roots.constEnd()) {
+            return *known;
+        }
+    }
     QDir dir(start);
     // Ascend ancestor directories until a `.git`
     // root marker or filesystem root appears.
     for (;;) {
         // Stop at the first ancestor holding a `.git` file or directory.
         if (QFileInfo(dir.filePath(QString(QLL(".git")))).exists()) {
-            return QDir::cleanPath(dir.absolutePath());
+            const QString root = QDir::cleanPath(dir.absolutePath());
+            QMutexLocker locker(&pathCache()->mutex);
+            pathCache()->roots.insert(start, root);
+            return root;
         }
         // Fall back to the starting directory
         // if no repository root exists above.
         if ( ! dir.cdUp()) {
+            QMutexLocker locker(&pathCache()->mutex);
+            pathCache()->roots.insert(start, start);
             return start;
         }
     }
@@ -98,6 +139,8 @@ Config::RootOverride::RootOverride(
     : m_previous(Config::Scanner::findRoot(path))
 {
     *rootOverride = root;
+    // Drops what the cache kept for another root, which no longer holds.
+    clearPathCache();
 }
 
 /*!
@@ -107,6 +150,8 @@ Config::RootOverride::RootOverride(
 Config::RootOverride::~RootOverride()
 {
     *rootOverride = m_previous;
+    // Drops what the cache kept under this override's root.
+    clearPathCache();
 }
 
 /*!
@@ -118,9 +163,24 @@ QStringList Config::Scanner::levelFiles(
         const QString & path,
         const QString & fileName)
 {
+    const QFileInfo info(path);
+    const QString folder = QDir::cleanPath(
+        info.isDir() ? info.absoluteFilePath() : info.absolutePath()
+    );
+    const QString key = folder + QLatin1Char('\n') + fileName;
+    // Answers again with the files that this folder's earlier ask found.
+    {
+        QMutexLocker locker(&pathCache()->mutex);
+        const QHash<QString, QStringList >::const_iterator known =
+            pathCache()->files.constFind(key);
+        // Returns the files linked along the folder's levels, now found.
+        if (known != pathCache()->files.constEnd()) {
+            return *known;
+        }
+    }
     QStringList files;
-    const QString root = Config::Scanner::findRoot(path);
-    const QStringList folders = Config::Scanner::levelFolders(root, path);
+    const QString root = Config::Scanner::findRoot(folder);
+    const QStringList folders = Config::Scanner::levelFolders(root, folder);
     // Collect existing config files along the
     // hierarchy from root to deepest level.
     for (int i = 0; i < folders.size(); ++i) {
@@ -130,5 +190,7 @@ QStringList Config::Scanner::levelFiles(
             files << file;
         }
     }
+    QMutexLocker locker(&pathCache()->mutex);
+    pathCache()->files.insert(key, files);
     return files;
 }
