@@ -8,7 +8,6 @@
 #include <QtCore/QHash>
 #include <QtCore/QMutex>
 #include <QtCore/QMutexLocker>
-#include <QtCore/QStringList>
 
 /*!
     @class Config::Scanner
@@ -25,12 +24,11 @@ Q_GLOBAL_STATIC(QString, rootOverride)
 
 namespace {
 
-/// Keeps what one run found on disk, which it asks about for each file again.
+/// Keeps the root that one run found, which it asks about for each file.
 struct PathCache
 {
     QMutex mutex;
     QHash<QString, QString > roots;
-    QHash<QString, QStringList > files;
 };
 
 Q_GLOBAL_STATIC(PathCache, pathCache)
@@ -40,7 +38,6 @@ void clearPathCache()
 {
     QMutexLocker locker(&pathCache()->mutex);
     pathCache()->roots.clear();
-    pathCache()->files.clear();
 }
 
 } // namespace
@@ -167,17 +164,6 @@ QStringList Config::Scanner::levelFiles(
     const QString folder = QDir::cleanPath(
         info.isDir() ? info.absoluteFilePath() : info.absolutePath()
     );
-    const QString key = folder + QLatin1Char('\n') + fileName;
-    // Answers again with the files that this folder's earlier ask found.
-    {
-        QMutexLocker locker(&pathCache()->mutex);
-        const QHash<QString, QStringList >::const_iterator known =
-            pathCache()->files.constFind(key);
-        // Returns the files linked along the folder's levels, now found.
-        if (known != pathCache()->files.constEnd()) {
-            return *known;
-        }
-    }
     QStringList files;
     const QString root = Config::Scanner::findRoot(folder);
     const QStringList folders = Config::Scanner::levelFolders(root, folder);
@@ -190,7 +176,5 @@ QStringList Config::Scanner::levelFiles(
             files << file;
         }
     }
-    QMutexLocker locker(&pathCache()->mutex);
-    pathCache()->files.insert(key, files);
     return files;
 }

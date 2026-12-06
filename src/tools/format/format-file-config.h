@@ -184,7 +184,13 @@ public:
     QString inlineOverride;
 
 private:
+
+    bool computedHasExpression(const QString & key) const;
+
     mutable Config::Cache m_cache;
+    /// Remembers the kind of each setting that the settings give it, which
+    /// `hasExpression()` makes out anew for each ask otherwise.
+    mutable QHash<QString, bool > m_expressionCache;
 };
 
 #endif // FORMAT_FILE_CONFIG_H

@@ -6,6 +6,30 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
 
+namespace {
+
+/// Lists the types whose constructor call cannot be copied, but is built.
+const char *const uncopyableTypes[] = {
+    "QFile",
+    "QSaveFile",
+    "QScopedPointer",
+    "QMutexLocker",
+    "QReadLocker",
+    "QWriteLocker",
+    "QDirIterator",
+    "QTextStream",
+    "QDataStream",
+    "QProcess",
+    "QSettings",
+    "QEventLoop",
+    "QFileInfo",
+    "QDir",
+    "QRegularExpression",
+    "QRegExp"
+};
+
+} // namespace
+
 /*!
     Tells whether @a token can end a type's name before a `&` or a `>`: a
     name, a built-in type, a qualifier, or a template's closing bracket.
@@ -297,7 +321,7 @@ int textWidth(
 {
     int width = 0;
     const char *cur = data;
-    const char *end = data + qMax(0, size);
+    const char *end = data + size;
     // Counts the ASCII bytes directly, which code text holds most of.
     while (cur < end && static_cast<unsigned char >(*cur) < 0x80) {
         ++cur;
@@ -318,8 +342,7 @@ int textWidth(
 /*!
     Builds the width of @a text in the characters it shows.
 */
-int textWidth(
-        const QByteArray & text)
+int textWidth(const QByteArray & text)
 {
     return textWidth(text.constData(), text.size());
 }
@@ -616,30 +639,15 @@ void reportStatementShapes(
     // Takes one argument that is a member call, such as `server->url(x)`,
     // and leaves out the types that cannot be copied, and the ones built
     // from a path or a pattern.
-    static const char *const uncopyable[] = {
-        "QFile",
-        "QSaveFile",
-        "QScopedPointer",
-        "QMutexLocker",
-        "QReadLocker",
-        "QWriteLocker",
-        "QDirIterator",
-        "QTextStream",
-        "QDataStream",
-        "QProcess",
-        "QSettings",
-        "QEventLoop",
-        "QFileInfo",
-        "QDir",
-        "QRegularExpression",
-        "QRegExp"
-    };
     const QByteArray type = document->lexem(document->token(start) == CONST
         ? start + 1 : start);
     // Excludes non-copyable RAII Qt classes that require direct construction.
-    for (size_t u = 0; u < sizeof(uncopyable) / sizeof(uncopyable[0]); ++u) {
+    for (size_t u = 0;
+        u < sizeof(uncopyableTypes) / sizeof(uncopyableTypes[0]);
+        ++u
+    ) {
         // Returns without warning when `type` matches an uncopyable class.
-        if (type == uncopyable[u]) {
+        if (type == uncopyableTypes[u]) {
             return;
         }
     }

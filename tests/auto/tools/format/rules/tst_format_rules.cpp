@@ -215,6 +215,8 @@ private slots:
     void testArgsWrap_shouldFollowSettings();
     void testArgsWrap_shouldJoinArgs_data();
     void testArgsWrap_shouldJoinArgs();
+    void testLayout_shouldKeepTheWrapItWrote_data();
+    void testLayout_shouldKeepTheWrapItWrote();
     void testDocTagSign_shouldPickSign_data();
     void testWrapChainAt_shouldKeepLeadingOperators_data();
     void testWrapChainAt_shouldKeepLeadingOperators();
@@ -8025,6 +8027,78 @@ void tst_FormatRules::testArgsWrap_shouldJoinArgs()
         path
     ));
     QCOMPARE(again.text, output);
+}
+
+/// Builds a file whose `f()` holds @p body as its lines.
+static QByteArray wrappedBodyFile(const QByteArray & body)
+{
+    return "void f()\n{\n" + body + "}\n";
+}
+
+void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
+{
+    QTest::addColumn<QByteArray >("text");
+    QTest::newRow("an assignment wrapped at its `&&`")
+        << wrappedBodyFile(
+            "    if (eligible) {\n"
+                "        eligible = eligible\n"
+                "            && (over || textWidth(source->codeLineText(line)) > limit);\n"
+                "    }\n"
+        );
+    QTest::newRow("a group broken before its `&&`")
+        << wrappedBodyFile(
+            "    if ((token == LPAREN || token == LBRACK)\n"
+            "        && document->match(k) > k\n"
+            "    ) {\n"
+            "        k = document->match(k);\n"
+            "    }\n"
+        );
+    QTest::newRow("a ternary that keeps both branches")
+        << wrappedBodyFile(
+            "    const QByteArray closePad = pad.size() >= 4\n"
+            "        ? pad.left(pad.size() - 4) : pad;\n"
+        );
+    QTest::newRow("a lambda with a statement per line")
+        << wrappedBodyFile(
+            "    const auto total = [&]() -> int {\n"
+            "        one = g(i);\n"
+            "        two = h(one);\n"
+            "        return two;\n"
+            "    };\n"
+        );
+    QTest::newRow("a loop header over three lines")
+        << wrappedBodyFile(
+            "    for (size_t u = 0;\n"
+            "        u < sizeof(types) / sizeof(types[0]);\n"
+            "        ++u\n"
+            "    ) {\n"
+            "        any = true;\n"
+            "    }\n"
+        );
+    QTest::newRow("a condition that breaks at each `||`")
+        << wrappedBodyFile(
+            "    if (name == QLL(\"one\")\n"
+            "        || name == QLL(\"two\")\n"
+            "        || name == QLL(\"three\")\n"
+            "    ) {\n"
+            "        found = true;\n"
+            "    }\n"
+        );
+}
+
+/// Formats each row's code, which the tool's own layout already wrote, with
+/// every rule, and expects it to stay as it is, run after run.
+void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote()
+{
+    QFETCH(QByteArray, text);
+    const FormatResult result = qMove(this->formatWith(QString(), text));
+    qExpect(result.error)->toBeEmpty();
+    QCOMPARE(result.text, text);
+    const FormatResult again = qMove(this->formatWith(
+        QString(),
+        result.text
+    ));
+    QCOMPARE(again.text, text);
 }
 
 void tst_FormatRules::testDocTagSign_shouldPickSign_data()

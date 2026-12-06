@@ -626,9 +626,7 @@ const QSet<QString > &FormatDocument::codeNames() const
         for (int i = 0; i < this->m_symbols.size(); ++i) {
             // Keeps only identifiers, which a comment may name.
             if (this->m_symbols.at(i).token == IDENTIFIER) {
-                this->m_codeNames.insert(
-                    QString::fromLatin1(this->lexem(i))
-                );
+                this->m_codeNames.insert(QString::fromLatin1(this->lexem(i)));
             }
         }
         this->m_codeNamesBuilt = true;
@@ -1003,7 +1001,9 @@ int FormatDocument::lineOf(int offset) const
     if (hint >= 0 && hint < count) {
         int line = hint;
         // Advances while the next line starts at or before `offset`.
-        while (line + 1 < count && this->m_lineStarts.at(line + 1) <= offset) {
+        while (line + 1 < count
+            && this->m_lineStarts.at(line + 1) <= offset
+        ) {
             ++line;
         }
         // Walks back when `offset` lies before the hinted line.
@@ -1039,10 +1039,7 @@ int FormatDocument::columnAt(int offset) const
 {
     const int start = this->lineStart(this->lineOf(offset));
     // Measures the line's own bytes up to `offset` in place.
-    return textWidth(
-        this->m_text.constData() + start,
-        qMax(0, offset - start)
-    );
+    return textWidth(this->m_text.constData() + start, offset - start);
 }
 
 /*!
@@ -1074,15 +1071,14 @@ QByteArray FormatDocument::lineText(int line) const
 {
     const int start = this->lineStart(line);
     int length = this->lineEnd(line) - start;
-    // Keeps an empty or inverted slice empty.
-    if (length < 0) {
-        length = 0;
-    }
     // Strips trailing `\r` from CRLF line endings.
     if (length > 0 && this->m_text.at(start + length - 1) == '\r') {
         --length;
     }
-    return QByteArray::fromRawData(this->m_text.constData() + start, length);
+    return QByteArray::fromRawData(
+        this->m_text.constData() + start,
+        length
+    );
 }
 
 /*!
@@ -1133,14 +1129,8 @@ int FormatDocument::symbolEndLine(int index) const
 QByteArray FormatDocument::lexem(int index) const
 {
     const Symbol & symbol = this->m_symbols.at(index);
-    // Builds the token's text as a view of the file's bytes, without copying
-    // them; the tokens keep the buffer they were lexed from alive.
-    if (symbol.len <= 0
-        || symbol.from < 0
-        || symbol.from >= symbol.source.size()
-    ) {
-        return QByteArray();
-    }
+    // Reads the token's bytes from the buffer it was lexed from, which the
+    // token holds, not from the text that a splice may have replaced since.
     return symbol.source.mid(symbol.from, symbol.len);
 }
 
@@ -1275,14 +1265,6 @@ bool FormatDocument::spansDirective(
 QByteArray FormatDocument::commentText(int index) const
 {
     const FormatComment & comment = this->m_comments.at(index);
-    // Builds the comment's text as a view of the file's bytes, without
-    // copying them.
-    if (comment.length <= 0
-        || comment.offset < 0
-        || comment.offset >= this->m_text.size()
-    ) {
-        return QByteArray();
-    }
     return this->m_text.mid(comment.offset, comment.length);
 }
 
@@ -1519,20 +1501,14 @@ bool FormatDocument::isCodeWhitespace(
     Builds the slice [@a from, @a to) with unprotected comments hidden from
     code layout: when @a keepWidth is set, comment bytes become spaces so
     column widths stay intact; otherwise unprotected comments are omitted.
+    The note held between the arguments of a call is left out, and then
+    takes the room it had:
+
+    ```cpp
+    foo(a, b)
+    foo(a          , b)
+    ```
 */
-// ```
-// // Before (`keepWidth = false`):
-// foo(a /* note */, b)
-// // After:
-// foo(a, b)
-// ```
-//
-// ```
-// // Before (`keepWidth = true`):
-// foo(a /* note */, b)
-// // After:
-// foo(a           , b)
-// ```
 QByteArray FormatDocument::codeSlice(
         int from,
         int to,

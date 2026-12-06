@@ -767,16 +767,18 @@ bool FormatScopeConditions::nameHolds(
     }
     // Tells whether the signature at `token` holds a parameter list, and,
     // for `is-definition`, whether a body follows its `)`.
-    if (name == QLL("isDeclaration") || name == QLL("isDecl")
-        || name == QLL("isDefinition") || name == QLL("isDef")
+    if (name == QLL("isDeclaration")
+        || name == QLL("isDecl")
+        || name == QLL("isDefinition")
+        || name == QLL("isDef")
     ) {
         const int target = this->argumentTarget(token);
         const bool signature = target >= 0
             && isDeclarationParen(m_document, target);
         const bool definition = name == QLL("isDefinition")
             || name == QLL("isDef");
-        *value = signature
-            && ( ! definition || signatureHasBody(m_document, target));
+        *value = signature && ( ! definition
+            || signatureHasBody(m_document, target));
         return true;
     }
     // Resolves whether the enclosing member function is outline or template.

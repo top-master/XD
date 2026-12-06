@@ -2535,7 +2535,9 @@ static bool isSpecifierAfter(
             return false;
         }
         // Skips the `(...)` of attribute lists before the words after them.
-        if ((token == LPAREN || token == LBRACK)
+        if ((token == LPAREN
+                || token == LBRACK
+            )
             && document->match(k) > k
         ) {
             k = document->match(k);
@@ -2638,7 +2640,8 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
         && wrapsSpecifiers
     ) {
         const QByteArray closePad = pad.size() >= 4
-            ? pad.left(pad.size() - 4) : pad;
+            ? pad.left(pad.size() - 4)
+            : pad;
         text.chop(suffix.size());
         text += '\n' + closePad + suffix;
     }

@@ -321,7 +321,7 @@ FormatArgsArray *FormatConditionContext::callArguments() const
 void FormatConditionContext::registerObjects()
 {
     // TRACE/tools/format #dotted steps; static meta-object.
-    qRegisterMetaType<FormatArgsArray *>("FormatArgsArray*");
+    qRegisterMetaType<FormatArgsArray * >("FormatArgsArray*");
     Config::Scopes::addGlobalSetup(&FormatConditionContext::setGlobalObjects);
 }
 

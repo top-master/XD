@@ -522,79 +522,77 @@ public:
     */
     bool commitPhase(
             const SpanList & rawSpans,
-            bool buildNextDoc = true)
-    {
-        // Skips re-parsing cleanly when the pass proposed no spans at all.
-        if (rawSpans.isEmpty()) {
-            return false;
-        }
-        const SpanList spans = filterNonOverlapping(doc, rawSpans);
-        // Skips re-parsing when every candidate
-        // span overlapped or matched text.
-        if (spans.isEmpty()) {
-            return false;
-        }
-
-        QList<FormatIssue > issues = doc->issues();
-        QList<FormatIssue > requests = doc->requests();
-        shiftRangesAndIssues(doc, spans, &lineRanges, &issues, &requests);
-
-        const QByteArray & oldText = doc->text();
-        QByteArray nextText;
-        nextText.reserve(oldText.size() + 64);
-        int cursor = 0;
-        // Splices accepted span bytes sequentially
-        // into the updated text buffer.
-        for (int i = 0; i < spans.size(); ++i) {
-            const AstTransformState::SpanRewrite & s = spans.at(i);
-            nextText.append(oldText.constData() + cursor, s.from - cursor);
-            nextText.append(s.bytes);
-            cursor = s.to;
-        }
-        nextText.append(
-            oldText.constData() + cursor,
-            oldText.size() - cursor
-        );
-
-        // Updates ranges and issues in place without
-        // constructing a new document.
-        if ( ! buildNextDoc) {
-            doc->setIssues(issues);
-            doc->setRequests(requests);
-            doc->setLineRanges(lineRanges);
-            return true;
-        }
-
-        QSharedPointer<FormatDocument > nextDoc(
-                new FormatDocument(nextText, doc->path()));
-        nextDoc->setFormatConfig(doc->formatConfig());
-        nextDoc->setAgentMode(doc->agentMode());
-        nextDoc->setIncludePaths(doc->includePaths());
-        nextDoc->setConfig(doc->config());
-        // Re-evaluates the inline `@Format rule` blocks of a file that has
-        // them; a splice neither adds a comment nor edits one.
-        if (doc->hasInlineConfiguration()
-            || nextText.contains("Format rule")
-        ) {
-            QString ignoredError;
-            nextDoc->setInlineConfiguration(
-                doc->formatConfig(),
-                &ignoredError
-            );
-        }
-        nextDoc->setLineRanges(lineRanges);
-        nextDoc->setIssues(issues);
-        nextDoc->setRequests(requests);
-
-        ownedDoc = nextDoc;
-        doc = ownedDoc.data();
-        return true;
-    }
+            bool buildNextDoc = true);
 
     FormatDocument *doc;
     QSharedPointer<FormatDocument > ownedDoc;
     QVector<QPair<int, int > > lineRanges;
 };
+
+bool TransformContext::commitPhase(
+        const SpanList & rawSpans,
+        bool buildNextDoc)
+{
+    // Skips re-parsing cleanly when the pass proposed no spans at all.
+    if (rawSpans.isEmpty()) {
+        return false;
+    }
+    const SpanList spans = filterNonOverlapping(doc, rawSpans);
+    // Skips re-parsing when every candidate
+    // span overlapped or matched text.
+    if (spans.isEmpty()) {
+        return false;
+    }
+
+    QList<FormatIssue > issues = doc->issues();
+    QList<FormatIssue > requests = doc->requests();
+    shiftRangesAndIssues(doc, spans, &lineRanges, &issues, &requests);
+
+    const QByteArray & oldText = doc->text();
+    QByteArray nextText;
+    nextText.reserve(oldText.size() + 64);
+    int cursor = 0;
+    // Splices accepted span bytes sequentially
+    // into the updated text buffer.
+    for (int i = 0; i < spans.size(); ++i) {
+        const AstTransformState::SpanRewrite & s = spans.at(i);
+        nextText.append(oldText.constData() + cursor, s.from - cursor);
+        nextText.append(s.bytes);
+        cursor = s.to;
+    }
+    nextText.append(oldText.constData() + cursor, oldText.size() - cursor);
+
+    // Updates ranges and issues in place without
+    // constructing a new document.
+    if ( ! buildNextDoc) {
+        doc->setIssues(issues);
+        doc->setRequests(requests);
+        doc->setLineRanges(lineRanges);
+        return true;
+    }
+
+    QSharedPointer<FormatDocument > nextDoc(
+            new FormatDocument(nextText, doc->path()));
+    nextDoc->setFormatConfig(doc->formatConfig());
+    nextDoc->setAgentMode(doc->agentMode());
+    nextDoc->setIncludePaths(doc->includePaths());
+    nextDoc->setConfig(doc->config());
+    // Re-evaluates the inline `@Format rule` blocks of a file that has
+    // them; a splice neither adds a comment nor edits one.
+    if (doc->hasInlineConfiguration()
+        || nextText.contains("Format rule")
+    ) {
+        QString ignoredError;
+        nextDoc->setInlineConfiguration(doc->formatConfig(), &ignoredError);
+    }
+    nextDoc->setLineRanges(lineRanges);
+    nextDoc->setIssues(issues);
+    nextDoc->setRequests(requests);
+
+    ownedDoc = nextDoc;
+    doc = ownedDoc.data();
+    return true;
+}
 
 /// Counts same-line closing brackets plus `;`, `,`, or ` {` after `close`.
 static int closingTrailingWidth(
@@ -3248,19 +3246,20 @@ void collectWrapParameters(
             // `[Structure] wrapArgsOver` lets it, such as one per line for
             // a signature, or one whose line exceeds `limit`.
             const bool over = conditions.argsOver(index, items.size());
-            eligible = eligible
-                && (over || textWidth(source->codeLineText(line)) > limit);
+            eligible = eligible && (over
+                || textWidth(source->codeLineText(line)) > limit);
             const int last = source->lastSymbolOfLine(line);
             // Checks width up to inline `{` when
             // an inline body shares the line.
             for (int token = closing + 1; token <= last && eligible; ++token) {
                 // Uses width before `{` as the signature length when inline.
                 if (source->token(token) == LBRACE) {
-                    eligible = over || textWidth(source->codeSlice(
-                        source->lineStart(line),
-                        source->symbols().at(token).from,
-                        true
-                    )) > limit;
+                    eligible = over
+                        || textWidth(source->codeSlice(
+                            source->lineStart(line),
+                            source->symbols().at(token).from,
+                            true
+                        )) > limit;
                 }
             }
         }
@@ -3422,6 +3421,24 @@ void collectWrapParameters(
 }
 
 /*!
+    Answers the width of the one-line form of the argument list that
+    @a layout lays out from @a i to @a close, building it on the first ask
+    of @a width and keeping it for the asks after that.
+*/
+static int listOneLineWidth(
+        FormatExpressionLayout &layout,
+        int i,
+        int close,
+        int *width)
+{
+    // Builds the list's one-line form on its first ask, then reuses its width.
+    if (*width < 0) {
+        *width = textWidth(layout.oneLine(i, close));
+    }
+    return *width;
+}
+
+/*!
     Wraps overflowing function call and braced initializer argument lists.
 */
 bool collectWrapArgumentsPass(
@@ -3525,18 +3542,9 @@ bool collectWrapArgumentsPass(
         );
         layout.setKeepsCommentedLines(commentedList);
         const int column = source->columnAt(from);
-        // Builds the list's one-line form, and its width, only when a check
+        // Measures the list's one-line form, and its width, only when a check
         // below asks for them; most lists fit and need neither.
-        QByteArray oneLine;
-        int oneLineWidth = -1;
-        const auto listWidth = [&]() -> int {
-            // Measures the one-line form, building it on the first ask.
-            if (oneLineWidth < 0) {
-                oneLine = layout.oneLine(i, close);
-                oneLineWidth = textWidth(oneLine);
-            }
-            return oneLineWidth;
-        };
+        int listWidth = -1;
         const bool endsInChain = layout.hasChain(
             arguments.last().first,
             arguments.last().second
@@ -3589,7 +3597,7 @@ bool collectWrapArgumentsPass(
             // Wraps overflowing wrapper calls (`oneLine > wrapMax`) whose inner
             // call head itself already reaches `wrapBegin` (`wrapColumn`).
             wrapsOverflowingSingleArg = headEnd >= 0
-                && column + listWidth()
+                && column + listOneLineWidth(layout, i, close, &listWidth)
                     + closingTrailingWidth(source, close)
                         > wrapMaxAt(source, from)
                 && column
@@ -3610,20 +3618,23 @@ bool collectWrapArgumentsPass(
             && ! endsInChain
             && (isSplit
                 ? lineOverflowsMax
-                : column + listWidth()
+                : column + listOneLineWidth(layout, i, close, &listWidth)
                     + closingTrailingWidth(source, close)
                         > wrapMaxAt(source, from));
         const bool mayBreak = (hasMultipleOrChain || wrapsOverflowingSingleArg)
             && ( ! conditions.argsOverIsRule(i)
                 ? isBrace
                     || (endsInChain
-                        && ( ! isSplit || argumentsBelow || lineOverflowsMax))
+                        && ( ! isSplit
+                            || argumentsBelow
+                            || lineOverflowsMax))
                     || over
                     || reachesWrapArgsAt(source, &conditions, i)
                     || exceedsMax
                 : over || wrapsOverflowingSingleArg);
         const bool needsBreak = mayBreak
-            && column + listWidth() > wrapColumn(source, from);
+            && column + listOneLineWidth(layout, i, close, &listWidth)
+                    > wrapColumn(source, from);
         const bool isMisplaced = mayBreak
             && hasMisplacedLines(source, i, close, indent, extraPad);
         // Leaves fitting lists untouched or only joins an orphaned `)`.
@@ -4995,14 +5006,17 @@ void collectQualifyMembers(
         QSet<QByteArray > shadowed;
         const QHash<int, QSet<QByteArray > >::const_iterator knownShadows =
             shadowedCache.constFind(scope.body);
-        // Collects the body's local names on its first member, then reuses them.
+        // Collects the body's local names on its first
+        // member, then reuses them.
         if (knownShadows == shadowedCache.constEnd()) {
             shadowed = declaredLocalNames(
                 source,
                 scope.params + 1,
                 source->match(scope.params)
             );
-            shadowed.unite(declaredLocalNames(source, scope.body + 1, closing));
+            shadowed.unite(
+                declaredLocalNames(source, scope.body + 1, closing)
+            );
             shadowedCache.insert(scope.body, shadowed);
         } else {
             shadowed = *knownShadows;

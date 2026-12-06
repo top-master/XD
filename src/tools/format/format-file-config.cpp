@@ -1031,6 +1031,23 @@ QVariant FormatFileConfig::resolveSetting(
 
 bool FormatFileConfig::hasExpression(const QString & key) const
 {
+    // Answers again what these settings told of the key at the first ask.
+    const QHash<QString, bool >::const_iterator known =
+        m_expressionCache.constFind(key);
+    if (known != m_expressionCache.constEnd()) {
+        return *known;
+    }
+    const bool expression = this->computedHasExpression(key);
+    m_expressionCache.insert(key, expression);
+    return expression;
+}
+
+/*!
+    Tells whether the settings hold an expression, rather than a plain value,
+    for @a key; this parses the text of the setting on each call.
+*/
+bool FormatFileConfig::computedHasExpression(const QString & key) const
+{
     // Treated as literal defaults when no parsed settings values are stored.
     if (settings.values.isEmpty()) {
         return false;
@@ -1474,6 +1491,7 @@ bool FormatFileConfig::fromParser(
         QString *error)
 {
     fileConfig->settings = parser.settings();
+    fileConfig->m_expressionCache.clear();
     const FormatSettingsContext settingsContext(fileConfig);
     const Config::Evaluator::Context *previousContext = parser.setContext(
         &settingsContext
