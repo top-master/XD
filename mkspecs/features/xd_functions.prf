@@ -123,7 +123,10 @@ defineReplace(xd_escape) {
     1 = $$absolute_path($$1)
     #using "shell_path()" to correct path depending on platform
     #   escaping quotes and backslashes for file paths
-    1 = $$shell_path($$1)
+    #   (but only when the build host is Windows: when cross-compiling from another
+    #   OS the commands run in the host's shell, and shell_path() would otherwise
+    #   follow the Windows target and produce backslash file-names there)
+    equals(QMAKE_HOST.os, Windows): 1 = $$shell_path($$1)
     return(\"$$1\")
 }
 
