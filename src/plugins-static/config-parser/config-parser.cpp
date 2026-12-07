@@ -374,7 +374,8 @@ static QString bracedValue(const QString & text)
         return text;
     }
     QStringList parts;
-    const QStringList lines = trimmed.mid(1, trimmed.size() - 2)
+    const QStringList lines = trimmed
+        .mid(1, trimmed.size() - 2)
         .split(QLatin1Char('\n'));
     // Joins each line of the braces with a single space.
     for (int i = 0; i < lines.size(); ++i) {

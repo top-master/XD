@@ -59,8 +59,9 @@ QString Config::Scanner::findRoot(const QString & path)
     // Answers the folder's root again without walking up to it once more.
     {
         QMutexLocker locker(&pathCache()->mutex);
-        const QHash<QString, QString >::const_iterator known =
-            pathCache()->roots.constFind(start);
+        const QHash<QString, QString >::const_iterator known = pathCache()
+            ->roots
+            .constFind(start);
         // Returns the root that the folder's earlier ask found.
         if (known != pathCache()->roots.constEnd()) {
             return *known;
@@ -161,9 +162,8 @@ QStringList Config::Scanner::levelFiles(
         const QString & fileName)
 {
     const QFileInfo info(path);
-    const QString folder = QDir::cleanPath(
-        info.isDir() ? info.absoluteFilePath() : info.absolutePath()
-    );
+    const QString folder = QDir::cleanPath(info.isDir()
+        ? info.absoluteFilePath() : info.absolutePath());
     QStringList files;
     const QString root = Config::Scanner::findRoot(folder);
     const QStringList folders = Config::Scanner::levelFolders(root, folder);

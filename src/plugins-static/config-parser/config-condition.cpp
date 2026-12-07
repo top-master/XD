@@ -559,8 +559,10 @@ private:
     inline bool knows(const QString &name) const
     {
         return m_names.contains(name)
-            || name == QLL("true") || name == QLL("yes")
-            || name == QLL("false") || name == QLL("no")
+            || name == QLL("true")
+            || name == QLL("yes")
+            || name == QLL("false")
+            || name == QLL("no")
             || ! Config::Scopes::find(name).isNull();
     }
 
@@ -690,8 +692,12 @@ QStringList ExpressionCompiler::knownNames() const
 {
     return QStringList(this->m_names.values())
         + Config::Scopes::names()
-        + (QStringList() << QString(QLL("true")) << QString(QLL("false"))
-            << QString(QLL("yes")) << QString(QLL("no")));
+        + (QStringList()
+            << QString(QLL("true"))
+            << QString(QLL("false"))
+            << QString(QLL("yes"))
+            << QString(QLL("no"))
+        );
 }
 
 /*!
@@ -1054,11 +1060,12 @@ bool ExpressionCompiler::call(const QString &name)
         // object may not exist yet, hence its return type names the class.
         Config::Object *object = Q_NULLPTR;
         if (function.isProperty) {
-            const QVariant resolved = Config::Scopes::resolve(
-                function,
-                Q_NULLPTR,
-                QVariantList()
-            );
+            const QVariant resolved =
+                Config::Scopes::resolve(
+                    function,
+                    Q_NULLPTR,
+                    QVariantList()
+                );
             object = Config::Types::object(resolved);
             function = Config::Scopes::member(object, step);
         } else {

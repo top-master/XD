@@ -74,7 +74,7 @@ struct ObjectMember
 */
 static void appendProperties(
         const QMetaObject *meta,
-        QList<ObjectMember> *members)
+        QList<ObjectMember > *members)
 {
     // Collect declared Qt properties introduced by `Config::Object` subclasses.
     for (int i = Config::Object::staticMetaObject.propertyOffset();
@@ -98,7 +98,7 @@ static void appendProperties(
 */
 static void appendSlots(
         const QMetaObject *meta,
-        QList<ObjectMember> *members)
+        QList<ObjectMember > *members)
 {
     // Collect public slots declared on `Config::Object` subclasses.
     for (int i = Config::Object::staticMetaObject.methodOffset();
@@ -175,7 +175,7 @@ static QList<ObjectMember > membersOf(const QMetaObject *meta)
 */
 static Config::Scopes::Member metaMemberOf(
         const QMetaObject *meta,
-        const QList<ObjectMember> &members,
+        const QList<ObjectMember > &members,
         const QString & name)
 {
     Config::Scopes::Member member;
@@ -198,7 +198,9 @@ static Config::Scopes::Member metaMemberOf(
             // A dynamic property has no declared type to read here.
             if (item.kind == ObjectMember::Property) {
                 member.resultMetaObject = QMetaType::metaObjectForType(
-                    meta->property(item.index).userType()
+                    meta
+                        ->property(item.index)
+                        .userType()
                 );
             }
             return member;
@@ -212,9 +214,8 @@ static Config::Scopes::Member metaMemberOf(
             ? qMax(member.maximumArguments, count)
             : count;
         if (count == 0) {
-            member.resultMetaObject = QMetaType::metaObjectForType(
-                method.returnType()
-            );
+            member.resultMetaObject =
+                QMetaType::metaObjectForType(method.returnType());
         }
         found = true;
     }
