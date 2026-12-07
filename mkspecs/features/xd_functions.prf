@@ -271,6 +271,18 @@ defineTest(copyOpenSSL) {
         1 = $$xd_destdir() # Is absolute for later copy calls.
     }
     mkpath($$1)
+    # A prebuilt OpenSSL 3.x (see src/network/ssl/ssl.pri) replaces XD's own build.
+    XD_OPENSSL_PREFIX = $$(XD_OPENSSL_PREFIX)
+    !isEmpty(XD_OPENSSL_PREFIX) {
+        win32 {
+            for(f, $$list($$files($$XD_OPENSSL_PREFIX/bin/libcrypto-3*.dll $$XD_OPENSSL_PREFIX/bin/libssl-3*.dll))) {
+                copy_file($$f, $$1/)
+            }
+        } else {
+            error("XD_OPENSSL_PREFIX is only supported for Windows targets so far.")
+        }
+        return(true)
+    }
     path = "$$[QT_INSTALL_LIBS]/openssl"
     CONFIG(debug, debug|release) {
         path = $${path}/debug
