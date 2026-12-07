@@ -322,25 +322,49 @@ QVariant Config::Schema::resolve(
 */
 QStringList Config::Schema::programFor(const QString & name) const
 {
-    const Config::Key found = this->key(name);
+    {
+        QMutexLocker lock(&this->m_programMutex);
+        const QHash<QString, QStringList >::const_iterator found
+            = this->m_programs.constFind(name);
+        // Answers the program the default compiled once already.
+        if (found != this->m_programs.constEnd()) {
+            return *found;
+        }
+    }
+    const Config::Key key = this->key(name);
     // Skip compilation for missing keys or plain literal defaults.
-    if (found.code.isEmpty()) {
+    if (key.code.isEmpty()) {
+        QMutexLocker lock(&this->m_programMutex);
+        this->m_programs.insert(name, QStringList());
         return QStringList();
     }
     const QStringList program = this->compile(
-        found,
-        found.code,
+        key,
+        key.code,
         &this->m_context
     );
     // Log a warning if a built-in schema default expression fails compilation.
     if (program.isEmpty()) {
         qWarning(
             "The default %s does not compile: %s",
-            qPrintable(found.code),
+            qPrintable(key.code),
             qPrintable(this->m_context.lastErrorForCompile())
         );
     }
+    QMutexLocker lock(&this->m_programMutex);
+    this->m_programs.insert(name, program);
     return program;
+}
+
+/*!
+    Sets the names that the defaults compile over, dropping the programs
+    they compiled before, which no longer hold.
+*/
+void Config::Schema::setNames(const QStringList & names)
+{
+    this->context()->setNames(names);
+    QMutexLocker lock(&this->m_programMutex);
+    this->m_programs.clear();
 }
 
 /*!

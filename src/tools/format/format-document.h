@@ -132,6 +132,8 @@ public:
     bool isAccessLabel(int colon) const;
     Scope scopeOf(int index) const;
     Scope braceScope(int index) const;
+    int enclosingFunctionBody(int index) const;
+    int enclosingClassBody(int index) const;
     int firstSymbolOfLine(int line) const;
     int lastSymbolOfLine(int line) const;
     bool isDirectiveLine(int line) const;
@@ -235,6 +237,7 @@ private:
             const Symbol & symbol,
             int previousCodeLine);
     void analyzeBrackets();
+    void analyzeScopes();
     void analyzeLines();
     Scope classifyBrace(
             int index,
@@ -264,6 +267,10 @@ private:
     QVector<int > m_matches;
     QVector<int > m_scopes;
     QVector<int > m_braceScopes;
+    /// The `{` of the outermost function body that holds each token.
+    QVector<int > m_functionBodies;
+    /// The `{` of the innermost class body that holds each token.
+    QVector<int > m_classBodies;
     mutable QSet<QString > m_codeNames;
     mutable bool m_codeNamesBuilt;
     mutable int m_lineHint;

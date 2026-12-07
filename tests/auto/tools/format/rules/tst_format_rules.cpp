@@ -199,6 +199,9 @@ private slots:
     void testThisMode_shouldRejectUnknownName();
     void testThisMode_shouldReachMembersInBlocks();
     void testScopeConditions_shouldNameScopeOfToken();
+    void testScopeConditions_shouldTreatALambdaBodyAsAScope();
+    void testScopeConditions_shouldKeepLambdaBodiesOnTheirLines();
+    void testScopeConditions_shouldKeepALambdaBodyInAList();
     void testScopeConditions_shouldFallBackWithoutValue();
     void testScopeConditions_shouldTellTargetKinds();
     void testScopeConditions_shouldCountOverWithGivenSpace();
@@ -7186,6 +7189,104 @@ void tst_FormatRules::testScopeConditions_shouldNameScopeOfToken()
                 << outline
                 << isNew
         );
+}
+
+/// Asks the document for the scope of a lambda's body, in a function and at
+/// the file's own scope: a body of its own, as a function's is, holding the
+/// tokens that the outermost function body holds.
+void tst_FormatRules::testScopeConditions_shouldTreatALambdaBodyAsAScope()
+{
+    const QByteArray text(
+        "void run()\n"
+        "{\n"
+        "    const auto total = [&](int seat) {\n"
+        "        used = seat;\n"
+        "    };\n"
+        "}\n"
+        "static const auto maker = [&]() {\n"
+        "    created = 1;\n"
+        "};\n"
+    );
+    const FormatDocument document(text, QString());
+    const int body = symbolIndex(document, "{", 0);
+    const int used = symbolIndex(document, "used");
+    const int created = symbolIndex(document, "created");
+    // A lambda body in a function is a scope of its own, holding its lines.
+    QCOMPARE(
+        document.braceScope(used - 1),
+        FormatDocument::FunctionScope
+    );
+    QCOMPARE(document.scopeOf(used), FormatDocument::FunctionScope);
+    qExpect(document.enclosingFunctionBody(used))->toEqual(body);
+    // A lambda body at the file's own scope is the function body there.
+    QCOMPARE(
+        document.braceScope(created - 1),
+        FormatDocument::FunctionScope
+    );
+    qExpect(document.enclosingFunctionBody(created))->toEqual(created - 1);
+}
+
+/// Asks for a layout that joins expressions, `[Structure] target = any`, to
+/// keep the lines of a lambda's body, which is a function scope, not a list.
+void tst_FormatRules::testScopeConditions_shouldKeepLambdaBodiesOnTheirLines()
+{
+    Formatter formatter;
+    FormatConfig config;
+    config.checks << QLL("line-join");
+    config.assignments << QString(QLL("structure.target=any"));
+    const QByteArray text(
+        "void run()\n"
+        "{\n"
+        "    const auto total = [&]() -> int {\n"
+        "        one = g(i);\n"
+        "        return h(one);\n"
+        "    };\n"
+        "}\n"
+    );
+    const FormatResult result = formatter.format(
+        text,
+        QString(),
+        QStringList(),
+        config
+    );
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QCOMPARE(result.text, text);
+}
+
+/// Asks for the same layout to keep the lines of a lambda's body that sits in
+/// a braced list, while the list's own lines join.
+void tst_FormatRules::testScopeConditions_shouldKeepALambdaBodyInAList()
+{
+    Formatter formatter;
+    FormatConfig config;
+    config.checks << QLL("line-join");
+    config.assignments << QString(QLL("structure.target=any"));
+    const QByteArray text(
+        "void run()\n"
+        "{\n"
+        "    const QVector<int > values{\n"
+        "        [](int value) {\n"
+        "            return value + 1;\n"
+        "        }(1),\n"
+        "    };\n"
+        "}\n"
+    );
+    const QByteArray joined(
+        "void run()\n"
+        "{\n"
+        "    const QVector<int > values{ [](int value) {\n"
+        "            return value + 1;\n"
+        "        }(1), };\n"
+        "}\n"
+    );
+    const FormatResult result = formatter.format(
+        text,
+        QString(),
+        QStringList(),
+        config
+    );
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QCOMPARE(result.text, joined);
 }
 
 /// Asks for a condition whose term misses a value, such as `is()` of an

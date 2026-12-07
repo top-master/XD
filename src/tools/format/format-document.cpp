@@ -610,6 +610,7 @@ void FormatDocument::analyze()
 
     this->analyzeLines();
     this->analyzeBrackets();
+    this->analyzeScopes();
 }
 
 /*!
@@ -727,37 +728,23 @@ void FormatDocument::analyzeLines()
 }
 
 /*!
-    Pairs each bracket of the code with the one that closes it, and finds the
-    scope each brace opens and the scope that holds each token; the tokens of
+    Pairs each bracket of the code with the one that closes it; the tokens of
     the preprocessor directives take no part.
 */
 void FormatDocument::analyzeBrackets()
 {
     const int count = this->m_symbols.size();
     this->m_matches.fill(-1, count);
-    this->m_scopes.fill(FileScope, count);
-    this->m_braceScopes.fill(FileScope, count);
     QVector<int > open;
-    QVector<int > scopes;
-    // Matches `()`, `[]`, and `{}` pairs and tracks enclosing scope kinds.
+    // Matches `()`, `[]`, and `{}` pairs.
     for (int i = 0; i < count; ++i) {
         const Token token = this->m_symbols.at(i).token;
-        this->m_scopes[i] = scopes.isEmpty() ? int(FileScope) : scopes.last();
-        // Excludes preprocessor directive lines from bracket and scope stacks.
+        // Excludes preprocessor directive lines from bracket pairing.
         if (this->isDirectiveLine(this->symbolLine(i))) {
             continue;
         }
-        // Pushes opening delimiters and classifies each `{` scope kind.
+        // Pushes every opening delimiter.
         if (token == LPAREN || token == LBRACK || token == LBRACE) {
-            // Classifies `{` scope kind and pushes it onto `scopes`.
-            if (token == LBRACE) {
-                const Scope scope = this->classifyBrace(
-                    i,
-                    Scope(this->m_scopes.at(i))
-                );
-                this->m_braceScopes[i] = scope;
-                scopes.append(scope);
-            }
             open.append(i);
             continue;
         }
@@ -783,14 +770,118 @@ void FormatDocument::analyzeBrackets()
         this->m_matches[open.at(k)] = i;
         // Pops the matched opener and any skipped inner unclosed delimiters.
         while (open.size() > k) {
-            // Pops the associated scope whenever unwinding a `{` token.
-            if (this->m_symbols.at(open.last()).token == LBRACE) {
-                scopes.removeLast();
-            }
             open.removeLast();
         }
-        this->m_scopes[i] = scopes.isEmpty() ? int(FileScope) : scopes.last();
     }
+}
+
+/*!
+    Finds the scope each brace opens and the scope that holds each token; the
+    tokens of the preprocessor directives take no part.
+*/
+void FormatDocument::analyzeScopes()
+{
+    const int count = this->m_symbols.size();
+    this->m_scopes.fill(FileScope, count);
+    this->m_braceScopes.fill(FileScope, count);
+    this->m_functionBodies.fill(-1, count);
+    this->m_classBodies.fill(-1, count);
+    QVector<int > braces;
+    /// The function body that holds the tokens inside each brace of
+    /// `braces`, in the same order.
+    QVector<int > bodies;
+    /// The class body that holds the tokens inside each brace of `braces`.
+    QVector<int > classes;
+    // Holds the outermost function body that holds the token at hand.
+    int body = -1;
+    // Holds the innermost class body that holds the token at hand.
+    int classBody = -1;
+    // Classifies every `{` in the scope of the brace that holds it.
+    for (int i = 0; i < count; ++i) {
+        const Token token = this->m_symbols.at(i).token;
+        this->m_scopes[i] = braces.isEmpty()
+            ? int(FileScope) : this->m_braceScopes.at(braces.last());
+        this->m_functionBodies[i] = body;
+        this->m_classBodies[i] = classBody;
+        // Excludes preprocessor directive lines from the scope stack.
+        if (this->isDirectiveLine(this->symbolLine(i))) {
+            continue;
+        }
+        // Classifies `{` scope kind and pushes it onto `braces`.
+        if (token == LBRACE) {
+            const Scope scope = this->classifyBrace(
+                i,
+                Scope(this->m_scopes.at(i))
+            );
+            this->m_braceScopes[i] = scope;
+            // Keeps the outer body inside a nested function or a block, and
+            // starts afresh in a class, a namespace, or a function body.
+            if (scope == ClassScope || scope == NamespaceScope) {
+                body = -1;
+            } else if (scope == FunctionScope && body < 0) {
+                body = i;
+            }
+            if (scope == ClassScope) {
+                classBody = i;
+            }
+            braces.append(i);
+            bodies.append(body);
+            classes.append(classBody);
+            continue;
+        }
+        // Continues unless this symbol closes a braced group.
+        if (token != RBRACE) {
+            continue;
+        }
+        const int opener = this->m_matches.at(i);
+        int k = braces.size() - 1;
+        // Searches backward on `braces` for the opener this `}` closes.
+        while (k >= 0 && braces.at(k) != opener) {
+            --k;
+        }
+        // Leaves stray closing braces unmatched without popping the stack.
+        if (k < 0) {
+            continue;
+        }
+        // Pops the matched brace and any skipped inner unclosed delimiters.
+        while (braces.size() > k) {
+            braces.removeLast();
+            bodies.removeLast();
+            classes.removeLast();
+        }
+        this->m_scopes[i] = braces.isEmpty()
+            ? int(FileScope) : this->m_braceScopes.at(braces.last());
+        body = bodies.isEmpty() ? -1 : bodies.last();
+        classBody = classes.isEmpty() ? -1 : classes.last();
+    }
+}
+
+/*!
+    Answers the index of the `{` of the outermost function body that holds
+    the token at @a index, or -1 when none does: a lambda's body, and a block
+    or a braced initializer inside the body, count as part of its function's,
+    while a class or a namespace body ends the search.
+*/
+int FormatDocument::enclosingFunctionBody(int index) const
+{
+    // Answers no body for an index outside the analyzed symbols.
+    if (index < 0 || index >= this->m_functionBodies.size()) {
+        return -1;
+    }
+    return this->m_functionBodies.at(index);
+}
+
+/*!
+    Answers the index of the `{` of the innermost class body that holds the
+    token at @a index, or -1 when none does.
+*/
+int FormatDocument::enclosingClassBody(int index) const
+{
+    // Answers no body for an index outside the analyzed symbols.
+    if (index < 0 || index >= this->m_classBodies.size()) {
+        return -1;
+    }
+    return this->m_classBodies.at(index);
 }
 
 /*!
@@ -874,11 +965,6 @@ FormatDocument::Scope FormatDocument::classifyBrace(
         Scope enclosing
     ) const
 {
-    // Treats braces nested inside enums or initializers as `InitScope`.
-    if (enclosing == EnumScope || enclosing == InitScope) {
-        return InitScope;
-    }
-
     const int start = this->headStart(index);
 
     // Reads the head's tokens, leaving out the template parameters and the
@@ -890,6 +976,7 @@ FormatDocument::Scope FormatDocument::classifyBrace(
     bool hasNamespace = false;
     bool hasExtern = false;
     bool hasColon = false;
+    bool opensLambda = false;
     // Scans header tokens between `start` and `index` for scope cues.
     for (int i = start; i < index; ++i) {
         const Token token = this->token(i);
@@ -897,6 +984,9 @@ FormatDocument::Scope FormatDocument::classifyBrace(
         if (token == LPAREN) {
             hasParen = true;
             i = qMax(i, this->match(i));
+        } else if (token == LBRACK && lambdaBody(this, i) == index) {
+            // Notes the body of a lambda, which opens a scope of its own.
+            opensLambda = true;
         } else if (token == TEMPLATE && this->token(i + 1) == LANGLE) {
             // Skips balanced `<...>` template parameter lists cleanly.
             int depth = 0;
@@ -931,6 +1021,17 @@ FormatDocument::Scope FormatDocument::classifyBrace(
             // Notes linkage specifications such as `extern "C"`.
             hasExtern = true;
         }
+    }
+
+    // Gives a lambda body the scope of a function body wherever it sits,
+    // such as inside an initializer list.
+    if (opensLambda) {
+        return FunctionScope;
+    }
+
+    // Treats braces nested inside enums or initializers as `InitScope`.
+    if (enclosing == EnumScope || enclosing == InitScope) {
+        return InitScope;
     }
 
     // Tells the scope by the head.

@@ -26,9 +26,9 @@
     Builds the arguments of the call that the template in question turns; at
     any other place, an empty list, whose `lineCount` still answers for the
     list the tool lays out there. A condition that compiles does not ask this
-    name, so the list is not built to find its members: the compile walks
+    name, hence the list is not built to find its members: the compile walks
     `FormatArgsArray` through the slot's return type instead (see
-    ExpressionCompiler::call()); hence the name always answers for the
+    ExpressionCompiler::call()), and the name always answers for the
     place it is asked at.
 */
 FormatArgsArray *FormatTemplateObject::args() const

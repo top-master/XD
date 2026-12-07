@@ -7,7 +7,9 @@
 #include "./config-section.h"
 #include "./config-evaluator-context.h"
 
+#include <QtCore/QHash>
 #include <QtCore/QList>
+#include <QtCore/QMutex>
 #include <QtCore/QString>
 #include <QtCore/qglobal.h>
 
@@ -23,7 +25,7 @@ public:
         : m_context(context) {}
 
     void addSection(const Section & section);
-    inline void setNames(const QStringList & names) { this->context()->setNames(names); }
+    void setNames(const QStringList & names);
     inline const Evaluator::CompileContext *context() const { return &m_context; }
     inline Evaluator::CompileContext *context() { return &m_context; }
     Section section(const QString & name) const;
@@ -75,6 +77,10 @@ private:
     QList<Section > m_sections;
     /// The context that the schema's defaults compile over (see programFor()).
     Evaluator::CompileContext m_context;
+    /// Guards `m_programs`, which several threads read at once.
+    mutable QMutex m_programMutex;
+    /// The programs of the defaults, by the name of their setting.
+    mutable QHash<QString, QStringList > m_programs;
 };
 
 } // Namespace `Config`.

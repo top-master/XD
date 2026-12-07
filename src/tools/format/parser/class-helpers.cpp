@@ -305,30 +305,14 @@ int findClassBody(
 
 /*!
     Builds the index of the `{` of the innermost class body of @a document
-    that holds the token at @a index, or -1 when none does.
+    that holds the token at @a index, or -1 when none does (see
+    FormatDocument::enclosingClassBody()).
 */
 int enclosingClassBody(
         const FormatDocument *document,
         int index)
 {
-    int depth = 0;
-    // Walks backward tracking brace nesting until hitting a `ClassScope` `{`.
-    for (int k = index - 1; k >= 0; --k) {
-        const Token token = document->token(k);
-        // Tracks brace depth and checks depth-0 `{` for `ClassScope`.
-        if (token == RBRACE) {
-            ++depth;
-        } else if (token == LBRACE) {
-            // Pops nested brace depth or inspects enclosing scope kind.
-            if (depth > 0) {
-                --depth;
-            } else if (document->braceScope(k) == FormatDocument::ClassScope) {
-                // Returns the innermost enclosing class body opening brace.
-                return k;
-            }
-        }
-    }
-    return -1;
+    return document->enclosingClassBody(index);
 }
 
 /*!

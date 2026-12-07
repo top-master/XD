@@ -1518,7 +1518,6 @@ bool joinsClosingLine(
     if (textWidth(joined) > wrapMaxAt(document, document->lineStart(line))) {
         return false;
     }
-    const int from = document->lineStart(line);
     const int lineEnd = document->lineEnd(line);
     const bool hasNewline = lineEnd < document->text().size();
     // Emits the closing-line join span when caller collects edits.

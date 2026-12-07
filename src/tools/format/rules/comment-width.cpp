@@ -272,8 +272,8 @@ QStringList FormatCommentWidthRule::wrap(
                 )
                 && end >= column - window
                 && (punctuation < 0
-                    || qAbs(end - column) < qAbs(
-                        width + punctuation - column)
+                    || qAbs(end - column)
+                        < qAbs(width + punctuation - column)
                 )
             ) {
                 punctuation = i;

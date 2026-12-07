@@ -988,46 +988,13 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
 }
 
 /*!
-    Builds the index of the `{` of the outermost function body that holds
-    the token @a token, or -1 when none does: a lambda's body, and a block or
-    a braced initializer inside the body, count as part of its function's,
-    while a class or a namespace body ends the search.
+    Answers the index of the `{` of the outermost function body that holds
+    the token @a token, or -1 when none does (see
+    FormatDocument::enclosingFunctionBody()).
 */
 int FormatScopeConditions::enclosingFunctionBody(int token) const
 {
-    const FormatDocument *document = this->m_document;
-    int found = -1;
-    int depth = 0;
-    // Walks backward tracking open braces to find the outermost function body.
-    for (int k = token - 1; k >= 0; --k) {
-        const Token kind = document->token(k);
-        // Increases closed-brace depth when stepping backward past a `}`.
-        if (kind == RBRACE) {
-            ++depth;
-            continue;
-        }
-        // Ignores tokens other than opening `{` while scanning scopes.
-        if (kind != LBRACE) {
-            continue;
-        }
-        // Balances nested `{ ... }` blocks before inspecting outer braces.
-        if (depth > 0) {
-            --depth;
-            continue;
-        }
-        const FormatDocument::Scope scope = document->braceScope(k);
-        // Stops searching once a class or namespace boundary is crossed.
-        if (scope == FormatDocument::ClassScope
-            || scope == FormatDocument::NamespaceScope
-        ) {
-            break;
-        }
-        // Remembers each enclosing `FunctionScope` so the outermost wins.
-        if (scope == FormatDocument::FunctionScope) {
-            found = k;
-        }
-    }
-    return found;
+    return this->m_document->enclosingFunctionBody(token);
 }
 
 /*!
