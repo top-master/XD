@@ -9,6 +9,7 @@
 #include "./config-regexp.h"
 #include "./config-scanner.h"
 
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -390,28 +391,121 @@ static QString bracedValue(const QString & text)
 
 } // namespace
 
+namespace {
+
+/*!
+    @class FileParser
+    @internal
+
+    Reads a settings file and keeps each setting it stores, which the
+    schema then answers for the reads that follow (see Parser::readFile()).
+*/
+class FileParser : public Config::Parser
+{
+    typedef Config::Parser super;
+public:
+
+    inline explicit FileParser(const QRef<const Config::Schema > & schema)
+        : super(schema) {}
+
+    /// The settings of the file read so far, in the order they came.
+    QList<Config::Schema::StoredSetting > stored;
+
+protected:
+
+    void store(
+            const QString & name,
+            const QString & section,
+            const QString & entry,
+            const QString & value
+        ) Q_DECL_OVERRIDE
+    {
+        Config::Schema::StoredSetting setting;
+        setting.name = name;
+        setting.section = section;
+        setting.entry = entry;
+        setting.value = value;
+        this->stored.append(setting);
+        super::store(name, section, entry, value);
+    }
+};
+
+} // namespace
+
 /*!
     Reads the `.ini` file @a file over the settings so far; returns false,
     with @a error naming the file, for a key or a value that the
     schema does not take (see readData()).
+
+    The schema keeps the settings a file gave at its size and last
+    modification time, hence a run that reads a file once per file it
+    formats parses it once only.
 */
 bool Config::Parser::readFile(
         const QString & file,
         QString *error)
 {
     const QString origin = QDir::fromNativeSeparators(file);
-    QFile input(file);
+    const QFileInfo info(file);
     // Fail clearly when the named settings file does not exist on disk.
-    if ( ! QFileInfo(file).isFile()) {
+    if ( ! info.isFile()) {
         *error = QString(QLL("%1: no such settings file")).arg(origin);
         return false;
     }
+    const QString path = info.absoluteFilePath();
+    const qint64 size = info.size();
+    const qint64 modified = info.lastModified().toMSecsSinceEpoch();
+    bool kept = false;
+    const QSharedPointer<const Config::Schema::FileSettings > known
+        = this->m_schema->settingsOfFile(path, size, modified, &kept);
+    if (kept) {
+        // Repeats a read failure that this exact file gave before.
+        if ( ! known->valid) {
+            *error = known->error;
+            return false;
+        }
+        for (int i = 0; i < known->settings.size(); ++i) {
+            const Config::Schema::StoredSetting & setting
+                = known->settings.at(i);
+            this->store(
+                setting.name,
+                setting.section,
+                setting.entry,
+                setting.value
+            );
+        }
+        return true;
+    }
+    QFile input(file);
     // Fail when an existing settings file cannot be opened for reading.
     if ( ! input.open(QIODevice::ReadOnly)) {
         *error = QString(QLL("%1: cannot read the settings file")).arg(origin);
         return false;
     }
-    return this->readData(&input, origin, error);
+    FileParser parser(this->m_schema);
+    const bool valid = parser.readData(&input, origin, error);
+    QSharedPointer<Config::Schema::FileSettings > settings(
+        new Config::Schema::FileSettings
+    );
+    settings->valid = valid;
+    settings->settings = parser.stored;
+    if ( ! valid) {
+        settings->error = *error;
+    }
+    this->m_schema->keepFileSettings(path, size, modified, settings);
+    if ( ! valid) {
+        return false;
+    }
+    for (int i = 0; i < settings->settings.size(); ++i) {
+        const Config::Schema::StoredSetting & setting = settings->settings.at(i);
+        this->store(
+            setting.name,
+            setting.section,
+            setting.entry,
+            setting.value
+        );
+    }
+    return true;
 }
 
 /*!

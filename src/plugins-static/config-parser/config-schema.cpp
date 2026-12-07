@@ -7,6 +7,8 @@
 #include "./config-numbers.h"
 #include "./config-regexp.h"
 
+#include <QtCore/QThreadStorage>
+
 /*!
     @class Config::Schema
     @internal
@@ -320,51 +322,149 @@ QVariant Config::Schema::resolve(
     Config::Code), which it compiles over the context the schema took; an
     empty list for a default that stands for a value as it reads.
 */
+/*!
+    Answers this thread's slot for the programs of @a schema, which the
+    calls below read (see programs() and setNames()).
+*/
+QSharedPointer<Config::Schema::Programs > &
+Config::Schema::threadPrograms(const Schema *schema)
+{
+    // Keeps a slot per schema for each thread, which the calls below fill.
+    static QThreadStorage<QHash<const Schema *, QSharedPointer<Programs > > >
+        stores;
+    return stores.localData()[schema];
+}
+
+/*!
+    Answers the programs that this thread reads, which are the schema's own
+    until the thread sets names of its own (see setNames()).
+*/
+QSharedPointer<Config::Schema::Programs > Config::Schema::programs() const
+{
+    QSharedPointer<Programs > &found = threadPrograms(this);
+    // Shares the schema's programs until this thread sets names of its own.
+    if (found.isNull()) {
+        found = this->m_programs;
+    }
+    // Builds the schema's programs at the first ask, which its threads share.
+    if (found.isNull()) {
+        found = QSharedPointer<Programs >(new Programs);
+        this->m_programs = found;
+    }
+    return found;
+}
+
+/*!
+    Answers the program of the default of @a name, when it is code (see
+    Config::Code), which it compiles over the context the schema took; an
+    empty list for a default that stands for a value as it reads.
+*/
 QStringList Config::Schema::programFor(const QString & name) const
 {
+    const QSharedPointer<Programs > programs = this->programs();
     {
-        QMutexLocker lock(&this->m_programMutex);
+        QReadLocker lock(&programs->lock);
         const QHash<QString, QStringList >::const_iterator found
-            = this->m_programs.constFind(name);
+            = programs->values.constFind(name);
         // Answers the program the default compiled once already.
-        if (found != this->m_programs.constEnd()) {
+        if (found != programs->values.constEnd()) {
             return *found;
         }
     }
     const Config::Key key = this->key(name);
-    // Skip compilation for missing keys or plain literal defaults.
-    if (key.code.isEmpty()) {
-        QMutexLocker lock(&this->m_programMutex);
-        this->m_programs.insert(name, QStringList());
-        return QStringList();
-    }
-    const QStringList program = this->compile(
-        key,
-        key.code,
-        &this->m_context
-    );
-    // Log a warning if a built-in schema default expression fails compilation.
-    if (program.isEmpty()) {
-        qWarning(
-            "The default %s does not compile: %s",
-            qPrintable(key.code),
-            qPrintable(this->m_context.lastErrorForCompile())
+    QStringList program;
+    // Skips compilation for a missing key or a plain literal default.
+    if ( ! key.code.isEmpty()) {
+        program = this->compile(
+            key,
+            key.code,
+            &this->m_context
         );
+        // Logs a warning if a schema default expression fails compilation.
+        if (program.isEmpty()) {
+            qWarning(
+                "The default %s does not compile: %s",
+                qPrintable(key.code),
+                qPrintable(this->m_context.lastErrorForCompile())
+            );
+        }
     }
-    QMutexLocker lock(&this->m_programMutex);
-    this->m_programs.insert(name, program);
+    QWriteLocker lock(&programs->lock);
+    const QHash<QString, QStringList >::const_iterator found
+        = programs->values.constFind(name);
+    // Keeps the program another thread compiled while this one worked.
+    if (found != programs->values.constEnd()) {
+        return *found;
+    }
+    programs->values.insert(name, program);
     return program;
 }
 
 /*!
-    Sets the names that the defaults compile over, dropping the programs
-    they compiled before, which no longer hold.
+    Sets the names that the defaults compile over: the first call, which
+    builds the schema, keeps this thread on the schema's own programs, and
+    every later one gives this thread programs of its own, which the names
+    of its own scope compile over; another thread keeps its own.
 */
 void Config::Schema::setNames(const QStringList & names)
 {
     this->context()->setNames(names);
-    QMutexLocker lock(&this->m_programMutex);
-    this->m_programs.clear();
+    // Keeps the programs that the schema was built with at its first names.
+    if (this->m_initialNames) {
+        this->m_initialNames = false;
+        if (this->m_programs.isNull()) {
+            this->m_programs = QSharedPointer<Programs >(new Programs);
+        }
+        return;
+    }
+    threadPrograms(this) = QSharedPointer<Programs >(new Programs);
+}
+
+/*!
+    Answers the settings that the file at @a path, of @a size bytes, last
+    modified at @a modified, holds, or a null pointer with @a found unset
+    when no thread read it yet.
+*/
+QSharedPointer<const Config::Schema::FileSettings >
+Config::Schema::settingsOfFile(
+        const QString & path,
+        qint64 size,
+        qint64 modified,
+        bool *found
+    ) const
+{
+    QReadLocker lock(&this->m_filesLock);
+    const QHash<QString, FileEntry >::const_iterator entry
+        = this->m_files.constFind(path);
+    // Answers the settings that this exact file gave before.
+    if (entry != this->m_files.constEnd()
+        && entry->size == size
+        && entry->modified == modified
+    ) {
+        *found = true;
+        return entry->settings;
+    }
+    *found = false;
+    return QSharedPointer<const FileSettings >();
+}
+
+/*!
+    Keeps @a settings, which the file at @a path of @a size bytes, last
+    modified at @a modified, holds, for the reads that follow.
+*/
+void Config::Schema::keepFileSettings(
+        const QString & path,
+        qint64 size,
+        qint64 modified,
+        const QSharedPointer<const FileSettings > & settings
+    ) const
+{
+    FileEntry entry;
+    entry.size = size;
+    entry.modified = modified;
+    entry.settings = settings;
+    QWriteLocker lock(&this->m_filesLock);
+    this->m_files.insert(path, entry);
 }
 
 /*!

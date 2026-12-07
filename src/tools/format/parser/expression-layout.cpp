@@ -461,6 +461,17 @@ QByteArray FormatExpressionLayout::layout(
                 && endColumn + 1 + textWidth(firstLine) <= wrap;
         }
 
+        // Keeps a call's head on the `=` line when it fits there, hence only
+        // its arguments wrap, not the call itself (see layoutList()).
+        const int valueListOpen = m_document->match(last);
+        const bool valueHeadFits = valueOperators.isEmpty()
+            && m_document->token(last) == RPAREN
+            && valueListOpen > assignment + 1
+            && this->isListOpen(valueListOpen)
+            && endColumn + 1
+                + textWidth(this->oneLine(assignment + 1, valueListOpen))
+                <= wrapMax;
+
         const bool keepsGroupHead = ! keepsChainedCall
             && m_document->token(assignment) == EQ
             && firstBreak >= 0
@@ -510,10 +521,25 @@ QByteArray FormatExpressionLayout::layout(
                 textWidth(belowPad),
                 trailing
             );
-            // Accepts the below-assignment layout when it reduces line splits.
-            if (moved.count('\n') < value.count('\n')
-                || ( ! value.contains('\n')
-                    && ! moved.contains('\n')
+            // Moves a chain below the `=` when it joins into one line there,
+            // as the chain rules of the value would join it; and any value
+            // that the rules below accept, but a call the rules keep inline
+            // while only its arguments wrap (see layoutList()).
+            const bool moveJoinedChain = ! moved.contains('\n')
+                && ! valueOperators.isEmpty()
+                && isMemberAccess(m_document->token(valueOperators.first()))
+                && m_conditions->joinsChain(
+                    assignment + 1,
+                    last,
+                    valueOperators
+                );
+            if ( ! valueHeadFits
+                && (moveJoinedChain
+                    || (moved.count('\n') < value.count('\n')
+                        || ( ! value.contains('\n')
+                            && ! moved.contains('\n')
+                        )
+                    )
                 )
             ) {
                 m_brokeUngrouped |= below.brokeUngrouped();
@@ -774,9 +800,16 @@ QByteArray FormatExpressionLayout::layout(
                     nestedItems.first().first,
                     nestedItems.first().second
                 );
-            // Lays out the single inner member-chain
-            // argument when it stays nested.
-            if (isMemberChain && ! endsWithChain) {
+            // Lays out the single inner member-chain argument when it stays
+            // nested, unless the chain joins and fits a line of its own below
+            // the opening, which keeps all of it there.
+            const bool nestedFitsBelow = this->fits(
+                textWidth(this->pad()) + 4,
+                this->oneLine(item.first, item.second),
+                1 + trailing,
+                first
+            );
+            if (isMemberChain && ! endsWithChain && ! nestedFitsBelow) {
                 const QByteArray head = this->oneLine(first, open);
                 const QByteArray nested = this->layout(
                     item.first,
