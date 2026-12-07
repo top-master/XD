@@ -375,11 +375,7 @@ QStringList Config::Schema::programFor(const QString & name) const
     QStringList program;
     // Skips compilation for a missing key or a plain literal default.
     if ( ! key.code.isEmpty()) {
-        program = this->compile(
-            key,
-            key.code,
-            &this->m_context
-        );
+        program = this->compile(key, key.code, &this->m_context);
         // Logs a warning if a schema default expression fails compilation.
         if (program.isEmpty()) {
             qWarning(

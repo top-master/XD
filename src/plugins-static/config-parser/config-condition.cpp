@@ -1060,12 +1060,11 @@ bool ExpressionCompiler::call(const QString &name)
         // object may not exist yet, hence its return type names the class.
         Config::Object *object = Q_NULLPTR;
         if (function.isProperty) {
-            const QVariant resolved =
-                Config::Scopes::resolve(
-                    function,
-                    Q_NULLPTR,
-                    QVariantList()
-                );
+            const QVariant resolved = Config::Scopes::resolve(
+                function,
+                Q_NULLPTR,
+                QVariantList()
+            );
             object = Config::Types::object(resolved);
             function = Config::Scopes::member(object, step);
         } else {
@@ -1575,8 +1574,10 @@ QVariant Config::Condition::resolve(
         holding,
         context
     );
-    const Evaluator::Calculation result =
-        Evaluator::calculateResult(program, &lookup);
+    const Evaluator::Calculation result = Evaluator::calculateResult(
+        program,
+        &lookup
+    );
     context->m_lastResolvePassed = result.passed;
     context->m_lastResolvedBoolean = result.isBool;
     context->m_lastError = result.passed
@@ -1958,8 +1959,9 @@ bool calculate(
             const QStringList path =
                 item.mid(2, split - 2).split(QLatin1Char('.'));
             const int count = item.mid(split + 1).toInt();
-            Config::Scopes::Member function =
-                Config::Scopes::find(path.first());
+            Config::Scopes::Member function = Config::Scopes::find(
+                path.first()
+            );
             // Fail if evaluation lacks a context, missing root symbol, or args.
             if ( ! context->hasPlace()
                 || function.isNull()
@@ -1970,12 +1972,11 @@ bool calculate(
 
             // Walks a path such as `cfg.wrapMax` to its last member.
             for (int step = 1; step < path.size(); ++step) {
-                const QVariant answer =
-                    Config::Scopes::resolve(
-                        function,
-                        context,
-                        QVariantList()
-                    );
+                const QVariant answer = Config::Scopes::resolve(
+                    function,
+                    context,
+                    QVariantList()
+                );
                 // Abort traversal if an intermediate property gives no value.
                 if ( ! answer.isValid()) {
                     return false;
@@ -1998,8 +1999,11 @@ bool calculate(
                                               : QVariant(argument.number));
             }
             stack.erase(stack.end() - count, stack.end());
-            const QVariant called =
-                Config::Scopes::resolve(function, context, arguments);
+            const QVariant called = Config::Scopes::resolve(
+                function,
+                context,
+                arguments
+            );
             // Abort calculation if the target slot or
             // property returned invalid.
             if ( ! called.isValid()) {

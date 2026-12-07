@@ -24,6 +24,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QProcess>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QRegularExpression>
 
 #if defined(Q_OS_WIN)
@@ -696,6 +697,9 @@ int main(
         argc,
         argv
     );
+    QElapsedTimer launchTimer;
+    launchTimer.start();
+    qint64 aiWaitMs = 0;
     QCoreApplication::setApplicationName(QString(QLL("format")));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(QT_VERSION_STR));
 
@@ -1396,9 +1400,12 @@ int main(
             before << readFile(asked.at(i));
         }
         output.flush();
+        QElapsedTimer waitTimer;
+        waitTimer.start();
         console.page(
             requests + QLL("#: Handle every request above, then type q.\n")
         );
+        aiWaitMs += waitTimer.elapsed();
         answered = true;
         QStringList changed;
         // Identifies which requested files the agent actually modified.
@@ -1420,6 +1427,38 @@ int main(
     // nothing keeps them for it to read (see `FormatAgentGuides`).
     if (answered) {
         guides.remove();
+    }
+    // Reports total elapsed time from launch, excluding agent wait in --ai mode.
+    {
+        int errorCount = 0;
+        int warningCount = 0;
+        for (int i = 0; i < results.size(); ++i) {
+            if ( ! results.at(i).error.isEmpty()) {
+                ++errorCount;
+            }
+            for (int k = 0; k < results.at(i).issues.size(); ++k) {
+                if (results.at(i).issues.at(k).isError) {
+                    ++errorCount;
+                }
+            }
+            warningCount += results.at(i).warnings.size();
+        }
+        const qint64 totalMs = launchTimer.elapsed() - (options.agent ? aiWaitMs : 0);
+        QString line = QString(QLL("#: formatted with %1 error(s) and %2 warning(s) in duration %3"))
+            .arg(errorCount)
+            .arg(warningCount)
+            .arg(QElapsedTimer::toStringLabel(
+                totalMs,
+                QElapsedTimer::FormatFlags(QElapsedTimer::Precise
+                    | QElapsedTimer::ForceEnglish)));
+        if (options.agent) {
+            line += QString(QLL(" (AI took %1)"))
+                .arg(QElapsedTimer::toStringLabel(
+                    aiWaitMs,
+                    QElapsedTimer::FormatFlags(QElapsedTimer::Precise
+                        | QElapsedTimer::ForceEnglish)));
+        }
+        logger.logLine(line);
     }
     return code;
 }

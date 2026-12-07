@@ -243,8 +243,11 @@ int FormatDocument::joinArgsAt(
     if (fileConfig.joinArgsCondition.isEmpty()) {
         return isWrapping ? qMax(1, fileConfig.joinArgs) : 1;
     }
-    const QList<QPair<int, int > > items =
-        splitArguments(this, open, this->match(open));
+    const QList<QPair<int, int > > items = splitArguments(
+        this,
+        open,
+        this->match(open)
+    );
     // Falls back to one argument per line when `argument` is out of range.
     if (argument < 0 || argument >= items.size()) {
         return 1;
@@ -385,8 +388,10 @@ bool FormatDocument::setInlineConfiguration(
         if ( ! mergedRanges.isEmpty()
             && protectedRanges.at(i).first <= mergedRanges.last().second
         ) {
-            mergedRanges.last().second =
-                qMax(mergedRanges.last().second, protectedRanges.at(i).second);
+            mergedRanges.last().second = qMax(
+                mergedRanges.last().second,
+                protectedRanges.at(i).second
+            );
         } else {
             // Starts a disjoint protected interval in `mergedRanges`.
             mergedRanges.append(protectedRanges.at(i));
@@ -554,8 +559,9 @@ void FormatDocument::analyze()
     }
 
     m_language = FormatLanguageInfo::detect(this->m_path, this->m_text);
-    const FormatCommentStyle commentStyle =
-        FormatLanguageInfo::commentStyle(m_language);
+    const FormatCommentStyle commentStyle = FormatLanguageInfo::commentStyle(
+        m_language
+    );
     const Symbols all = qMove(FormatLexer::tokenize(
         this->m_text,
         FormatLexer::Options(true, m_language)

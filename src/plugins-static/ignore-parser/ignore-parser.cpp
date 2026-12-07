@@ -204,8 +204,9 @@ bool IgnoreParser::isIgnored(
         const QString & path,
         bool isDirectory)
 {
-    const QString absolute = QDir::cleanPath(QFileInfo(path)
-        .absoluteFilePath());
+    const QString absolute = QDir::cleanPath(
+        QFileInfo(path).absoluteFilePath()
+    );
     // Never ignore paths added explicitly or
     // ancestor directories leading to them.
     if (this->isOnExplicitPath(absolute)) {
@@ -257,8 +258,9 @@ QString IgnoreParser::excludingRule(
         const QString & path,
         bool isDirectory)
 {
-    const QString absolute = QDir::cleanPath(QFileInfo(path)
-        .absoluteFilePath());
+    const QString absolute = QDir::cleanPath(
+        QFileInfo(path).absoluteFilePath()
+    );
     const QString root = this->rootOf(isDirectory
         ? absolute : QFileInfo(absolute).absolutePath());
     // Paths at or outside the repository root have no excluding ignore rule.

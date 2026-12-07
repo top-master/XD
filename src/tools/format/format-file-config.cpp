@@ -1380,8 +1380,11 @@ static bool readCountOrCondition(
     // Folds context-free constant arithmetic into `*count` ahead of time.
     if (isConstant(*program)) {
         const Config::Evaluator::Context context(false);
-        const QVariant constant =
-            FormatFileConfig::resolve(key, *program, &context);
+        const QVariant constant = FormatFileConfig::resolve(
+            key,
+            *program,
+            &context
+        );
         // Discards bytecode when constant folding yields a valid integer.
         if (context.lastResolvePassed()) {
             *count = FormatFileConfig::countOf(constant);
@@ -1498,17 +1501,15 @@ bool FormatFileConfig::fromParser(
     );
     Q_DEFER { parser.setContext(previousContext); };
     const Config::NameMismatch mismatch = Config::Condition::nameMismatch(
-        parser.value(
-            QString(QLL("code.nameMismatch"))
-        )
+        parser.value(QString(QLL("code.nameMismatch")))
     );
     fileConfig->nameMismatch = mismatch;
-    fileConfig->standards = listItems(parser.value(
-        QString(QLL("lint.standards"))
-    ));
-    fileConfig->compilers = listItems(parser.value(
-        QString(QLL("code.compilers"))
-    ));
+    fileConfig->standards = listItems(
+        parser.value(QString(QLL("lint.standards")))
+    );
+    fileConfig->compilers = listItems(
+        parser.value(QString(QLL("code.compilers")))
+    );
     fileConfig->inlineOverride = FormatFileConfig::inlineMarker(
         parser.rawValue(QString(QLL("lint.inlineOverride"))),
         *fileConfig
@@ -1567,8 +1568,10 @@ bool FormatFileConfig::fromParser(
         return false;
     }
     superContext.setMismatchMode(Config::NameMismatchIgnore);
-    fileConfig->typedefSuperProgram =
-        Config::Condition::compile(fileConfig->typedefSuper, &superContext);
+    fileConfig->typedefSuperProgram = Config::Condition::compile(
+        fileConfig->typedefSuper,
+        &superContext
+    );
     const Config::Evaluator::CompileContext sitesContext(superNames);
     fileConfig->replaceSuperSitesProgram = Config::Condition::compile(
         fileConfig->replaceSuperSites,
@@ -1578,9 +1581,7 @@ bool FormatFileConfig::fromParser(
         QString(QLL("replace.types.action"))
     );
     fileConfig->replaceTypes = FormatFileConfig::expandPrevious(
-        parser.openEntries(
-            QString(QLL("replace.types"))
-        )
+        parser.openEntries(QString(QLL("replace.types")))
     );
     const Config::Schema &schema = parser.schema();
     const QString refSuffix = QString(QLL("types.refSuffix"));
@@ -1789,8 +1790,11 @@ static bool resolveLintChoice(
     );
     // Evaluates compiled lint condition or logs compile error and warns.
     if (context.lastCompiled()) {
-        const QVariant resolved =
-            FormatFileConfig::resolve(key, program, &context);
+        const QVariant resolved = FormatFileConfig::resolve(
+            key,
+            program,
+            &context
+        );
         // Returns the resolved lint choice string when evaluation succeeds.
         if (context.lastResolvePassed()) {
             *word = resolved.toString();

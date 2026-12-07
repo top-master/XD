@@ -767,8 +767,11 @@ static QByteArray qualifiedMemberOwner(
     }
     // Prepends enclosing namespaces when qualifier was not rooted at `::`.
     if ( ! global) {
-        const QList<QByteArray > prefix =
-            enclosingNames(document, position, false);
+        const QList<QByteArray > prefix = enclosingNames(
+            document,
+            position,
+            false
+        );
         // Inserts outer namespace names in reverse so outer sits leftmost.
         for (int i = prefix.size() - 1; i >= 0; --i) {
             names.prepend(prefix.at(i));

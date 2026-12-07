@@ -214,8 +214,9 @@ static Config::Scopes::Member metaMemberOf(
             ? qMax(member.maximumArguments, count)
             : count;
         if (count == 0) {
-            member.resultMetaObject =
-                QMetaType::metaObjectForType(method.returnType());
+            member.resultMetaObject = QMetaType::metaObjectForType(
+                method.returnType()
+            );
         }
         found = true;
     }
@@ -479,8 +480,10 @@ QStringList Config::Scopes::Scope::names() const
     QStringList names;
     // Gather member names exported by every object registered in this scope.
     for (int o = 0; o < this->m_objects.size(); ++o) {
-        const QList<ObjectMember > members =
-            membersOf(this->m_objects.at(o).data());
+        const QList<ObjectMember > members = membersOf(this
+            ->m_objects
+            .at(o)
+            .data());
         // Append each normalized member name to the returned list.
         for (int i = 0; i < members.size(); ++i) {
             names << members.at(i).name;

@@ -99,8 +99,9 @@ QStringList Config::Scanner::levelFolders(
 {
     QStringList folders;
     folders << root;
-    const QString absolute = QDir::cleanPath(QFileInfo(path)
-        .absoluteFilePath());
+    const QString absolute = QDir::cleanPath(
+        QFileInfo(path).absoluteFilePath()
+    );
 
     // Takes a root that already ends in `/`, such as `/` or `C:/`, as it is.
     const QString base = root.endsWith(QLatin1Char('/'))

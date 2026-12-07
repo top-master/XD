@@ -190,8 +190,11 @@ QList<AttachedComment > attachComments(
         int firstToken,
         int tokenCount)
 {
-    const QList<FormatComment > comments =
-        unprotectedCommentsInRange(document, offset, length);
+    const QList<FormatComment > comments = unprotectedCommentsInRange(
+        document,
+        offset,
+        length
+    );
     QList<AttachedComment > attached;
     // Returns empty attachment list when no unprotected comments exist inside.
     if (comments.isEmpty()) {
@@ -409,8 +412,11 @@ QByteArray restoreCommentsInReplacement(
         int length,
         const QByteArray & requested)
 {
-    const QList<FormatComment > comments =
-        unprotectedCommentsInRange(document, offset, length);
+    const QList<FormatComment > comments = unprotectedCommentsInRange(
+        document,
+        offset,
+        length
+    );
     // Returns `requested` unchanged when no comments lie in the old span.
     if (comments.isEmpty()) {
         return requested;
@@ -460,8 +466,13 @@ QByteArray restoreCommentsInReplacement(
     const int beforeCount = lastBefore - firstBefore;
     const int afterCount = after.size();
 
-    const QList<AttachedComment > attached =
-        attachComments(document, offset, length, firstBefore, beforeCount);
+    const QList<AttachedComment > attached = attachComments(
+        document,
+        offset,
+        length,
+        firstBefore,
+        beforeCount
+    );
 
     QVector<int > destinations(
         beforeCount,

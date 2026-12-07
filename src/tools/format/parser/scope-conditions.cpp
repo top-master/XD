@@ -1534,8 +1534,10 @@ int FormatScopeConditions::countTargets(
         // Collects nested call openers inside each current level target.
         for (int k = 0; k < targets.size(); ++k) {
             const int open = targets.at(k);
-            const QList<QPair<int, int > > items =
-                targetItems(m_document, open);
+            const QList<QPair<int, int > > items = targetItems(
+                m_document,
+                open
+            );
             // Filters top-level `argument` slot and collects nested `call(`.
             for (int i = 0; i < items.size(); ++i) {
                 // Skips unselected 1-based slots on the initial descent hop.

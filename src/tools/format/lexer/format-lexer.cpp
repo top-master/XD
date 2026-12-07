@@ -764,8 +764,9 @@ Symbols FormatLexer::tokenize(
     }
     symbols.reserve(qMax(16, input.size() / 6));
 
-    const FormatCommentStyle style =
-        FormatLanguageInfo::commentStyle(options.language);
+    const FormatCommentStyle style = FormatLanguageInfo::commentStyle(
+        options.language
+    );
     const bool isCFamily = FormatLanguageInfo::supportsCodeFormatting(
         options.language
     );

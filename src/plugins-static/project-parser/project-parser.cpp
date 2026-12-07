@@ -71,8 +71,9 @@ bool Project::Parser::runOne(
         QString *error,
         int depth)
 {
-    const QString project = QDir::cleanPath(QFileInfo(projectFile)
-        .absoluteFilePath());
+    const QString project = QDir::cleanPath(
+        QFileInfo(projectFile).absoluteFilePath()
+    );
     // Report missing or non-file project paths
     // immediately before running qmake.
     if ( ! QFileInfo(project).isFile()) {
@@ -306,6 +307,7 @@ QString Project::Parser::absolute(
         const QString & folder,
         const QString & path)
 {
-    return QDir::cleanPath(QDir(folder)
-        .absoluteFilePath(QDir::fromNativeSeparators(path)));
+    return QDir::cleanPath(QDir(folder).absoluteFilePath(
+        QDir::fromNativeSeparators(path)
+    ));
 }

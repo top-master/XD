@@ -726,8 +726,9 @@ static Config::Object *scopeObject(
         const QString & name,
         const FormatConditionContext *context)
 {
-    const Config::Scopes::Member member =
-        Config::Scopes::find(Config::Condition::canonicalName(name));
+    const Config::Scopes::Member member = Config::Scopes::find(
+        Config::Condition::canonicalName(name)
+    );
     // Requires a registered nullary scope entry returning an object.
     if (member.isNull() || member.minimumArguments > 0) {
         return Q_NULLPTR;
@@ -1007,8 +1008,11 @@ bool replacement(
             place
         );
         const Config::Name fallback(true);
-        const QVariant resolved =
-            Config::Condition::eval(value, &context, &fallback);
+        const QVariant resolved = Config::Condition::eval(
+            value,
+            &context,
+            &fallback
+        );
         const Config::EvalRes result = context.lastEvalResult();
         // Propagates evaluation failures when neither rule nor fallback holds.
         if (result.includes(Config::FailedToResolve)
@@ -1113,8 +1117,9 @@ bool replacement(
         if ( ! call->endsWith(QLatin1Char(')'))) {
             return true;
         }
-        const QStringList nextArguments =
-            splitArguments(call->mid(1, call->size() - 2));
+        const QStringList nextArguments = splitArguments(
+            call->mid(1, call->size() - 2)
+        );
         QStringList nextBound;
         const int next = mappingOf(
             mappings,

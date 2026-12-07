@@ -498,8 +498,10 @@ void FormatCommentWidthRule::runGroup(
                 continue;
             }
             const QString text = QString::fromUtf8(document->lineText(line));
-            const FormatFileConfig fileConfig =
-                commentSettingsAt(document, document->lineStart(line));
+            const FormatFileConfig fileConfig = commentSettingsAt(
+                document,
+                document->lineStart(line)
+            );
             // Report the line when it exceeds the allowed wrap column bounds.
             if ( ! FormatCommentWidthRule::fits(text, fileConfig)) {
                 document->report(
@@ -531,8 +533,10 @@ bool FormatCommentWidthRule::rewrap(
     ) const
 {
     // Checks for a line past the column limit.
-    const FormatFileConfig fileConfig =
-        commentSettingsAt(document, lines.at(first).offset);
+    const FormatFileConfig fileConfig = commentSettingsAt(
+        document,
+        lines.at(first).offset
+    );
     const int firstLine = document->lineOf(lines.at(first).offset);
     bool tooLong = false;
     // Detect whether any line in the paragraph overflows the column limit.

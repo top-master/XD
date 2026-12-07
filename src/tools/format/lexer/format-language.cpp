@@ -84,8 +84,9 @@ FormatLanguage::Id FormatLanguageInfo::detect(
     // Checks file suffix and well-known hash-comment filenames first.
     if ( ! path.isEmpty()) {
         const QFileInfo info(path);
-        const FormatLanguage::Id bySuffix =
-            languageFromExtension(info.suffix());
+        const FormatLanguage::Id bySuffix = languageFromExtension(
+            info.suffix()
+        );
         // Returns immediately when the extension maps to a known language.
         if (bySuffix != FormatLanguage::Unknown) {
             return bySuffix;

@@ -843,8 +843,11 @@ void collectLineJoin(
                         const int openFrom = source->symbols().at(open).from;
                         const int openLine = source->symbolLine(open);
                         const int openMax = wrapMaxAt(source, openFrom);
-                        const QList<QPair<int, int > > items =
-                            splitArguments(source, open, close);
+                        const QList<QPair<int, int > > items = splitArguments(
+                            source,
+                            open,
+                            close
+                        );
                         const bool isCallLike = beforeOpen == IDENTIFIER
                             || beforeOpen == RPAREN
                             || beforeOpen == RANGLE
@@ -887,8 +890,10 @@ void collectLineJoin(
                                 &conditions,
                                 0
                             );
-                            const int trailingWidth =
-                                closingTrailingWidth(source, close);
+                            const int trailingWidth = closingTrailingWidth(
+                                source,
+                                close
+                            );
                             const bool exceedsMax = prefixWidth
                                 + textWidth(
                                     exprLayout.oneLine(open, close))
@@ -1179,11 +1184,16 @@ void collectReplaceTypes(
             nameStart,
             &nameEnd
         );
-        const QStringList scopes =
-            FormatTypeMapping::visibleScopes(source, nameStart);
+        const QStringList scopes = FormatTypeMapping::visibleScopes(
+            source,
+            nameStart
+        );
         QString capture;
-        const QStringList arguments =
-            FormatTypeMapping::callArguments(source, index + 1, close);
+        const QStringList arguments = FormatTypeMapping::callArguments(
+            source,
+            index + 1,
+            close
+        );
         QStringList bound;
         const int mapping = FormatTypeMapping::mappingOf(
             config.replaceTypes,
@@ -1857,8 +1867,11 @@ void collectSuperReferences(
         }
         const int start = source->symbols().at(index).from;
         FormatScopeConditions scopes(source);
-        const QByteArray className =
-            FormatRelations::ownerOf(source, &scopes, index);
+        const QByteArray className = FormatRelations::ownerOf(
+            source,
+            &scopes,
+            index
+        );
         // Ignores qualifiers outside any enclosing class member scope.
         if (className.isEmpty()) {
             continue;
@@ -2932,10 +2945,16 @@ void collectWrapTernaries(
                 for (int part = 1; part < nestedHead.size(); ++part) {
                     text += "\n" + nestedHead.at(part);
                 }
-                const QByteArray middle =
-                    sourceText(source, nestedQuestion, nestedColon - 1);
-                const QByteArray tail =
-                    sourceText(source, nestedColon, last - 1);
+                const QByteArray middle = sourceText(
+                    source,
+                    nestedQuestion,
+                    nestedColon - 1
+                );
+                const QByteArray tail = sourceText(
+                    source,
+                    nestedColon,
+                    last - 1
+                );
                 const int limit = wrapMaxAt(
                     source,
                     source->lineStart(line)
@@ -3206,8 +3225,11 @@ void collectWrapParameters(
         const int closeLine = source->symbolLine(closing);
         const FormatFileConfig & fileConfig = source->configAt(start);
         const int limit = wrapMaxAt(source, start);
-        const QList<QPair<int, int > > items =
-            splitArguments(source, index, closing);
+        const QList<QPair<int, int > > items = splitArguments(
+            source,
+            index,
+            closing
+        );
         const bool commented = source->hasCommentBetween(
             source->symbolEnd(index),
             source->symbols().at(closing).from
@@ -3497,8 +3519,11 @@ bool collectWrapArgumentsPass(
             }
             isPlain = token != SEMIC;
         }
-        const QList<QPair<int, int > > arguments =
-            splitArguments(source, i, close);
+        const QList<QPair<int, int > > arguments = splitArguments(
+            source,
+            i,
+            close
+        );
         const bool isSplit = source->symbolLine(i) != source->symbolLine(close);
         // Skips unplain spans and calls with zero parsed arguments.
         if ( ! isPlain || arguments.isEmpty()) {
@@ -3527,8 +3552,11 @@ bool collectWrapArgumentsPass(
         if (isHeadLine && ! hugsHead) {
             indent += 4;
         }
-        const int previousOperator =
-            precedingChainOperator(source, close + 1, false);
+        const int previousOperator = precedingChainOperator(
+            source,
+            close + 1,
+            false
+        );
         const bool inlineOperator = previousOperator >= 0
             && source->token(previousOperator) != QUESTION
             && source->firstSymbolOfLine(source->symbolLine(previousOperator))
@@ -5165,8 +5193,12 @@ void collectContinuationIndentAndExpandBodies(
                 }
                 int base = -1;
                 bool keepsIndent = false;
-                const int group =
-                    continuationGroup(source, first, &base, &keepsIndent);
+                const int group = continuationGroup(
+                    source,
+                    first,
+                    &base,
+                    &keepsIndent
+                );
                 const Token opener = group >= 1 ? source->token(group - 1)
                                                 : NOTOKEN;
                 const Token leading = source->token(first);

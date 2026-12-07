@@ -413,12 +413,12 @@ public:
 
 protected:
 
-    void store(
+    inline void store(
             const QString & name,
             const QString & section,
             const QString & entry,
             const QString & value
-        ) Q_DECL_OVERRIDE
+        ) Q_DECL_OVERRIDE_IL
     {
         Config::Schema::StoredSetting setting;
         setting.name = name;
@@ -465,8 +465,8 @@ bool Config::Parser::readFile(
             return false;
         }
         for (int i = 0; i < known->settings.size(); ++i) {
-            const Config::Schema::StoredSetting & setting
-                = known->settings.at(i);
+            const Config::Schema::StoredSetting & setting =
+                known->settings.at(i);
             this->store(
                 setting.name,
                 setting.section,
@@ -485,8 +485,7 @@ bool Config::Parser::readFile(
     FileParser parser(this->m_schema);
     const bool valid = parser.readData(&input, origin, error);
     QSharedPointer<Config::Schema::FileSettings > settings(
-        new Config::Schema::FileSettings
-    );
+            new Config::Schema::FileSettings);
     settings->valid = valid;
     settings->settings = parser.stored;
     if ( ! valid) {
@@ -497,7 +496,8 @@ bool Config::Parser::readFile(
         return false;
     }
     for (int i = 0; i < settings->settings.size(); ++i) {
-        const Config::Schema::StoredSetting & setting = settings->settings.at(i);
+        const Config::Schema::StoredSetting & setting =
+            settings->settings.at(i);
         this->store(
             setting.name,
             setting.section,
@@ -1208,8 +1208,11 @@ Config::Match Config::Parser::matchValue(
                 return out;
             }
         }
-        const QVariant resolvedValue =
-            Config::Condition::resolve(program, QSet<QString >(), &context);
+        const QVariant resolvedValue = Config::Condition::resolve(
+            program,
+            QSet<QString >(),
+            &context
+        );
         // Accept constant expressions if any matcher
         // converts the evaluated result.
         if (context.lastResolvePassed()) {

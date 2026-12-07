@@ -262,8 +262,11 @@ static bool choiceAlwaysAt(
             offset,
             token
         );
-        const QVariant resolved =
-            FormatFileConfig::resolve(key, program, &context);
+        const QVariant resolved = FormatFileConfig::resolve(
+            key,
+            program,
+            &context
+        );
         // Accepts valid resolved choice string (`always` vs `never`).
         if (resolved.isValid()) {
             return resolved.toString() == QLL("always");
@@ -922,15 +925,14 @@ QList<QByteArray > comparisonLines(
         int step)
 {
     const QByteArray text = sourceText(document, first, last);
-    const QList<int > operators =
-        loosestOperators(
-            document,
-            first,
-            last,
-            &comparisonRank,
-            0,
-            Q_NULLPTR
-        );
+    const QList<int > operators = loosestOperators(
+        document,
+        first,
+        last,
+        &comparisonRank,
+        0,
+        Q_NULLPTR
+    );
     // Keeps the whole comparison on one line while it fits `wrapMax`.
     if (column + textWidth(text)
             <= wrapMaxAt(document, document->symbols().at(first).from)

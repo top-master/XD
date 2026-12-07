@@ -279,8 +279,12 @@ FormatResult Formatter::format(
         printerOptions.printWidth = printDoc.config().wrapMax;
         printerOptions.endOfLine = printDoc.text().contains("\r\n")
             ? QByteArray("\r\n") : QByteArray("\n");
-        const QByteArray printed =
-            AstPrinter::print(printRoot, state, printDoc, printerOptions);
+        const QByteArray printed = AstPrinter::print(
+            printRoot,
+            state,
+            printDoc,
+            printerOptions
+        );
         document.resetTextAndAnalyze(printed, hasCommentChecks);
     }
 
