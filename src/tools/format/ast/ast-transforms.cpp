@@ -1124,10 +1124,35 @@ void collectLineJoin(
                                     exprLayout.oneLine(open, close))
                                 + trailingWidth
                                     > openMax;
+                            // Tells whether a single chain argument stays
+                            // broken, and its head would pass `wrapMax` on
+                            // the call's own line.
+                            QList<int > argOperators;
+                            bool keptChainArg = false;
+                            if (items.size() == 1) {
+                                argOperators = memberChainOperators(
+                                    source,
+                                    items.first().first,
+                                    items.first().second
+                                );
+                                keptChainArg = ! argOperators.isEmpty()
+                                    && ! conditions.joinsChain(
+                                        items.first().first,
+                                        items.first().second,
+                                        argOperators)
+                                    && prefixWidth
+                                        + 1
+                                        + textWidth(source->lineText(
+                                            source->symbolLine(
+                                                items.first().first)
+                                        ).trimmed())
+                                        > openMax;
+                            }
                             // Keeps multi-item, wrapper-call, or `for` breaks
                             // when joining overflows.
                             if (exceedsMax
                                 && (beforeOpen == FOR
+                                    || (isCallLike && keptChainArg)
                                     || ( ! isCallLike
                                         && controlKeywordFor(source, open) >= 0
                                     )

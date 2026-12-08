@@ -6656,6 +6656,138 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                );\n"
                 "        }\n    }\n}\n"
         );
+    QTest::newRow("wrapped call head keeps a following member chain on its closing line")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const QVariant other = Config::Scopes::resolve(function, Q_NULLPTR, QVariantList())->MyOtherMethodWithoutWrappedArgs().MyOtherMethodWithWrappedArgs(saidOtherMethodArgs, andSoOn);\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const QVariant other = Config::Scopes::resolve(\n"
+                "                    function,\n"
+                "                    Q_NULLPTR,\n"
+                "                    QVariantList()\n"
+                "                )->MyOtherMethodWithoutWrappedArgs()\n"
+                "                    .MyOtherMethodWithWrappedArgs(\n"
+                "                        saidOtherMethodArgs,\n"
+                "                        andSoOn\n"
+                "                    );\n"
+                "            }\n        }\n    }\n}\n");
+    QTest::newRow("wrapped call head keeps a following binary chain on operator lines")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const QVariant resolved = Config::Scopes::resolve(function, Q_NULLPTR, QVariantList()) + MyOtherMethodWithoutWrappedArgs() + MyOtherMethodWithWrappedArgs(saidOtherMethodArgs, andSoOn);\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const QVariant resolved =\n"
+                "                    Config::Scopes::resolve(\n"
+                "                        function,\n"
+                "                        Q_NULLPTR,\n"
+                "                        QVariantList()\n"
+                "                    )\n"
+                "                    + MyOtherMethodWithoutWrappedArgs()\n"
+                "                    + MyOtherMethodWithWrappedArgs(\n"
+                "                        saidOtherMethodArgs,\n"
+                "                        andSoOn\n"
+                "                    );\n"
+                "            }\n        }\n    }\n}\n");
+    QTest::newRow("condition-wrap pads a comparison operator that starts its own line")
+        << QString(QLL("line-join,condition-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (source->stopsAt(punctuation, window) && end >= column - window && (punctuation < 0 || qAbs(end - column) < qAbs(width + punctuation - column))) {\n"
+                "                    continue;\n"
+                "                }\n            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (source->stopsAt(punctuation, window)\n"
+                "                    && end >= column - window\n"
+                "                    && (punctuation < 0\n"
+                "                        || qAbs(end - column)\n"
+                "                            < qAbs(width + punctuation - column)\n"
+                "                    )\n"
+                "                ) {\n"
+                "                    continue;\n"
+                "                }\n            }\n        }\n    }\n}\n");
+    QTest::newRow("condition-wrap keeps a comparison operator with its call head when the argument does not fit")
+        << QString(QLL("line-join,condition-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            if (source->stopsAt(punctuation, window) && end >= column - window && (punctuation < 0 || qAbs(end - column) < qAbs(aVeryVeryLongArgumentThatDoesNotFitOnTheFirstLineNorOnTheSecondLine))) {\n"
+                "                continue;\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            if (source->stopsAt(punctuation, window)\n"
+                "                && end >= column - window\n"
+                "                && (punctuation < 0\n"
+                "                    || qAbs(end - column) < qAbs(\n"
+                "                        aVeryVeryLongArgumentThatDoesNotFitOnTheFirstLineNorOnTheSecondLine)\n"
+                "                )\n"
+                "            ) {\n"
+                "                continue;\n"
+                "            }\n        }\n    }\n}\n");
+    QTest::newRow("single-arg wrapper keeps a name-rooted member chain whole below its opening")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                member.resultMetaObject = QMetaType::metaObjectForType(meta->property(item.index).userType());\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                member.resultMetaObject = QMetaType::metaObjectForType(\n"
+                "                    meta->property(item.index).userType()\n"
+                "                );\n"
+                "            }\n        }\n    }\n}\n");
+    QTest::newRow("kept chain argument keeps the call's opening line break")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                logger.logDiagnostic(\n"
+                "                    QString(QLL(\"Read this tool's usage instructions at: \\\"%1\\\"\"))\n"
+                "                        .arg(usage)\n"
+                "                );\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                logger.logDiagnostic(\n"
+                "                    QString(QLL(\"Read this tool's usage instructions at: \\\"%1\\\"\"))\n"
+                "                        .arg(usage)\n"
+                "                );\n"
+                "            }\n        }\n    }\n}\n");
     QTest::newRow("args-wrap wraps overflowing single-arg wrapper call when closing braces push past wrapMax")
         << QString(QLL("line-join,args-wrap"))
         << QString(QLL("a.cpp"))

@@ -2968,20 +2968,31 @@ void tst_ConfigParser::testCache_shouldSkipProgramsThatReadThePlace()
     const TestPlaceContext context;
     const QSet<QString > holding;
     QVariant result;
-    qExpect(Config::Cache::skipsFor(placed))->toBeFalsy();
-    result = Config::Condition::resolve(placed, holding, &context);
-    QVERIFY(context.lastResolvePassed());
-    qExpect(Config::Cache::skipsFor(placed))->toBeTruthy();
-    result = Config::Condition::resolve(fixed, holding, &context);
-    QVERIFY(context.lastResolvePassed());
-    qExpect(Config::Cache::skipsFor(fixed))->toBeFalsy();
-    result = Config::Condition::resolve(shortCut, holding, &context);
-    QVERIFY(context.lastResolvePassed());
-    qExpect(Config::Cache::skipsFor(shortCut))->toBeFalsy();
+    // Each setting evaluates in a scope of its own name, hence the cache
+    // tells which setting read the place while it ran.
+    qExpect(Config::Cache::skipsFor(QLL("placed")))->toBeFalsy();
+    {
+        const Config::CacheScope scope(QString(QLL("placed")));
+        result = Config::Condition::resolve(placed, holding, &context);
+        QVERIFY(context.lastResolvePassed());
+        qExpect(Config::Cache::skipsFor(QLL("placed")))->toBeTruthy();
+    }
+    {
+        const Config::CacheScope scope(QString(QLL("fixed")));
+        result = Config::Condition::resolve(fixed, holding, &context);
+        QVERIFY(context.lastResolvePassed());
+        qExpect(Config::Cache::skipsFor(QLL("fixed")))->toBeFalsy();
+    }
+    {
+        const Config::CacheScope scope(QString(QLL("shortCut")));
+        result = Config::Condition::resolve(shortCut, holding, &context);
+        QVERIFY(context.lastResolvePassed());
+        qExpect(Config::Cache::skipsFor(QLL("shortCut")))->toBeFalsy();
+    }
 
     // Marks nothing while no program runs.
     Config::Cache::skip();
-    qExpect(Config::Cache::skipsFor(fixed))->toBeFalsy();
+    qExpect(Config::Cache::skipsFor(QLL("fixed")))->toBeFalsy();
 }
 
 /// Only the size of a qint64 limits a matcher made with its largest value,

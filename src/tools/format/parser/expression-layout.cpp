@@ -808,23 +808,29 @@ QByteArray FormatExpressionLayout::layout(
                     nestedItems.first().first,
                     nestedItems.first().second
                 );
-            // Lays out the single inner member-chain argument when it stays
-            // nested, unless the chain joins and fits a line of its own below
-            // the opening, which keeps all of it there.
+            // Lays out the single inner member-chain argument only when that
+            // chain cannot stay whole on a line of its own below the opening,
+            // so that a chain rooted at a plain name keeps its members
+            // together there, and a chain rooted at a call keeps breaking
+            // its members unless the chain rules join it.
             const bool nestedFitsBelow = this->fits(
                 textWidth(this->pad()) + 4,
                 this->oneLine(item.first, item.second),
                 1 + trailing,
                 first
             );
-            if (isMemberChain
-                && ! endsWithChain
-                && ! (nestedFitsBelow
-                    && m_conditions->joinsChain(
+            const bool rootedAtCall = ! nestedOperators.isEmpty()
+                && m_document->token(nestedOperators.first() - 1) == RPAREN;
+            const bool chainStaysWhole = nestedFitsBelow
+                && ( ! rootedAtCall
+                    || m_conditions->joinsChain(
                         item.first,
                         item.second,
                         nestedOperators)
-                )
+                );
+            if (isMemberChain
+                && ! endsWithChain
+                && ! chainStaysWhole
             ) {
                 const QByteArray head = this->oneLine(first, open);
                 const QByteArray nested = this->layout(
@@ -862,7 +868,18 @@ QByteArray FormatExpressionLayout::layout(
                             + this->pad()
                             + m_document->lexem(last);
                     }
-                    return head + nested + m_document->lexem(last);
+                    // Keeps the wrapped chain on the head line only when its
+                    // first line still fits after that head, so that a long
+                    // call head breaks the list at its opening instead.
+                    if (this->fits(
+                            column + textWidth(head),
+                            nested.left(nested.indexOf('\n')),
+                            0,
+                            first
+                        )
+                    ) {
+                        return head + nested + m_document->lexem(last);
+                    }
                 }
             }
         }
