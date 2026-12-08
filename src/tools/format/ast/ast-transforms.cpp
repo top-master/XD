@@ -620,6 +620,176 @@ static int closingTrailingWidth(
     return width;
 }
 
+/*!
+    Lists the `.` and `->` operators of the member chain from @a first up to
+    @a last of @a source that sit outside its brackets.
+*/
+static QList<int > memberChainOperators(
+        const FormatDocument *source,
+        int first,
+        int last)
+{
+    QList<int > operators;
+    // Walks the chain, jumping over the brackets of its calls and indexes.
+    for (int i = first; i <= last; ++i) {
+        const Token token = source->token(i);
+        // Skips a call, index, or initializer list of a member.
+        if ((token == LPAREN
+                || token == LBRACK
+                || token == LBRACE)
+            && source->match(i) > i
+        ) {
+            i = source->match(i);
+            continue;
+        }
+        if (token == DOT || token == ARROW) {
+            operators << i;
+        }
+    }
+    return operators;
+}
+
+/*!
+    Builds the first token of the operand that ends at @a end of @a source,
+    walking back over its calls, indexes, and the member accesses before it.
+*/
+static int memberOperandStart(
+        const FormatDocument *source,
+        int end)
+{
+    int start = end;
+    for (;;) {
+        const Token token = source->token(start);
+        // A closing bracket ends the operand its opener begins.
+        if ((token == RPAREN
+                || token == RBRACK
+                || token == RBRACE)
+            && start > 0
+            && source->match(start) >= 0
+        ) {
+            const int open = source->match(start);
+            const Token callee = open > 0 ? source->token(open - 1) : NOTOKEN;
+            // Keeps the name that a call is made on with its `(`.
+            if (callee == IDENTIFIER
+                || callee == THIS
+                || callee == RPAREN
+                || callee == RBRACK
+                || callee == RANGLE
+                || callee == GTGT
+            ) {
+                start = open - 1;
+                continue;
+            }
+            start = open;
+        }
+        // Steps before a `.` or `->` that qualified the operand.
+        if (start > 1
+            && (source->token(start - 1) == DOT
+                || source->token(start - 1) == ARROW)
+        ) {
+            start -= 2;
+            continue;
+        }
+        return start;
+    }
+}
+
+/*!
+    Builds the last token of the member chain that starts at the `.` or `->`
+    at @a member of @a source, before @a statementLast.
+*/
+static int memberChainEnd(
+        const FormatDocument *source,
+        int member,
+        int statementLast)
+{
+    int end = member;
+    for (;;) {
+        int k = end + 1;
+        // Steps past the member's name, which a destructor may prefix.
+        if (k <= statementLast && source->token(k) == TILDE) {
+            ++k;
+        }
+        if (k >= statementLast) {
+            return statementLast;
+        }
+        ++k;
+        // Steps past the template arguments, call, or index of the member.
+        while (k <= statementLast
+            && (source->token(k) == LPAREN
+                || source->token(k) == LBRACK)
+            && source->match(k) > k
+        ) {
+            k = source->match(k) + 1;
+        }
+        if (k <= statementLast
+            && (source->token(k) == DOT
+                || source->token(k) == ARROW)
+        ) {
+            end = k;
+            continue;
+        }
+        return k - 1;
+    }
+}
+
+/*!
+    Tells whether the break of a line inside the brackets @a brackets of
+    @a source lies in the receiver, the first segment, of a member chain
+    that @a conditions says not to join. A chain of several members counts
+    only. @a limit is the token that ends the statement.
+*/
+static bool insideKeptChain(
+        const FormatDocument *source,
+        FormatScopeConditions *conditions,
+        const QList<int > & brackets,
+        int limit)
+{
+    // Checks the innermost brackets first, then the ones around them.
+    for (int b = brackets.size() - 1; b >= 0; --b) {
+        const int open = brackets.at(b);
+        const Token opener = source->token(open);
+        int member = -1;
+        // Takes the member operator of a call such as `object->find(...)`.
+        if (opener == LPAREN
+            && open >= 2
+            && (source->token(open - 2) == DOT
+                || source->token(open - 2) == ARROW)
+        ) {
+            member = open - 2;
+        }
+        // Takes the member operator after a group, such as `(a + b).name`.
+        const int close = source->match(open);
+        if (member < 0
+            && close > open
+            && close + 1 <= limit
+            && (source->token(close + 1) == DOT
+                || source->token(close + 1) == ARROW)
+        ) {
+            member = close + 1;
+        }
+        if (member < 0) {
+            continue;
+        }
+        const int first = memberOperandStart(source, member - 1);
+        const int last = memberChainEnd(source, member, limit);
+        const QList<int > operators = memberChainOperators(source, first, last);
+        // The receiver, the chain's first segment, runs up to the member after
+        // its operator; only it decides the chain's shape, and only a chain of
+        // several members has one. The arguments of a later member may still
+        // join, and the wrapping rules break them again where they do not fit.
+        if (operators.size() < 2
+            || close > operators.at(1)
+        ) {
+            continue;
+        }
+        if ( ! conditions->joinsChain(first, last, operators)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ```
 // // Before:
 // int x = foo(
@@ -764,6 +934,61 @@ void collectLineJoin(
                             source->symbols().at(cursor).from)
                 ) {
                     break;
+                }
+                // Keeps the break inside the receiver of a chain that
+                // `joinChain` tells not to join, such as the `.arg()` lines
+                // of a call whose bracketed contents are long or complex.
+                if ( ! brackets.isEmpty()
+                    && insideKeptChain(source, &conditions, brackets, limit)
+                ) {
+                    break;
+                }
+                // Keeps the break before a member of such a chain.
+                if (after == DOT || after == ARROW) {
+                    const int chainFirst = memberOperandStart(source, cursor);
+                    const int chainLast = memberChainEnd(source, next, limit);
+                    const QList<int > chainOperators = memberChainOperators(
+                        source,
+                        chainFirst,
+                        chainLast
+                    );
+                    // Joins the break before the first member while the
+                    // owner and that member fit on the line, so that the
+                    // layout keeps them together as `operator-wrap` asks,
+                    // not just because the input broke them apart.
+                    bool joinsFirst = false;
+                    if (chainOperators.size() > 1
+                        && chainOperators.first() == next
+                    ) {
+                        FormatExpressionLayout exprLayout(
+                            source,
+                            &conditions,
+                            0
+                        );
+                        // Measures the member name and its `(`, not the
+                        // arguments that follow them.
+                        const int segmentLast = source->token(next + 2)
+                                == LPAREN
+                            ? next + 2
+                            : chainOperators.at(1) - 1;
+                        joinsFirst = textWidth(source->lineText(
+                                source->symbolEndLine(cursor)))
+                            + textWidth(exprLayout.oneLine(
+                                chainFirst,
+                                segmentLast))
+                                <= wrapMaxAt(
+                                    source,
+                                    source->symbols().at(cursor).from);
+                    }
+                    if ( ! joinsFirst
+                        && ! chainOperators.isEmpty()
+                        && ! conditions.joinsChain(
+                            chainFirst,
+                            chainLast,
+                            chainOperators)
+                    ) {
+                        break;
+                    }
                 }
                 const bool singleLineOrphanClose = token == RPAREN
                     && cursor > 0

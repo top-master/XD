@@ -3129,20 +3129,50 @@ bh_make() {
     # would re-evaluate the full Makefile (seconds on a big tree).
     if bh_make_is_split "$_bh_makefile"
     then
+        # An explicit --release and/or --debug builds that variant alone;
+        # without one, both variants run so the tree holds each of them.
+        _bh_split_target=
+        if [ "${BH_MODE_GIVEN:-0}" -eq 1 ]; then
+            case "$BH_MODE" in
+                debug) _bh_split_target=debug-all;;
+                *)     _bh_split_target=release-all;;
+            esac
+        fi
         # The split makes two bh_make_step calls instead of one,
         # and each bh_make_step contributes two visible phases
         # (computing + compiling) -- so the split adds two extra
         # phases overall (release-computing + release-compiling
-        # vs. the single non-split pair). Add them only when the
+        # vs. the single non-split pair), or one extra phase when
+        # only one variant is built. Add them only when the
         # project's initial estimate did not already include them.
-        if [ "${BH_PROJECT_SPLIT_PLANNED:-0}" -eq 0 ]; then
-            if [ -n "${BH_STEPS_TOTAL:-}" ]; then
-                BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 2))
+        if [ -n "$_bh_split_target" ]; then
+            if [ "${BH_PROJECT_SPLIT_PLANNED:-0}" -eq 0 ]; then
+                if [ -n "${BH_STEPS_TOTAL:-}" ]; then
+                    BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+                fi
+                bh_progress_plan_steps 1
+            elif [ -n "${BH_STEPS_TOTAL:-}" ]; then
+                BH_STEPS_TOTAL=$((BH_STEPS_TOTAL - 1))
+                bh_progress_mode_resolve
+                [ "$_bhpp_mode" != estimate ] \
+                    || BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
             fi
-            bh_progress_plan_steps 1
+            case "$_bh_split_target" in
+                debug-all)
+                    bh_make_step make-debug debug-all "$_bh_jobs" "$@";;
+                *)
+                    bh_make_step make-release release-all "$_bh_jobs" "$@";;
+            esac
+        else
+            if [ "${BH_PROJECT_SPLIT_PLANNED:-0}" -eq 0 ]; then
+                if [ -n "${BH_STEPS_TOTAL:-}" ]; then
+                    BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 2))
+                fi
+                bh_progress_plan_steps 1
+            fi
+            bh_make_step make-release  release-all "$_bh_jobs" "$@"
+            bh_make_step make-debug    debug-all   "$_bh_jobs" "$@"
         fi
-        bh_make_step make-release  release-all "$_bh_jobs" "$@"
-        bh_make_step make-debug    debug-all   "$_bh_jobs" "$@"
     else
         if [ "${BH_PROJECT_SPLIT_PLANNED:-0}" -eq 1 ]; then
             BH_STEPS_TOTAL=$((BH_STEPS_TOTAL - 2))

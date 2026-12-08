@@ -1988,24 +1988,49 @@ QByteArray FormatExpressionLayout::layoutChain(
     }
 
     // Breaks before the operators, the first operand on this line.
-    const int headLast = operators.first() - 1;
-    const QByteArray lead = this->layout(
+    int headLast = operators.first() - 1;
+    QList<int > rest = operators;
+    QByteArray lead = this->layout(
         first,
         headLast,
         column,
         0,
         forceMath
     );
+    // Keeps the first member with its owner when the chain does not join and
+    // a later member still breaks it: `this->m_objects` stays together while
+    // it fits, else the member breaks away from it as it did before. A chain
+    // with only that member must break it, as `joinChain` tells.
+    if (operators.size() > 1
+        && isMemberAccess(m_document->token(operators.first()))
+        && ! m_conditions->joinsChain(first, last, operators)
+        && ! lead.contains('\n')
+    ) {
+        const int memberLast = operators.size() > 1
+            ? operators.at(1) - 1 : last;
+        const QByteArray pair = this->oneLine(first, memberLast);
+        // Keeps the owner and its first member on the head line; when they
+        // do not fit there, the member breaks away as it did before.
+        if (this->fits(column, pair, 0, first)) {
+            headLast = memberLast;
+            lead = pair;
+            rest = operators.mid(1);
+        }
+    }
+    // The chain kept its only member on the head line.
+    if (rest.isEmpty()) {
+        return lead;
+    }
     const int compareStep = comparisonRank(m_document->token(operators.first()))
             >= 1 ? 1 : 0;
     return lead + this->layoutChainRest(
         first,
         last,
-        operators,
+        rest,
         column,
         trailing,
         ! (forceMath && isMathOperator(m_document->token(operators.first()))),
-        this->chainStepsIn(first, operators.first() - 1, lead) + compareStep,
+        this->chainStepsIn(first, headLast, lead) + compareStep,
         true,
         lead,
         forceMath

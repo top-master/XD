@@ -950,8 +950,7 @@ void operators()
 // CASE	operator-wrap-arrow.cpp
 void chooseActiveConfig()
 {
-    serviceConfig = engineManager
-        ->sessionManager()
+    serviceConfig = engineManager->sessionManager()
         ->configurationFromIdentifier(QLL("dummy-service-network"));
 }
 
