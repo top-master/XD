@@ -712,25 +712,33 @@ static QPair<QLibrary*, QLibrary*> loadOwnOpenSsl()
     // QSystemLibrary takes only a bare name and also searches the system dir,
     // which may hold another program's libeay32.dll.
     const QString suffix = QLatin1String(".dll");
-    const QLatin1String sslName("ssleay32");
+    // OpenSSL 3.x names its DLLs libcrypto-3-x64.dll (libcrypto-3.dll on
+    // 32-bit); they are tried first, then XD's old bundled names.
+#    if defined(Q_OS_WIN64)
+    static const char *const names[][2] = { { "libssl-3-x64", "libcrypto-3-x64" }, { "ssleay32", "libeay32" } };
+#    else
+    static const char *const names[][2] = { { "libssl-3", "libcrypto-3" }, { "ssleay32", "libeay32" } };
+#    endif
 #  elif defined(Q_OS_DARWIN)
     const QString suffix = QLatin1String(".dylib");
-    const QLatin1String sslName("libssleay32");
+    static const char *const names[][2] = { { "libssleay32", "libeay32" } };
 #  else
     const QString suffix = QLatin1String(".so");
-    const QLatin1String sslName("libssleay32");
+    static const char *const names[][2] = { { "libssleay32", "libeay32" } };
 #  endif
     foreach (const QString &dir, ownOpenSslDirs()) {
         const QString prefix = dir.isEmpty() ? QString() : dir + QLatin1Char('/');
-        libcrypto->setFileName(prefix + QLatin1String("libeay32") + suffix);
-        if (!libcrypto->load()) {
-            continue;
+        for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
+            libcrypto->setFileName(prefix + QLatin1String(names[i][1]) + suffix);
+            if (!libcrypto->load()) {
+                continue;
+            }
+            libssl->setFileName(prefix + QLatin1String(names[i][0]) + suffix);
+            if (libssl->load()) {
+                return pair;
+            }
+            libcrypto->unload();
         }
-        libssl->setFileName(prefix + sslName + suffix);
-        if (libssl->load()) {
-            return pair;
-        }
-        libcrypto->unload();
     }
     delete libssl;
     delete libcrypto;

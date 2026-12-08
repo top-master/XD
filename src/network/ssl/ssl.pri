@@ -1,6 +1,15 @@
 # OpenSSL support; compile in QSslSocket.
 contains(QT_CONFIG, ssl) | contains(QT_CONFIG, openssl) | contains(QT_CONFIG, openssl-linked) {
-    MODULE_PRIVATE_INCLUDES += $$clean_path($$PWD/../../3rdparty/openssl-1.1.1w/include)
+    # Optional prebuilt OpenSSL 3.x (see src/src.pro): when the environment
+    # variable XD_OPENSSL_PREFIX names its install-prefix (with include/ and
+    # bin/libssl-3*.dll beneath), QtNetwork is compiled against and loads that
+    # one, instead of XD's bundled (end-of-life) OpenSSL 1.1.1 build.
+    XD_OPENSSL_PREFIX = $$(XD_OPENSSL_PREFIX)
+    isEmpty(XD_OPENSSL_PREFIX) {
+        MODULE_PRIVATE_INCLUDES += $$clean_path($$PWD/../../3rdparty/openssl-1.1.1w/include)
+    } else {
+        MODULE_PRIVATE_INCLUDES += $$clean_path($$XD_OPENSSL_PREFIX/include)
+    }
 
     HEADERS += ssl/qasn1element_p.h \
                ssl/qssl.h \

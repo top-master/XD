@@ -33,6 +33,7 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QMetaMethod>
 #include <QtCore/QDebug>
+#include <QtCore/QDateTime>
 #include <QCoreApplication>
 #include <QtCore/QAtomicFlags>
 

@@ -183,7 +183,10 @@ win32:equals(QMAKE_HOST.os, Windows) {
 win32:SUBDIRS += src_winmain
 SUBDIRS += src_network src_xml src_testlib
 
-contains(QT_CONFIG, openssl) {
+# Skips building the bundled OpenSSL 1.1.1 when a prebuilt OpenSSL 3.x is
+# given (see src/network/ssl/ssl.pri).
+XD_OPENSSL_PREFIX = $$(XD_OPENSSL_PREFIX)
+contains(QT_CONFIG, openssl):isEmpty(XD_OPENSSL_PREFIX) {
     src_network.depends += src_openssl
     SUBDIRS += src_openssl
 }
