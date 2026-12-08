@@ -74,8 +74,8 @@ private slots:
     /// Runners.
     void testRunner_shouldReportEachFile_data();
     void testRunner_shouldReportEachFile();
-    void testRunner_shouldPassEmptyFolderQuietly_data();
-    void testRunner_shouldPassEmptyFolderQuietly();
+    void testRunner_shouldPassEmptyFolder_data();
+    void testRunner_shouldPassEmptyFolder();
 
     /// Line ranges.
     void testLineRange_shouldAcceptGitBlameForms_data();
@@ -660,7 +660,8 @@ void tst_FormatCli::testAgent_shouldAskAndFormatChangedFilesAgain()
     process.closeWriteChannel();
     qExpect(process.waitForFinished(120000))->toBeTruthy();
     err += process.readAll();
-    qExpect(err.count(": formatted"))->toEqual(2);
+    // Counts the per-file reports, not the timing summary that closes the run.
+    qExpect(err.count(": formatted") - err.count("#: formatted with "))->toEqual(2);
     qExpect(process.exitCode())->toEqual(1);
     qExpect(this->readFile(file))->toContain(QByteArray("\"other\""));
 }
@@ -679,7 +680,8 @@ void tst_FormatCli::testAgent_shouldStopWhenNothingChanged()
         << QString(QLL("--headless")) << file;
     qExpect(this->runWithInput(arguments, "q\n", &out, &err))->toEqual(1);
     qExpect(err.count("(type q to continue)"))->toEqual(1);
-    qExpect(out.count(": formatted"))->toEqual(1);
+    // Counts the per-file reports, not the timing summary that closes the run.
+    qExpect(out.count(": formatted") - out.count("#: formatted with "))->toEqual(1);
 }
 
 /// Runs `--ai` on a call the tool breaks after its `(`: the tool first names
@@ -1130,7 +1132,8 @@ void tst_FormatCli::testSpecs_shouldFormatFilesOfEverySpec()
     qExpect(this->readFile(shared))->Not->toEqual(unbraced);
     qExpect(this->readFile(unixFile))->Not->toEqual(unbraced);
     qExpect(this->readFile(windowsFile))->Not->toEqual(unbraced);
-    qExpect(out.count(": formatted"))->toEqual(3);
+    // Counts the per-file reports, not the timing summary that closes the run.
+    qExpect(out.count(": formatted") - out.count("#: formatted with "))->toEqual(3);
     qExpect(err)->toBeEmpty();
 }
 
@@ -1250,13 +1253,17 @@ void tst_FormatCli::testRunner_shouldReportEachFile()
         << this->m_dir.path() + QLL("/lines.cpp")
         << missing;
     qExpect(this->run(arguments, &out, &err))->toEqual(2);
-    qExpect(out)->toBeEmpty();
+    // The run reports the timing summary at its end, and nothing else.
+    qExpect(out.trimmed())->toStartWith(
+        QByteArray("#: formatted with 1 error(s) and 0 warning(s) in duration ")
+    );
+    qExpect(out.trimmed().count('\n'))->toEqual(0);
     qExpect(err.trimmed())->toStartWith(QDir::fromNativeSeparators(missing).toLocal8Bit()
                                         + ": error: cannot read: ");
     qExpect(err.trimmed().count('\n'))->toEqual(0);
 }
 
-void tst_FormatCli::testRunner_shouldPassEmptyFolderQuietly_data()
+void tst_FormatCli::testRunner_shouldPassEmptyFolder_data()
 {
     QTest::addColumn<QString >("kind");
     QTest::newRow("serial") << QString(QLL("serial"));
@@ -1265,8 +1272,8 @@ void tst_FormatCli::testRunner_shouldPassEmptyFolderQuietly_data()
 }
 
 /// With each runner, checks a folder that holds no file to format; the run
-/// then reports nothing.
-void tst_FormatCli::testRunner_shouldPassEmptyFolderQuietly()
+/// then reports only the timing summary that closes it.
+void tst_FormatCli::testRunner_shouldPassEmptyFolder()
 {
     QFETCH(QString, kind);
     if ( ! this->hasRunner(kind)) {
@@ -1280,7 +1287,10 @@ void tst_FormatCli::testRunner_shouldPassEmptyFolderQuietly()
         << QString(QLL("--check")) << QString(QLL("--runner=")) + kind
         << empty + QLatin1Char('/');
     qExpect(this->run(arguments, &out, &err))->toEqual(0);
-    qExpect(out)->toBeEmpty();
+    qExpect(out.trimmed())->toStartWith(
+        QByteArray("#: formatted with 0 error(s) and 0 warning(s) in duration ")
+    );
+    qExpect(out.trimmed().count('\n'))->toEqual(0);
     qExpect(err)->toBeEmpty();
 }
 

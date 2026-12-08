@@ -6625,6 +6625,37 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "        .secondStepWithName();\n"
                 "}\n"
         );
+    QTest::newRow("long first member steps break the chain and keep its calls' arguments together")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            const QString choice = fileConfig.veryLongFirstMemberName().resolveCached(QString(QLL(\"structure.typedefSuper\")), fileConfig.typedefSuperProgram, QString(QLL(\"structure.typedefSuper\")), fileConfig.typedefSuperProgram, &context).toString();\n"
+                "            const QString alt = fileConfig.anVeryLongFirstMemberName().resolveCached(QString(QLL(\"structure.typedefSuper\")), fileConfig.typedefSuperProgram, &context);\n"
+                "        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    if (a) {\n        if (b) {\n"
+                "            const QString choice = fileConfig.veryLongFirstMemberName()\n"
+                "                .resolveCached(\n"
+                "                    QString(QLL(\"structure.typedefSuper\")),\n"
+                "                    fileConfig.typedefSuperProgram,\n"
+                "                    QString(QLL(\"structure.typedefSuper\")),\n"
+                "                    fileConfig.typedefSuperProgram,\n"
+                "                    &context\n"
+                "                )\n"
+                "                .toString();\n"
+                "            const QString alt = fileConfig.anVeryLongFirstMemberName()\n"
+                "                .resolveCached(\n"
+                "                    QString(QLL(\"structure.typedefSuper\")),\n"
+                "                    fileConfig.typedefSuperProgram,\n"
+                "                    &context\n"
+                "                );\n"
+                "        }\n    }\n}\n"
+        );
     QTest::newRow("args-wrap wraps overflowing single-arg wrapper call when closing braces push past wrapMax")
         << QString(QLL("line-join,args-wrap"))
         << QString(QLL("a.cpp"))

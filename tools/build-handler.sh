@@ -3623,6 +3623,23 @@ bh_project_progress() {
     fi
 }
 
+# bh_clean_test_rebuild <test-pro>
+#
+# `make clean` in the current test build folder when --rebuild's regexp names
+# the test project at <test-pro>, so its objects compile again; nothing
+# otherwise, or while the folder has no Makefile yet. Best-effort, as bh_clean
+# is: a clean target that fails leaves the objects to make, which rebuilds
+# what it finds stale.
+bh_clean_test_rebuild() {
+    [ -n "${BH_REBUILD:-}" ] || return 0
+    bh_filter_candidate "$1"
+    [ "$BH_CANDIDATE" = rebuild ] || return 0
+    [ -f Makefile ] || return 0
+    if ! bh_make_run -C . -k clean >"$LOGS/00-clean.log" 2>&1; then
+        echo "  (note: cleaning $1 had partial failures; see $LOGS/00-clean.log)" 1>&2
+    fi
+}
+
 # bh_run_one_test <abs-pro>
 #
 # Builds and runs one test project, in its own build and log subdir (so
@@ -3678,6 +3695,7 @@ bh_run_one_test() {
         else
             mkdir -p "$LOGS" "$_bhrot_tb" \
                 && cd "$_bhrot_tb" \
+                && bh_clean_test_rebuild "$_bhrot_rel" \
                 && bh_project_progress 1 1 \
                 && bh_run_qmake test-qmake "$_bhrot_pro" CONFIG+="$BH_MODE" \
                     $_bhrot_static $BH_REMAINING_ARGS \
@@ -3893,7 +3911,9 @@ bh_template_app() {
     # plain build skips it. --wipe is *not* counted -- see also docs of:
     # bh_wipe, for why Deleting is an uncounted pre-build phase.
     BH_STEPS_TOTAL=4
-    [ "${BH_CLEAN:-0}"       -gt 0 ] && BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+    if [ "${BH_CLEAN:-0}" -gt 0 ] || [ -n "${BH_REBUILD:-}" ]; then
+        BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+    fi
     # --test / --run share one "Resolving TARGET name" step.
     if bh_has_tasks; then
         BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
@@ -3950,7 +3970,11 @@ bh_template_app() {
 
     # --clean uses bh_run so it needs $LOGS in place; after `--wipe`
     # there's no Makefile to clean so it prints a "skipping" notice.
-    [ "${BH_CLEAN:-0}" -gt 0 ] && bh_clean
+    # --rebuild cleans what its regexp names the same way (see bh_clean), and
+    # so does every test project it names (see bh_clean_test_rebuild).
+    if [ "${BH_CLEAN:-0}" -gt 0 ] || [ -n "${BH_REBUILD:-}" ]; then
+        bh_clean
+    fi
 
     # --no-build / --only-clean exit point: the user asked for the wipes
     # above and nothing more. Exceptions where there's still work to do:
