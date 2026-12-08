@@ -1874,6 +1874,54 @@ static bool isMemberInitializerParen(
 }
 
 /*!
+    Tells whether @a name is spelled as a macro name, all in capitals with
+    digits or underscores, as in `Q_GLOBAL_STATIC_WITH_ARGS`.
+*/
+static bool isMacroName(const QByteArray & name)
+{
+    bool letter = false;
+    // Rejects a small letter, and remembers any capital one.
+    for (int i = 0; i < name.size(); ++i) {
+        const char sign = name.at(i);
+        if (sign >= 'a' && sign <= 'z') {
+            return false;
+        }
+        letter |= sign >= 'A' && sign <= 'Z';
+    }
+    return letter;
+}
+
+static bool isInsideCallArguments(const FormatDocument *document, int token);
+
+/*!
+    Returns the index of the `(`, `[`, or `{` that encloses @a token in @a
+    document, or -1 when none does.
+*/
+static int enclosingBracket(
+        const FormatDocument *document,
+        int token)
+{
+    int index = token - 1;
+    // Steps outward across the brackets that close before `token`.
+    while (index >= 0) {
+        const Token step = document->token(index);
+        if (step == RPAREN || step == RBRACK || step == RBRACE) {
+            const int open = document->match(index);
+            if (open < 0 || open >= index) {
+                return -1;
+            }
+            index = open - 1;
+            continue;
+        }
+        if (step == LPAREN || step == LBRACK || step == LBRACE) {
+            return index;
+        }
+        --index;
+    }
+    return -1;
+}
+
+/*!
     @code
     // Recognizes both plain and template-parameterized calls:
     fn(a, b);
@@ -1933,17 +1981,51 @@ bool isFunctionCallParen(
     if (nameIndex < 0 || document->token(nameIndex) != IDENTIFIER) {
         return false;
     }
+    const QByteArray name = document->lexem(nameIndex);
     const FormatDocument::Scope scope = document->scopeOf(paren);
-    // Restricts call detection to bodies and member-initializer expressions.
+    // Treats a macro invocation as a call wherever it stands, since the
+    // expressions it takes lay out as any other call's arguments do.
+    const bool macroCall = isMacroName(name)
+        && (scope == FormatDocument::FileScope
+            || scope == FormatDocument::NamespaceScope
+            || scope == FormatDocument::ClassScope);
+    // A call inside the arguments of another call lays out as a call too,
+    // whatever scope that outer call stands in.
+    const bool nestedInCall = isInsideCallArguments(document, paren);
+    // Restricts call detection to bodies, member-initializer expressions,
+    // and macro invocations.
     if (scope != FormatDocument::FunctionScope
         && scope != FormatDocument::BlockScope
         && scope != FormatDocument::InitScope
         && ! isMemberInitializerParen(document, paren)
+        && ! macroCall
+        && ! nestedInCall
     ) {
         return false;
     }
-    const QByteArray name = document->lexem(nameIndex);
     return name != "connect" && name != "disconnect";
+}
+
+/*!
+    Tells whether @a token of @a document stands inside the arguments of an
+    enclosing call, whose contents lay out as a call's arguments do.
+*/
+static bool isInsideCallArguments(
+        const FormatDocument *document,
+        int token)
+{
+    int index = token;
+    // Walks outward across the groups that hold `token`.
+    for (;;) {
+        const int outer = enclosingBracket(document, index);
+        if (outer < 0 || document->token(outer) != LPAREN) {
+            return false;
+        }
+        if (isFunctionCallParen(document, outer)) {
+            return true;
+        }
+        index = outer;
+    }
 }
 
 /*!

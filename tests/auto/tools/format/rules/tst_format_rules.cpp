@@ -6750,6 +6750,19 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            ) {\n"
                 "                continue;\n"
                 "            }\n        }\n    }\n}\n");
+    QTest::newRow("args-wrap breaks a macro invocation at file scope like a call")
+        << QString(QLL("line-join,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "Q_GLOBAL_STATIC_WITH_ARGS(QRegExp, plainName, (QString(QLL(\"(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*\"))));\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "Q_GLOBAL_STATIC_WITH_ARGS(\n"
+                "    QRegExp,\n"
+                "    plainName,\n"
+                "    (QString(QLL(\"(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*\")))\n"
+                ");\n");
     QTest::newRow("single-arg wrapper keeps a name-rooted member chain whole below its opening")
         << QString(QLL("line-join,operator-wrap,args-wrap"))
         << QString(QLL("a.cpp"))

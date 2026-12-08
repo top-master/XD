@@ -1424,14 +1424,9 @@ QStringList Config::Condition::compile(
         input,
         context
     );
-    // Mark `Compiled` only if both parsing and
-    // percent-range validation succeed.
-    if (compiler.compile(&program)
-        && Config::Condition::checkPercents(
-            program,
-            true,
-            &context->m_lastCE)
-    ) {
+    // A key checks the percents of a program it reads (see checkPercents()),
+    // so compiling only tells whether the text parses.
+    if (compiler.compile(&program)) {
         context->m_lastCompile |= Compiled;
     } else {
         program.clear();

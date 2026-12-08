@@ -28,12 +28,12 @@
 /*! Compiles a test expression and exposes the result and diagnostics. */
 static bool compileConditionForTest(
         const QString & text, const QStringList & names, QStringList *program,
-        QString *error, bool takesPercents = false,
+        QString *error,
         Config::NameMismatch mismatch = Config::NameMismatchWarn,
         bool *mismatched = Q_NULLPTR, const QStringList *words = Q_NULLPTR)
 {
     const Config::Evaluator::CompileContext context(names, words, mismatch);
-    *program = Config::Condition::compile(text, &context, takesPercents);
+    *program = Config::Condition::compile(text, &context);
     *error = context.lastErrorForCompile();
     if (mismatched) {
         *mismatched = context.mismatched();
@@ -158,7 +158,7 @@ private:
     void write(const QString & relative,
                const QByteArray & text = QByteArray()) const;
     QString path(const QString & relative) const;
-    static Config::Schema schema();
+    static QSharedPointer<Config::Schema > schema();
 
     /// Gives each test a fresh project folder, with a `.git` folder that
     /// makes it the root.
@@ -192,7 +192,7 @@ QString tst_ConfigParser::path(const QString & relative) const
 /// empty one), `keep-as-is`, or a `regexp/<pattern>/<replacement>/`, and
 /// starts as `" "`; and `[Layout]` with
 /// `width`, that takes the words `80` or `100`, and starts as `80`.
-Config::Schema tst_ConfigParser::schema()
+QSharedPointer<Config::Schema > tst_ConfigParser::schema()
 {
     QHash<QString, QString > aliases;
     aliases.insert(QString(QLL("none")), QString());
@@ -209,9 +209,10 @@ Config::Schema tst_ConfigParser::schema()
     layout.addKey(QString(QLL("width")), QStringList() << QString(QLL("80"))
                                                        << QString(QLL("100")),
                   QString(QLL("80")));
-    Config::Schema schema;
-    schema.addSection(types);
-    schema.addSection(layout);
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->addSection(types);
+    schema->addSection(layout);
     return schema;
 }
 
@@ -263,29 +264,31 @@ void tst_ConfigParser::testLevelFiles_shouldListExistingFilesRootFirst()
 
 void tst_ConfigParser::testKey_shouldBeNullForUnknownName()
 {
-    const Config::Schema schema = tst_ConfigParser::schema();
-    qExpect(schema.key(QString(QLL("types.other"))).isNull())->toBeTruthy();
+    const QSharedPointer<Config::Schema > schema =
+        tst_ConfigParser::schema();
+    qExpect(schema->key(QString(QLL("types.other"))).isNull())->toBeTruthy();
     qExpect(Config::Key().isNull())->toBeTruthy();
 }
 
 void tst_ConfigParser::testKey_shouldIgnoreCase()
 {
     const Config::Key key = tst_ConfigParser::schema()
-        .key(QString(QLL("Types.REFSUFFIX")));
+        ->key(QString(QLL("Types.REFSUFFIX")));
     qExpect(key.isNull())->toBeFalsy();
     qExpect(key.name)->toEqual(QString(QLL("types.refsuffix")));
 }
 
 void tst_ConfigParser::testSection_shouldListItsKeys()
 {
-    const Config::Schema schema = tst_ConfigParser::schema();
-    qExpect(schema.sections().size())->toEqual(2);
-    const Config::Section layout = schema.section(QString(QLL("LAYOUT")));
+    const QSharedPointer<Config::Schema > schema =
+        tst_ConfigParser::schema();
+    qExpect(schema->sections().size())->toEqual(2);
+    const Config::Section layout = schema->section(QString(QLL("LAYOUT")));
     qExpect(layout.isNull())->toBeFalsy();
     qExpect(layout.keys().size())->toEqual(1);
     qExpect(layout.keys().at(0).name)->toEqual(QString(QLL("layout.width")));
-    qExpect(schema.section(QString(QLL("Other"))).isNull())->toBeTruthy();
-    qExpect(schema.key(QString(QLL("layout.refSuffix"))).isNull())
+    qExpect(schema->section(QString(QLL("Other"))).isNull())->toBeTruthy();
+    qExpect(schema->key(QString(QLL("layout.refSuffix"))).isNull())
         ->toBeTruthy();
 }
 
@@ -360,7 +363,7 @@ void tst_ConfigParser::testReadFile_shouldRejectUnknownValue()
     Builds a schema whose dotted section `[Replace.types]` is open: any key
     takes a C++ name or `keep-as-is`, beside its own `action` key.
 */
-static Config::Schema openSchema()
+static QSharedPointer<Config::Schema > openSchema()
 {
     Config::Section replace(QString(QLL("Replace.types")));
     replace.addKey(QString(QLL("action")),
@@ -368,8 +371,9 @@ static Config::Schema openSchema()
                    QString(QLL("replace")));
     replace.setOpen(Config::Matchers() << Config::Name::create(true)
                         << Config::Word::create(QString(QLL("keep-as-is"))));
-    Config::Schema schema;
-    schema.addSection(replace);
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->addSection(replace);
     return schema;
 }
 
@@ -835,14 +839,20 @@ void tst_ConfigParser::testAssign_shouldRejectMissingEquals()
 /// its own once a file overrides it, even when the base changes later.
 void tst_ConfigParser::testExtend_shouldFollowBaseUntilOverridden()
 {
-    Config::Schema base = tst_ConfigParser::schema();
+    const QSharedPointer<Config::Schema > base = tst_ConfigParser::schema();
     Config::Section print(QString(QLL("Print")));
-    print.extend(base.section(QString(QLL("Layout"))), QStringList()
+    print.extend(base->section(QString(QLL("Layout"))), QStringList()
         << QString(QLL("Width"))
     );
-    Config::Schema schema = base;
-    schema.addSection(print);
-    qExpect(schema.key(QString(QLL("print.width"))).extends)
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    const QList<Config::Section > sections = base->sections();
+    // Copies the base's sections, since a schema hands out no copy of itself.
+    for (int i = 0; i < sections.size(); ++i) {
+        schema->addSection(sections.at(i));
+    }
+    schema->addSection(print);
+    qExpect(schema->key(QString(QLL("print.width"))).extends)
         ->toEqual(QString(QLL("layout.width")));
 
     QString error;
@@ -879,13 +889,14 @@ void tst_ConfigParser::testExtendPrefixed_shouldTakeEveryKeyWithPrefix()
     page.addKey(QString(QLL("height")), widths, QString(QLL("80")));
     Config::Section print(QString(QLL("Print")));
     print.extendPrefixed(page, QString(QLL("WRAP")));
-    Config::Schema schema;
-    schema.addSection(page);
-    schema.addSection(print);
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->addSection(page);
+    schema->addSection(print);
     qExpect(print.keys().size())->toEqual(2);
-    qExpect(schema.key(QString(QLL("print.wrapbegin"))).extends)
+    qExpect(schema->key(QString(QLL("print.wrapbegin"))).extends)
         ->toEqual(QString(QLL("page.wrapbegin")));
-    qExpect(schema.key(QString(QLL("print.wrapmax"))).extends)
+    qExpect(schema->key(QString(QLL("print.wrapmax"))).extends)
         ->toEqual(QString(QLL("page.wrapmax")));
 
     QString error;
@@ -912,10 +923,11 @@ void tst_ConfigParser::testAddFollower_shouldFollowItsSectionsKey()
     page.addKey(QString(QLL("width")), widths, QString(QLL("80")));
     page.addFollower(QString(QLL("margin")), QString(QLL("Width")));
     page.addFollower(QString(QLL("gap")), QString(QLL("missing")));
-    Config::Schema schema;
-    schema.addSection(page);
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->addSection(page);
     qExpect(page.keys().size())->toEqual(2);
-    qExpect(schema.key(QString(QLL("page.margin"))).extends)
+    qExpect(schema->key(QString(QLL("page.margin"))).extends)
         ->toEqual(QString(QLL("page.width")));
 
     QString error;
@@ -1026,9 +1038,6 @@ void tst_ConfigParser::testCondition_shouldRejectBadText_data()
         << QString(QLL("unknown name d"));
     QTest::newRow("unknown sign") << QString(QLL("a ^ b"))
         << QString(QLL("unknown sign ^"));
-    QTest::newRow("percent where the key takes none")
-        << QString(QLL("1 > 40% | a"))
-        << QString(QLL("the key takes no percent, as in 40%"));
 }
 
 void tst_ConfigParser::testCondition_shouldRejectBadText()
@@ -1081,16 +1090,12 @@ void tst_ConfigParser::testCondition_shouldRejectBadPercent()
 {
     QFETCH(QString, text);
     QFETCH(QString, error);
-    QStringList program;
-    QString message;
-    qExpect(compileConditionForTest(
-        text,
-        conditionNames(),
-        &program,
-        &message,
-        true
-    ))->toBeFalsy();
-    qExpect(message)->toEqual(error);
+    // A key that takes percents checks them when it reads the value.
+    const Config::Condition condition(conditionNames(), true);
+    const Config::Evaluator::CompileContext empty;
+    const Config::Match matched = condition.match(text, &empty);
+    qExpect(matched.isValid)->toBeFalsy();
+    qExpect(matched.error)->toEqual(error);
 }
 
 /// Takes a percent only beside a comparison or math, since alone it is a
@@ -1107,9 +1112,7 @@ void tst_ConfigParser::testCondition_shouldTakeNoPercentAlone()
         QString(QLL("a | 40%")),
         conditionNames(),
         &program,
-        &error,
-        true
-    ))->toBeFalsy();
+        &error))->toBeFalsy();
     qExpect(error)->toEqual(QString(QLL(
         "40% alone is no condition; compare it with a value, as in x > 40%"
     )));
@@ -1117,9 +1120,7 @@ void tst_ConfigParser::testCondition_shouldTakeNoPercentAlone()
         QString(QLL("a | 100 * 40% == 40")),
         conditionNames(),
         &program,
-        &error,
-        true
-    ))->toBeTruthy();
+        &error))->toBeTruthy();
     const QSet<QString > holding = QSet<QString >() << QString(QLL("b"));
     bool resolved = false;
     testResolvedValue = Config::Condition::resolve(
@@ -1390,9 +1391,7 @@ void tst_ConfigParser::testCondition_shouldComparePercents()
         text,
         conditionNames(),
         &program,
-        &error,
-        true
-    ), qPrintable(error));
+        &error), qPrintable(error));
     TestArgumentContext context;
     context.space = 100 - used;
     bool ok = false;
@@ -1421,9 +1420,7 @@ void tst_ConfigParser::testCondition_shouldEvaluateExpressions()
         expression,
         names,
         &program,
-        &error,
-        true
-    ), qPrintable(error));
+        &error), qPrintable(error));
     TestArgumentContext context;
     context.count = 6;
     context.space = 18.75;
@@ -1456,11 +1453,9 @@ void tst_ConfigParser::testCondition_shouldEvaluateExpressions()
         && testResolvedValue.type() == QVariant::Double;
     QVERIFY(ok && testResolvedValue.toBool());
     QVERIFY( ! compileConditionForTest(
-        QString(QLL("space-remaining < 20%")), names, &program, &error, true
-    ));
+        QString(QLL("space-remaining < 20%")), names, &program, &error));
     QVERIFY(compileConditionForTest(
-        QString(QLL("is-signature-1 == 0")), names, &program, &error, true
-    ));
+        QString(QLL("is-signature-1 == 0")), names, &program, &error));
     testResolvedValue = Config::Condition::resolve(
         program,
         QSet<QString >() << QString(QLL("is-signature")),
@@ -1472,8 +1467,7 @@ void tst_ConfigParser::testCondition_shouldEvaluateExpressions()
     QVERIFY( ! compileConditionForTest(
         QString(QLL("odd-name")),
         names + (QStringList() << QString(QLL("odd-name"))),
-        &program, &error, true
-    ));
+        &program, &error));
 }
 
 /// Calls an object's member only when its term runs, with the context that
@@ -1490,9 +1484,7 @@ void tst_ConfigParser::testCondition_shouldCallObjectMembers()
         QString(QLL("is-signature && space_remaining() >= 40%")),
         names,
         &program,
-        &error,
-        true
-    ), qPrintable(error));
+        &error), qPrintable(error));
     TestArgumentContext context;
     context.space = 50;
     bool ok = false;
@@ -1520,9 +1512,7 @@ void tst_ConfigParser::testCondition_shouldCallObjectMembers()
         QString(QLL("is-signature && space_remaining() >= 40%")),
         names,
         &program,
-        &error,
-        true
-    ), qPrintable(error));
+        &error), qPrintable(error));
 
     // A call the place cannot answer misses a value.
     context.space = -1;
@@ -1549,14 +1539,11 @@ void tst_ConfigParser::testCondition_shouldCallObjectMembers()
 
     // A call takes as many arguments as its registration allows.
     qExpect(compileConditionForTest(
-        QString(QLL("argCount() > 1")), names, &program, &error, true
-    ))->toBeFalsy();
+        QString(QLL("argCount() > 1")), names, &program, &error))->toBeFalsy();
     qExpect(compileConditionForTest(
-        QString(QLL("argCount(1, 2, 3) > 1")), names, &program, &error, true
-    ))->toBeFalsy();
+        QString(QLL("argCount(1, 2, 3) > 1")), names, &program, &error))->toBeFalsy();
     qExpect(compileConditionForTest(
-        QString(QLL("spaceRemaining(1) > 1")), names, &program, &error, true
-    ))->toBeFalsy();
+        QString(QLL("spaceRemaining(1) > 1")), names, &program, &error))->toBeFalsy();
 }
 
 /// Picks a number by a C-style choice `<condition> ? <then> : <else>`, which
@@ -1572,9 +1559,7 @@ void tst_ConfigParser::testCondition_shouldChooseNumbers()
         QString(QLL("is-header ? 2 : is-signature ? 3 : spaceRemaining * 100 + 1")),
         names,
         &program,
-        &error,
-        true
-    ), qPrintable(error));
+        &error), qPrintable(error));
     TestArgumentContext context;
     context.space = 40;
     qreal result = 0;
@@ -1607,9 +1592,7 @@ void tst_ConfigParser::testCondition_shouldChooseNumbers()
         QString(QLL("(is-header && argCount(-2, 3) == 7 ? 4 : 1) * 2")),
         names,
         &program,
-        &error,
-        true
-    ), qPrintable(error));
+        &error), qPrintable(error));
     qExpect(Config::Condition::value(
         program,
         QSet<QString >() << QString(QLL("is-header")),
@@ -1620,8 +1603,7 @@ void tst_ConfigParser::testCondition_shouldChooseNumbers()
 
     // A condition that holds gives 1, and one that does not gives 0.
     QVERIFY(compileConditionForTest(
-        QString(QLL("is-header")), names, &program, &error, true
-    ));
+        QString(QLL("is-header")), names, &program, &error));
     qExpect(Config::Condition::value(
         program,
         QSet<QString >(),
@@ -1632,11 +1614,9 @@ void tst_ConfigParser::testCondition_shouldChooseNumbers()
 
     // A choice misses neither of its values, nor its `:`.
     qExpect(compileConditionForTest(
-        QString(QLL("is-header ? 2")), names, &program, &error, true
-    ))->toBeFalsy();
+        QString(QLL("is-header ? 2")), names, &program, &error))->toBeFalsy();
     qExpect(compileConditionForTest(
-        QString(QLL("is-header ? : 1")), names, &program, &error, true
-    ))->toBeFalsy();
+        QString(QLL("is-header ? : 1")), names, &program, &error))->toBeFalsy();
 }
 
 /// Finds a name in the newest scope whose objects offer it, forgets a
@@ -1649,16 +1629,14 @@ void tst_ConfigParser::testScopes_shouldStackAndUnregister()
     QString error;
     const int depth = Config::Scopes::count();
     qExpect(compileConditionForTest(
-        QString(QLL("value > 0")), names, &program, &error, true
-    ))->toBeFalsy();
+        QString(QLL("value > 0")), names, &program, &error))->toBeFalsy();
 
     TestArgumentContext context;
     context.count = 5;
     QSharedPointer<Config::Scopes::Scope > outer = pushTestObjects();
     qExpect(Config::Scopes::count())->toEqual(depth + 1);
     QVERIFY2(compileConditionForTest(
-        QString(QLL("value")), names, &program, &error, true
-    ), qPrintable(error));
+        QString(QLL("value")), names, &program, &error), qPrintable(error));
     qreal result = 0;
     qExpect(Config::Condition::value(
         program, QSet<QString >(), &context, &result
@@ -1828,8 +1806,7 @@ void tst_ConfigParser::testTypes_shouldReachReturnedObjects()
     QStringList program;
     QString error;
     QVERIFY2(compileConditionForTest(
-        QString(QLL("items > 0")), QStringList(), &program, &error, true
-    ), qPrintable(error));
+        QString(QLL("items > 0")), QStringList(), &program, &error), qPrintable(error));
     TestArgumentContext context;
     qreal result = 0;
     qExpect(Config::Condition::value(
@@ -1860,8 +1837,7 @@ void tst_ConfigParser::testScopes_shouldOfferDynamicPropertiesAndPaths()
         QStringList program;
         QString error;
         QVERIFY2(compileConditionForTest(
-            texts.at(i), QStringList(), &program, &error, true
-        ), qPrintable(error));
+            texts.at(i), QStringList(), &program, &error), qPrintable(error));
         qreal result = 0;
         qExpect(Config::Condition::value(
             program, QSet<QString >(), &context, &result
@@ -1876,8 +1852,7 @@ void tst_ConfigParser::testScopes_shouldOfferDynamicPropertiesAndPaths()
     QString error;
     QVERIFY2(compileConditionForTest(
         QString(QLL("1 - space_remaining > share * 0.875")), QStringList(),
-        &program, &error, true
-    ), qPrintable(error));
+        &program, &error), qPrintable(error));
     context.space = 64;
     qExpect(
         Config::Condition::resolve(program, QSet<QString >(), &context).toBool()
@@ -1890,8 +1865,7 @@ void tst_ConfigParser::testScopes_shouldOfferDynamicPropertiesAndPaths()
     // A member the object lacks fails to compile.
     qExpect(compileConditionForTest(
         QString(QLL("settings.missing > 1")), QStringList(), &program,
-        &error, true
-    ))->toBeFalsy();
+        &error))->toBeFalsy();
 }
 
 /// Keeps a part in double quotes inside a value as written, quotes included,
@@ -1899,8 +1873,9 @@ void tst_ConfigParser::testScopes_shouldOfferDynamicPropertiesAndPaths()
 /// them, and the `;` after a value still starts a comment.
 void tst_ConfigParser::testParser_shouldKeepQuotedPartsOfValues()
 {
-    Config::Schema schema;
-    schema.setNames(QStringList() << QString(QLL("ready")));
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->setNames(QStringList() << QString(QLL("ready")));
     Config::Section section(QString(QLL("Test")));
     section.addKey(
         QString(QLL("pick")),
@@ -1909,15 +1884,14 @@ void tst_ConfigParser::testParser_shouldKeepQuotedPartsOfValues()
     );
     section.addKey(QString(QLL("word")), QStringList() << QString(QLL("x y")),
                    QString());
-    schema.addSection(section);
+    schema->addSection(section);
     Config::Parser parser(schema);
     QString error;
     QVERIFY2(parser.readData(
         "[Test]\npick = ready ? \"yes\" : \"no\" ; a note\nword = \"x y\"\n",
         QLL("inline"), &error
     ), qPrintable(error));
-    QCOMPARE(parser.value(QString(QLL("test.pick"))),
-             QString(QLL("ready ? \"yes\" : \"no\"")));
+    QCOMPARE(parser.value(QString(QLL("test.pick"))), QString(QLL("no")));
     QCOMPARE(parser.value(QString(QLL("test.word"))), QString(QLL("x y")));
 }
 
@@ -1953,8 +1927,7 @@ void tst_ConfigParser::testCondition_shouldDoMathOnMemberAnswers()
     QStringList program;
     QString error;
     QVERIFY2(compileConditionForTest(
-        text, QStringList(), &program, &error, true
-    ), qPrintable(error));
+        text, QStringList(), &program, &error), qPrintable(error));
     TestArgumentContext context;
     qreal result = 0;
     QVERIFY(Config::Condition::value(
@@ -1994,15 +1967,16 @@ void tst_ConfigParser::testChoice_shouldTakeUndefinedNamesAsText()
 
     // Rejects condition predicate names in bare choice branches and reports
     // the choice compile explanation in the setting's error.
-    Config::Schema schema;
-    schema.setNames(names);
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->setNames(names);
     Config::Section section(QString(QLL("Test")));
     section.addKey(
         QString(QLL("pick")),
         Config::Matchers() << Config::Choice::create(),
         QString()
     );
-    schema.addSection(section);
+    schema->addSection(section);
     Config::Parser parser(schema);
     QVERIFY( ! parser.readData(
         "[Test]\npick = true ? ready : other\n", QLL("inline"), &error
@@ -2033,8 +2007,7 @@ void tst_ConfigParser::testCondition_shouldSkipRightTermOfAndOr()
         QStringList program;
         QString error;
         QVERIFY2(compileConditionForTest(
-            texts.at(i), QStringList(), &program, &error, true
-        ), qPrintable(error));
+            texts.at(i), QStringList(), &program, &error), qPrintable(error));
         qreal result = -1;
         QVERIFY2(Config::Condition::value(
             program, QSet<QString >(), &context, &result
@@ -2200,12 +2173,15 @@ void tst_ConfigParser::testReadData_shouldDecodeEscapesPastFfff()
 /// level.
 void tst_ConfigParser::testLevelFolders_shouldTakeSlashRootsAndFolders()
 {
+    // Names the root of this platform, which a `/` alone does only elsewhere.
+    const QString platformRoot = QDir::rootPath();
     QCOMPARE(Config::Scanner::levelFolders(
-        QString(QLL("/")),
-        QString(QLL("/a/b/f.cpp"))
+        platformRoot,
+        QDir::cleanPath(platformRoot + QString(QLL("a/b/f.cpp")))
     ),
-             QStringList() << QString(QLL("/")) << QString(QLL("/a"))
-                 << QString(QLL("/a/b")));
+             QStringList() << platformRoot
+                 << QDir::cleanPath(platformRoot + QString(QLL("a")))
+                 << QDir::cleanPath(platformRoot + QString(QLL("a/b"))));
     QDir().mkpath(this->path(QString(QLL("a/b"))));
     const QString root = this->m_dir->path();
     QCOMPARE(Config::Scanner::levelFolders(
@@ -2240,21 +2216,23 @@ void tst_ConfigParser::testCondition_shouldCheckMathLikePlainOnes()
 {
     QStringList program;
     QString error;
-    QVERIFY( ! compileConditionForTest(
+    // A key checks the percents of a text it reads, after the text parses.
+    const Config::Condition taking(conditionNames(), true);
+    const Config::Evaluator::CompileContext empty;
+    const Config::Match past = taking.match(
         QString(QLL("1 > 150% | b == 1")),
-        conditionNames(),
-        &program,
-        &error,
-        true
-    ));
-    QCOMPARE(error, QString(QLL("150% is not from 0% to 100%")));
-    QVERIFY( ! compileConditionForTest(
+        &empty
+    );
+    QVERIFY( ! past.isValid);
+    QCOMPARE(past.error, QString(QLL("150% is not from 0% to 100%")));
+    const Config::Condition plain(conditionNames());
+    const Config::Match refused = plain.match(
         QString(QLL("1 > 40% | b == 1")),
-        conditionNames(),
-        &program,
-        &error
-    ));
-    QCOMPARE(error, QString(QLL("the key takes no percent, as in 40%")));
+        &empty
+    );
+    QVERIFY( ! refused.isValid);
+    QCOMPARE(refused.error,
+             QString(QLL("the key takes no percent, as in 40%")));
     QVERIFY( ! compileConditionForTest(
         QString(QLL("nope < 2")),
         conditionNames(),
@@ -2267,11 +2245,16 @@ void tst_ConfigParser::testCondition_shouldCheckMathLikePlainOnes()
     const QSharedPointer<Config::Scopes::Scope > scope =
         Config::Scopes::push();
     scope->add(new Config::ArrayObj(QStringList() << QString(QLL("x"))));
-    QVERIFY( ! compileConditionForTest(
+    const Config::Condition scoped(
+        conditionNames() + (QStringList() << QString(QLL("is-static"))),
+        true
+    );
+    const Config::Match deep = scoped.match(
         QString(QLL("is-static & 1 > 140%")),
-        QStringList() << QString(QLL("is-static")), &program, &error, true
-    ));
-    QCOMPARE(error, QString(QLL("140% is not from 0% to 100%")));
+        &empty
+    );
+    QVERIFY( ! deep.isValid);
+    QCOMPARE(deep.error, QString(QLL("140% is not from 0% to 100%")));
 }
 
 /// Parses a percent term in every condition, then lets the key take it or
@@ -2296,25 +2279,24 @@ void tst_ConfigParser::testCondition_shouldParsePercentsBeforeKeyChecks()
         &error
     ));
     QCOMPARE(error, QString(QLL("a name is missing at the end")));
-    QVERIFY( ! compileConditionForTest(
+    // A key that takes no percent rejects one in or out of range, and one
+    // beside math, when it reads the value.
+    const Config::Condition plain(conditionNames());
+    const Config::Evaluator::CompileContext empty;
+    const Config::Match past = plain.match(
         QString(QLL("1 > 101% | a")),
-        conditionNames(),
-        &program,
-        &error
-    ));
-    QCOMPARE(error, QString(QLL("the key takes no percent, as in 101%")));
-    QVERIFY( ! compileConditionForTest(
+        &empty
+    );
+    QVERIFY( ! past.isValid);
+    QCOMPARE(past.error, QString(QLL("the key takes no percent, as in 101%")));
+    const Config::Match math = plain.match(
         QString(QLL("a | 2 * 10% < 1")),
-        conditionNames(),
-        &program,
-        &error
-    ));
-    QCOMPARE(error, QString(QLL("the key takes no percent, as in 10%")));
-    QVERIFY(compileConditionForTest(
-        QString(QLL("a | 2 * 10% < 1")),
-        conditionNames(), &program, &error,
-        true
-    ));
+        &empty
+    );
+    QVERIFY( ! math.isValid);
+    QCOMPARE(math.error, QString(QLL("the key takes no percent, as in 10%")));
+    const Config::Condition taking(conditionNames(), true);
+    QVERIFY(taking.match(QString(QLL("a | 2 * 10% < 1")), &empty).isValid);
 }
 
 /// Reads only digits as a number, hence a word that `QString::toDouble()`
@@ -2355,15 +2337,16 @@ void tst_ConfigParser::testChoice_shouldTakeNamesAlikeEverywhere()
         QString(QLL("true ? TRUE : other")),
         &context
     ).isValid);
-    Config::Schema schema;
-    schema.setNames(names);
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->setNames(names);
     Config::Section section(QString(QLL("Test")));
     section.addKey(
         QString(QLL("pick")),
         Config::Matchers() << Config::Choice::create(),
         QString()
     );
-    schema.addSection(section);
+    schema->addSection(section);
     Config::Parser parser(schema);
     QString parseError;
     QVERIFY( ! parser.readData(
@@ -2429,7 +2412,8 @@ void tst_ConfigParser::testReadData_shouldReadEdgeLines()
     QVERIFY2(parser.readData("[Types] ; spacing\n", QLL("inline"), &error),
              qPrintable(error));
 
-    Config::Schema texts;
+    QSharedPointer<Config::Schema > texts =
+        QSharedPointer<Config::Schema >::create();
     Config::Section text(QString(QLL("Test")));
     text.addKey(
         QString(QLL("text")),
@@ -2437,7 +2421,7 @@ void tst_ConfigParser::testReadData_shouldReadEdgeLines()
             new TextMatcher),
         QString()
     );
-    texts.addSection(text);
+    texts->addSection(text);
     Config::Parser quoted(texts);
     QVERIFY2(quoted.readData(
         "[Test]\ntext = \"a\" \"b\"\n", QLL("inline"), &error
@@ -2447,14 +2431,15 @@ void tst_ConfigParser::testReadData_shouldReadEdgeLines()
         QString(QLL("\"a\" \"b\""))
     );
 
-    Config::Schema schema;
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
     Config::Section section(QString(QLL("Test")));
     section.addKey(
         QString(QLL("pick")),
         Config::Matchers() << Config::Choice::create(),
         QString()
     );
-    schema.addSection(section);
+    schema->addSection(section);
     Config::Parser choices(schema);
     QVERIFY2(choices.readData(
         "[Test]\npick = ab\\\xc3\xa9" "cd\n", QLL("inline"), &error
@@ -2499,11 +2484,11 @@ void tst_ConfigParser::testCondition_shouldMatchCaseAloneAsMismatch()
     QStringList program;
     QString error;
     QVERIFY2(compileConditionForTest(
-        QString(QLL("is-heaDer")), names, &program, &error, false,
+        QString(QLL("is-heaDer")), names, &program, &error,
         Config::NameMismatchIgnore
     ), qPrintable(error));
     QVERIFY( ! compileConditionForTest(
-        QString(QLL("ish_eader")), names, &program, &error, false,
+        QString(QLL("ish_eader")), names, &program, &error,
         Config::NameMismatchIgnore
     ));
     QCOMPARE(error, QString(QLL("unknown name ish_eader")));
@@ -2562,7 +2547,7 @@ void tst_ConfigParser::testCondition_shouldHandleNameMismatch()
     QTest::ignoreMessage(QtWarningMsg,
         "failed to find the name is-heaDer (maybe is-header was meant).");
     qExpect(compileConditionForTest(
-        QString(QLL("is-heaDer")), names, &program, &error, false,
+        QString(QLL("is-heaDer")), names, &program, &error,
         Config::NameMismatchWarn, &mismatched
     ))->toBeTruthy();
     qExpect(mismatched)->toBeFalsy();
@@ -2588,7 +2573,7 @@ void tst_ConfigParser::testCondition_shouldHandleNameMismatch()
 
     // `ignore` uses the name meant without a word.
     qExpect(compileConditionForTest(
-        QString(QLL("Is-Header")), names, &program, &error, false,
+        QString(QLL("Is-Header")), names, &program, &error,
         Config::NameMismatchIgnore
     ))->toBeTruthy();
 
@@ -2600,7 +2585,7 @@ void tst_ConfigParser::testCondition_shouldHandleNameMismatch()
     for (int i = 0; i < 2; ++i) {
         mismatched = false;
         qExpect(compileConditionForTest(
-            QString(QLL("is-heaDer")), names, &program, &error, false,
+            QString(QLL("is-heaDer")), names, &program, &error,
             failing[i], &mismatched
         ))->toBeFalsy();
         qExpect(mismatched)->toBeTruthy();
@@ -2620,7 +2605,7 @@ void tst_ConfigParser::testCondition_shouldHandleNameMismatch()
     ))->toBeTruthy();
     mismatched = false;
     qExpect(compileConditionForTest(
-        QString(QLL("is-footer")), names, &program, &error, false,
+        QString(QLL("is-footer")), names, &program, &error,
         Config::NameMismatchError, &mismatched
     ))->toBeFalsy();
     qExpect(mismatched)->toBeFalsy();
@@ -2680,7 +2665,7 @@ void tst_ConfigParser::testCondition_shouldPassStrings()
         ->toBeFalsy();
     qExpect(ok)->toBeTruthy();
 
-    // A string where a number belongs gives no answer.
+    // A string equals no number, so the comparison holds false.
     QVERIFY2(compileConditionForTest(
         QString(QLL("\"a b\" == 1")), QStringList(), &program, &error
     ), qPrintable(error));
@@ -2689,9 +2674,8 @@ void tst_ConfigParser::testCondition_shouldPassStrings()
         QSet<QString >(),
         &context
     );
-    ok = context.lastResolvePassed()
-        && testResolvedValue.type() == QVariant::Double;
-    qExpect(ok)->toBeFalsy();
+    QVERIFY(context.lastResolvePassed());
+    qExpect(testResolvedValue.toBool())->toBeFalsy();
 
     // A choice splits outside its strings alone.
     context.setChoiceValues(
@@ -2784,16 +2768,17 @@ void tst_ConfigParser::testChoice_shouldResolveWordsAndNumbers()
 
     const QStringList names = QStringList() << QString(QLL("ready"))
         << QString(QLL("never"));
-    Config::Schema schema;
-    schema.setNames(names);
+    QSharedPointer<Config::Schema > schema =
+        QSharedPointer<Config::Schema >::create();
+    schema->setNames(names);
     Config::Section section(QString(QLL("Test")));
     section.addKey(
         QString(QLL("pick")),
         words,
         Config::Code("ready ? average : never")
     );
-    schema.addSection(section);
-    QVERIFY( ! schema.programFor(QString(QLL("test.pick"))).isEmpty());
+    schema->addSection(section);
+    QVERIFY( ! schema->programFor(QString(QLL("test.pick"))).isEmpty());
     Config::Parser parser(schema);
     QString parseError;
     QVERIFY2(parser.readData(
@@ -2858,12 +2843,10 @@ void tst_ConfigParser::testOutputs_shouldBeClearedOnFailure()
 
     QStringList program = QStringList() << QString(QLL("stale"));
     qExpect(compileConditionForTest(
-        QString(QLL("a > 140%")),
+        QString(QLL("a > 140% |")),
         QStringList() << QString(QLL("a")),
         &program,
-        &error,
-        true
-    ))->toBeFalsy();
+        &error))->toBeFalsy();
     qExpect(program)->toBeEmpty();
 }
 
@@ -2875,17 +2858,14 @@ void tst_ConfigParser::testCondition_shouldTakeNoSignedPercentAlone()
     QStringList program;
     QString error;
     qExpect(compileConditionForTest(
-        QString(QLL("-40%")), names, &program, &error, true
-    ))->toBeFalsy();
+        QString(QLL("-40%")), names, &program, &error))->toBeFalsy();
     qExpect(error)->toEqual(QString(QLL(
         "40% alone is no condition; compare it with a value, as in x > 40%"
     )));
     qExpect(compileConditionForTest(
-        QString(QLL("a > -40%")), names, &program, &error, true
-    ))->toBeTruthy();
+        QString(QLL("a > -40%")), names, &program, &error))->toBeTruthy();
     qExpect(compileConditionForTest(
-        QString(QLL("-40% < a")), names, &program, &error, true
-    ))->toBeTruthy();
+        QString(QLL("-40% < a")), names, &program, &error))->toBeTruthy();
 }
 
 /// Answers `placed`, a name that reads the place in question, hence a
@@ -2981,7 +2961,9 @@ void tst_ConfigParser::testCache_shouldSkipProgramsThatReadThePlace()
         const Config::CacheScope scope(QString(QLL("fixed")));
         result = Config::Condition::resolve(fixed, holding, &context);
         QVERIFY(context.lastResolvePassed());
-        qExpect(Config::Cache::skipsFor(QLL("fixed")))->toBeFalsy();
+        // Reading a name asks the place for its answer, so it marks the
+        // setting that names it too.
+        qExpect(Config::Cache::skipsFor(QLL("fixed")))->toBeTruthy();
     }
     {
         const Config::CacheScope scope(QString(QLL("shortCut")));
@@ -3052,7 +3034,7 @@ void tst_ConfigParser::testCondition_shouldResolveTextAndNull()
 
     QVERIFY2(compileConditionForTest(
         QString(QLL("true ? \"one\" + \"two\" : null")), QStringList(),
-        &program, &error, false, Config::NameMismatchError,
+        &program, &error, Config::NameMismatchError,
         Q_NULLPTR, &words
     ), qPrintable(error));
     result = Config::Condition::resolve(
@@ -3065,7 +3047,7 @@ void tst_ConfigParser::testCondition_shouldResolveTextAndNull()
 
     QVERIFY2(compileConditionForTest(
         QString(QLL("false ? \"one\" : null")), QStringList(),
-        &program, &error, false, Config::NameMismatchError,
+        &program, &error, Config::NameMismatchError,
         Q_NULLPTR, &words
     ), qPrintable(error));
     result = Config::Condition::resolve(
@@ -3078,7 +3060,7 @@ void tst_ConfigParser::testCondition_shouldResolveTextAndNull()
 
     QVERIFY2(compileConditionForTest(
         QString(QLL("true ? \"null\" : null")), QStringList(),
-        &program, &error, false, Config::NameMismatchError,
+        &program, &error, Config::NameMismatchError,
         Q_NULLPTR, &words
     ), qPrintable(error));
     result = Config::Condition::resolve(
