@@ -18,19 +18,31 @@
     Matches a QDoc or Doxygen topic command, a command
     that names its symbol itself.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, docTopicPattern, (QString(QLL("[\\\\@](class|fn|enum|typedef|variable|macro|namespace|page|module|headerfile"
-        "|property|file|struct|union|def)\\b"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    docTopicPattern,
+    (QString(QLL("[\\\\@](class|fn|enum|typedef|variable|macro|namespace|page|module|headerfile"
+        "|property|file|struct|union|def)\\b")))
+)
 
 /*!
     Matches a field doc-comment that opens by saying
     that the field stores a value.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, boxOpenerPattern, (QString(QLL("^(Stores|Holds|Keeps|Contains)\\b"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    boxOpenerPattern,
+    (QString(QLL("^(Stores|Holds|Keeps|Contains)\\b")))
+)
 
 /*!
     Matches a doc-comment that opens with a vague `Returns` or `Gets`.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, vagueOpenerPattern, (QString(QLL("^(Returns|Gets)\\b"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    vagueOpenerPattern,
+    (QString(QLL("^(Returns|Gets)\\b")))
+)
 
 /*!
     @class FormatDocPlacementRule

@@ -1086,12 +1086,11 @@ bool wantsTypedef(
         brace,
         base
     );
-    const QString choice = fileConfig
-        .resolveCached(
-            QString(QLL("structure.typedefSuper")),
-            fileConfig.typedefSuperProgram,
-            &context
-        )
+    const QString choice = fileConfig.resolveCached(
+        QString(QLL("structure.typedefSuper")),
+        fileConfig.typedefSuperProgram,
+        &context
+    )
         .toString();
     return choice == QLL("always") || (choice == QLL("if-needed")
         && isNeeded(document, brace, base));

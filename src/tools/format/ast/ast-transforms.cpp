@@ -268,11 +268,10 @@ QList<QByteArray > commentedSignatureLines(
     if (name > 0
         && document->symbolLine(name) == document->symbolLine(paren)
     ) {
-        const int column = document
-            ->codeSlice(
-                document->lineStart(document->symbolLine(paren)),
-                document->symbols().at(name).from
-            )
+        const int column = document->codeSlice(
+            document->lineStart(document->symbolLine(paren)),
+            document->symbols().at(name).from
+        )
             .size();
         // Splits the leading `prefix` at `column` when the name sits mid-line.
         if (column > 0
@@ -636,7 +635,8 @@ static QList<int > memberChainOperators(
         // Skips a call, index, or initializer list of a member.
         if ((token == LPAREN
                 || token == LBRACK
-                || token == LBRACE)
+                || token == LBRACE
+            )
             && source->match(i) > i
         ) {
             i = source->match(i);
@@ -663,7 +663,8 @@ static int memberOperandStart(
         // A closing bracket ends the operand its opener begins.
         if ((token == RPAREN
                 || token == RBRACK
-                || token == RBRACE)
+                || token == RBRACE
+            )
             && start > 0
             && source->match(start) >= 0
         ) {
@@ -685,7 +686,8 @@ static int memberOperandStart(
         // Steps before a `.` or `->` that qualified the operand.
         if (start > 1
             && (source->token(start - 1) == DOT
-                || source->token(start - 1) == ARROW)
+                || source->token(start - 1) == ARROW
+            )
         ) {
             start -= 2;
             continue;
@@ -717,14 +719,16 @@ static int memberChainEnd(
         // Steps past the template arguments, call, or index of the member.
         while (k <= statementLast
             && (source->token(k) == LPAREN
-                || source->token(k) == LBRACK)
+                || source->token(k) == LBRACK
+            )
             && source->match(k) > k
         ) {
             k = source->match(k) + 1;
         }
         if (k <= statementLast
             && (source->token(k) == DOT
-                || source->token(k) == ARROW)
+                || source->token(k) == ARROW
+            )
         ) {
             end = k;
             continue;
@@ -754,7 +758,8 @@ static bool insideKeptChain(
         if (opener == LPAREN
             && open >= 2
             && (source->token(open - 2) == DOT
-                || source->token(open - 2) == ARROW)
+                || source->token(open - 2) == ARROW
+            )
         ) {
             member = open - 2;
         }
@@ -764,7 +769,8 @@ static bool insideKeptChain(
             && close > open
             && close + 1 <= limit
             && (source->token(close + 1) == DOT
-                || source->token(close + 1) == ARROW)
+                || source->token(close + 1) == ARROW
+            )
         ) {
             member = close + 1;
         }
@@ -773,7 +779,11 @@ static bool insideKeptChain(
         }
         const int first = memberOperandStart(source, member - 1);
         const int last = memberChainEnd(source, member, limit);
-        const QList<int > operators = memberChainOperators(source, first, last);
+        const QList<int > operators = memberChainOperators(
+            source,
+            first,
+            last
+        );
         // The receiver, the chain's first segment, runs up to the member after
         // its operator; only it decides the chain's shape, and only a chain of
         // several members has one. The arguments of a later member may still
@@ -799,6 +809,60 @@ static bool insideKeptChain(
 // int x = foo(a, b);
 // ```
 // Joins unnecessarily wrapped multi-line expressions prior to wrapping passes.
+/*!
+    Counts the operands of the condition whose `(` is at @a open of
+    @a document: one more than the `&&` and `||` it holds at its own level.
+*/
+static int conditionOperands(
+        const FormatDocument *document,
+        int open)
+{
+    const int close = document->match(open);
+    int depth = 0;
+    int operands = 1;
+    // Walks the condition for the logical operators of its own level.
+    for (int k = open + 1; k < close; ++k) {
+        const Token token = document->token(k);
+        if (token == LPAREN || token == LBRACK || token == LBRACE) {
+            ++depth;
+        } else if (token == RPAREN || token == RBRACK || token == RBRACE) {
+            --depth;
+        } else if (depth == 0 && (token == ANDAND || token == OROR)) {
+            ++operands;
+        }
+    }
+    return operands;
+}
+
+/*!
+    Tells whether the statement from @a first to @a last of @a document
+    holds a `?` at its own level, hence a ternary, which keeps the lines
+    of each of its parts when the statement cannot fit on one line.
+*/
+static bool hasTernary(
+        const FormatDocument *document,
+        int first,
+        int last)
+{
+    int depth = 0;
+    // Walks the statement for a `?` at its own level.
+    for (int k = first; k <= last; ++k) {
+        const Token token = document->token(k);
+        if (token == LPAREN || token == LBRACK || token == LBRACE) {
+            ++depth;
+        } else if (token == RPAREN || token == RBRACK || token == RBRACE) {
+            --depth;
+        } else if (depth == 0 && token == QUESTION) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*!
+    Joins the line breaks inside the statement that @a out collects
+    rewrites for, unless a rule keeps one.
+*/
 void collectLineJoin(
         const FormatDocument *source,
         SpanList *out)
@@ -849,6 +913,7 @@ void collectLineJoin(
         brackets.clear();
         QList<bool > bracketUnjoined;
         FormatScopeConditions conditions(source);
+
         int templateEnd = -1;
         // Evaluates adjacent token pairs across
         // `index..limit` for line joining.
@@ -920,9 +985,42 @@ void collectLineJoin(
                 ) {
                     break;
                 }
-                const Token after = source->token(next);
+                                const Token after = source->token(next);
                 const int nextLine = source->symbolLine(next);
                 const int lineEnd = source->lastSymbolOfLine(nextLine);
+                // Keeps a condition that holds more operands than
+                // `wrapConditionsOver` lets share a line broken, its operands
+                // on lines of their own, while its closers stay inline.
+                if ( ! brackets.isEmpty()) {
+                    const int open = brackets.last();
+                    const Token head = open > 0 ? source->token(open - 1)
+                                                : SEMIC;
+                    const int limit = source->configAt(
+                        source->symbols().at(open).from).wrapConditionsOver;
+                    if ((head == IF || head == WHILE)
+                        && limit > 0
+                        && conditionOperands(source, open) > limit
+                    ) {
+                        break;
+                    }
+                }
+                // Keeps a comparison on the padded line it starts inside a
+                // ternary whose statement cannot fit on one line, since the
+                // ternary keeps its parts on lines of their own.
+                if (brackets.isEmpty()
+                    && comparisonRank(after) >= 0
+                    && hasTernary(source, index, limit)
+                    && textWidth(source->codeSlice(
+                        source->lineStart(source->symbolLine(index)),
+                        source->symbolEnd(limit),
+                        true
+                    )) > wrapMaxAt(
+                        source,
+                        source->symbols().at(index).from
+                    )
+                ) {
+                    break;
+                }
                 // Keeps `.` / `->` breaks when receiver
                 // line already overflows max.
                 if ((after == DOT
@@ -939,14 +1037,25 @@ void collectLineJoin(
                 // `joinChain` tells not to join, such as the `.arg()` lines
                 // of a call whose bracketed contents are long or complex.
                 if ( ! brackets.isEmpty()
-                    && insideKeptChain(source, &conditions, brackets, limit)
+                    && insideKeptChain(
+                        source,
+                        &conditions,
+                        brackets,
+                        limit)
                 ) {
                     break;
                 }
                 // Keeps the break before a member of such a chain.
                 if (after == DOT || after == ARROW) {
-                    const int chainFirst = memberOperandStart(source, cursor);
-                    const int chainLast = memberChainEnd(source, next, limit);
+                    const int chainFirst = memberOperandStart(
+                        source,
+                        cursor
+                    );
+                    const int chainLast = memberChainEnd(
+                        source,
+                        next,
+                        limit
+                    );
                     const QList<int > chainOperators = memberChainOperators(
                         source,
                         chainFirst,
@@ -969,16 +1078,15 @@ void collectLineJoin(
                         // arguments that follow them.
                         const int segmentLast = source->token(next + 2)
                                 == LPAREN
-                            ? next + 2
-                            : chainOperators.at(1) - 1;
-                        joinsFirst = textWidth(source->lineText(
-                                source->symbolEndLine(cursor)))
-                            + textWidth(exprLayout.oneLine(
-                                chainFirst,
-                                segmentLast))
-                                <= wrapMaxAt(
-                                    source,
-                                    source->symbols().at(cursor).from);
+                            ? next + 2 : chainOperators.at(1) - 1;
+                        joinsFirst = textWidth(
+                            source->lineText(source->symbolEndLine(cursor))
+                        ) + textWidth(
+                            exprLayout.oneLine(chainFirst, segmentLast)
+                        ) <= wrapMaxAt(
+                            source,
+                            source->symbols().at(cursor).from
+                        );
                     }
                     if ( ! joinsFirst
                         && ! chainOperators.isEmpty()
@@ -1142,17 +1250,23 @@ void collectLineJoin(
                                         argOperators)
                                     && prefixWidth
                                         + 1
-                                        + textWidth(source->lineText(
-                                            source->symbolLine(
-                                                items.first().first)
-                                        ).trimmed())
-                                        > openMax;
+                                        + textWidth(
+                                            source
+                                                ->lineText(
+                                                    source->symbolLine(
+                                                        items.first().first
+                                                    )
+                                                )
+                                                .trimmed()
+                                        ) > openMax;
                             }
                             // Keeps multi-item, wrapper-call, or `for` breaks
                             // when joining overflows.
                             if (exceedsMax
                                 && (beforeOpen == FOR
-                                    || (isCallLike && keptChainArg)
+                                    || (isCallLike
+                                        && keptChainArg
+                                    )
                                     || ( ! isCallLike
                                         && controlKeywordFor(source, open) >= 0
                                     )
@@ -4649,8 +4763,7 @@ void runLateDiagnostics(
                     break;
                 }
                 const int typeFrom = source->symbols().at(varStart + 1).from;
-                const QByteArray type =
-                    source->text()
+                const QByteArray type = source->text()
                     .mid(typeFrom, source->symbolEnd(i - 1) - typeFrom)
                     .simplified();
                 const QString message = QString(QLL("name the local through a pointer, `%1 *%2 = &(...);`, then use "
@@ -5328,8 +5441,7 @@ void collectQualifyMembers(
         );
         // Updates `this->` presence whenever active policy disagrees with code.
         if (wanted != hasThis) {
-            const int from = source
-                ->symbols()
+            const int from = source->symbols()
                 .at(hasThis ? index - 2 : index)
                 .from;
             const int line = source->symbolLine(index);
@@ -5814,11 +5926,10 @@ void collectContinuationIndentAndExpandBodies(
             const QByteArray bodyIndent =
                 scope == FormatDocument::NamespaceScope
                 ? indent : indent + continuationPad(0);
-            QList<QByteArray > lines = source
-                ->codeSlice(
-                    source->symbolEnd(open),
-                    source->symbols().at(index).from
-                )
+            QList<QByteArray > lines = source->codeSlice(
+                source->symbolEnd(open),
+                source->symbols().at(index).from
+            )
                 .split('\n');
             const QByteArray first = lines.takeFirst().trimmed();
             // Restores leading indent on the closing

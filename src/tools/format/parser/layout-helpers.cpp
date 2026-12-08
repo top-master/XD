@@ -1891,7 +1891,9 @@ static bool isMacroName(const QByteArray & name)
     return letter;
 }
 
-static bool isInsideCallArguments(const FormatDocument *document, int token);
+static bool isInsideCallArguments(
+        const FormatDocument *document,
+        int token);
 
 /*!
     Returns the index of the `(`, `[`, or `{` that encloses @a token in @a

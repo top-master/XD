@@ -6750,6 +6750,40 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            ) {\n"
                 "                continue;\n"
                 "            }\n        }\n    }\n}\n");
+    QTest::newRow("line-join keeps a condition over wrapConditionsOver broken")
+        << QString(QLL("line-join"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (operators.size() < 2\n"
+                "        || close > operators.at(1)\n"
+                "    ) {\n"
+                "        continue;\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (operators.size() < 2\n"
+                "        || close > operators.at(1)\n"
+                "    ) {\n"
+                "        continue;\n"
+                "    }\n}\n");
+    QTest::newRow("line-join keeps a comparison on its padded line in a broken ternary")
+        << QString(QLL("line-join"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    const int segmentLast = source->token(next + 2)\n"
+                "            == LPAREN ? next + 2 : chainOperators.at(1) - 1;\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    const int segmentLast = source->token(next + 2)\n"
+                "            == LPAREN ? next + 2 : chainOperators.at(1) - 1;\n"
+                "}\n");
     QTest::newRow("args-wrap breaks a macro invocation at file scope like a call")
         << QString(QLL("line-join,args-wrap"))
         << QString(QLL("a.cpp"))

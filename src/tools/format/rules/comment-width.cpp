@@ -87,13 +87,21 @@ static FormatFileConfig commentSettingsAt(
     Matches the marker that opens a list item of a comment (`*`, `-`, or a
     number with a period), with the spaces after it.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, itemPattern, (QString(QLL("^(?:[*-]|\\d+\\.)\\s+"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    itemPattern,
+    (QString(QLL("^(?:[*-]|\\d+\\.)\\s+")))
+)
 
 /*!
     Matches a separator line of a comment: a rule of dashes, equal signs,
     stars, or the like, with no word in it.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, separatorPattern, (QString(QLL("^[-=*_~#/+]+$"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    separatorPattern,
+    (QString(QLL("^[-=*_~#/+]+$")))
+)
 
 /*!
     Tells whether the comment line @a text ends a paragraph and is never

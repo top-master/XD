@@ -14,7 +14,11 @@
     Matches a divider comment: a rule of dashes, equal signs, or stars
     around an optional label.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, bannerPattern, (QString(QLL("^[-=*#~_+/]{3,}\\s*(.*?)\\s*[-=*#~_+/]*$"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    bannerPattern,
+    (QString(QLL("^[-=*#~_+/]{3,}\\s*(.*?)\\s*[-=*#~_+/]*$")))
+)
 
 /*!
     @class FormatMarkBannerRule

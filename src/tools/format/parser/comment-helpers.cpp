@@ -336,8 +336,9 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
     for (int groupIndex = 0; groupIndex < groups.size(); ++groupIndex) {
         const QList<int > &group = groups.at(groupIndex);
         const QList<FormatCommentLine > lines = groupLines(document, group);
-        const bool lineComments =
-            document->comments().at(group.first()).isLine();
+        const bool lineComments = document->comments()
+            .at(group.first())
+            .isLine();
         // Inspects each line inside `group` for recognized directive heads.
         for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
             // Stops inside block comments once header paragraph ends at text.
@@ -513,8 +514,7 @@ bool isClosingLabel(
         return false;
     }
     const int line = document->commentLine(index);
-    const QByteArray code = document
-        ->text()
+    const QByteArray code = document->text()
         .mid(
             document->lineStart(line),
             comment.offset - document->lineStart(line)
@@ -614,7 +614,11 @@ QString proseOnly(const QString & text)
     Matches the marks of a code name in a word: `::`, `->`, `()`, an
     underscore, or a lower-case letter followed by an upper-case one.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, codeWordPattern, (QString(QLL("::|->|\\(\\)|_|[a-z][A-Z]"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    codeWordPattern,
+    (QString(QLL("::|->|\\(\\)|_|[a-z][A-Z]")))
+)
 
 /*!
     Tells whether @a word of a comment (with any punctuation around it) is a
@@ -670,7 +674,10 @@ bool pointsAhead(const QString & word)
     declaration of `@fn`, or the `<word>` and `[optional]` ones of a block
     command, such as `@class <name> [<header-file>]`.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, docLineCommandPattern, (QString(QLL("^[\\\\@](fn|var|variable|typedef|property|overload|macro|def"
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    docLineCommandPattern,
+    (QString(QLL("^[\\\\@](fn|var|variable|typedef|property|overload|macro|def"
         "|class|struct|union|record|enum|namespace|concept|interface|protocol"
         "|category|package|module|inmodule|file|dir|headerfile|idlexcept"
         "|memberof|relates|related|relatesalso|relatedalso|extends|implements"
@@ -682,14 +689,19 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, docLineCommandPattern, (QString(QL
         "|htmlinclude|latexinclude|rtfinclude|maninclude|docbookinclude"
         "|xmlinclude|snippet|snippetlineno|snippetdoc|line|skip|skipline|until"
         "|image|dotfile|mscfile|diafile|mermaidfile|plantumlfile"
-        "|qmltype|qmlproperty|qmlmethod|qmlsignal)(?![A-Za-z0-9_])"))))
+        "|qmltype|qmlproperty|qmlmethod|qmlsignal)(?![A-Za-z0-9_])")))
+)
 
 /*!
     Matches a Doxygen or QDoc command that takes the one word after it, such
     as `@a <word>`, at the end of a text.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, docWordCommandPattern, (QString(QLL("(?:^|\\s)[\\\\@](a|b|c|e|em|p|anchor|ref|link|l|copydoc|copybrief"
-        "|copydetails|emoji|refitem)$"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    docWordCommandPattern,
+    (QString(QLL("(?:^|\\s)[\\\\@](a|b|c|e|em|p|anchor|ref|link|l|copydoc|copybrief"
+        "|copydetails|emoji|refitem)$")))
+)
 
 /*!
     Tells whether the comment text @a text (the text of one comment line,
@@ -713,7 +725,11 @@ bool endsWithDocWordCommand(const QString & text)
     return docWordCommandPattern()->match(text).hasMatch();
 }
 
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, knownLabelPattern, (QString(QLL("^//\\s*(end\\s+(of\\s+)?)?namespace(\\s+[`'\"]?[\\w:]*[`'\"]?)?\\s*\\.?$")), QRegularExpression::CaseInsensitiveOption))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    knownLabelPattern,
+    (QString(QLL("^//\\s*(end\\s+(of\\s+)?)?namespace(\\s+[`'\"]?[\\w:]*[`'\"]?)?\\s*\\.?$")), QRegularExpression::CaseInsensitiveOption)
+)
 
 /*!
     Tells whether @a comment is a label of a known form for the `}` of a

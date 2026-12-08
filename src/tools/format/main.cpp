@@ -339,8 +339,9 @@ static bool runGit(
     if (process.exitStatus() != QProcess::NormalExit
         || process.exitCode() != 0
     ) {
-        const QString diagnostics =
-            QString::fromLocal8Bit(process.readAllStandardError());
+        const QString diagnostics = QString::fromLocal8Bit(
+            process.readAllStandardError()
+        );
         *error = QString(QLL("--git: git %1 failed: %2"))
             .arg(arguments.join(QLatin1Char(' ')), diagnostics.trimmed());
         output->clear();
@@ -981,8 +982,9 @@ int main(
     const QStringList includes = logicalPaths(parser.values(includeOption));
     // Normalizes each `-I` include directory to an absolute cleaned path.
     for (int i = 0; i < includes.size(); ++i) {
-        config.includePaths << QDir::cleanPath(QFileInfo(includes.at(i))
-            .absoluteFilePath());
+        config.includePaths << QDir::cleanPath(
+            QFileInfo(includes.at(i)).absoluteFilePath()
+        );
     }
 
     // Learns the files and include folders of each project from qmake.
@@ -1219,8 +1221,9 @@ int main(
         );
 
         // Names the files the way the folder was named on the command line.
-        const QString absolute = QDir::cleanPath(QFileInfo(root)
-            .absoluteFilePath());
+        const QString absolute = QDir::cleanPath(
+            QFileInfo(root).absoluteFilePath()
+        );
         // Filters discovered files against `[General] extensions`.
         for (int f = 0; f < found.size(); ++f) {
             bool matches = false;
@@ -1243,8 +1246,11 @@ int main(
     }
 
     // Adds the projects' files that the ignore files keep.
-    const QStringList projectSources =
-        keptProjectFiles(projectFiles.takeUnparsed(false), &ignores, files);
+    const QStringList projectSources = keptProjectFiles(
+        projectFiles.takeUnparsed(false),
+        &ignores,
+        files
+    );
     // Filters unignored `--project` files against source extension rules.
     for (int i = 0; i < projectSources.size(); ++i) {
         bool matches = false;
@@ -1428,7 +1434,8 @@ int main(
     if (answered) {
         guides.remove();
     }
-    // Reports total elapsed time from launch, excluding agent wait in --ai mode.
+    // Reports total elapsed time from launch, excluding agent
+    // wait in --ai mode.
     {
         int errorCount = 0;
         int warningCount = 0;
@@ -1443,20 +1450,29 @@ int main(
             }
             warningCount += results.at(i).warnings.size();
         }
-        const qint64 totalMs = launchTimer.elapsed() - (options.agent ? aiWaitMs : 0);
+        const qint64 totalMs = launchTimer.elapsed() - (options.agent ? aiWaitMs
+                                                                      : 0);
         QString line = QString(QLL("#: formatted with %1 error(s) and %2 warning(s) in duration %3"))
             .arg(errorCount)
             .arg(warningCount)
-            .arg(QElapsedTimer::toStringLabel(
-                totalMs,
-                QElapsedTimer::FormatFlags(QElapsedTimer::Precise
-                    | QElapsedTimer::ForceEnglish)));
+            .arg(
+                QElapsedTimer::toStringLabel(
+                    totalMs,
+                    QElapsedTimer::FormatFlags(
+                        QElapsedTimer::Precise | QElapsedTimer::ForceEnglish
+                    )
+                )
+            );
         if (options.agent) {
             line += QString(QLL(" (AI took %1)"))
-                .arg(QElapsedTimer::toStringLabel(
-                    aiWaitMs,
-                    QElapsedTimer::FormatFlags(QElapsedTimer::Precise
-                        | QElapsedTimer::ForceEnglish)));
+                .arg(
+                    QElapsedTimer::toStringLabel(
+                        aiWaitMs,
+                        QElapsedTimer::FormatFlags(
+                            QElapsedTimer::Precise | QElapsedTimer::ForceEnglish
+                        )
+                    )
+                );
         }
         logger.logLine(line);
     }

@@ -17,15 +17,23 @@
     Matches a word of a comment that may name code: an access chain (such as
     `watcher()->load()`), a qualified name, a call, or a plain name.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, codeNamePattern, (QString(QLL("(?<![\\w`:./<>#@\\\\-])((?:[A-Za-z_]\\w*(?:\\(\\))?->)+[A-Za-z_]\\w*(?:\\(\\))?"
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    codeNamePattern,
+    (QString(QLL("(?<![\\w`:./<>#@\\\\-])((?:[A-Za-z_]\\w*(?:\\(\\))?->)+[A-Za-z_]\\w*(?:\\(\\))?"
         "|(?:[A-Za-z_]\\w*::)+~?[A-Za-z_]\\w*(?:\\(\\))?"
-        "|[A-Za-z_]\\w*\\(\\)|[A-Za-z_]\\w*)(?![\\w`:/(<-])"))))
+        "|[A-Za-z_]\\w*\\(\\)|[A-Za-z_]\\w*)(?![\\w`:/(<-])")))
+)
 
 /*!
     Matches a name spelled the way code is: with an underscore, or with an
     upper-case letter after a lower-case one, or a Qt class name.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, codeLikePattern, (QString(QLL("_|[a-z][A-Z]|^Q[A-Z][a-z]"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    codeLikePattern,
+    (QString(QLL("_|[a-z][A-Z]|^Q[A-Z][a-z]")))
+)
 
 /*!
     Builds @a text with each bare name from the code wrapped in backticks:

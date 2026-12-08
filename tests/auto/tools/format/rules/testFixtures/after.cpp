@@ -1238,7 +1238,8 @@ void inspect()
 {
     if ((check(item
     ))
-        || ready) {}
+        || ready
+    ) {}
 }
 
 // CASE	line-join-member-access.cpp
@@ -1251,7 +1252,9 @@ void inspect()
 void run(Document *document, int open, int close)
 {
     const QByteArray text = sourceText(document, open + 1, close - 1);
-    if (open > 0 && close > open) {
+    if (open > 0
+        && close > open
+    ) {
         apply(document, text);
     }
     const int total = open + close;

@@ -316,11 +316,10 @@ private:
                     )
                 );
             }
-            const QByteArray header = m_source
-                .mid(
-                    node->startOffset,
-                    m_symbols.at(node->openToken).from - node->startOffset
-                )
+            const QByteArray header = m_source.mid(
+                node->startOffset,
+                m_symbols.at(node->openToken).from - node->startOffset
+            )
                 .trimmed();
             const DocNode *inner = node->body->children.isEmpty()
                 ? this->printDanglingComments(node->body)
@@ -337,20 +336,18 @@ private:
         case AstNode::FunctionDecl: {
             // Keep declarations without a body as trimmed single-span text.
             if ( ! node->body) {
-                const QByteArray raw = m_source
-                    .mid(
-                        node->startOffset,
-                        node->endOffset - node->startOffset
-                    )
+                const QByteArray raw = m_source.mid(
+                    node->startOffset,
+                    node->endOffset - node->startOffset
+                )
                     .trimmed();
                 return m_arena->text(raw);
             }
             const int bodyFrom = m_symbols.at(node->body->firstToken).from;
-            const QByteArray header =
-                m_source.mid(
-                    node->startOffset,
-                    bodyFrom - node->startOffset
-                )
+            const QByteArray header = m_source.mid(
+                node->startOffset,
+                bodyFrom - node->startOffset
+            )
                 .trimmed();
             return m_arena->concat(
                 m_arena->text(header),
@@ -370,11 +367,10 @@ private:
                 );
             }
             const int innerFrom = node->inner->startOffset;
-            const QByteArray prefix =
-                m_source.mid(
-                    node->startOffset,
-                    innerFrom - node->startOffset
-                )
+            const QByteArray prefix = m_source.mid(
+                node->startOffset,
+                innerFrom - node->startOffset
+            )
                 .trimmed();
             return m_arena->concat(
                 m_arena->text(prefix),

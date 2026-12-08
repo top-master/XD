@@ -10,7 +10,11 @@
 /*!
     Matches the wording `as with`, which the mappings write `just like`.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, asWithPattern, (QString(QLL("\\b([Aa])s with\\b"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    asWithPattern,
+    (QString(QLL("\\b([Aa])s with\\b")))
+)
 
 /*!
     Builds @a text with `as with` written as `just like`.

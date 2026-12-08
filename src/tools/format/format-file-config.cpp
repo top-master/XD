@@ -1646,13 +1646,11 @@ bool FormatFileConfig::fromParser(
     );
     fileConfig->commentWrapBegin
         = columnsOf(parser.value(QString(QLL("comments.wrapBegin"))));
-    fileConfig->commentWrapMax = parser
-        .value(QString(QLL("comments.wrapMax")))
+    fileConfig->commentWrapMax = parser.value(QString(QLL("comments.wrapMax")))
         .toInt();
     fileConfig->wrapExtendsForKeywords
         = parser.value(QString(QLL("comments.wrapExtendsForKeywords"))).toInt();
-    fileConfig->wrapEmptyLimit = parser
-        .value(QString(QLL("comments.wrapEmptyLimit")))
+    fileConfig->wrapEmptyLimit = parser.value(QString(QLL("comments.wrapEmptyLimit")))
         .toInt();
     fileConfig->wrapComma = parser.value(QString(QLL("comments.wrapComma")))
             == QLL("hard")

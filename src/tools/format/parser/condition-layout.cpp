@@ -962,11 +962,10 @@ QList<QByteArray > FormatConditionLayout::headLines(
                 // Breaks before `kind` once this line
                 // reaches the operand quota.
                 if ( ! perLine || onLine >= limit) {
-                    line += m_document
-                        ->codeSlice(
-                            start,
-                            m_document->symbols().at(token).from
-                        )
+                    line += m_document->codeSlice(
+                        start,
+                        m_document->symbols().at(token).from
+                    )
                         .trimmed();
                     lines << line;
                     line = QByteArray(
