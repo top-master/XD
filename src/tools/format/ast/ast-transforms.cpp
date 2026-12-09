@@ -1006,9 +1006,9 @@ void collectLineJoin(
                         break;
                     }
                 }
-                // Keeps a comparison on the padded line it starts inside a
-                // ternary whose statement cannot fit on one line, since the
-                // ternary keeps its parts on lines of their own.
+                // Keeps a comparison on the padded line that the layout gave
+                // it inside a ternary whose statement cannot fit on one line.
+                // See the Ternary section of docs/padding.md.
                 if (brackets.isEmpty()
                     && comparisonRank(after) >= 0
                     && hasTernary(source, index, limit)
