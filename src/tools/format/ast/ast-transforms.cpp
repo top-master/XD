@@ -997,7 +997,9 @@ void collectLineJoin(
                                                 : SEMIC;
                     const int limit = source->configAt(
                         source->symbols().at(open).from).wrapConditionsOver;
-                    if ((head == IF || head == WHILE)
+                    if ((head == IF
+                            || head == WHILE
+                        )
                         && limit > 0
                         && conditionOperands(source, open) > limit
                     ) {
@@ -1014,10 +1016,10 @@ void collectLineJoin(
                         source->lineStart(source->symbolLine(index)),
                         source->symbolEnd(limit),
                         true
-                    )) > wrapMaxAt(
-                        source,
-                        source->symbols().at(index).from
-                    )
+                    ))
+                        > wrapMaxAt(
+                            source,
+                            source->symbols().at(index).from)
                 ) {
                     break;
                 }
@@ -1077,8 +1079,7 @@ void collectLineJoin(
                         // Measures the member name and its `(`, not the
                         // arguments that follow them.
                         const int segmentLast = source->token(next + 2)
-                                == LPAREN
-                            ? next + 2 : chainOperators.at(1) - 1;
+                                == LPAREN ? next + 2 : chainOperators.at(1) - 1;
                         joinsFirst = textWidth(
                             source->lineText(source->symbolEndLine(cursor))
                         ) + textWidth(

@@ -1653,26 +1653,19 @@ bool FormatFileConfig::fromParser(
     fileConfig->wrapEmptyLimit = parser.value(QString(QLL("comments.wrapEmptyLimit")))
         .toInt();
     fileConfig->wrapComma = parser.value(QString(QLL("comments.wrapComma")))
-            == QLL("hard")
-        ? WrapCommaHard : WrapCommaSoft;
+            == QLL("hard") ? WrapCommaHard : WrapCommaSoft;
     fileConfig->commentTarget = parser.value(QString(QLL("comments.target")))
-            == QLL("any")
-        ? CommentTargetAny : CommentTargetLong;
+            == QLL("any") ? CommentTargetAny : CommentTargetLong;
     fileConfig->codeTarget = parser.value(QString(QLL("structure.target")))
-            == QLL("any")
-        ? CodeTargetAny : CodeTargetLong;
+            == QLL("any") ? CodeTargetAny : CodeTargetLong;
     fileConfig->compact = parser.rawValue(QString(QLL("structure.compact")))
-            == QLL("always")
-        ? CompactAlways : CompactNever;
+            == QLL("always") ? CompactAlways : CompactNever;
     fileConfig->reusePadding = parser.rawValue(QString(QLL("structure.reusePadding")))
-            == QLL("always")
-        ? CompactAlways : CompactNever;
+            == QLL("always") ? CompactAlways : CompactNever;
     fileConfig->joinChain = parser.rawValue(QString(QLL("structure.joinChain")))
-            == QLL("always")
-        ? CompactAlways : CompactNever;
+            == QLL("always") ? CompactAlways : CompactNever;
     fileConfig->docTagSign = parser.value(QString(QLL("comments.docTagSign")))
-            == QLL("\\")
-        ? '\\' : '@';
+            == QLL("\\") ? '\\' : '@';
     const QStringList words = FormatFileConfig::wrapMistakesWords();
     const QStringList compactWords = FormatFileConfig::compactChoices();
     return readProgram(
