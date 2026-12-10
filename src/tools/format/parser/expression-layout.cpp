@@ -383,8 +383,12 @@ QByteArray FormatExpressionLayout::layout(
                 // Uses multi-line head layout when `headLines()` split it.
                 if (headLines.size() > 1) {
                     laidHead = headLines.first();
-                    // Joins head continuation lines onto `laidHead`.
+                    // Joins head continuation lines onto `laidHead`, and
+                    // leaves out a line that holds no text.
                     for (int h = 1; h < headLines.size(); ++h) {
+                        if (headLines.at(h).trimmed().isEmpty()) {
+                            continue;
+                        }
                         laidHead += '\n' + headLines.at(h);
                     }
                 } else if (column + textWidth(head) > wrapMax) {

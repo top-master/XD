@@ -711,7 +711,8 @@ static bool isComplexConditionGroup(
                     document,
                     first,
                     last
-                )) > maximum
+                ))
+                    > maximum
             )
         ) {
             return true;
