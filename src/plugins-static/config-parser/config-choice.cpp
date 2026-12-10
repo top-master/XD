@@ -96,7 +96,10 @@ Config::Match Config::Choice::matchLiteral(
             return out;
         }
     } else if (this->m_values.isEmpty()) {
-        const Config::Match nameMatch = Config::Name().match(text, context);
+        const Config::Match nameMatch = Config::Name().match(
+            text,
+            context
+        );
         // Require bare open-choice literals to
         // form a valid C++ identifier or name.
         if ( ! nameMatch.isValid) {

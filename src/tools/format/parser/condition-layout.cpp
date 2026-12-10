@@ -424,7 +424,11 @@ QByteArray FormatConditionLayout::layoutPlain(
     if (leftOperators.isEmpty()) {
         text += sourceText(m_document, open + 1, found.first() - 1);
     } else {
-        text += sourceText(m_document, open + 1, leftOperators.first() - 1);
+        text += sourceText(
+            m_document,
+            open + 1,
+            leftOperators.first() - 1
+        );
         for (int k = 0; k < leftOperators.size(); ++k) {
             const int end = k + 1 < leftOperators.size()
                 ? leftOperators.at(k + 1) - 1 : found.first() - 1;
@@ -691,7 +695,10 @@ QByteArray FormatConditionLayout::group(
             + textWidth(sourceText(m_document, first, last))
             + 1
             + after
-                <= wrapColumn(m_document, m_document->symbols().at(first).from);
+                <= wrapColumn(
+                    m_document,
+                    m_document->symbols().at(first).from
+                );
         bool hasForced = false;
         // Stops scanning as soon as one inner operator is already forced.
         for (int n = 0; n < nestedOps.size() && ! hasForced; ++n) {

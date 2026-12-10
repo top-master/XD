@@ -570,7 +570,9 @@ void reportStatementShapes(
             && document->token(k + 1) == LPAREN
             && document->match(k + 1) > 0
         ) {
-            const Token after = document->token(document->match(k + 1) + 1);
+            const Token after = document->token(
+                document->match(k + 1) + 1
+            );
             // Reports assignment directly through the dereferenced call result.
             if (after == EQ
                 || after == PLUS_EQ

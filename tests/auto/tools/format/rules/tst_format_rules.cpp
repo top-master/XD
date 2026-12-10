@@ -8618,6 +8618,18 @@ void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
             "        ).absoluteFilePath());\n"
             "    }\n"
         );
+    QTest::newRow("a ternary keeps its `?` and `:` breaks when target is any")
+        << wrappedBodyFile(
+            "// target = any\n",
+            "    if (a) {\n"
+            "        if (b) {\n"
+            "            *error = count == 0\n"
+            "                ? QString(QLL(\"%1: \\\\x needs hexadecimal digits\")).arg(text)\n"
+            "                : QString(QLL(\"%1: \\\\%2 needs %3 hexadecimal digits\"))\n"
+            "                    .arg(text, QString(next), QString::number(count));\n"
+            "        }\n"
+            "    }\n"
+        );
     QTest::newRow("a condition that breaks at each `||`")
         << wrappedBodyFile(
             "    if (name == QLL(\"one\")\n"

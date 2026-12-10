@@ -14,7 +14,10 @@ class FormatMarkBannerRule : public FormatCommentRule
 public:
 
     inline FormatMarkBannerRule()
-        : super("mark-banner", "Writes a section divider as // MARK: <label>.")
+        : super(
+            "mark-banner",
+            "Writes a section divider as // MARK: <label>."
+        )
     {
     }
 

@@ -582,7 +582,10 @@ bool TransformContext::commitPhase(
         || nextText.contains("Format rule")
     ) {
         QString ignoredError;
-        nextDoc->setInlineConfiguration(doc->formatConfig(), &ignoredError);
+        nextDoc->setInlineConfiguration(
+            doc->formatConfig(),
+            &ignoredError
+        );
     }
     nextDoc->setLineRanges(lineRanges);
     nextDoc->setIssues(issues);
@@ -3069,11 +3072,17 @@ void collectWrapTernaries(
             const int end = statementEnd(source, first);
             int question = -1;
             int colon = -1;
-            // Normalizes indentation before `?` and `:` across split ternaries.
+            // Normalizes indentation before `?` and `:` across split ternaries,
+            // and breaks a `?` that line-join put back on the head's line.
             if (end > last
                 && findTernary(source, first, end - 1, &question, &colon)
-                && source->symbolLine(question) > line
-                && source->symbolLine(question) < source->symbolLine(colon)
+                && ((source->symbolLine(question) == line
+                        && source->symbolLine(colon) == line
+                        && textWidth(source->codeLineText(line))
+                            > wrapMaxAt(source, source->lineStart(line)))
+                    || (source->symbolLine(question) > line
+                        && source->symbolLine(question)
+                            < source->symbolLine(colon)))
                 && ! source->hasProtectedCommentBetween(
                     source->symbols().at(first).from,
                     source->symbolEnd(end))
@@ -3158,7 +3167,14 @@ void collectWrapTernaries(
                     if ( ! wrapped.isEmpty()
                         && source->codeSlice(from, to) != wrapped
                     ) {
-                        addSingleSpan(source, from, to, wrapped, out, true);
+                        addSingleSpan(
+                            source,
+                            from,
+                            to,
+                            wrapped,
+                            out,
+                            true
+                        );
                     }
                 }
                 continue;
@@ -3557,7 +3573,10 @@ void collectConnectLayout(
             }
             const int argStart = source->symbols().at(from).from;
             const int argEnd = source->symbolEnd(k - 1);
-            const QByteArray argument = source->codeSlice(argStart, argEnd);
+            const QByteArray argument = source->codeSlice(
+                argStart,
+                argEnd
+            );
             singleLines = singleLines && ! argument.contains('\n');
             arguments.append(argument);
             from = k + 1;
@@ -3570,7 +3589,10 @@ void collectConnectLayout(
         }
         const int line = source->symbolLine(open);
         const int column = QString::fromUtf8(
-            source->codeSlice(source->lineStart(line), source->symbolEnd(open))
+            source->codeSlice(
+                source->lineStart(line),
+                source->symbolEnd(open)
+            )
         ).size();
         const QByteArray pad(
             column,
@@ -3886,6 +3908,23 @@ static int listOneLineWidth(
 }
 
 /*!
+    Tells whether the token @a token of @a document sits in a branch of a
+    conditional expression, which lets a list there use `wrapMax`.
+*/
+static bool insideTernaryBranch(
+        const FormatDocument *document,
+        int token)
+{
+    const int first = document->headStart(token);
+    const int end = statementEnd(document, first);
+    int question = -1;
+    int colon = -1;
+    return end > token
+        && findTernary(document, first, end - 1, &question, &colon)
+        && question < token;
+}
+
+/*!
     Wraps overflowing function call and braced initializer argument lists.
 */
 bool collectWrapArgumentsPass(
@@ -3958,9 +3997,8 @@ bool collectWrapArgumentsPass(
         const int headKeyword = controlKeywordFor(source, i);
         const bool isHeadLine = headKeyword >= 0
             && source->symbolLine(headKeyword) == line;
-        const int headClose = headKeyword >= 0
-            ? source->match(headKeyword + 1)
-            : -1;
+        const int headClose = headKeyword >= 0 ? source->match(headKeyword + 1)
+                                               : -1;
         const int headOffset = headKeyword >= 0
             ? source->symbols().at(headKeyword).from : from;
         const bool hugsHead = compactAlwaysAt(source, headOffset)
@@ -4062,6 +4100,9 @@ bool collectWrapArgumentsPass(
         }
         const bool over = hasMultipleOrChain
             && conditions.argsOver(i, arguments.size());
+        // The ternary `wrapMax` exception applies to every list inside it.
+        const int listLimit = insideTernaryBranch(source, i)
+            ? wrapMaxAt(source, from) : wrapColumn(source, from);
         bool lineOverflowsMax = false;
         // Checks whether any existing line of an already-split list overflows.
         for (int l = line; isSplit && l <= closeLine && ! lineOverflowsMax; ++l) {
@@ -4074,7 +4115,7 @@ bool collectWrapArgumentsPass(
                 ? lineOverflowsMax
                 : column + listOneLineWidth(layout, i, close, &listWidth)
                     + closingTrailingWidth(source, close)
-                        > wrapMaxAt(source, from));
+                        > listLimit);
         const bool mayBreak = (hasMultipleOrChain || wrapsOverflowingSingleArg)
             && ( ! conditions.argsOverIsRule(i)
                 ? isBrace
@@ -4088,7 +4129,8 @@ bool collectWrapArgumentsPass(
                 : over || wrapsOverflowingSingleArg);
         const bool needsBreak = mayBreak
             && column + listOneLineWidth(layout, i, close, &listWidth)
-                    > wrapColumn(source, from);
+                + closingTrailingWidth(source, close)
+                    > listLimit;
         const bool isMisplaced = mayBreak
             && hasMisplacedLines(source, i, close, indent, extraPad);
         // Leaves fitting lists untouched or only joins an orphaned `)`.
@@ -4168,7 +4210,9 @@ bool collectWrapArgumentsPass(
                     &logicalOperator,
                     &logicalIndent)
             ) {
-                const int gapStart = source->symbolEnd(logicalOperator - 1);
+                const int gapStart = source->symbolEnd(
+                    logicalOperator - 1
+                );
                 const SpanList before = *out;
                 addSingleSpan(
                     source,
@@ -4292,9 +4336,8 @@ void collectWrapConditions(
             const bool isLong = source->symbolEndLine(close) == line
                 && textWidth(source->codeLineText(line))
                         > wrapMaxAt(source, source->lineStart(line));
-            const QByteArray text = isLong
-                ? layout.layoutPlain(open, close)
-                : QByteArray();
+            const QByteArray text = isLong ? layout.layoutPlain(open, close)
+                                           : QByteArray();
             // Emits `layoutPlain()` output if an overflowing condition wraps.
             if ( ! text.isEmpty()) {
                 const int from = source->symbols().at(open).from;
@@ -4687,7 +4730,11 @@ void runLateDiagnostics(
                             );
                         } else {
                             // Emits direct lint report in standard mode.
-                            source->report(start, "global-static", message);
+                            source->report(
+                                start,
+                                "global-static",
+                                message
+                            );
                         }
                     }
                     break;
@@ -5534,7 +5581,11 @@ void collectQualifyMembers(
                 rec.column = column;
                 rec.delta = inserted.size() - length;
                 growths << rec;
-                recordShiftContinuations(source, growths, pendingLineShift);
+                recordShiftContinuations(
+                    source,
+                    growths,
+                    pendingLineShift
+                );
             }
         }
     }
@@ -5741,9 +5792,8 @@ void collectContinuationIndentAndExpandBodies(
                 }
 
                 const int close = group >= 0 ? source->match(group) : -1;
-                const Token afterGroup = close >= 0
-                    ? source->token(close + 1)
-                    : NOTOKEN;
+                const Token afterGroup = close >= 0 ? source->token(close + 1)
+                                                    : NOTOKEN;
                 bool nestedTernaryGroup = false;
                 // Checks whether a parenthesized chain
                 // forms part of a ternary head.
@@ -6456,7 +6506,12 @@ AstTransformState AstTransforms::runDiagnosticsAndTransforms(
         ctx.commitPhase(regexpSpans, true);
 
         SpanList refSpans;
-        collectSpaceReferences(ctx.doc, false, &regexpLinesDone, &refSpans);
+        collectSpaceReferences(
+            ctx.doc,
+            false,
+            &regexpLinesDone,
+            &refSpans
+        );
         ctx.commitPhase(refSpans, true);
     }
 
@@ -6524,7 +6579,11 @@ AstTransformState AstTransforms::runDiagnosticsAndTransforms(
 
     // Collects trailing namespace-closing comments onto `state`.
     if (options.formatNamespaces || options.labelNamespaces) {
-        collectNamespaceLabels(state.finalDocument, state.finalRoot, &state);
+        collectNamespaceLabels(
+            state.finalDocument,
+            state.finalRoot,
+            &state
+        );
     }
 
     // Computes final line ranges, issues, and requests back onto `document`.

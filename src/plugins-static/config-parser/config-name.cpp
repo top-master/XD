@@ -9,10 +9,18 @@
 namespace {
 
 /// Matches a C++ name: identifiers joined by `::`, `*` standing for any part.
-Q_GLOBAL_STATIC_WITH_ARGS(QRegExp, plainName, (QString(QLL("(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegExp,
+    plainName,
+    (QString(QLL("(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*")))
+)
 
 /// Matches such a name, with any arguments of a call in parentheses after it.
-Q_GLOBAL_STATIC_WITH_ARGS(QRegExp, callName, (QString(QLL("(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*(\\(.*\\))?"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegExp,
+    callName,
+    (QString(QLL("(::)?[A-Za-z_*][A-Za-z0-9_*]*(::[A-Za-z_*][A-Za-z0-9_*]*)*(\\(.*\\))?")))
+)
 
 } // namespace
 

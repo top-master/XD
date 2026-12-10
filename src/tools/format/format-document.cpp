@@ -181,8 +181,11 @@ private:
 int JoinArgsContext::count() const
 {
     const FormatDocument *document = this->m_conditions->document();
-    return splitArguments(document, this->m_open, document->match(this->m_open))
-        .size();
+    return splitArguments(
+        document,
+        this->m_open,
+        document->match(this->m_open)
+    ).size();
 }
 
 /*!

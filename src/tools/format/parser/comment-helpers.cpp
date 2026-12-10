@@ -335,7 +335,10 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
     // Scans grouped comments for `Format rule` and `@formatter` directives.
     for (int groupIndex = 0; groupIndex < groups.size(); ++groupIndex) {
         const QList<int > &group = groups.at(groupIndex);
-        const QList<FormatCommentLine > lines = groupLines(document, group);
+        const QList<FormatCommentLine > lines = groupLines(
+            document,
+            group
+        );
         const bool lineComments = document->comments()
             .at(group.first())
             .isLine();
@@ -569,7 +572,12 @@ QList<QPair<int, int > > tableRanges(const FormatDocument *document)
         }
         const FormatComment & comment = document->comments().at(i);
         // Finds the opening `{` of the table initializer ahead of any `;`.
-        for (int k = document->symbolAfter(comment.offset + comment.length); k < document->symbols().size(); ++k) {
+        for (int k = document->symbolAfter(
+                comment.offset + comment.length
+            );
+            k < document->symbols().size();
+            ++k
+        ) {
             const Token token = document->token(k);
             // Aborts search if a semicolon precedes the table initializer.
             if (token == SEMIC) {

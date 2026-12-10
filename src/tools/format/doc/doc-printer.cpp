@@ -844,7 +844,11 @@ QByteArray DocPrinter::print(
             break;
         }
         case DocNode::LineSuffix: {
-            lineSuffix.append(PrintCommand(cmd.indent, mode, doc->contents));
+            lineSuffix.append(PrintCommand(
+                cmd.indent,
+                mode,
+                doc->contents
+            ));
             break;
         }
         case DocNode::LineSuffixBoundary: {

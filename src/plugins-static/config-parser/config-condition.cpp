@@ -1368,9 +1368,7 @@ QVariant Config::Condition::convert(const QVariant & resolved) const
         return QVariant();
     }
     return this->m_result == ResultNumber ? resolved
-                                          : QVariant(
-                                              resolved.toDouble() != 0
-                                          );
+                                          : QVariant(resolved.toDouble() != 0);
 }
 
 /*!
@@ -1424,7 +1422,7 @@ QStringList Config::Condition::compile(
         input,
         context
     );
-    // A key checks the percents of a program it reads (see checkPercents()),
+    // A key checks the percents of a program it reads (see `checkPercents()`),
     // so compiling only tells whether the text parses.
     if (compiler.compile(&program)) {
         context->m_lastCompile |= Compiled;
@@ -1951,8 +1949,8 @@ bool calculate(
             Config::Cache::skip();
             // Calls a member of an object of `Config::Scopes`.
             const int split = item.lastIndexOf(QLatin1Char(':'));
-            const QStringList path =
-                item.mid(2, split - 2).split(QLatin1Char('.'));
+            const QStringList path = item.mid(2, split - 2)
+                .split(QLatin1Char('.'));
             const int count = item.mid(split + 1).toInt();
             Config::Scopes::Member function = Config::Scopes::find(
                 path.first()

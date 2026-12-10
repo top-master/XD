@@ -186,7 +186,6 @@ QString Config::Numbers::range() const
     if (this->m_maximum == std::numeric_limits<qint64 >::max()) {
         return QString(QLL("of %1 or more")).arg(this->m_minimum);
     }
-    return QString(QLL("from %1 to %2"))
-        .arg(this->m_minimum)
+    return QString(QLL("from %1 to %2")).arg(this->m_minimum)
         .arg(this->m_maximum);
 }

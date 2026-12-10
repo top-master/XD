@@ -1524,7 +1524,10 @@ bool joinsClosingLine(
     ) + space
         + text;
     // Keeps the break when the joined line would exceed `wrapMax`.
-    if (textWidth(joined) > wrapMaxAt(document, document->lineStart(line))) {
+    if (textWidth(joined) > wrapMaxAt(
+        document,
+        document->lineStart(line)
+    )) {
         return false;
     }
     const int lineEnd = document->lineEnd(line);
@@ -1643,9 +1646,8 @@ bool keepsUserLines(
             && counts.at(i) < average;
         // Propagates target item count per line on the first mistyped line.
         if (counts.at(i) != average && ! isShortLast) {
-            *joinCount = isNumber
-                ? qMax(1, FormatFileConfig::countOf(mistakes))
-                : average;
+            *joinCount = isNumber ? qMax(1, FormatFileConfig::countOf(mistakes))
+                                  : average;
             return false;
         }
     }
@@ -2869,7 +2871,9 @@ int conditionSteps(
                     && isForCondition(document, parent, index)
                 )
             )
-            && reusePaddingAt(document, document->symbols().at(bracket).from)
+            && reusePaddingAt(
+                document,
+                document->symbols().at(bracket).from)
         ) {
             --steps;
             reusedParents.insert(parent);

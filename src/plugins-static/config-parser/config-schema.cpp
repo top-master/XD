@@ -38,7 +38,8 @@ Config::Section Config::Schema::section(const QString & name) const
         if (this->m_sections.at(i).name().compare(
                 name,
                 Qt::CaseInsensitive
-            ) == 0
+            )
+                == 0
         ) {
             return this->m_sections.at(i);
         }

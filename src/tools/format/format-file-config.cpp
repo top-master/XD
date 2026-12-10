@@ -1112,7 +1112,10 @@ static bool compileCondition(
         words,
         mismatch
     );
-    const QStringList compiled = Config::Condition::compile(text, &context);
+    const QStringList compiled = Config::Condition::compile(
+        text,
+        &context
+    );
     // Rejects under critical mismatch mode or logs while keeping defaults.
     if ( ! context.lastCompiled()) {
         // Aborts loading immediately on case mismatch in `critical` mode.
@@ -1123,7 +1126,10 @@ static bool compileCondition(
             program->clear();
             return false;
         }
-        reportCondition(context.lastErrorForCompile(), context.mismatched());
+        reportCondition(
+            context.lastErrorForCompile(),
+            context.mismatched()
+        );
         return true;
     }
     *program = compiled;
@@ -1333,7 +1339,10 @@ static bool compileSetting(
             program->clear();
             return false;
         }
-        reportCondition(context.lastErrorForCompile(), context.mismatched());
+        reportCondition(
+            context.lastErrorForCompile(),
+            context.mismatched()
+        );
         return true;
     }
     *program = compiled;
@@ -1903,7 +1912,11 @@ FormatSpacing FormatFileConfig::toSpacing(
                 ? fallback : defaultValue,
             defaultValue
         );
-        Config::RegExp::parse(head, &spacing.pattern, &spacing.replacement);
+        Config::RegExp::parse(
+            head,
+            &spacing.pattern,
+            &spacing.replacement
+        );
         return spacing;
     }
     // Preserves existing source whitespace verbatim on `keep-as-is`.

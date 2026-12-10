@@ -167,7 +167,12 @@ static bool matchesSource(
         // Reads the settings used to choose source files.
         Config::Parser parser(FormatFileConfig::schema());
         // Aborts on directory-level `.formatrc` parse failures.
-        if ( ! FormatFileConfig::readParser(path, config, &parser, error)) {
+        if ( ! FormatFileConfig::readParser(
+            path,
+            config,
+            &parser,
+            error
+        )) {
             return false;
         }
         FormatFileConfig fileConfig;

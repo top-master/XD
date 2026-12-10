@@ -114,7 +114,10 @@ QString FormatAgentGuides::write(
     }
     text.replace(QLL("{{file}}"), QDir::fromNativeSeparators(path));
     text.replace(QLL("{{lines}}"), lines);
-    text.replace(QLL("{{columnLimit}}"), QString::number(request.columnLimit));
+    text.replace(
+        QLL("{{columnLimit}}"),
+        QString::number(request.columnLimit)
+    );
 
     // Writes the filled template next to the earlier ones.
     // Ensures the locked per-process temporary folder exists before writing.

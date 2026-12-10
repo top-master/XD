@@ -210,7 +210,10 @@ FormatDocument *readRelated(
         text = file.readAll();
         file.close();
     }
-    QScopedPointer<FormatDocument > document(new FormatDocument(text, path));
+    QScopedPointer<FormatDocument > document(new FormatDocument(
+        text,
+        path
+    ));
     document->setFormatConfig(config);
     document->setIncludePaths(config.includePaths);
     // Returns immediately when only raw symbol and class structure is needed.

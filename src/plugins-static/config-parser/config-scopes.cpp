@@ -198,8 +198,7 @@ static Config::Scopes::Member metaMemberOf(
             // A dynamic property has no declared type to read here.
             if (item.kind == ObjectMember::Property) {
                 member.resultMetaObject = QMetaType::metaObjectForType(
-                    meta
-                        ->property(item.index)
+                    meta->property(item.index)
                         .userType()
                 );
             }
@@ -207,12 +206,10 @@ static Config::Scopes::Member metaMemberOf(
         }
         const QMetaMethod method = meta->method(item.index);
         const int count = method.parameterCount();
-        member.minimumArguments = found
-            ? qMin(member.minimumArguments, count)
-            : count;
-        member.maximumArguments = found
-            ? qMax(member.maximumArguments, count)
-            : count;
+        member.minimumArguments = found ? qMin(member.minimumArguments, count)
+                                        : count;
+        member.maximumArguments = found ? qMax(member.maximumArguments, count)
+                                        : count;
         if (count == 0) {
             member.resultMetaObject = QMetaType::metaObjectForType(
                 method.returnType()
@@ -480,8 +477,7 @@ QStringList Config::Scopes::Scope::names() const
     QStringList names;
     // Gather member names exported by every object registered in this scope.
     for (int o = 0; o < this->m_objects.size(); ++o) {
-        const QList<ObjectMember > members = membersOf(this
-            ->m_objects
+        const QList<ObjectMember > members = membersOf(this->m_objects
             .at(o)
             .data());
         // Append each normalized member name to the returned list.
@@ -552,7 +548,10 @@ void Config::Scopes::popUntil(int scope)
     for (int i = qMax(0, scope); i < scopes->size(); ++i) {
         // Flag still-referenced scopes before trimming expired tail entries.
         if ( ! scopes->at(i).isNull()) {
-            qWarning("Config::Scopes: scope %d is still referenced", i + 1);
+            qWarning(
+                "Config::Scopes: scope %d is still referenced",
+                i + 1
+            );
         }
     }
     dropGoneScopes(scopes);

@@ -59,7 +59,10 @@ bool Config::Escape::readDigits(
         if (digit < 0) {
             break;
         }
-        *value = qMin(*value * uint(base) + uint(digit), pastLastCodePoint);
+        *value = qMin(
+            *value * uint(base) + uint(digit),
+            pastLastCodePoint
+        );
         ++*read;
     }
     // Fail when no digit matched or a fixed-width escape ended short.

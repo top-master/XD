@@ -263,7 +263,9 @@ QList<AttachedComment > attachComments(
         const bool hasLeadingBreak = preceding < 0
             || document->symbolEndLine(preceding) < document->lineOf(start);
         const bool endOfLine = following >= symbolCount
-            || document->symbolLine(following) > document->lineOf(tail - 1);
+            || document->symbolLine(following) > document->lineOf(
+                tail - 1
+            );
         // Picks `OwnLine`, `EndOfLine`, or Inline based on
         // adjacent line breaks.
         if (hasLeadingBreak && endOfLine) {
@@ -528,10 +530,7 @@ QByteArray restoreCommentsInReplacement(
                     shared[b][a] = beforeTokens.at(prefix + b)
                             == afterTokens.at(prefix + a)
                         ? shared.at(b + 1).at(a + 1) + 1
-                        : qMax(
-                            shared.at(b + 1).at(a),
-                            shared.at(b).at(a + 1)
-                        );
+                        : qMax(shared.at(b + 1).at(a), shared.at(b).at(a + 1));
                 }
             }
             int b = 0;
@@ -544,7 +543,9 @@ QByteArray restoreCommentsInReplacement(
                     prefix + a
                 )) {
                     destinations[prefix + b++] = prefix + a++;
-                } else if (shared.at(b + 1).at(a) >= shared.at(b).at(a + 1)) {
+                } else if (shared.at(b + 1).at(a) >= shared.at(b).at(
+                    a + 1
+                )) {
                     // Skips unmatched original token
                     // when `b + 1` keeps higher LCS.
                     ++b;
@@ -572,7 +573,11 @@ QByteArray restoreCommentsInReplacement(
             gap = destinations.at(item.anchorToken) + 1;
         } else {
             // Scans forward for the first surviving destination token index.
-            const int startToken = qBound(0, item.anchorToken, beforeCount);
+            const int startToken = qBound(
+                0,
+                item.anchorToken,
+                beforeCount
+            );
             // Finds earliest mapped token index from `startToken` onward.
             for (int token = startToken; token < beforeCount; ++token) {
                 // Stops at the first surviving token after `startToken`.
@@ -600,10 +605,7 @@ QByteArray restoreCommentsInReplacement(
         );
         const int newline = whitespace.lastIndexOf('\n');
         QByteArray padding = newline >= 0 ? whitespace.mid(newline + 1)
-                                          : indentAtOffset(
-                                              text,
-                                              afterStart
-                                          );
+                                          : indentAtOffset(text, afterStart);
         // Uses document indent on line 1 when no newline sits in `whitespace`.
         if (lineNumberAtOffset(text, afterStart) == 1 && newline < 0) {
             padding = document->indentOf(document->lineOf(offset));

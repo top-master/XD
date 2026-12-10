@@ -167,7 +167,10 @@ QStringList Config::Scanner::levelFiles(
         ? info.absoluteFilePath() : info.absolutePath());
     QStringList files;
     const QString root = Config::Scanner::findRoot(folder);
-    const QStringList folders = Config::Scanner::levelFolders(root, folder);
+    const QStringList folders = Config::Scanner::levelFolders(
+        root,
+        folder
+    );
     // Collect existing config files along the
     // hierarchy from root to deepest level.
     for (int i = 0; i < folders.size(); ++i) {

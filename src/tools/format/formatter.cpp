@@ -156,7 +156,12 @@ FormatResult Formatter::format(
 
     FormatFileConfig fileConfig;
     // Loads hierarchical `.formatrc` and CLI config settings for `path`.
-    if ( ! FormatFileConfig::load(path, config, &fileConfig, &result.error)) {
+    if ( ! FormatFileConfig::load(
+        path,
+        config,
+        &fileConfig,
+        &result.error
+    )) {
         return result;
     }
     document.setConfig(fileConfig);

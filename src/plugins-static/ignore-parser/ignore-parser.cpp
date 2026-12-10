@@ -428,7 +428,9 @@ bool IgnoreParser::isInsideExplicitPath(const QString & path) const
     for (int i = 0; i < this->m_explicitPaths.size(); ++i) {
         // Return true when an explicit root prefix
         // followed by `/` leads `path`.
-        if (path.startsWith(this->m_explicitPaths.at(i) + QLatin1Char('/'))) {
+        if (path.startsWith(
+            this->m_explicitPaths.at(i) + QLatin1Char('/')
+        )) {
             return true;
         }
     }

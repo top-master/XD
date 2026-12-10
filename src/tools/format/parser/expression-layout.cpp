@@ -394,7 +394,12 @@ QByteArray FormatExpressionLayout::layout(
                 } else if (column + textWidth(head) > wrapMax) {
                     // Falls back to expression layout when
                     // head still passes `wrapMax`.
-                    laidHead = this->layout(first, question - 1, column, 0);
+                    laidHead = this->layout(
+                        first,
+                        question - 1,
+                        column,
+                        0
+                    );
                 }
             }
             // Formats separate `?` and `:` branches
@@ -423,12 +428,7 @@ QByteArray FormatExpressionLayout::layout(
                     ) {
                         operand = open >= 0
                             ? this->layoutList(op + 1, open, end, branchColumn)
-                            : this->layout(
-                                op + 1,
-                                end,
-                                branchColumn,
-                                extra
-                            );
+                            : this->layout(op + 1, end, branchColumn, extra);
                     }
                     result += '\n'
                         + pad
@@ -1227,7 +1227,9 @@ QByteArray FormatExpressionLayout::layoutList(
     if (conditionCloser
         || (precedingChainOperator(m_document, close + 1) >= 0
             && lastLineWidth(body) + textWidth(closer)
-                <= wrapColumn(m_document, m_document->symbols().at(open).from)
+                <= wrapColumn(
+                    m_document,
+                    m_document->symbols().at(open).from)
         )
     ) {
         return body + closer;
@@ -1442,7 +1444,10 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
             }
             stepIndent = continuationIndent(stepIndent);
         } else {
-            const QByteArray fallback = this->oneLine(link.colon + 1, last);
+            const QByteArray fallback = this->oneLine(
+                link.colon + 1,
+                last
+            );
             // Keeps `: fallback` inline on `?` line when both fit `wrapMax`.
             if ( ! mid.contains('\n')
                 && stepIndent + textWidth(mid) + 3 + textWidth(fallback) + trailing
@@ -1998,7 +2003,10 @@ QByteArray FormatExpressionLayout::layoutChain(
             + ' '
             + m_document->lexem(operators.first())
             + ' ';
-        const QList<int > inner = this->chainOperators(right + 1, last - 1);
+        const QList<int > inner = this->chainOperators(
+            right + 1,
+            last - 1
+        );
         QByteArray groupHead = inner.isEmpty()
             ? this->oneLine(right + 1, last - 1)
             : this->oneLine(right + 1, inner.first() - 1);
@@ -2035,7 +2043,10 @@ QByteArray FormatExpressionLayout::layoutChain(
         && ! (forceMath
             && isMathOperator(m_document->token(firstOperator))
         )
-        && (isNumberMathChain(m_document, firstOperator + 1, firstOperandLast)
+        && (isNumberMathChain(
+            m_document,
+            firstOperator + 1,
+            firstOperandLast)
             || (operators.size() == 1
                 && m_document->token(firstOperator) == LTLT
                 && m_document->token(firstOperator + 1) != LPAREN
@@ -2355,7 +2366,10 @@ QByteArray FormatExpressionLayout::layoutChainRest(
 
         // Writes a group that fits whole on one line.
         if (group.size() > 1) {
-            const QByteArray line = this->oneLine(group.first(), groupLast);
+            const QByteArray line = this->oneLine(
+                group.first(),
+                groupLast
+            );
             // Emits the whole operator group together when it fits `wrapMax`.
             if (this->fits(textWidth(this->pad()), line, tail, first)) {
                 const int width = lastLineWidth(head + text);
@@ -2607,7 +2621,10 @@ QByteArray FormatExpressionLayout::layoutGroup(
     ) {
         return text;
     }
-    const QList<int > operators = this->chainOperators(open + 1, close - 1);
+    const QList<int > operators = this->chainOperators(
+        open + 1,
+        close - 1
+    );
     const LogicalLimitGuard limitGuard(
         &m_logicalBundleLimit,
         m_logicalBundleLimit
@@ -2828,9 +2845,8 @@ QList<QByteArray > FormatExpressionLayout::layoutDeclaration(
         && isSpecifierAfter(m_document, close)
         && wrapsSpecifiers
     ) {
-        const QByteArray closePad = pad.size() >= 4
-            ? pad.left(pad.size() - 4)
-            : pad;
+        const QByteArray closePad = pad.size() >= 4 ? pad.left(pad.size() - 4)
+                                                    : pad;
         text.chop(suffix.size());
         text += '\n' + closePad + suffix;
     }
@@ -2944,7 +2960,10 @@ QByteArray FormatExpressionLayout::listLines(
                         m_document,
                         items.at(k).first,
                         items.at(k).second)
-                    : this->oneLine(items.at(k).first, items.at(k).second));
+                    : this->oneLine(
+                        items.at(k).first,
+                        items.at(k).second
+                    ));
             }
             const bool isLastGroup = at + size == items.size();
             const QByteArray comma = isLastGroup && ! hasTrailingComma
