@@ -383,8 +383,12 @@ QByteArray FormatExpressionLayout::layout(
                 // Uses multi-line head layout when `headLines()` split it.
                 if (headLines.size() > 1) {
                     laidHead = headLines.first();
-                    // Joins head continuation lines onto `laidHead`.
+                    // Joins head continuation lines onto `laidHead`, and
+                    // leaves out a line that holds no text.
                     for (int h = 1; h < headLines.size(); ++h) {
+                        if (headLines.at(h).trimmed().isEmpty()) {
+                            continue;
+                        }
                         laidHead += '\n' + headLines.at(h);
                     }
                 } else if (column + textWidth(head) > wrapMax) {
@@ -437,6 +441,28 @@ QByteArray FormatExpressionLayout::layout(
             }
             QByteArray result = lines.first() == head ? laidHead
                                                       : lines.first();
+            // Joins `? middle : tail` to the head's last line when the head
+            // itself wrapped and the tail fits there, so one run gives the
+            // final text.
+            // Counts the comparisons of the condition, which a complex one
+            // keeps below the `?`, not on its last line.
+            int comparisons = 0;
+            for (int k = first; k < question; ++k) {
+                comparisons += comparisonRank(m_document->token(k)) >= 0 ? 1
+                                                                         : 0;
+            }
+            if (lines.size() == 2
+                && result.contains('\n')
+                && comparisons <= 1
+            ) {
+                const QByteArray rest = lines.at(1).trimmed();
+                const int lastLine = result.lastIndexOf('\n') + 1;
+                if (textWidth(result.mid(lastLine)) + 1 + textWidth(rest) + trailing
+                        <= wrapMax
+                ) {
+                    return result + ' ' + rest;
+                }
+            }
             // Joins remaining lines from `ternaryLines()` into one text.
             for (int i = 1; i < lines.size(); ++i) {
                 result += '\n' + lines.at(i);

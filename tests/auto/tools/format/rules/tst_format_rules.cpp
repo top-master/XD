@@ -6784,6 +6784,104 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "    const int segmentLast = source->token(next + 2)\n"
                 "            == LPAREN ? next + 2 : chainOperators.at(1) - 1;\n"
                 "}\n");
+    QTest::newRow("args-wrap gives a wrapped argument the same lines twice")
+        << QString(QLL("args-wrap,line-join,param-wrap,condition-wrap,condition-close"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+                "        const QString original = QDir::cleanPath(QFileInfo(\n"
+                "            config.scheduledFiles.at(i)\n"
+                "        ).absoluteFilePath());\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+                "        const QString original = QDir::cleanPath(QFileInfo(\n"
+                "            config.scheduledFiles.at(i)\n"
+                "        ).absoluteFilePath());\n"
+                "    }\n}\n");
+    QTest::newRow("ternary-wrap keeps a comparison head without a blank line")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n    const int leadPad = holdsTernary ? 0 : (! leadOperators.isEmpty() && comparisonRank(m_document->token(leadOperators.first())) >= 1 ? 0 : 1);\n}\n")
+        << QByteArray(
+            "void f()\n{\n    const int leadPad = holdsTernary\n"
+                "        ? 0\n"
+                "        : ( ! leadOperators.isEmpty()\n"
+                "            && comparisonRank(m_document->token(leadOperators.first())) >= 1\n"
+                "            ? 0 : 1);\n"
+                "}\n");
+    QTest::newRow("args-wrap closes a compact single argument inline")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+                "        const QString original = QDir::cleanPath(QFileInfo(\n"
+                "                config.scheduledFiles.at(i)\n"
+                "            ).absoluteFilePath()\n"
+                "        );\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+                "        const QString original = QDir::cleanPath(QFileInfo(\n"
+                "            config.scheduledFiles.at(i)\n"
+                "        ).absoluteFilePath());\n"
+                "    }\n}\n");
+    QTest::newRow("args-wrap keeps the close of a non-compact single argument")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = never\n// ```\n"
+            "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+                "        const QString original = QDir::cleanPath(QFileInfo(\n"
+                "            config.scheduledFiles.at(i)\n"
+                "        ).absoluteFilePath());\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// compact = never\n// ```\n"
+            "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+                "        const QString original = QDir::cleanPath(QFileInfo(\n"
+                "                config.scheduledFiles.at(i)\n"
+                "            ).absoluteFilePath()\n"
+                "        );\n"
+                "    }\n}\n");
+    QTest::newRow("ternary-wrap keeps `?` below a condition with two comparisons")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n    const int spanEnd = (endTok <= limitTok\n"
+                "            && this->tokenAt(endTok) == SEMIC) ? endTok : (endTok - 1);\n"
+                "}\n")
+        << QByteArray(
+            "void f()\n{\n    const int spanEnd = (endTok <= limitTok\n"
+                "            && this->tokenAt(endTok) == SEMIC)\n"
+                "            ? endTok : (endTok - 1);\n"
+                "}\n");
+    QTest::newRow("condition-wrap keeps the sum of an `if` head below `<=`")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "void f()\n{\n                if (textWidth(result.mid(lastLine))\n"
+                "                        + 1\n"
+                "                        + textWidth(rest)\n"
+                "                        + trailing\n"
+                "                        <= wrapMax\n"
+                "                ) {\n"
+                "                    return;\n"
+                "                }\n}\n")
+        << QByteArray(
+            "void f()\n{\n                if (textWidth(result.mid(lastLine))\n"
+                "                        + 1\n"
+                "                        + textWidth(rest)\n"
+                "                        + trailing\n"
+                "                        <= wrapMax\n"
+                "                ) {\n"
+                "                    return;\n"
+                "                }\n}\n");
     QTest::newRow("ternary-wrap pads a ternary below its wrapped comparison")
         << QString(QLL("ternary-wrap"))
         << QString(QLL("a.cpp"))
@@ -8482,6 +8580,23 @@ void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
             "        : ( ! leadOperators.isEmpty()\n"
             "            && comparisonRank(m_document->token(leadOperators.first())) >= 1\n"
             "            ? 0 : 1);\n"
+        );
+    QTest::newRow("a call argument that starts an assignment")
+        << wrappedBodyFile(
+            "    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+            "        const QString original = QDir::cleanPath(QFileInfo(\n"
+            "                config.scheduledFiles.at(i)\n"
+            "            ).absoluteFilePath()\n"
+            "        );\n"
+            "    }\n"
+        );
+    QTest::newRow("a call argument that starts an assignment, closed inline")
+        << wrappedBodyFile(
+            "    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
+            "        const QString original = QDir::cleanPath(QFileInfo(\n"
+            "            config.scheduledFiles.at(i)\n"
+            "        ).absoluteFilePath());\n"
+            "    }\n"
         );
     QTest::newRow("a condition that breaks at each `||`")
         << wrappedBodyFile(

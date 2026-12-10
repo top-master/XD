@@ -1325,8 +1325,8 @@ bool layoutChainOperand(
     const QByteArray newline = document->text().mid(
         document->lineEnd(line) - 1,
         1
-    ) == "\r"
-        ? "\r\n" : "\n";
+    )
+            == "\r" ? "\r\n" : "\n";
     const QByteArray gap = newline + pad;
     const int closeEnd = document->symbolEnd(close);
     // Reflows multiline call operands with symmetrical operator gaps.

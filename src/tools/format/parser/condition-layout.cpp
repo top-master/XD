@@ -774,7 +774,8 @@ QByteArray FormatConditionLayout::atom(
                 m_document,
                 comparisons.first(),
                 last
-            )) > wrapMaxAt(m_document, offset)
+            ))
+                > wrapMaxAt(m_document, offset)
         ) {
             const int comparison = comparisons.first();
             const QByteArray head = sourceText(
