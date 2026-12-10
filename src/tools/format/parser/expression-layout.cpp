@@ -441,6 +441,28 @@ QByteArray FormatExpressionLayout::layout(
             }
             QByteArray result = lines.first() == head ? laidHead
                                                       : lines.first();
+            // Joins `? middle : tail` to the head's last line when the head
+            // itself wrapped and the tail fits there, so one run gives the
+            // final text.
+            // Counts the comparisons of the condition, which a complex one
+            // keeps below the `?`, not on its last line.
+            int comparisons = 0;
+            for (int k = first; k < question; ++k) {
+                comparisons += comparisonRank(m_document->token(k)) >= 0 ? 1
+                                                                         : 0;
+            }
+            if (lines.size() == 2
+                && result.contains('\n')
+                && comparisons <= 1
+            ) {
+                const QByteArray rest = lines.at(1).trimmed();
+                const int lastLine = result.lastIndexOf('\n') + 1;
+                if (textWidth(result.mid(lastLine)) + 1 + textWidth(rest) + trailing
+                        <= wrapMax
+                ) {
+                    return result + ' ' + rest;
+                }
+            }
             // Joins remaining lines from `ternaryLines()` into one text.
             for (int i = 1; i < lines.size(); ++i) {
                 result += '\n' + lines.at(i);
