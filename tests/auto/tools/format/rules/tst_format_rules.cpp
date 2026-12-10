@@ -6817,7 +6817,9 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString()
         << QString(QLL("a.cpp"))
         << QByteArray(
-            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "// @formatter:\n// ```\n// [Structure]\n"
+            "// target = any\n"
+            "// compact = is-root ? always : never\n// ```\n"
             "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
                 "        const QString original = QDir::cleanPath(QFileInfo(\n"
                 "                config.scheduledFiles.at(i)\n"
@@ -6825,7 +6827,9 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "        );\n"
                 "    }\n}\n")
         << QByteArray(
-            "// @formatter:\n// ```\n// [Structure]\n// compact = always\n// ```\n"
+            "// @formatter:\n// ```\n// [Structure]\n"
+            "// target = any\n"
+            "// compact = is-root ? always : never\n// ```\n"
             "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
                 "        const QString original = QDir::cleanPath(QFileInfo(\n"
                 "            config.scheduledFiles.at(i)\n"
@@ -6835,31 +6839,36 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QString()
         << QString(QLL("a.cpp"))
         << QByteArray(
-            "// @formatter:\n// ```\n// [Structure]\n// compact = never\n// ```\n"
+            "// @formatter:\n// ```\n// [Structure]\n"
+            "// target = any\n"
+            "// compact = never\n// ```\n"
             "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
                 "        const QString original = QDir::cleanPath(QFileInfo(\n"
                 "            config.scheduledFiles.at(i)\n"
                 "        ).absoluteFilePath());\n"
                 "    }\n}\n")
         << QByteArray(
-            "// @formatter:\n// ```\n// [Structure]\n// compact = never\n// ```\n"
+            "// @formatter:\n// ```\n// [Structure]\n"
+            "// target = any\n"
+            "// compact = never\n// ```\n"
             "void f()\n{\n    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
                 "        const QString original = QDir::cleanPath(QFileInfo(\n"
                 "                config.scheduledFiles.at(i)\n"
                 "            ).absoluteFilePath()\n"
                 "        );\n"
                 "    }\n}\n");
-    QTest::newRow("ternary-wrap keeps `?` below a condition with two comparisons")
+    QTest::newRow("ternary-wrap keeps a `?` beside a two-comparison condition")
         << QString()
         << QString(QLL("a.cpp"))
         << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = long\n// ```\n"
             "void f()\n{\n    const int spanEnd = (endTok <= limitTok\n"
-                "            && this->tokenAt(endTok) == SEMIC) ? endTok : (endTok - 1);\n"
+                "        && this->tokenAt(endTok) == SEMIC) ? endTok : (endTok - 1);\n"
                 "}\n")
         << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = long\n// ```\n"
             "void f()\n{\n    const int spanEnd = (endTok <= limitTok\n"
-                "            && this->tokenAt(endTok) == SEMIC)\n"
-                "            ? endTok : (endTok - 1);\n"
+                "        && this->tokenAt(endTok) == SEMIC) ? endTok : (endTok - 1);\n"
                 "}\n");
     QTest::newRow("condition-wrap keeps the sum of an `if` head below `<=`")
         << QString()
@@ -8515,6 +8524,14 @@ static QByteArray wrappedBodyFile(const QByteArray & body)
     return "void f()\n{\n" + body + "}\n";
 }
 
+static QByteArray wrappedBodyFile(
+        const QByteArray & settings,
+        const QByteArray & body)
+{
+    return "// @formatter:\n// ```\n// [Structure]\n" + settings
+        + "// ```\nvoid f()\n{\n" + body + "}\n";
+}
+
 void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
 {
     QTest::addColumn<QByteArray >("text");
@@ -8583,6 +8600,7 @@ void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
         );
     QTest::newRow("a call argument that starts an assignment")
         << wrappedBodyFile(
+            "// target = any\n",
             "    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
             "        const QString original = QDir::cleanPath(QFileInfo(\n"
             "                config.scheduledFiles.at(i)\n"
@@ -8592,6 +8610,8 @@ void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
         );
     QTest::newRow("a call argument that starts an assignment, closed inline")
         << wrappedBodyFile(
+            "// target = any\n"
+            "// compact = is-root ? always : never\n",
             "    for (int i = 0; i < config.scheduledFiles.size(); ++i) {\n"
             "        const QString original = QDir::cleanPath(QFileInfo(\n"
             "            config.scheduledFiles.at(i)\n"

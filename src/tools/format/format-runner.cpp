@@ -226,9 +226,8 @@ bool FormatRunner::prepareRun(
     // Snapshots each readable scheduled file so parallel writes do not race.
     for (int i = 0; i < config.scheduledFiles.size(); ++i) {
         const QString original = QDir::cleanPath(QFileInfo(
-                config.scheduledFiles.at(i)
-            ).absoluteFilePath()
-        );
+            config.scheduledFiles.at(i)
+        ).absoluteFilePath());
         const QString copy = this->m_snapshotDirectory->path()
             + QLatin1Char('/')
             + QString::number(i);

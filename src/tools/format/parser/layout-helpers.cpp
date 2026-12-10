@@ -243,7 +243,8 @@ static bool choiceAlwaysAt(
         const QString &key,
         const QStringList &program,
         FormatFileConfig::Compact fallback,
-        const bool *isComplex)
+        const bool *isComplex,
+        const bool *isRoot = Q_NULLPTR)
 {
     const int token = document->symbolAfter(offset);
     // Evaluates via token scope context when `offset` starts a token.
@@ -253,7 +254,7 @@ static bool choiceAlwaysAt(
         FormatScopeConditions conditions(document);
         return key == QLL("structure.reusePadding")
             ? conditions.reusePaddingAt(token, isComplex)
-            : conditions.compactAlwaysAt(token, isComplex);
+            : conditions.compactAlwaysAt(token, isComplex, isRoot);
     }
     // Falls back to `program` through `FormatOffsetContext`.
     if ( ! program.isEmpty()) {
@@ -282,7 +283,8 @@ static bool choiceAlwaysAt(
 bool compactAlwaysAt(
         const FormatDocument *document,
         int offset,
-        const bool *isComplex)
+        const bool *isComplex,
+        const bool *isRoot)
 {
     const FormatFileConfig & config = document->configAt(offset);
     return choiceAlwaysAt(
@@ -291,7 +293,8 @@ bool compactAlwaysAt(
         QString(QLL("structure.compact")),
         config.compactCondition,
         config.compact,
-        isComplex
+        isComplex,
+        isRoot
     );
 }
 

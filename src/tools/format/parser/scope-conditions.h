@@ -49,7 +49,8 @@ public:
     int operatorPadding(int token);
     bool compactAlwaysAt(
             int token,
-            const bool *isComplex = Q_NULLPTR);
+            const bool *isComplex = Q_NULLPTR,
+            const bool *isRoot = Q_NULLPTR);
     bool reusePaddingAt(
             int token,
             const bool *isComplex = Q_NULLPTR);
@@ -112,7 +113,8 @@ public:
             int token,
             const QString & name,
             bool *value,
-            const bool *isComplex = Q_NULLPTR);
+            const bool *isComplex = Q_NULLPTR,
+            const bool *isRoot = Q_NULLPTR);
     bool targetIs(
             int token,
             const QString & kind,
@@ -129,7 +131,8 @@ private:
             const QStringList & program,
             bool fallbackAlways,
             int token,
-            const bool *isComplex);
+            const bool *isComplex,
+            const bool *isRoot = Q_NULLPTR);
     bool holdsAt(
             const QString & key,
             const QStringList & program,

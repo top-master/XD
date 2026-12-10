@@ -32,7 +32,8 @@ bool codeTargetAnyAt(
 bool compactAlwaysAt(
         const FormatDocument *document,
         int offset,
-        const bool *isComplex = Q_NULLPTR);
+        const bool *isComplex = Q_NULLPTR,
+        const bool *isRoot = Q_NULLPTR);
 bool reusePaddingAt(
         const FormatDocument *document,
         int offset,

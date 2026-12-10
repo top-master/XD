@@ -1254,13 +1254,15 @@ void collectLineJoin(
                                     && prefixWidth
                                         + 1
                                         + textWidth(
-                                            source
-                                                ->lineText(
+                                            sourceText(
+                                                source,
+                                                items.first().first,
+                                                source->lastSymbolOfLine(
                                                     source->symbolLine(
                                                         items.first().first
                                                     )
                                                 )
-                                                .trimmed()
+                                            )
                                         ) > openMax;
                             }
                             // Keeps multi-item, wrapper-call, or `for` breaks
@@ -4009,6 +4011,7 @@ bool collectWrapArgumentsPass(
             && afterClose != ARROW
             && ! source->hasCommentBetween(lastArgEnd, closeFrom);
         const bool orphanedClose = keepInlineCloser
+            && compactAlwaysAt(source, from)
             && closeLine > lastArgLine
             && (lastArgLine == line || isCallInConditionChain(source, i));
         const bool hasMultipleOrChain = arguments.size() >= 2 || endsInChain;

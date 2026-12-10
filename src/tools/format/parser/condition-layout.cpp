@@ -384,11 +384,54 @@ QByteArray FormatConditionLayout::layoutPlain(
         indent + 8,
         ' '
     );
-    QByteArray text = "(" + sourceText(
-        m_document,
-        open + 1,
-        found.first() - 1
-    );
+    // Breaks a long left operand at its tighter operators so that the
+    // comparison keeps the same step on its continuation line.
+    QList<int > leftOperators;
+    if (found.size() == 1
+        && comparisonRank(m_document->token(found.first())) >= 0
+        && comparisonColumn > maximum
+    ) {
+        leftOperators = loosestOperators(
+            m_document,
+            open + 1,
+            found.first() - 1,
+            &conditionRank,
+            5,
+            Q_NULLPTR
+        );
+        bool fits = ! leftOperators.isEmpty()
+            && textWidth(m_document->codeSlice(
+                start,
+                m_document->symbols().at(leftOperators.first()).from
+            )) <= maximum;
+        // Checks each wrapped left operand against `maximum`.
+        for (int k = 0; k < leftOperators.size() && fits; ++k) {
+            const int end = k + 1 < leftOperators.size()
+                ? leftOperators.at(k + 1) - 1 : found.first() - 1;
+            fits = indent
+                + 8
+                + textWidth(
+                    sourceText(m_document, leftOperators.at(k), end)
+                ) <= maximum;
+        }
+        // Keeps the left operand whole when its wrapped lines overflow.
+        if ( ! fits) {
+            leftOperators.clear();
+        }
+    }
+    QByteArray text = "(";
+    // Emits each tighter left operand on a line of its own.
+    if (leftOperators.isEmpty()) {
+        text += sourceText(m_document, open + 1, found.first() - 1);
+    } else {
+        text += sourceText(m_document, open + 1, leftOperators.first() - 1);
+        for (int k = 0; k < leftOperators.size(); ++k) {
+            const int end = k + 1 < leftOperators.size()
+                ? leftOperators.at(k + 1) - 1 : found.first() - 1;
+            text += "\n" + pad
+                + sourceText(m_document, leftOperators.at(k), end);
+        }
+    }
     // Appends each continuation segment indented 8 columns past the keyword.
     for (int f = 0; f < found.size(); ++f) {
         const int last = f + 1 < found.size() ? found.at(f + 1) - 1 : close - 1;

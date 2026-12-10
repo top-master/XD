@@ -457,7 +457,10 @@ QByteArray FormatExpressionLayout::layout(
             ) {
                 const QByteArray rest = lines.at(1).trimmed();
                 const int lastLine = result.lastIndexOf('\n') + 1;
-                if (textWidth(result.mid(lastLine)) + 1 + textWidth(rest) + trailing
+                if (textWidth(result.mid(lastLine))
+                        + 1
+                        + textWidth(rest)
+                        + trailing
                         <= wrapMax
                 ) {
                     return result + ' ' + rest;
@@ -912,6 +915,13 @@ QByteArray FormatExpressionLayout::layout(
                 );
                 // Re-indents when wrapping the inner chain added line breaks.
                 if (nested.contains('\n')) {
+                    const bool root = true;
+                    const bool compact = compactAlwaysAt(
+                        m_document,
+                        m_document->symbols().at(open).from,
+                        Q_NULLPTR,
+                        &root
+                    );
                     // Breaks a nested call's arguments one step deeper, and
                     // closes this call on a line of its own, when that call
                     // leads the argument's member chain.
@@ -921,7 +931,8 @@ QByteArray FormatExpressionLayout::layout(
                     );
                     // Steps inner call arguments deeper
                     // if its head broke after `(`.
-                    if (m_document->token(itemOperator - 1) == RPAREN
+                    if ( ! compact
+                        && m_document->token(itemOperator - 1) == RPAREN
                         && itemCall > item.first
                         && nested.left(nested.indexOf('\n')).endsWith('(')
                     ) {

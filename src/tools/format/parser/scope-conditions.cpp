@@ -111,10 +111,12 @@ public:
             bool condition,
             const int *count,
             const qreal *spaceRemaining,
-            const bool *isComplex = Q_NULLPTR)
+            const bool *isComplex = Q_NULLPTR,
+            const bool *isRoot = Q_NULLPTR)
         : m_scope(scope), m_token(token), m_target(target)
         , m_condition(condition), m_count(count)
         , m_spaceRemaining(spaceRemaining), m_isComplex(isComplex)
+        , m_isRoot(isRoot)
     {
     }
 
@@ -150,6 +152,7 @@ private:
     const int *m_count;
     const qreal *m_spaceRemaining;
     const bool *m_isComplex;
+    const bool *m_isRoot;
 };
 
 bool ArgumentContext::predicate(
@@ -162,7 +165,8 @@ bool ArgumentContext::predicate(
         this->m_token,
         name,
         value,
-        this->m_isComplex
+        this->m_isComplex,
+        this->m_isRoot
     );
 }
 
@@ -730,7 +734,8 @@ bool FormatScopeConditions::nameHolds(
         int token,
         const QString & name,
         bool *value,
-        const bool *isComplex)
+        const bool *isComplex,
+        const bool *isRoot)
 {
     // Handles constant `always` and `never` condition predicates directly.
     if (name == QLL("always") || name == QLL("never")) {
@@ -739,7 +744,8 @@ bool FormatScopeConditions::nameHolds(
     }
     // Checks whether `token` sits at a control statement condition root.
     if (name == QLL("isRoot")) {
-        *value = isRootConditionToken(this->m_document, token);
+        *value = isRoot ? *isRoot
+                        : isRootConditionToken(this->m_document, token);
         return true;
     }
     // Resolves `isComplex`, honoring any layout-pass override
@@ -1747,7 +1753,8 @@ bool FormatScopeConditions::choiceAlwaysAt(
         const QStringList & program,
         bool fallbackAlways,
         int token,
-        const bool *isComplex)
+        const bool *isComplex,
+        const bool *isRoot)
 {
     // Uses static choice mode when no condition program is compiled.
     if (program.isEmpty()) {
@@ -1760,7 +1767,8 @@ bool FormatScopeConditions::choiceAlwaysAt(
         false,
         Q_NULLPTR,
         Q_NULLPTR,
-        isComplex
+        isComplex,
+        isRoot
     );
     const QVariant value = resolveOf(key, program, &context);
     // Accepts resolved choice text (`always` vs `never`), falling back cleanly.
@@ -1772,7 +1780,8 @@ bool FormatScopeConditions::choiceAlwaysAt(
 
 bool FormatScopeConditions::compactAlwaysAt(
         int token,
-        const bool *isComplex)
+        const bool *isComplex,
+        const bool *isRoot)
 {
     const FormatFileConfig & config = m_document->configAt(
         m_document->symbols().at(token).from
@@ -1782,7 +1791,8 @@ bool FormatScopeConditions::compactAlwaysAt(
         config.compactCondition,
         config.compact == FormatFileConfig::CompactAlways,
         token,
-        isComplex
+        isComplex,
+        isRoot
     );
 }
 
