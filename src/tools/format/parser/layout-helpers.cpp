@@ -1416,10 +1416,10 @@ bool layoutChainOperand(
 /*!
     Joins the line that the operator at @a index of @a document leads to the
     line before it, when that one holds only closing brackets and the joined
-    line fits `wrapMax`. The `&&` and `||` operators, a prefix `++` or `--`, a
-    `:` without its `?`, a block's `}`, and the head of a control statement
-    (whose body follows it) keep their lines. Returns whether
-    the edit was queued.
+    line fits `wrapMax`. The `&&` and `||` operators, a comparison operator
+    (`>`, `<=`, `==` and the rest), a prefix `++` or `--`, a `:` without its
+    `?`, a block's `}`, and the head of a control statement (whose body
+    follows it) keep their lines. Returns whether the edit was queued.
 */
 bool joinsClosingLine(
         const FormatDocument *document,
@@ -1427,8 +1427,12 @@ bool joinsClosingLine(
         QVector<AstTransformState::SpanRewrite > *edits)
 {
     const Token token = document->token(index);
-    // Keeps logical operators on their own continuation lines.
-    if (token == ANDAND || token == OROR) {
+    // Keeps logical and comparison operators on their own continuation lines.
+    // A comparison breaks below the line that its head ends, never on it.
+    if (token == ANDAND
+        || token == OROR
+        || comparisonRank(token) >= 0
+    ) {
         return false;
     }
     const Token next = document->token(index + 1);

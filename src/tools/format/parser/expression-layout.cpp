@@ -2618,7 +2618,6 @@ QByteArray FormatExpressionLayout::layoutGroup(
     const int leadPad = holdsTernary
         ? 0
         : ( ! leadOperators.isEmpty()
-            
             && comparisonRank(m_document->token(leadOperators.first())) >= 1
             ? 0 : 1);
     m_paddingLevel += leadPad;

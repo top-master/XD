@@ -8457,6 +8457,32 @@ void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
             "        any = true;\n"
             "    }\n"
         );
+    QTest::newRow("a comparison that breaks below a line of closers")
+        << wrappedBodyFile(
+            "    if (brackets.isEmpty()\n"
+            "        && comparisonRank(after) >= 0\n"
+            "        && textWidth(source->codeSlice(\n"
+            "            source->lineStart(source->symbolLine(index)),\n"
+            "            source->symbolEnd(limit),\n"
+            "            true\n"
+            "        ))\n"
+            "            > wrapMaxAt(\n"
+            "                source,\n"
+            "                source->symbols().at(index).from)\n"
+            "    ) {\n"
+            "        any = true;\n"
+            "    }\n"
+        );
+    QTest::newRow("a ternary whose condition group keeps its comparison")
+        << wrappedBodyFile(
+            "    // Avoids extra `leadPad` on nested relational\n"
+            "    // compare (`compareStep` adds 1).\n"
+            "    const int leadPad = holdsTernary\n"
+            "        ? 0\n"
+            "        : ( ! leadOperators.isEmpty()\n"
+            "            && comparisonRank(m_document->token(leadOperators.first())) >= 1\n"
+            "            ? 0 : 1);\n"
+        );
     QTest::newRow("a condition that breaks at each `||`")
         << wrappedBodyFile(
             "    if (name == QLL(\"one\")\n"

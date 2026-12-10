@@ -915,6 +915,8 @@ void collectLineJoin(
         FormatScopeConditions conditions(source);
 
         int templateEnd = -1;
+        // Finds the statement's ternary once, not once per line break.
+        const bool statementHasTernary = hasTernary(source, index, limit);
         // Evaluates adjacent token pairs across
         // `index..limit` for line joining.
         for (int cursor = index; cursor < limit && cursor + 1 < source->symbols().size(); ++cursor)
@@ -1011,12 +1013,13 @@ void collectLineJoin(
                 // See the Ternary section of docs/padding.md.
                 if (brackets.isEmpty()
                     && comparisonRank(after) >= 0
-                    && hasTernary(source, index, limit)
+                    && statementHasTernary
                     && textWidth(source->codeSlice(
                         source->lineStart(source->symbolLine(index)),
                         source->symbolEnd(limit),
                         true
-                    )) > wrapMaxAt(
+                    ))
+                        > wrapMaxAt(
                             source,
                             source->symbols().at(index).from)
                 ) {
@@ -3669,7 +3672,8 @@ void collectWrapParameters(
                     source->lineStart(line),
                     source->symbolEnd(closing),
                     true
-                )) <= limit
+                ))
+                    <= limit
             )
         ) {
             continue;
