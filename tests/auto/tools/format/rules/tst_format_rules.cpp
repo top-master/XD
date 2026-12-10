@@ -6784,6 +6784,83 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "    const int segmentLast = source->token(next + 2)\n"
                 "            == LPAREN ? next + 2 : chainOperators.at(1) - 1;\n"
                 "}\n");
+    QTest::newRow("ternary-wrap pads a ternary below its wrapped comparison")
+        << QString(QLL("ternary-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingLongThatForcesCompareOperatorToFall == somethingLongThatForcesTernaryOperatorToFallToTheNextLine ? \"a value here\" : \"another value here\";\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingLongThatForcesCompareOperatorToFall\n"
+                "        == somethingLongThatForcesTernaryOperatorToFallToTheNextLine\n"
+                "        ? \"a value here\" : \"another value here\";\n");
+    QTest::newRow("ternary-wrap keeps a joined ternary beside a logical chain")
+        << QString(QLL("ternary-wrap,operator-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingLongThatForcesCompareOperatorToFall == somethingLongThatForcesTernaryOperatorToFallToTheNextLine ? \"a value here\" : \"another value here\" && (somethingLongThatForcesCompareOperatorToFall == somethingLongThatForcesTernaryOperatorToFallToTheNextLine ? \"a value here\" : \"another value here\");\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingLongThatForcesCompareOperatorToFall\n"
+                "        == somethingLongThatForcesTernaryOperatorToFallToTheNextLine\n"
+                "        ? \"a value here\" : \"another value here\"\n"
+                "    && (somethingLongThatForcesCompareOperatorToFall\n"
+                "        == somethingLongThatForcesTernaryOperatorToFallToTheNextLine\n"
+                "        ? \"a value here\" : \"another value here\");\n");
+    QTest::newRow("ternary-wrap pads a ternary below a fitting comparison")
+        << QString(QLL("ternary-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingThatFitsA == somethingLongThatFitsB ? \"a value here\" : \"another value here\";\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingThatFitsA == somethingLongThatFitsB\n"
+                "        ? \"a value here\" : \"another value here\";\n");
+    QTest::newRow("ternary-wrap keeps a joined ternary beside its condition after a fitting comparison")
+        << QString(QLL("ternary-wrap,operator-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingThatFitsA == somethingLongThatFitsB ? \"a value here\" : \"another value here\" && (somethingThatFitsAgainOnItsOwnLine == somethingLongThatFitsB ? \"a value here\" : \"another value here\");\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "const QString myVariable = somethingThatFitsA == somethingLongThatFitsB\n"
+                "        ? \"a value here\" : \"another value here\"\n"
+                "    && (somethingThatFitsAgainOnItsOwnLine == somethingLongThatFitsB\n"
+                "        ? \"a value here\" : \"another value here\");\n");
+    QTest::newRow("condition-wrap wraps a comparison operator below a wrapped call head")
+        << QString(QLL("line-join,condition-wrap,args-wrap,condition-close"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (brackets.isEmpty() && comparisonRank(after) >= 0 && hasTernary(source, index, limit) && textWidth(source->codeSlice(source->lineStart(source->symbolLine(index)), source->symbolEnd(limit), true)) > wrapMaxAt(source, source->symbols().at(index).from)) {\n"
+                "                    continue;\n"
+                "                }\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void inspect()\n{\n"
+                "    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                if (brackets.isEmpty()\n"
+                "                    && comparisonRank(after) >= 0\n"
+                "                    && hasTernary(source, index, limit)\n"
+                "                    && textWidth(source->codeSlice(\n"
+                "                        source->lineStart(source->symbolLine(index)),\n"
+                "                        source->symbolEnd(limit),\n"
+                "                        true\n"
+                "                    ))\n"
+                "                        > wrapMaxAt(\n"
+                "                            source,\n"
+                "                            source->symbols().at(index).from)\n"
+                "                ) {\n"
+                "                    continue;\n"
+                "                }\n"
+                "            }\n        }\n    }\n}\n");
     QTest::newRow("args-wrap breaks a macro invocation at file scope like a call")
         << QString(QLL("line-join,args-wrap"))
         << QString(QLL("a.cpp"))

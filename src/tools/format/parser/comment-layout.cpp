@@ -525,8 +525,7 @@ QByteArray restoreCommentsInReplacement(
             for (int b = midBefore - 1; b >= 0; --b) {
                 // Computes suffix match length for row `b`, column `a`.
                 for (int a = midAfter - 1; a >= 0; --a) {
-                    shared[b][a] =
-                        beforeTokens.at(prefix + b)
+                    shared[b][a] = beforeTokens.at(prefix + b)
                             == afterTokens.at(prefix + a)
                         ? shared.at(b + 1).at(a + 1) + 1
                         : qMax(

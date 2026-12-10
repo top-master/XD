@@ -856,9 +856,10 @@ The code rules lay out a few constructs on their own:
           QStringList *program, QString *error, bool takesPercents)
   ```
 - `ternary-wrap` breaks a statement with a conditional expression that passes
-  the wrap column before its `?`, one step past the statement's line, then
-  before its `:` too when that line still does not fit. `condition-wrap`
-  breaks an operand the same way, one step past the operand's line:
+  the wrap column before its `?`, then before its `:` too when that line
+  still does not fit. Its lines take the step of the comparison around them
+  (see the Ternary section of [`docs/padding.md`](./docs/padding.md)).
+  `condition-wrap` breaks an operand the same way:
 
   ```
   if ( ! myFirstCondition

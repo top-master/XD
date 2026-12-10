@@ -13,28 +13,25 @@ Take a declaration named `myVariable`:
 ```
 const QString myVariable = somethingLongThatForcesCompareOperatorToFall
         == somethingLongThatForcesTernaryOperatorToFallToTheNextLine
-    ? "a value here" : "another value here";
+        ? "a value here" : "another value here";
 ```
 
-- The statement starts at column 0.
-- `const QString myVariable =` is the base. It does not wrap.
+- `const QString myVariable =` is the base of the statement.
 - The comparison is a part of that base. It does not fit on the first line,
-  hence it wraps, and its operator gets one step: `        ==`.
-- The ternary is always a part of the comparison. Its `?` is directly inside
-  the comparison, not inside a wrapped part of it, hence it gets one step:
-  `    ?`.
+  hence it wraps, and its operator gets one step past the base: `        ==`.
+- The ternary is always a part of the comparison. Its `?` follows the
+  comparison's step: `        ?`.
 
-When the comparison stays on the first line, only the ternary wraps:
+When the comparison fits on the first line, only the ternary wraps, and it
+keeps the step of the comparison around it:
 
 ```
 const QString myVariable = somethingThatFitsA == somethingLongThatFitsB
         ? "a value here" : "another value here";
 ```
 
-The condition stayed on the first line, so the ternary starts one step past
-the base. The comparison adds no step of its own, because it did not wrap.
-The `?` still starts two steps from column 0, since the ternary is a part of
-the comparison and the comparison is a part of the base.
+The comparison adds no line of its own, but the ternary is still inside it,
+so the `?` starts two steps from column 0.
 
 ## A wrapped operand adds a step
 
@@ -56,6 +53,15 @@ const QString myVariable = somethingLongThatForcesCompareOperatorToFall
   It wraps to two steps: one for the chain operand, one for itself.
 - The ternary of that comparison follows the comparison, hence it also starts
   at two steps.
+
+A comparison that fits keeps the same shape:
+
+```
+const QString myVariable = somethingThatFitsA == somethingLongThatFitsB
+        ? "a value here" : "another value here"
+    && (somethingThatFitsAgainOnItsOwnLine == somethingLongThatFitsB
+        ? "a value here" : "another value here");
+```
 
 ## Operators keep their own step
 
@@ -84,12 +90,28 @@ lines of their own, at the same step:
 - The `>` did not fit after `))`, hence it starts a line at two steps.
 - The arguments of `wrapMaxAt(` start at three steps, one past the `>`.
 
+## Ternary
+
+A conditional expression keeps its `?` and `:` branches next to the
+comparison that holds them while they fit. `ternaryLines()` in
+`parser/layout-helpers.cpp` tries these forms in order:
+
+1. the whole ternary on one line;
+2. the condition on its line, and `? middle : tail` on the next;
+3. the condition on its line, then `? middle` and `: tail` on lines of their
+   own.
+
+The condition stays on the line before the ternary when it fits there, so only
+the ternary wraps. The ternary lines use the step of the comparison around
+them, as the samples above show. A logical operator after the `:` that starts
+a parenthesized operand belongs to the chain around the ternary, hence it
+takes the chain's step, not the ternary's.
+
 ## Where the rules live
 
 - `ternaryLines()` in `parser/layout-helpers.cpp` picks the lines of a
-  conditional expression: one line, then a break at `:`, then the condition
-  on its own line, then a line for each of `?` and `:`.
-- `comparisonLines()` in `parser/condition-layout.cpp` breaks before a
+  conditional expression, in the order described in "Ternary" above.
+- `comparisonLines()` in `parser/layout-helpers.cpp` breaks before a
   comparison operator that passes `wrapMax`.
 - `collectLineJoin()` in `ast/ast-transforms.cpp` keeps the breaks that these
   layouts made, so a later pass never joins them again.

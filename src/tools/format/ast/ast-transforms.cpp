@@ -1016,8 +1016,7 @@ void collectLineJoin(
                         source->lineStart(source->symbolLine(index)),
                         source->symbolEnd(limit),
                         true
-                    ))
-                        > wrapMaxAt(
+                    )) > wrapMaxAt(
                             source,
                             source->symbols().at(index).from)
                 ) {
@@ -3077,7 +3076,12 @@ void collectWrapTernaries(
                     source->symbols().at(first).from,
                     source->symbolEnd(end))
             ) {
-                const QByteArray pad = source->indentOf(line) + "    ";
+                // A ternary starts at the step of the comparison that holds
+                // it. See the Ternary section of docs/padding.md.
+                QByteArray pad = source->indentOf(line) + "    ";
+                if (textWidth(pad) < 2 * continuationIndent(0)) {
+                    pad = QByteArray(2 * continuationIndent(0), ' ');
+                }
                 const int endOfLine = source->lineEnd(line);
                 const QByteArray newline =
                     source->text().mid(endOfLine - 1, 1) == "\r"
@@ -3250,12 +3254,60 @@ void collectWrapTernaries(
                 continue;
             }
         }
+        // A logical operator after the `:` joins the chain around the ternary,
+        // hence the ternary and its condition wrap without it.
+        int outerOperator = -1;
+        for (int k = colon + 1; k < last; ++k) {
+            const Token token = source->token(k);
+            const int close = source->match(k);
+            if ((token == LPAREN
+                    || token == LBRACK
+                    || token == LBRACE
+                )
+                && close > k
+            ) {
+                k = close;
+            } else if ((token == ANDAND
+                    || token == OROR
+                )
+                && source->token(k + 1) == LPAREN
+            ) {
+                outerOperator = k;
+                break;
+            }
+        }
+        if (outerOperator >= 0) {
+            FormatExpressionLayout exprLayout(
+                source,
+                &conditions,
+                indent
+            );
+            const QByteArray laid = exprLayout.layout(
+                first,
+                last - 1,
+                indent,
+                1
+            );
+            addSingleSpan(
+                source,
+                source->symbols().at(first).from,
+                source->symbols().at(last).from,
+                laid,
+                out,
+                true
+            );
+            continue;
+        }
+        // A ternary is a part of the comparison that holds it, hence its lines
+        // start one step past the comparison's own step.
+        // See the Ternary section of docs/padding.md.
+        const int ternaryIndent = qMax(indent, continuationIndent(0));
         const QList<QByteArray > lines = ternaryLines(
             sourceText(source, first, question - 1),
             sourceText(source, question, colon - 1),
             sourceText(source, colon, last - 1),
-            indent,
-            indent,
+            ternaryIndent,
+            ternaryIndent,
             1,
             wrapMaxAt(source, source->lineStart(line))
         );
@@ -3362,7 +3414,9 @@ void collectWrapTernaries(
                     source,
                     source->lineStart(line)
                 );
-                const int branchIndent = indent + continuationIndent(0);
+                const int branchIndent = textWidth(
+                    continuationPad(ternaryIndent)
+                );
                 QByteArray wrapped;
                 const bool isQuestionBranch = l == 1 && lines.size() == 3;
                 const bool isColonBranch = l == lines.size() - 1
@@ -3392,7 +3446,7 @@ void collectWrapTernaries(
                 // Uses wrapped branch layout when inline branch overflowed.
                 if ( ! wrapped.isEmpty()) {
                     text += "\n"
-                        + continuationPad(indent)
+                        + continuationPad(ternaryIndent)
                         + (isQuestionBranch ? "? " : ": ")
                         + wrapped;
                 } else {

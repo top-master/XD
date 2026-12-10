@@ -293,6 +293,38 @@ QByteArray FormatExpressionLayout::layout(
         && colon > question + 1
         && colon < last
     ) {
+        // A logical operator after the `:` joins the chain around the ternary,
+        // hence the ternary and its condition wrap without it.
+        QList<int > outerOperators;
+        for (int k = colon + 1; k <= last; ++k) {
+            const Token token = m_document->token(k);
+            const int close = m_document->match(k);
+            if ((token == LPAREN
+                    || token == LBRACK
+                    || token == LBRACE
+                )
+                && close > k
+            ) {
+                k = close;
+            } else if ((token == ANDAND
+                    || token == OROR
+                )
+                && k + 1 <= last
+                && m_document->token(k + 1) == LPAREN
+            ) {
+                outerOperators << k;
+            }
+        }
+        if ( ! outerOperators.isEmpty()) {
+            return this->layoutChain(
+                first,
+                last,
+                outerOperators,
+                column,
+                trailing,
+                false
+            );
+        }
         const QByteArray chained = this->layoutTernaryChain(
             first,
             last,
@@ -306,11 +338,13 @@ QByteArray FormatExpressionLayout::layout(
         const QByteArray head = this->oneLine(first, question - 1);
         const QByteArray middle = this->oneLine(question, colon - 1);
         const QByteArray tail = this->oneLine(colon, last);
+        // The ternary is a part of the comparison, hence its lines start one
+        // step past the comparison's own step. See docs/padding.md.
         const QList<QByteArray > lines = ternaryLines(
             head,
             middle,
             tail,
-            textWidth(this->pad()),
+            qMax(textWidth(this->pad()), continuationIndent(0)),
             column,
             trailing,
             wrapMax
@@ -324,12 +358,28 @@ QByteArray FormatExpressionLayout::layout(
                     m_document,
                     m_conditions
                 );
-                const QList<QByteArray > headLines = conditionLayout.layoutHead(
-                    first,
-                    question - 1,
-                    textWidth(this->pad()),
-                    column
-                );
+                // A plain comparison head takes the step that the ternary
+                // leaves for it, not the two steps of a condition that opens
+                // a statement. See the Ternary section of docs/padding.md.
+                bool logicalHead = false;
+                for (int k = first; k < question; ++k) {
+                    const Token token = m_document->token(k);
+                    logicalHead |= token == ANDAND || token == OROR;
+                }
+                const QList<QByteArray > headLines = logicalHead
+                    ? conditionLayout.layoutHead(
+                        first,
+                        question - 1,
+                        textWidth(this->pad()),
+                        column)
+                    : comparisonLines(
+                        m_document,
+                        first,
+                        question - 1,
+                        column,
+                        qMax(textWidth(this->pad()), continuationIndent(0)),
+                        continuationIndent(0)
+                    );
                 // Uses multi-line head layout when `headLines()` split it.
                 if (headLines.size() > 1) {
                     laidHead = headLines.first();
@@ -2553,9 +2603,24 @@ QByteArray FormatExpressionLayout::layoutGroup(
     );
     // Avoids extra `leadPad` on nested relational
     // compare (`compareStep` adds 1).
-    const int leadPad = ! leadOperators.isEmpty()
-        && comparisonRank(m_document->token(leadOperators.first())) >= 1
-        ? 0 : 1;
+    int groupQuestion = -1;
+    int groupColon = -1;
+    const bool holdsTernary = findTernary(
+        m_document,
+        open + 1,
+        close - 1,
+        &groupQuestion,
+        &groupColon
+    );
+    // A ternary in the group keeps the comparison of its condition one step
+    // past the group, so that the ternary lines at that step stay under it.
+    // See the Ternary section of docs/padding.md.
+    const int leadPad = holdsTernary
+        ? 0
+        : ( ! leadOperators.isEmpty()
+            
+            && comparisonRank(m_document->token(leadOperators.first())) >= 1
+            ? 0 : 1);
     m_paddingLevel += leadPad;
     const QByteArray lead = this->layout(
         open + 1,
