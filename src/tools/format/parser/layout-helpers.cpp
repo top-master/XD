@@ -159,6 +159,25 @@ int wrapMaxAt(
 }
 
 /*!
+    Builds the column a conditional expression's lines wrap at,
+    `[Structure] wrapTernaryAt` at @a offset; at least 1.
+*/
+int wrapTernaryAt(
+        const FormatDocument *document,
+        int offset)
+{
+    const FormatFileConfig &config = document->configAt(offset);
+    const QString key = QString(QLL("structure.wrapTernaryAt"));
+    const QVariant value = settingValueAt(
+        document,
+        offset,
+        key,
+        config.wrapTernaryAt
+    );
+    return qMax(1, FormatFileConfig::countOf(value));
+}
+
+/*!
     Evaluates the config setting @a key at byte @a offset in @a document,
     returning @a fallback when no conditional expression applies or succeeds.
 */
@@ -1020,8 +1039,10 @@ QList<QPair<int, int > > splitArguments(
     is @a head, whose `?` part is @a middle, and whose `:` part is @a tail,
     written from the column @a column of a line indented by @a indent, with
     @a trailing characters after it on its last line: one line when that
-    fits the @a wrap column; else tries a break at `:` aligned under `?`,
-    then at `?`, then at both signs on continuation lines.
+    fits the @a wrap column and @a wrapCondition lets the condition stay
+    there; else tries a break at `:` aligned under `?`, then at `?`, then at
+    both signs on continuation lines. @a joinBranches keeps the `?` part and
+    the `:` part together on one line while they fit.
 */
 QList<QByteArray > ternaryLines(
         const QByteArray & head,
@@ -1030,11 +1051,13 @@ QList<QByteArray > ternaryLines(
         int indent,
         int column,
         int trailing,
-        int wrap)
+        int wrap,
+        bool wrapCondition,
+        bool joinBranches)
 {
     const QByteArray oneLine = head + ' ' + middle + ' ' + tail;
     // Keeps the entire ternary expression on one line when fitting `wrap`.
-    if (column + textWidth(oneLine) + trailing <= wrap) {
+    if ( ! wrapCondition && column + textWidth(oneLine) + trailing <= wrap) {
         return QList<QByteArray >() << oneLine;
     }
     const QByteArray colonPad(
@@ -1042,7 +1065,8 @@ QList<QByteArray > ternaryLines(
         ' '
     );
     // Aligns `:` beneath `?` when both lines remain within `wrap`.
-    if (column + textWidth(head) + 1 + textWidth(middle) <= wrap
+    if ( ! wrapCondition
+        && column + textWidth(head) + 1 + textWidth(middle) <= wrap
         && textWidth(colonPad) + textWidth(tail) + trailing <= wrap
     ) {
         return QList<QByteArray >() << head + ' ' + middle << colonPad + tail;
@@ -1050,7 +1074,7 @@ QList<QByteArray > ternaryLines(
     const QByteArray pad = continuationPad(indent);
     const QByteArray rest = pad + middle + ' ' + tail;
     // Keeps `? middle : tail` together on one padded line when fitting.
-    if (textWidth(rest) + trailing <= wrap) {
+    if (joinBranches && textWidth(rest) + trailing <= wrap) {
         return QList<QByteArray >() << head << rest;
     }
     return QList<QByteArray >() << head << pad + middle << pad + tail;

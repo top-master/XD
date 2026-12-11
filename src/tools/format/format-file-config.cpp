@@ -40,6 +40,17 @@
       wrapColumn()); `75` without a `.formatrc`;
     * `wrapMax` (`[Structure]`): the column no line may pass, for the code
       rules that wrap a line; 80 without a `.formatrc`;
+    * `wrapTernaryAt` (`[Structure]`): the column a conditional expression's
+      `?` and `:` lines wrap at; a condition or a column, such as
+      `cfg.wrapMax` (the default), `cfg.wrapBegin`, or `75`;
+    * `wrapTernaryCondition` (`[Structure]`): `true` (also spelled `on`)
+      always moves a conditional's `?` away from the condition that holds it,
+      even when both fit on one line, and `false` (also spelled `off`, the
+      default) keeps the condition on the `?` line while it fits;
+    * `joinTernary` (`[Structure]`): `true` (also spelled `on`, the default)
+      keeps the `?` and `:` branches of a broken conditional on one line
+      while they fit, and `false` (also spelled `off`) gives each a line of
+      its own;
     * `commentWrapBegin` and `commentWrapMax` (`[Comments]`, as `wrapBegin`
       and `wrapMax`): the same for comments (see FormatCommentWidthRule);
       `[Comments]` extends every key of `[Structure]` whose name starts with
@@ -199,6 +210,12 @@ static const char defaultWrapSignatureAtText[] =
     on a line of their own once it holds more than one parameter.
 */
 static const char defaultWrapSpecifiersText[] = "argCount(0) > 1";
+
+/*!
+    Spells the default `[Structure] wrapTernaryAt` (see FormatFileConfig):
+    the same column `[Structure] wrapMax` gives at the place.
+*/
+static const char defaultWrapTernaryAtText[] = "cfg.wrapMax";
 
 /*!
     Spells the default `[Structure] wrapConditionsOver` (see
@@ -654,6 +671,26 @@ FormatSchema::FormatSchema()
         QString(QLL("wrapMax")),
         Config::Matchers() << Config::Numbers::create(20, 200, 1),
         QString(QLL("80"))
+    );
+    structure.addKey(
+        QString(QLL("wrapTernaryAt")),
+        Config::Matchers() << Config::Numbers::create(20, 200, 1),
+        Config::Code(defaultWrapTernaryAtText)
+    );
+    QHash<QString, QString > onOff;
+    onOff.insert(QString(QLL("on")), QString(QLL("true")));
+    onOff.insert(QString(QLL("off")), QString(QLL("false")));
+    structure.addKey(
+        QString(QLL("wrapTernaryCondition")),
+        Config::Matchers() << Config::Boolean::create(),
+        QString(QLL("false")),
+        onOff
+    );
+    structure.addKey(
+        QString(QLL("joinTernary")),
+        Config::Matchers() << Config::Boolean::create(),
+        QString(QLL("true")),
+        onOff
     );
     structure.addKey(
         QString(QLL("padding")),
@@ -1613,6 +1650,15 @@ bool FormatFileConfig::fromParser(
         = columnsOf(parser.value(QString(QLL("structure.wrapBegin"))));
     fileConfig->wrapMax = parser.value(QString(QLL("structure.wrapMax")))
         .toInt();
+    fileConfig->wrapTernaryAt = parser.value(
+        QString(QLL("structure.wrapTernaryAt"))
+    ).toInt();
+    fileConfig->wrapTernaryCondition = parser.value(
+        QString(QLL("structure.wrapTernaryCondition"))
+    ) == QLL("true");
+    fileConfig->joinTernary = parser.value(
+        QString(QLL("structure.joinTernary"))
+    ) == QLL("true");
     fileConfig->padding = parser.value(
         QString(QLL("structure.padding"))
     ).toLatin1();

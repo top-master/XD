@@ -208,6 +208,8 @@ QByteArray FormatExpressionLayout::layout(
     const int offset = m_document->symbols().at(first).from;
     const int wrap = wrapColumn(m_document, offset);
     const int wrapMax = wrapMaxAt(m_document, offset);
+    const int wrapTernary = wrapTernaryAt(m_document, offset);
+    const FormatFileConfig &fileConfig = m_document->configAt(offset);
     const QByteArray text = this->oneLine(first, last);
     // Leaves ranges with protected comments on one unwrapped line.
     if (m_document->hasProtectedCommentBetween(
@@ -237,8 +239,29 @@ QByteArray FormatExpressionLayout::layout(
         hasBrokenOperator = m_document->symbolEndLine(op - 1)
                 < m_document->symbolLine(op);
     }
+    // A conditional keeps the column and the joining that its own options
+    // give it, so the one-line return below leaves the work to its layout
+    // when `wrapTernaryAt`, `wrapTernaryCondition` or `joinTernary` asks to
+    // break it.
+    int ternaryQuestion = -1;
+    int ternaryColon = -1;
+    const bool ternaryBreaks = (fileConfig.wrapTernaryCondition
+            || ! fileConfig.joinTernary
+            || column + textWidth(text) + trailing > wrapTernary
+        )
+        && findTernary(
+            m_document,
+            first,
+            last,
+            &ternaryQuestion,
+            &ternaryColon
+        )
+        && ternaryQuestion > first
+        && ternaryColon > ternaryQuestion + 1
+        && ternaryColon < last;
     // Returns one line when the expression fits without forced breaks.
-    if (this->fits(column, text, trailing, first)
+    if ( ! ternaryBreaks
+        && this->fits(column, text, trailing, first)
         && ! (forceMath
             && ! operators.isEmpty()
             && isMathOperator(m_document->token(operators.first()))
@@ -347,7 +370,9 @@ QByteArray FormatExpressionLayout::layout(
             qMax(textWidth(this->pad()), continuationIndent(0)),
             column,
             trailing,
-            wrapMax
+            wrapTernary,
+            fileConfig.wrapTernaryCondition,
+            fileConfig.joinTernary
         );
         // Wraps the ternary across lines when `ternaryLines()` splits it.
         if (lines.size() > 1) {
@@ -420,7 +445,7 @@ QByteArray FormatExpressionLayout::layout(
                     QByteArray operand = flat;
                     // Recursively lays out a branch
                     // that overflows or has logic.
-                    if (branchColumn + textWidth(flat) + extra > wrapMax
+                    if (branchColumn + textWidth(flat) + extra > wrapTernary
                         || this->logicalGroupNeedsBreak(
                             op + 1,
                             end,
@@ -451,7 +476,9 @@ QByteArray FormatExpressionLayout::layout(
                 comparisons += comparisonRank(m_document->token(k)) >= 0 ? 1
                                                                          : 0;
             }
-            if (lines.size() == 2
+            if ( ! fileConfig.wrapTernaryCondition
+                && fileConfig.joinTernary
+                && lines.size() == 2
                 && result.contains('\n')
                 && comparisons <= 1
             ) {
@@ -461,7 +488,7 @@ QByteArray FormatExpressionLayout::layout(
                         + 1
                         + textWidth(rest)
                         + trailing
-                        <= wrapMax
+                        <= wrapTernary
                 ) {
                     return result + ' ' + rest;
                 }
@@ -1328,9 +1355,13 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
     const int offset = m_document->symbols().at(first).from;
     const int wrap = wrapColumn(m_document, offset);
     const int wrapMax = wrapMaxAt(m_document, offset);
+    const int wrapTernary = wrapTernaryAt(m_document, offset);
+    const FormatFileConfig &fileConfig = m_document->configAt(offset);
     const QByteArray flat = this->oneLine(first, last);
     // Returns one line directly when the whole ternary chain fits `wrapMax`.
-    if (column + textWidth(flat) + trailing <= wrapMax) {
+    if ( ! fileConfig.wrapTernaryCondition
+        && column + textWidth(flat) + trailing <= wrapTernary
+    ) {
         return flat;
     }
 
@@ -1356,7 +1387,10 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
     int startLink = 0;
     int stepIndent = continuationIndent(baseIndent);
     // Keeps `c0 ? t0 : c1` together on the opening line when it fits `wrap`.
-    if (column + textWidth(head0 + " " + mid0 + " : " + nextCond0) <= wrap) {
+    if ( ! fileConfig.wrapTernaryCondition
+        && fileConfig.joinTernary
+        && column + textWidth(head0 + " " + mid0 + " : " + nextCond0) <= wrap
+    ) {
         result = head0 + " " + mid0 + " : " + nextCond0;
         startLink = 1;
     } else {
@@ -1401,7 +1435,7 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
         QByteArray mid = "? "
             + this->oneLine(link.question + 1, link.colon - 1);
         // Wraps the `?` true-branch expression if it overflows `wrapMax`.
-        if (stepIndent + textWidth(mid) > wrapMax) {
+        if (stepIndent + textWidth(mid) > wrapTernary) {
             const int savedPad = m_paddingLevel;
             m_paddingLevel = qMax(0, (stepIndent - m_indent) / 4);
             mid = "? " + this->layout(
@@ -1422,7 +1456,8 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
                 next.question - 1
             );
             // Keeps `: nextCond` inline on the `?` branch line when it fits.
-            if ( ! mid.contains('\n')
+            if (fileConfig.joinTernary
+                && ! mid.contains('\n')
                 && stepIndent + textWidth(mid) + 3 + textWidth(nextCond) <= wrap
             ) {
                 result += " : " + nextCond;
@@ -1441,7 +1476,7 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
                     for (int h = 1; h < condLines.size(); ++h) {
                         laidCond += '\n' + condLines.at(h);
                     }
-                } else if (stepIndent + 2 + textWidth(nextCond) > wrapMax) {
+                } else if (stepIndent + 2 + textWidth(nextCond) > wrapTernary) {
                     // Wraps the condition expression
                     // when it overflows `wrapMax`.
                     const int savedPad = m_paddingLevel;
@@ -1463,15 +1498,16 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
                 last
             );
             // Keeps `: fallback` inline on `?` line when both fit `wrapMax`.
-            if ( ! mid.contains('\n')
+            if (fileConfig.joinTernary
+                && ! mid.contains('\n')
                 && stepIndent + textWidth(mid) + 3 + textWidth(fallback) + trailing
-                    <= wrapMax
+                    <= wrapTernary
             ) {
                 result += " : " + fallback;
             } else {
                 QByteArray tail = fallback;
                 // Wraps the final fallback branch if it exceeds `wrapMax`.
-                if (stepIndent + 2 + textWidth(fallback) + trailing > wrapMax) {
+                if (stepIndent + 2 + textWidth(fallback) + trailing > wrapTernary) {
                     const int savedPad = m_paddingLevel;
                     m_paddingLevel = qMax(0, (stepIndent - m_indent) / 4);
                     tail = this->layout(

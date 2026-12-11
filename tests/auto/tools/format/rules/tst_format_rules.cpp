@@ -6921,6 +6921,138 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                ) {\n"
                 "                    return;\n"
                 "                }\n}\n");
+    QTest::newRow("ternary option keeps a fitting ternary inline by default")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            );
+
+    QTest::newRow("ternary option wrapTernaryCondition = on wraps away from the condition")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryCondition = on\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryCondition = on\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady\n"
+                "        ? first : second;\n"
+                "}\n"
+            );
+
+    QTest::newRow("ternary option wrapTernaryCondition = off keeps the fitting form")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryCondition = off\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryCondition = off\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            );
+
+    QTest::newRow("ternary option joinTernary = on keeps the branches together")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// joinTernary = on\n// wrapTernaryAt = 30\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// joinTernary = on\n// wrapTernaryAt = 30\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady\n"
+                "        ? first : second;\n"
+                "}\n"
+            );
+
+    QTest::newRow("ternary option joinTernary = off gives each branch a line")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// joinTernary = off\n// wrapTernaryAt = 30\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady\n"
+                "        ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// joinTernary = off\n// wrapTernaryAt = 30\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady\n"
+                "        ? first\n"
+                "        : second;\n"
+                "}\n"
+            );
+
+    QTest::newRow("ternary option wrapTernaryAt = 30 wraps where wrapMax would not")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryAt = 30\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryAt = 30\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady\n"
+                "        ? first : second;\n"
+                "}\n"
+            );
+
+    QTest::newRow("ternary option wrapTernaryAt = cfg.wrapBegin wraps at wrapBegin")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapBegin = 30\n// wrapTernaryAt = cfg.wrapBegin\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapBegin = 30\n// wrapTernaryAt = cfg.wrapBegin\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady\n"
+                "        ? first : second;\n"
+                "}\n"
+            );
     QTest::newRow("ternary-wrap pads a ternary below its wrapped comparison")
         << QString(QLL("ternary-wrap"))
         << QString(QLL("a.cpp"))

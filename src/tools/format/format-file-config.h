@@ -31,7 +31,7 @@ public:
     inline FormatFileConfig()
         : refSuffix(" "), moveSuffix(FormatSpacing::keep())
         , padding("    ")
-        , wrapMax(80), wrapArgsOver(3), wrapConditionsOver(1), joinArgs(1), commentWrapMax(80), wrapExtendsForKeywords(20), wrapEmptyLimit(8)
+        , wrapMax(80), wrapTernaryAt(80), wrapTernaryCondition(false), joinTernary(true), wrapArgsOver(3), wrapConditionsOver(1), joinArgs(1), commentWrapMax(80), wrapExtendsForKeywords(20), wrapEmptyLimit(8)
         , wrapComma(WrapCommaSoft), commentTarget(CommentTargetLong), codeTarget(CodeTargetLong)
         , compact(CompactNever), reusePadding(CompactNever)
         , joinChain(CompactNever)
@@ -138,6 +138,9 @@ public:
     QByteArray padding;
     QList<int > wrapBegin;
     int wrapMax;
+    int wrapTernaryAt;
+    bool wrapTernaryCondition;
+    bool joinTernary;
     int wrapArgsOver;
     QStringList wrapArgsOverCondition;
     int wrapConditionsOver;

@@ -3198,11 +3198,20 @@ void collectWrapTernaries(
                 continue;
             }
         }
-        // Limits unsplit ternary wrapping to overflowing `;`-ended lines.
+        // Limits unsplit ternary wrapping to `;`-ended lines that overflow
+        // `wrapMax`, or that `wrapTernaryAt`, `wrapTernaryCondition` or
+        // `joinTernary` asks to break.
+        const int ternaryLineStart = source->lineStart(line);
+        const int ternaryWidth = textWidth(source->codeLineText(line));
+        const FormatFileConfig &ternaryConfig =
+            source->configAt(ternaryLineStart);
         if (last <= first
             || source->token(last) != SEMIC
-            || textWidth(source->codeLineText(line))
-                <= wrapMaxAt(source, source->lineStart(line))
+            || (ternaryWidth <= wrapMaxAt(source, ternaryLineStart)
+                && ! ternaryConfig.wrapTernaryCondition
+                && ternaryConfig.joinTernary
+                && ternaryWidth <= wrapTernaryAt(source, ternaryLineStart)
+            )
         ) {
             continue;
         }
@@ -3341,6 +3350,8 @@ void collectWrapTernaries(
         // start one step past the comparison's own step.
         // See the Ternary section of docs/padding.md.
         const int ternaryIndent = qMax(indent, continuationIndent(0));
+        const int ternaryOffset = source->symbols().at(first).from;
+        const FormatFileConfig &fileConfig = source->configAt(ternaryOffset);
         const QList<QByteArray > lines = ternaryLines(
             sourceText(source, first, question - 1),
             sourceText(source, question, colon - 1),
@@ -3348,7 +3359,9 @@ void collectWrapTernaries(
             ternaryIndent,
             ternaryIndent,
             1,
-            wrapMaxAt(source, source->lineStart(line))
+            wrapTernaryAt(source, ternaryOffset),
+            fileConfig.wrapTernaryCondition,
+            fileConfig.joinTernary
         );
         // Skips rewriting when `ternaryLines()` leaves the expression inline.
         if (lines.size() < 2) {

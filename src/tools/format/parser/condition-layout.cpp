@@ -880,6 +880,7 @@ QByteArray FormatConditionLayout::atom(
     const QByteArray head = sourceText(m_document, first, question - 1);
     const QByteArray middle = sourceText(m_document, question, colon - 1);
     const QByteArray tail = sourceText(m_document, colon, innerLast);
+    const FormatFileConfig &fileConfig = m_document->configAt(offset);
     const QList<QByteArray > lines = ternaryLines(
         head,
         middle,
@@ -887,7 +888,9 @@ QByteArray FormatConditionLayout::atom(
         indent,
         column,
         isParenthesized ? 1 : 0,
-        wrapMaxAt(m_document, offset)
+        wrapTernaryAt(m_document, offset),
+        fileConfig.wrapTernaryCondition,
+        fileConfig.joinTernary
     );
     QByteArray result;
     // Joins ternary branch lines produced by `ternaryLines()`.

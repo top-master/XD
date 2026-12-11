@@ -18,6 +18,9 @@ int wrapColumn(
 int wrapMaxAt(
         const FormatDocument *document,
         int offset);
+int wrapTernaryAt(
+        const FormatDocument *document,
+        int offset);
 QVariant settingValueAt(
         const FormatDocument *document,
         int offset,
@@ -191,7 +194,9 @@ QList<QByteArray > ternaryLines(
         int indent,
         int column,
         int trailing,
-        int wrap);
+        int wrap,
+        bool wrapCondition,
+        bool joinBranches);
 QByteArray oneLineTokens(
         const FormatDocument *document,
         int first,
