@@ -990,7 +990,7 @@ void collectLineJoin(
                 ) {
                     break;
                 }
-                                const Token after = source->token(next);
+                const Token after = source->token(next);
                 const int nextLine = source->symbolLine(next);
                 const int lineEnd = source->lastSymbolOfLine(nextLine);
                 // Keeps a condition that holds more operands than
@@ -3079,10 +3079,13 @@ void collectWrapTernaries(
                 && ((source->symbolLine(question) == line
                         && source->symbolLine(colon) == line
                         && textWidth(source->codeLineText(line))
-                            > wrapMaxAt(source, source->lineStart(line)))
+                            > wrapMaxAt(source, source->lineStart(line))
+                    )
                     || (source->symbolLine(question) > line
                         && source->symbolLine(question)
-                            < source->symbolLine(colon)))
+                            < source->symbolLine(colon)
+                    )
+                )
                 && ! source->hasProtectedCommentBetween(
                     source->symbols().at(first).from,
                     source->symbolEnd(end))
@@ -5379,6 +5382,40 @@ struct LineShiftRecord
     int delta;
 };
 
+/*!
+    Tells whether the `:` at @a colon of @a source ends a `case` or `default`
+    label on its line.
+*/
+static bool isCaseLabelColon(
+        const FormatDocument *source,
+        int colon)
+{
+    const int first = source->firstSymbolOfLine(source->symbolLine(colon));
+    for (int k = first; k < colon; ++k) {
+        const Token token = source->token(k);
+        if (token == CASE || token == DEFAULT) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*!
+    Tells whether the line that starts at @a token holds a class access label.
+*/
+static bool isAccessLabelLine(
+        const FormatDocument *source,
+        int token)
+{
+    const int end = source->lastSymbolOfLine(source->symbolLine(token));
+    for (int k = token; k <= end; ++k) {
+        if (source->token(k) == COLON && source->isAccessLabel(k)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ```
 // // Before:
 // member = fn(a,
@@ -6093,6 +6130,67 @@ void collectContinuationIndentAndExpandBodies(
             }
             text += "\n" + indent + "}";
             addSingleSpan(source, from, to, text, out, true);
+        }
+    }
+
+    // Gives every statement line the padding its recorded level asks for.
+    if (indentContinuations) {
+        for (int index = 0; index < source->symbols().size(); ++index) {
+            const int line = source->symbolLine(index);
+            if (source->firstSymbolOfLine(line) != index) {
+                continue;
+            }
+            const Token lead = source->token(index);
+            const Token before = index > 0 ? source->token(index - 1) : NOTOKEN;
+            const bool labelColon = before == COLON
+                && (source->isAccessLabel(index - 1)
+                    || isCaseLabelColon(source, index - 1));
+            const bool startsStatement = before == SEMIC
+                || before == LBRACE
+                || before == RBRACE
+                || labelColon;
+            const bool access = isAccessLabelLine(source, index);
+            const bool label = lead == CASE || lead == DEFAULT || access;
+            // A multi-line statement keeps its first line with its
+            // continuation layout, which the expression rules own.
+            const int statementLast = label ? -1 : statementEnd(source, index);
+            if ( ! startsStatement
+                || source->groupDepth(index) > 0
+                || source->scopeOf(index) == FormatDocument::InitScope
+                || source->isDirectiveLine(line)
+                || isLeadingOperator(lead)
+                || lead == RBRACE
+                || lead == RPAREN
+                || lead == RBRACK
+                || lead == DOT
+                || lead == ARROW
+                || lead == QUESTION
+                || lead == COLON
+                || lead == COMMA
+                || (statementLast >= 0
+                    && source->symbolLine(statementLast) != line
+                )
+            ) {
+                continue;
+            }
+            const int from = source->symbols().at(index).from;
+            if ( ! codeTargetAnyAt(source, from)) {
+                continue;
+            }
+            const QByteArray proper = source->configAt(
+                from
+            ).padding.repeated(qMax(0, source->paddingLevel(index)));
+            const QByteArray current = source->indentOf(line);
+            if (current != proper) {
+                const int lineStart = source->lineStart(line);
+                addSingleSpan(
+                    source,
+                    lineStart,
+                    lineStart + current.size(),
+                    proper,
+                    out
+                );
+            }
         }
     }
 

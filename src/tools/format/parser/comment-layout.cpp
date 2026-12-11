@@ -344,8 +344,8 @@ QList<AttachedComment > attachComments(
         int firstLeading = groupEnd;
         int gapEnd = followingGlobal < symbolCount
             ? document->symbols().at(followingGlobal).from : end;
-        const bool afterStatement =
-            precedingGlobal >= 0 && (document->token(precedingGlobal) == SEMIC
+        const bool afterStatement = precedingGlobal >= 0
+            && (document->token(precedingGlobal) == SEMIC
                 || document->token(precedingGlobal) == RBRACE);
         const bool beforeBrace = followingGlobal < symbolCount
             && document->token(followingGlobal) == LBRACE;

@@ -30,6 +30,7 @@ public:
 
     inline FormatFileConfig()
         : refSuffix(" "), moveSuffix(FormatSpacing::keep())
+        , padding("    ")
         , wrapMax(80), wrapArgsOver(3), wrapConditionsOver(1), joinArgs(1), commentWrapMax(80), wrapExtendsForKeywords(20), wrapEmptyLimit(8)
         , wrapComma(WrapCommaSoft), commentTarget(CommentTargetLong), codeTarget(CodeTargetLong)
         , compact(CompactNever), reusePadding(CompactNever)
@@ -134,6 +135,7 @@ public:
 
     FormatSpacing refSuffix;
     FormatSpacing moveSuffix;
+    QByteArray padding;
     QList<int > wrapBegin;
     int wrapMax;
     int wrapArgsOver;

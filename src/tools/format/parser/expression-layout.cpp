@@ -576,6 +576,19 @@ QByteArray FormatExpressionLayout::layout(
                 trailing
             );
 
+        // A condition that allows one operand per line keeps the assignment
+        // head and breaks at its operators, even when moving below `=` would
+        // take fewer lines.
+        const bool eachOperandOnLine = ! valueOperators.isEmpty()
+            && (m_document->token(valueOperators.first()) == ANDAND
+                || m_document->token(valueOperators.first()) == OROR
+            )
+            && valueOperators.size() + 1
+                    > m_conditions->conditionsLimit(
+                        assignment + 1,
+                        valueOperators.size() + 1
+                    );
+
         // Moves the value one step below an `=` that stands at or past
         // `wrapArgsAt`, when it does not fit after the `=` and takes fewer
         // lines below it; an `=` before `wrapArgsAt` keeps its value.
@@ -583,6 +596,7 @@ QByteArray FormatExpressionLayout::layout(
             && ! operatorBreaksFit
             && ! keepsChainedCall
             && ! keepsGroupHead
+            && ! eachOperandOnLine
             && m_document->token(assignment + 1) != LBRACE
             && (value.contains('\n')
                 || ! this->fits(endColumn + 1, value, trailing, first)
@@ -657,8 +671,8 @@ QByteArray FormatExpressionLayout::layout(
     ) {
         // Takes the call before the first member access when that call does
         // not fit its line, else the one before the second member access.
-        const bool leadsWithCall =
-            m_document->token(operators.first() - 1) == RPAREN
+        const bool leadsWithCall = m_document->token(operators.first() - 1)
+                == RPAREN
             && m_document->match(operators.first() - 1) > first
             && ! this->fits(
                 column,
@@ -832,8 +846,8 @@ QByteArray FormatExpressionLayout::layout(
                 const QByteArray head = this->oneLine(first, open);
                 const QPair<int, int > & item = items.first();
                 const int itemOpen = m_document->match(item.second);
-                const bool innerHeadFits =
-                    m_document->token(item.second) != RPAREN
+                const bool innerHeadFits = m_document->token(item.second)
+                        != RPAREN
                     || itemOpen <= item.first
                     || ! this->isListOpen(itemOpen)
                     || column + textWidth(head)

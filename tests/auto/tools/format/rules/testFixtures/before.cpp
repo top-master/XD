@@ -2029,3 +2029,29 @@ void f()
         ? QString(QLL("a sign is missing before %1")).arg(rest)
         : QString(QLL("unknown sign %1")).arg(rest);
 }
+
+// CASE	class-access-after-inline-ctor.h	continuation-indent		1
+class Widget
+{
+public:
+    inline Widget() : m_ready(false) {}
+
+    public:
+    int count() const;
+
+private:
+    bool m_ready;
+};
+
+void run(int value)
+{
+    switch (value) {
+        case 1: {
+        handle();
+    }
+    case 2:
+        break;
+        default:
+        break;
+    }
+}

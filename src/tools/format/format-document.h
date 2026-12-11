@@ -134,6 +134,8 @@ public:
     Scope braceScope(int index) const;
     int enclosingFunctionBody(int index) const;
     int enclosingClassBody(int index) const;
+    int paddingLevel(int index) const;
+    int groupDepth(int index) const;
     int firstSymbolOfLine(int line) const;
     int lastSymbolOfLine(int line) const;
     bool isDirectiveLine(int line) const;
@@ -271,6 +273,10 @@ private:
     QVector<int > m_functionBodies;
     /// The `{` of the innermost class body that holds each token.
     QVector<int > m_classBodies;
+    /// The padding level that holds each token.
+    QVector<int > m_levels;
+    /// The number of `(` and `[` groups open at each token.
+    QVector<int > m_groupDepths;
     mutable QSet<QString > m_codeNames;
     mutable bool m_codeNamesBuilt;
     mutable int m_lineHint;

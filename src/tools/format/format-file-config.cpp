@@ -656,6 +656,12 @@ FormatSchema::FormatSchema()
         QString(QLL("80"))
     );
     structure.addKey(
+        QString(QLL("padding")),
+        spacings,
+        QString(QLL("    ")),
+        aliases
+    );
+    structure.addKey(
         QString(QLL("wrapChainAt")),
         Config::Matchers() << Config::Boolean::create(),
         Config::Code(defaultWrapChainAtText),
@@ -1607,6 +1613,9 @@ bool FormatFileConfig::fromParser(
         = columnsOf(parser.value(QString(QLL("structure.wrapBegin"))));
     fileConfig->wrapMax = parser.value(QString(QLL("structure.wrapMax")))
         .toInt();
+    fileConfig->padding = parser.value(
+        QString(QLL("structure.padding"))
+    ).toLatin1();
     const int scopes = Config::Scopes::count();
     // Lays out one operand per line where a condition misses a value.
     fileConfig->wrapConditionsOver = 1;

@@ -6438,6 +6438,25 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "    }\n"
                 "}\n"
         );
+    QTest::newRow("condition-wrap keeps an assignment head when wrapConditionsOver is 1")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n"
+            "// target = any\n// wrapConditionsOver = 1\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+            "            if (c) {\n"
+            "                const bool labelColon = before == COLON && (source->isAccessLabel(index - 1) || isCaseLabelColon(source, index - 1));\n"
+            "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n"
+            "// target = any\n// wrapConditionsOver = 1\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n"
+            "            if (c) {\n"
+            "                const bool labelColon = before == COLON\n"
+            "                    && (source->isAccessLabel(index - 1)\n"
+            "                        || isCaseLabelColon(source, index - 1));\n"
+            "            }\n        }\n    }\n}\n");
     QTest::newRow("ternary-wrap and continuation-indent keep inner pair at 2 steps under target=any")
         << QString(
             QLL("line-join,ternary-wrap,operator-wrap,continuation-indent")
@@ -6857,6 +6876,17 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            ).absoluteFilePath()\n"
                 "        );\n"
                 "    }\n}\n");
+    QTest::newRow("continuation-indent returns a statement after `}` to the brace's padding")
+        << QString(QLL("continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n        }\n"
+            "                const int value = 1;\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+            "void f()\n{\n    if (a) {\n        if (b) {\n        }\n"
+            "        const int value = 1;\n    }\n}\n");
     QTest::newRow("ternary-wrap keeps a `?` beside a two-comparison condition")
         << QString()
         << QString(QLL("a.cpp"))

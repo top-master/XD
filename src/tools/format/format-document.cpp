@@ -795,25 +795,91 @@ void FormatDocument::analyzeScopes()
     this->m_braceScopes.fill(FileScope, count);
     this->m_functionBodies.fill(-1, count);
     this->m_classBodies.fill(-1, count);
-    QVector<int > braces;
-    /// The function body that holds the tokens inside each brace of
-    /// `braces`, in the same order.
-    QVector<int > bodies;
-    /// The class body that holds the tokens inside each brace of `braces`.
-    QVector<int > classes;
+    this->m_levels.fill(0, count);
+    this->m_groupDepths.fill(0, count);
+    struct Brace
+    {
+        /// The `{` token that opens the brace.
+        int token;
+        /// The function body that holds the tokens inside the brace.
+        int body;
+        /// The class body that holds the tokens inside the brace.
+        int classBody;
+        /// The padding steps the brace adds to its content.
+        int step;
+        /// Tells whether the brace opens a `switch` body.
+        bool isSwitch;
+        /// Tells whether that `switch` body already saw a case label.
+        bool caseActive;
+    };
+    QVector<Brace > braces;
     // Holds the outermost function body that holds the token at hand.
     int body = -1;
     // Holds the innermost class body that holds the token at hand.
     int classBody = -1;
+    // Holds the padding level that holds the token at hand.
+    int level = 0;
+    // Holds the number of `(` and `[` groups open at the token at hand.
+    int groups = 0;
     // Classifies every `{` in the scope of the brace that holds it.
     for (int i = 0; i < count; ++i) {
         const Token token = this->m_symbols.at(i).token;
         this->m_scopes[i] = braces.isEmpty()
-            ? int(FileScope) : this->m_braceScopes.at(braces.last());
+            ? int(FileScope) : this->m_braceScopes.at(braces.last().token);
         this->m_functionBodies[i] = body;
         this->m_classBodies[i] = classBody;
+        this->m_levels[i] = level;
+        this->m_groupDepths[i] = groups;
+        // An access label sits at its class brace's padding.
+        if (this->m_scopes[i] == ClassScope
+            && (token == PUBLIC
+                || token == PRIVATE
+                || token == PROTECTED
+                || token == SIGNALS
+                || token == SLOTS
+                || token == Q_SIGNALS_TOKEN
+                || token == Q_SLOTS_TOKEN
+            )
+        ) {
+            const int line = this->symbolLine(i);
+            for (int k = i; k <= this->lastSymbolOfLine(line); ++k) {
+                if (this->token(k) == COLON && this->isAccessLabel(k)) {
+                    this->m_levels[i] = level - 1;
+                    break;
+                }
+            }
+        }
         // Excludes preprocessor directive lines from the scope stack.
         if (this->isDirectiveLine(this->symbolLine(i))) {
+            continue;
+        }
+        // Tracks parenthesized and subscripted groups open at each token.
+        if (token == LPAREN || token == LBRACK) {
+            if (this->match(i) > i) {
+                ++groups;
+            }
+            continue;
+        }
+        if (token == RPAREN || token == RBRACK) {
+            if (groups > 0) {
+                --groups;
+            }
+            continue;
+        }
+        // A case body steps in once; the next label steps back out.
+        if ((token == CASE
+                || token == DEFAULT
+            )
+            && ! braces.isEmpty()
+            && braces.last().isSwitch
+        ) {
+            if (braces.last().caseActive) {
+                level -= 1;
+                // A later label stays at the switch's level, not its case's.
+                this->m_levels[i] = level;
+            }
+            braces.last().caseActive = true;
+            level += 1;
             continue;
         }
         // Classifies `{` scope kind and pushes it onto `braces`.
@@ -823,6 +889,20 @@ void FormatDocument::analyzeScopes()
                 Scope(this->m_scopes.at(i))
             );
             this->m_braceScopes[i] = scope;
+            const Token head = this->token(this->headStart(i));
+            const Token lineLead = this->token(
+                this->firstSymbolOfLine(this->symbolLine(i))
+            );
+            // A brace that opens a case label's body keeps its level.
+            const bool caseBrace = i > 0
+                && this->token(i - 1) == COLON
+                && (lineLead == CASE || lineLead == DEFAULT);
+            const bool isSwitch = head == SWITCH;
+            const int step = caseBrace
+                || scope == NamespaceScope
+                || scope == InitScope
+                || isSwitch
+                ? 0 : 1;
             // Keeps the outer body inside a nested function or a block, and
             // starts afresh in a class, a namespace, or a function body.
             if (scope == ClassScope || scope == NamespaceScope) {
@@ -833,9 +913,15 @@ void FormatDocument::analyzeScopes()
             if (scope == ClassScope) {
                 classBody = i;
             }
-            braces.append(i);
-            bodies.append(body);
-            classes.append(classBody);
+            Brace entry;
+            entry.token = i;
+            entry.body = body;
+            entry.classBody = classBody;
+            entry.step = step;
+            entry.isSwitch = isSwitch;
+            entry.caseActive = false;
+            braces.append(entry);
+            level += step;
             continue;
         }
         // Continues unless this symbol closes a braced group.
@@ -845,7 +931,7 @@ void FormatDocument::analyzeScopes()
         const int opener = this->m_matches.at(i);
         int k = braces.size() - 1;
         // Searches backward on `braces` for the opener this `}` closes.
-        while (k >= 0 && braces.at(k) != opener) {
+        while (k >= 0 && braces.at(k).token != opener) {
             --k;
         }
         // Leaves stray closing braces unmatched without popping the stack.
@@ -854,14 +940,18 @@ void FormatDocument::analyzeScopes()
         }
         // Pops the matched brace and any skipped inner unclosed delimiters.
         while (braces.size() > k) {
+            const Brace entry = braces.last();
+            // A switch body leaves its case body's step behind.
+            if (entry.isSwitch && entry.caseActive) {
+                level -= 1;
+            }
+            level -= entry.step;
             braces.removeLast();
-            bodies.removeLast();
-            classes.removeLast();
         }
         this->m_scopes[i] = braces.isEmpty()
-            ? int(FileScope) : this->m_braceScopes.at(braces.last());
-        body = bodies.isEmpty() ? -1 : bodies.last();
-        classBody = classes.isEmpty() ? -1 : classes.last();
+            ? int(FileScope) : this->m_braceScopes.at(braces.last().token);
+        body = braces.isEmpty() ? -1 : braces.last().body;
+        classBody = braces.isEmpty() ? -1 : braces.last().classBody;
     }
 }
 
@@ -891,6 +981,30 @@ int FormatDocument::enclosingClassBody(int index) const
         return -1;
     }
     return this->m_classBodies.at(index);
+}
+
+/*!
+    Answers the padding level that holds the token at @a index: one step for
+    each enclosing block, except a namespace body or a `case` label, and one
+    less for an access label.
+*/
+int FormatDocument::paddingLevel(int index) const
+{
+    if (index < 0 || index >= this->m_levels.size()) {
+        return 0;
+    }
+    return this->m_levels.at(index);
+}
+
+/*!
+    Answers the number of `(` and `[` groups open at the token at @a index.
+*/
+int FormatDocument::groupDepth(int index) const
+{
+    if (index < 0 || index >= this->m_groupDepths.size()) {
+        return 0;
+    }
+    return this->m_groupDepths.at(index);
 }
 
 /*!
