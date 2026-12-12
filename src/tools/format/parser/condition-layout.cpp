@@ -900,7 +900,7 @@ QByteArray FormatConditionLayout::atom(
         isParenthesized ? 1 : 0,
         wrapTernaryAt(m_document, offset),
         fileConfig.wrapTernaryCondition,
-        fileConfig.joinTernary
+        joinTernaryAt(m_document, offset)
     );
     QByteArray result;
     // Joins ternary branch lines produced by `ternaryLines()`.

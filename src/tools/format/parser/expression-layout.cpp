@@ -247,16 +247,15 @@ QByteArray FormatExpressionLayout::layout(
     int ternaryQuestion = -1;
     int ternaryColon = -1;
     const bool ternaryBreaks = (fileConfig.wrapTernaryCondition
-            || ! fileConfig.joinTernary
-            || column + textWidth(text) + trailing > wrapTernary
-        )
+        || ! fileConfig.joinTernary
+        || column + textWidth(text) + trailing > wrapTernary
+    )
         && findTernary(
             m_document,
             first,
             last,
             &ternaryQuestion,
-            &ternaryColon
-        )
+            &ternaryColon)
         && ternaryQuestion > first
         && ternaryColon > ternaryQuestion + 1
         && ternaryColon < last;
@@ -1515,7 +1514,9 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
             } else {
                 QByteArray tail = fallback;
                 // Wraps the final fallback branch if it exceeds `wrapMax`.
-                if (stepIndent + 2 + textWidth(fallback) + trailing > wrapTernary) {
+                if (stepIndent + 2 + textWidth(fallback) + trailing
+                        > wrapTernary
+                ) {
                     const int savedPad = m_paddingLevel;
                     m_paddingLevel = qMax(0, (stepIndent - m_indent) / 4);
                     tail = this->layout(

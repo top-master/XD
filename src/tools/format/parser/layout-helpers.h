@@ -21,6 +21,9 @@ int wrapMaxAt(
 int wrapTernaryAt(
         const FormatDocument *document,
         int offset);
+bool joinTernaryAt(
+        const FormatDocument *document,
+        int offset);
 QVariant settingValueAt(
         const FormatDocument *document,
         int offset,

@@ -178,6 +178,28 @@ int wrapTernaryAt(
 }
 
 /*!
+    Returns true when `structure.joinTernary` resolves to `any` at @a offset of
+    @a document.
+*/
+bool joinTernaryAt(
+        const FormatDocument *document,
+        int offset)
+{
+    const FormatFileConfig &config = document->configAt(offset);
+    const QString key = QString(QLL("structure.joinTernary"));
+    const QVariant value = settingValueAt(
+        document,
+        offset,
+        key,
+        config.joinTernary
+    );
+    if (value.type() == QVariant::Bool) {
+        return value.toBool();
+    }
+    return qFuzzyCompare(value.toDouble(), 0);
+}
+
+/*!
     Evaluates the config setting @a key at byte @a offset in @a document,
     returning @a fallback when no conditional expression applies or succeeds.
 */
@@ -1060,7 +1082,9 @@ QList<QByteArray > ternaryLines(
 {
     const QByteArray oneLine = head + ' ' + middle + ' ' + tail;
     // Keeps the entire ternary expression on one line when fitting `wrap`.
-    if ( ! wrapCondition && column + textWidth(oneLine) + trailing <= wrap) {
+    if ( ! wrapCondition
+        && column + textWidth(oneLine) + trailing <= wrap
+    ) {
         return QList<QByteArray >() << oneLine;
     }
     const QByteArray colonPad(

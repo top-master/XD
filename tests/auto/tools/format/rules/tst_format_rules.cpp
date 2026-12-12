@@ -7016,6 +7016,26 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "}\n"
             );
 
+    QTest::newRow("ternary option wrapTernaryAt = 40 with wrapTernaryCondition = on and joinTernary = off splits every part")
+        << QString()
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryAt = 40\n// wrapTernaryCondition = on\n// joinTernary = off\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady ? first : second;\n"
+                "}\n"
+            )
+        << QByteArray(
+                        "// @formatter:\n// ```\n// [Structure]\n// wrapTernaryAt = 40\n// wrapTernaryCondition = on\n// joinTernary = off\n// ```\n"
+                "void f()\n"
+                "{\n"
+                "    const int value = isReady\n"
+                "        ? first\n"
+                "        : second;\n"
+                "}\n"
+            );
+
     QTest::newRow("ternary option wrapTernaryAt = 30 wraps where wrapMax would not")
         << QString()
         << QString(QLL("a.cpp"))

@@ -5,20 +5,23 @@
 refSuffix = keep-as-is
 moveSuffix = keep-as-is
 
-[Replace.types]
-QLatin1String = isLiteral($1) ? "QLL(%1)" : null
-::QLatin1Literal = ::QLL
-
 [Structure]
 # Closes a condition that ends in a broken call right after the call's `)`.
 #compact = is-root ? always : (is-complex ? never : always)
 compact = is-root ? always : never
 wrapArgsOver = is-signature ? 1 : 3
 
+#wrapTernaryCondition = on
+#joinTernary = off
+
 [Code]
 # The compilers XD builds with, which conditions ask about through
 # hasCompiler("<spec>").
 compilers = win32-msvc2010
+
+[Replace.types]
+QLatin1String = isLiteral($1) ? "QLL(%1)" : null
+::QLatin1Literal = ::QLL
 
 [Lint]
 # MSVC 2010 rejects `override` next to `inline`; hence an inline override

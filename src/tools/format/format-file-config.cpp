@@ -1664,9 +1664,9 @@ bool FormatFileConfig::fromParser(
     fileConfig->wrapTernaryAt = parser.value(
         QString(QLL("structure.wrapTernaryAt"))
     ).toInt();
-    fileConfig->wrapTernaryCondition = parser.value(
-        QString(QLL("structure.wrapTernaryCondition"))
-    ) == QLL("true");
+    fileConfig->wrapTernaryCondition =
+        parser.value(QString(QLL("structure.wrapTernaryCondition")))
+            == QLL("true");
     fileConfig->joinTernary = parser.value(
         QString(QLL("structure.joinTernary"))
     ) == QLL("true");

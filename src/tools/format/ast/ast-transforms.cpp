@@ -3106,7 +3106,8 @@ void collectWrapTernaries(
             int question = -1;
             int colon = -1;
             // Normalizes indentation before `?` and `:` across split ternaries,
-            // and breaks a `?` that line-join put back on the head's line.
+            // breaks a `?` that line-join put back on the head's line, and
+            // gives each branch a line when `joinTernary` is off.
             if (end > last
                 && findTernary(source, first, end - 1, &question, &colon)
                 && ((source->symbolLine(question) == line
@@ -3117,6 +3118,12 @@ void collectWrapTernaries(
                     || (source->symbolLine(question) > line
                         && source->symbolLine(question)
                             < source->symbolLine(colon)
+                    )
+                    || ( ! joinTernaryAt(
+                        source,
+                        source->symbols().at(first).from)
+                        && source->symbolLine(question)
+                            == source->symbolLine(colon)
                     )
                 )
                 && ! source->hasProtectedCommentBetween(
@@ -3221,13 +3228,14 @@ void collectWrapTernaries(
         // `joinTernary` asks to break.
         const int ternaryLineStart = source->lineStart(line);
         const int ternaryWidth = textWidth(source->codeLineText(line));
-        const FormatFileConfig &ternaryConfig =
-            source->configAt(ternaryLineStart);
+        const FormatFileConfig &ternaryConfig = source->configAt(
+            ternaryLineStart
+        );
         if (last <= first
             || source->token(last) != SEMIC
             || (ternaryWidth <= wrapMaxAt(source, ternaryLineStart)
                 && ! ternaryConfig.wrapTernaryCondition
-                && ternaryConfig.joinTernary
+                && joinTernaryAt(source, ternaryLineStart)
                 && ternaryWidth <= wrapTernaryAt(source, ternaryLineStart)
             )
         ) {
@@ -3379,7 +3387,7 @@ void collectWrapTernaries(
             1,
             wrapTernaryAt(source, ternaryOffset),
             fileConfig.wrapTernaryCondition,
-            fileConfig.joinTernary
+            joinTernaryAt(source, ternaryOffset)
         );
         // Skips rewriting when `ternaryLines()` leaves the expression inline.
         if (lines.size() < 2) {
