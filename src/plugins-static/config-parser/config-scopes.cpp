@@ -77,8 +77,9 @@ static void appendProperties(
         QList<ObjectMember > *members)
 {
     // Collect declared Qt properties introduced by `Config::Object` subclasses.
+    const int propertyCount = meta->propertyCount();
     for (int i = Config::Object::staticMetaObject.propertyOffset();
-         i < meta->propertyCount();
+         i < propertyCount;
          ++i
     ) {
         const ObjectMember member = {
@@ -101,8 +102,9 @@ static void appendSlots(
         QList<ObjectMember > *members)
 {
     // Collect public slots declared on `Config::Object` subclasses.
+    const int methodCount = meta->methodCount();
     for (int i = Config::Object::staticMetaObject.methodOffset();
-         i < meta->methodCount();
+         i < methodCount;
          ++i
     ) {
         const QMetaMethod method = meta->method(i);
@@ -136,7 +138,8 @@ static QList<ObjectMember > membersOf(const Config::Object *object)
     appendProperties(meta, &members);
     const QList<QByteArray > dynamicNames = object->dynamicPropertyNames();
     // Collect dynamic property names attached to the object instance.
-    for (int i = 0; i < dynamicNames.size(); ++i) {
+    const int dynamicNamesCount = dynamicNames.size();
+    for (int i = 0; i < dynamicNamesCount; ++i) {
         const ObjectMember member = {
             ObjectMember::DynamicProperty,
             i,
@@ -181,7 +184,8 @@ static Config::Scopes::Member metaMemberOf(
     Config::Scopes::Member member;
     bool found = false;
     // Match `name` against properties or widen arity bounds across slots.
-    for (int i = 0; i < members.size(); ++i) {
+    const int membersCount = members.size();
+    for (int i = 0; i < membersCount; ++i) {
         const ObjectMember & item = members.at(i);
         // Ignore unrelated object members.
         if (item.name != name) {
@@ -288,7 +292,8 @@ static QVariant invokeSlot(
     QVariantList values = arguments;
     QGenericArgument passed[10];
     // Convert each supplied argument variant to the slot parameter meta-type.
-    for (int i = 0; i < arguments.size(); ++i) {
+    const int argumentsCount = arguments.size();
+    for (int i = 0; i < argumentsCount; ++i) {
         const int type = method.parameterType(i);
         // Pass `QVariant` parameters by pointer without narrowing conversion.
         if (type == QMetaType::QVariant) {
@@ -415,7 +420,8 @@ GlobalScope::GlobalScope()
 {
     const QVector<Config::Scopes::Setup > setups = *globalSetups();
     // Run every queued setup callback to register built-in global objects.
-    for (int i = 0; i < setups.size(); ++i) {
+    const int setupsCount = setups.size();
+    for (int i = 0; i < setupsCount; ++i) {
         setups.at(i)(this);
     }
 }
@@ -458,7 +464,8 @@ Config::Scopes::Member Config::Scopes::Scope::find(const QString & name) const
 {
     // Probe objects from most recently added
     // to oldest until one defines `name`.
-    for (int i = 0; i < this->m_objects.size(); ++i) {
+    const int objectsCount = this->m_objects.size();
+    for (int i = 0; i < objectsCount; ++i) {
         const Member member = memberOf(this->m_objects.at(i).data(), name);
         // Return the first shadowed member found in this scope.
         if ( ! member.isNull()) {
@@ -476,12 +483,14 @@ QStringList Config::Scopes::Scope::names() const
 {
     QStringList names;
     // Gather member names exported by every object registered in this scope.
-    for (int o = 0; o < this->m_objects.size(); ++o) {
+    const int objectsCount = this->m_objects.size();
+    for (int o = 0; o < objectsCount; ++o) {
         const QList<ObjectMember > members = membersOf(this->m_objects
             .at(o)
             .data());
         // Append each normalized member name to the returned list.
-        for (int i = 0; i < members.size(); ++i) {
+        const int membersCount = members.size();
+        for (int i = 0; i < membersCount; ++i) {
             names << members.at(i).name;
         }
     }
@@ -545,7 +554,8 @@ void Config::Scopes::popUntil(int scope)
 {
     PushedScopes *scopes = &(pushedObjects()->localData());
     // Emit a warning for any leaked scope still held alive past index `scope`.
-    for (int i = qMax(0, scope); i < scopes->size(); ++i) {
+    const int scopesCount = scopes->size();
+    for (int i = qMax(0, scope); i < scopesCount; ++i) {
         // Flag still-referenced scopes before trimming expired tail entries.
         if ( ! scopes->at(i).isNull()) {
             qWarning(
@@ -580,7 +590,8 @@ Config::Scopes::Member Config::Scopes::find(const QString & name)
     const PushedScopes &scopes = pushedObjects()->localData();
     // Search pushed thread scopes from newest
     // to oldest before checking `global()`.
-    for (int i = scopes.size() - 1; i >= 0; --i) {
+    const int scopesCount = scopes.size();
+    for (int i = scopesCount - 1; i >= 0; --i) {
         const QSharedPointer<Scope > scope = scopes.at(i).toStrongRef();
         // Skip expired weak references whose owners already went out of scope.
         if ( ! scope) {
@@ -604,7 +615,8 @@ QStringList Config::Scopes::names()
     QStringList names = globalObjects()->names();
     const PushedScopes &scopes = pushedObjects()->localData();
     // Append names exported by every still-live pushed scope on this thread.
-    for (int i = 0; i < scopes.size(); ++i) {
+    const int scopesCount = scopes.size();
+    for (int i = 0; i < scopesCount; ++i) {
         const QSharedPointer<Scope > scope = scopes.at(i).toStrongRef();
         // Include scope names only if its shared reference is still active.
         if (scope) {
@@ -735,7 +747,8 @@ QVariant Config::Scopes::invoke(
     const QList<ObjectMember > members = membersOf(object);
     // Invoke the first property, dynamic property,
     // or arity-matching slot found.
-    for (int i = 0; i < members.size(); ++i) {
+    const int membersCount = members.size();
+    for (int i = 0; i < membersCount; ++i) {
         const ObjectMember & item = members.at(i);
         // Skip members whose canonicalized name does not equal `canonical`.
         if (item.name != canonical) {

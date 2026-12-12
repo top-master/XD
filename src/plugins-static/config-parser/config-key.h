@@ -44,7 +44,8 @@ public:
     inline bool allowsCode() const
     {
         // Require every value matcher to permit evaluated expressions.
-        for (int i = 0; i < matchers.size(); ++i) {
+        const int matchersCount = matchers.size();
+        for (int i = 0; i < matchersCount; ++i) {
             // Disallow code if any matcher rejects expression evaluation.
             if ( ! matchers.at(i)->allowsCode()) {
                 return false;

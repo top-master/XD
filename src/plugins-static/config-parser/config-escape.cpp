@@ -50,7 +50,8 @@ bool Config::Escape::readDigits(
     *value = 0;
     *read = 0;
     // Read up to `count` octal or hexadecimal digits until non-digit or end.
-    while (from + *read < text.size() && (count == 0 || *read < count)) {
+    const int textCount = text.size();
+    while (from + *read < textCount && (count == 0 || *read < count)) {
         const int digit = Config::Escape::digitOf(
             text.at(from + *read),
             base
@@ -95,7 +96,8 @@ bool Config::Escape::isQuoted(const QString & text)
     }
     int i = 1;
     // Scan forward until the first unescaped double-quote character.
-    while (i < text.size() && text.at(i) != QLatin1Char('"')) {
+    const int textCount = text.size();
+    while (i < textCount && text.at(i) != QLatin1Char('"')) {
         i += text.at(i) == QLatin1Char('\\') ? 2 : 1;
     }
     return i == text.size() - 1;
@@ -176,7 +178,8 @@ bool Config::Escape::decode(
     decoded->clear();
     QString out;
     // Decode literal characters and backslash escape sequences left to right.
-    for (int i = 0; i < text.size(); ++i) {
+    const int textCount = text.size();
+    for (int i = 0; i < textCount; ++i) {
         const QChar c = text.at(i);
         // Copy ordinary non-escape characters straight into the decoded buffer.
         if (c != QLatin1Char('\\')) {

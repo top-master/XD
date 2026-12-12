@@ -51,7 +51,8 @@ void FormatCommentPeriodRule::runGroup(
     const QByteArray & text = lines.at(last).text;
     bool hasWord = false;
     // Check whether the final line contains any alphanumeric word character.
-    for (int i = 0; i < text.size() && ! hasWord; ++i) {
+    const int textCount = text.size();
+    for (int i = 0; i < textCount && ! hasWord; ++i) {
         hasWord = QChar::isLetterOrNumber(uchar(text.at(i)));
     }
     // Skip decorative separator lines that carry no letters or digits.

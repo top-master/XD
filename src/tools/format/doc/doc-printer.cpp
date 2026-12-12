@@ -72,7 +72,8 @@ IndentState rebuildIndent(
     int lastSpaces = 0;
 
     // Replays alignment queue commands to materialize indent byte prefix.
-    for (int i = 0; i < queue.size(); ++i) {
+    const int queueCount = queue.size();
+    for (int i = 0; i < queueCount; ++i) {
         const IndentCommand & cmd = queue.at(i);
         // Emits tab, literal string, or accumulated space indentation.
         switch (cmd.type) {
@@ -309,14 +310,16 @@ bool fits(
         }
         case DocNode::Concat: {
             // Pushes concat parts in reverse order onto LIFO stack.
-            for (int i = doc->parts.size() - 1; i >= 0; --i) {
+            const int partsCount = doc->parts.size();
+            for (int i = partsCount - 1; i >= 0; --i) {
                 cmds.append(FitsEntry(mode, doc->parts.at(i)));
             }
             break;
         }
         case DocNode::Fill: {
             // Pushes remaining fill parts in reverse LIFO measurement order.
-            for (int i = doc->parts.size() - 1; i >= entry.fillIndex; --i) {
+            const int partsTotal = doc->parts.size();
+            for (int i = partsTotal - 1; i >= entry.fillIndex; --i) {
                 cmds.append(FitsEntry(mode, doc->parts.at(i)));
             }
             break;
@@ -499,12 +502,14 @@ void DocPrinter::propagateBreaks(const DocNode *root)
         // Enqueues child layout subtrees in reverse stack order.
         switch (node->kind) {
         case DocNode::Concat:
-        case DocNode::Fill:
+        case DocNode::Fill: {
             // Pushes concat or fill children right-to-left for preorder walk.
-            for (int i = node->parts.size() - 1; i >= 0; --i) {
+            const int partsCount = node->parts.size();
+            for (int i = partsCount - 1; i >= 0; --i) {
                 pushChild(stack, node->parts.at(i));
             }
             break;
+        }
         case DocNode::Indent:
         case DocNode::Align:
         case DocNode::IndentIfBreak:
@@ -512,9 +517,10 @@ void DocPrinter::propagateBreaks(const DocNode *root)
         case DocNode::Label:
             pushChild(stack, node->contents);
             break;
-        case DocNode::Group:
+        case DocNode::Group: {
             // Pushes alternative expanded states right-to-left for checks.
-            for (int i = node->expandedStates.size() - 1; i >= 0; --i) {
+            const int expandedStatesCount = node->expandedStates.size();
+            for (int i = expandedStatesCount - 1; i >= 0; --i) {
                 pushChild(stack, node->expandedStates.at(i));
             }
             // Uses plain group contents when no conditional states are set.
@@ -522,6 +528,7 @@ void DocPrinter::propagateBreaks(const DocNode *root)
                 pushChild(stack, node->contents);
             }
             break;
+        }
         case DocNode::IfBreak:
             pushChild(stack, node->flatContents);
             pushChild(stack, node->breakContents);
@@ -600,7 +607,8 @@ QByteArray DocPrinter::print(
         }
         case DocNode::Concat: {
             // Pushes concat parts in reverse order for left-to-right printing.
-            for (int i = doc->parts.size() - 1; i >= 0; --i) {
+            const int partsCount = doc->parts.size();
+            for (int i = partsCount - 1; i >= 0; --i) {
                 cmds.append(PrintCommand(
                     cmd.indent,
                     mode,
@@ -880,7 +888,8 @@ QByteArray DocPrinter::print(
             if ( ! lineSuffix.isEmpty()) {
                 cmds.append(cmd);
                 // Pushes suffixes right-to-left ahead of deferred line cmd.
-                for (int i = lineSuffix.size() - 1; i >= 0; --i) {
+                const int lineSuffixCount = lineSuffix.size();
+                for (int i = lineSuffixCount - 1; i >= 0; --i) {
                     cmds.append(lineSuffix.at(i));
                 }
                 lineSuffix.clear();
@@ -910,7 +919,8 @@ QByteArray DocPrinter::print(
         // Flushes trailing deferred suffixes when command stack drains empty.
         if (cmds.isEmpty() && ! lineSuffix.isEmpty()) {
             // Pushes final end-of-file line suffixes in print order.
-            for (int i = lineSuffix.size() - 1; i >= 0; --i) {
+            const int lineSuffixTotal = lineSuffix.size();
+            for (int i = lineSuffixTotal - 1; i >= 0; --i) {
                 cmds.append(lineSuffix.at(i));
             }
             lineSuffix.clear();

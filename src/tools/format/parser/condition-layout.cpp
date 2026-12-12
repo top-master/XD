@@ -226,7 +226,8 @@ QSet<int > FormatConditionLayout::forcedOperators(
                 );
             } else if (per == QLL("pair-bundle")) {
                 // Walks outward to the nearest call or index bracket scope.
-                for (int b = brackets.size() - 1; b >= 0; --b) {
+                const int bracketsCount = brackets.size();
+                for (int b = bracketsCount - 1; b >= 0; --b) {
                     // Picks the innermost call or subscript enclosing this op.
                     if (opensCall(m_document, brackets.at(b))) {
                         range = ConditionRange(brackets.at(b), -1);
@@ -242,7 +243,8 @@ QSet<int > FormatConditionLayout::forcedOperators(
     // Marks the operators of each range that holds more than its limit.
     QSet<ConditionRange > over;
     // Collects every range whose operand count exceeds `wrapConditionsOver`.
-    for (QHash<ConditionRange, int >::const_iterator i = counts.constBegin(); i != counts.constEnd(); ++i) {
+    const auto countsEnd = counts.constEnd();
+    for (QHash<ConditionRange, int >::const_iterator i = counts.constBegin(); i != countsEnd; ++i) {
         const int limit = m_conditions->conditionsLimit(
             i.key().first,
             i.value()
@@ -253,7 +255,8 @@ QSet<int > FormatConditionLayout::forcedOperators(
         }
     }
     // Marks every operator belonging to an over-limit range as forced.
-    for (int i = 0; i < found.size(); ++i) {
+    const int foundCount = found.size();
+    for (int i = 0; i < foundCount; ++i) {
         // Inserts the operator index when its range is in the over set.
         if (over.contains(found.at(i).second)) {
             forced.insert(found.at(i).first);
@@ -365,7 +368,8 @@ QByteArray FormatConditionLayout::layoutPlain(
             ));
             bool fits = firstWidth <= maximum;
             // Checks each wrapped continuation piece against `maximum`.
-            for (int k = 0; k < tighter.size() && fits; ++k) {
+            const int tighterCount = tighter.size();
+            for (int k = 0; k < tighterCount && fits; ++k) {
                 const int end = k + 1 < tighter.size() ? tighter.at(k + 1) - 1
                                                        : close - 1;
                 fits = indent
@@ -405,7 +409,8 @@ QByteArray FormatConditionLayout::layoutPlain(
                 m_document->symbols().at(leftOperators.first()).from
             )) <= maximum;
         // Checks each wrapped left operand against `maximum`.
-        for (int k = 0; k < leftOperators.size() && fits; ++k) {
+        const int leftOperatorsCount = leftOperators.size();
+        for (int k = 0; k < leftOperatorsCount && fits; ++k) {
             const int end = k + 1 < leftOperators.size()
                 ? leftOperators.at(k + 1) - 1 : found.first() - 1;
             fits = indent
@@ -429,7 +434,8 @@ QByteArray FormatConditionLayout::layoutPlain(
             open + 1,
             leftOperators.first() - 1
         );
-        for (int k = 0; k < leftOperators.size(); ++k) {
+        const int leftOperatorsTotal = leftOperators.size();
+        for (int k = 0; k < leftOperatorsTotal; ++k) {
             const int end = k + 1 < leftOperators.size()
                 ? leftOperators.at(k + 1) - 1 : found.first() - 1;
             text += "\n" + pad
@@ -437,7 +443,8 @@ QByteArray FormatConditionLayout::layoutPlain(
         }
     }
     // Appends each continuation segment indented 8 columns past the keyword.
-    for (int f = 0; f < found.size(); ++f) {
+    const int foundCount = found.size();
+    for (int f = 0; f < foundCount; ++f) {
         const int last = f + 1 < found.size() ? found.at(f + 1) - 1 : close - 1;
         text += "\n" + pad + sourceText(m_document, found.at(f), last);
     }
@@ -625,7 +632,8 @@ QByteArray FormatConditionLayout::group(
     int onLine = 0;
     bool endsLine = false;
     // Lays out each operand in `ops` plus the trailing tail operand.
-    for (int k = 0; k <= ops.size(); ++k) {
+    const int opsCount = ops.size();
+    for (int k = 0; k <= opsCount; ++k) {
         const int first = k == 0 ? open + 1 : ops.at(k - 1) + 1;
         const int last = k == ops.size() ? close - 1 : ops.at(k) - 1;
         // Counts the columns that follow the last operand on its line: the
@@ -701,7 +709,8 @@ QByteArray FormatConditionLayout::group(
                 );
         bool hasForced = false;
         // Stops scanning as soon as one inner operator is already forced.
-        for (int n = 0; n < nestedOps.size() && ! hasForced; ++n) {
+        const int nestedOpsCount = nestedOps.size();
+        for (int n = 0; n < nestedOpsCount && ! hasForced; ++n) {
             hasForced = forced.contains(nestedOps.at(n));
         }
         // Recursively wraps a nested logical group that overflows or is forced.
@@ -869,7 +878,8 @@ QByteArray FormatConditionLayout::atom(
         }
         QByteArray result = lines.first();
         // Joins broken comparison segments into one multi-line byte array.
-        for (int l = 1; l < lines.size(); ++l) {
+        const int linesCount = lines.size();
+        for (int l = 1; l < linesCount; ++l) {
             result += "\n" + lines.at(l);
         }
         return result;
@@ -894,7 +904,8 @@ QByteArray FormatConditionLayout::atom(
     );
     QByteArray result;
     // Joins ternary branch lines produced by `ternaryLines()`.
-    for (int l = 0; l < lines.size(); ++l) {
+    const int linesTotal = lines.size();
+    for (int l = 0; l < linesTotal; ++l) {
         result += (l > 0 ? "\n" : "") + lines.at(l);
     }
     // Closes parenthesized ternaries on their own line when split across lines.
@@ -1163,7 +1174,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
     } else {
         parts << qMakePair(first, operators.first() - 1);
         // Appends each operator-led slice up to the next operator or `last`.
-        for (int k = 0; k < operators.size(); ++k) {
+        const int operatorsCount = operators.size();
+        for (int k = 0; k < operatorsCount; ++k) {
             const int end = k + 1 < operators.size() ? operators.at(k + 1) - 1
                                                      : last;
             parts << qMakePair(operators.at(k), end);
@@ -1176,7 +1188,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
     QList<QByteArray > lines;
     int grouped = 0;
     // Formats each slice recursively and joins short logical slices when valid.
-    for (int p = 0; p < parts.size(); ++p) {
+    const int partsCount = parts.size();
+    for (int p = 0; p < partsCount; ++p) {
         const bool isFirst = p == 0;
         QList<QByteArray > partLines = this->headLines(
             parts.at(p).first,
@@ -1250,7 +1263,8 @@ bool isConditionSplitTooLong(
     }
     bool multilineOperand = false;
     // Checks whether any operand spans multiple lines by itself.
-    for (int k = 0; k <= ops.size(); ++k) {
+    const int opsCount = ops.size();
+    for (int k = 0; k <= opsCount; ++k) {
         const int first = k == 0 ? effOpen + 1 : ops.at(k - 1) + 1;
         const int last = k == ops.size() ? effClose - 1 : ops.at(k) - 1;
         // Aborts on empty or malformed operand slices.
@@ -1274,7 +1288,8 @@ bool isConditionSplitTooLong(
         return false;
     }
     // Triggers re-wrapping when an operator line itself overflows `wrapMax`.
-    for (int k = 0; k < ops.size(); ++k) {
+    const int opsTotal = ops.size();
+    for (int k = 0; k < opsTotal; ++k) {
         const int opLine = document->symbolLine(ops.at(k));
         // Returns true as soon as any operator line exceeds `max`.
         if (textWidth(document->codeLineText(opLine)) > max) {

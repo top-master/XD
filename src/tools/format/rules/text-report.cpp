@@ -21,7 +21,8 @@
 void FormatTextReportRule::run(FormatDocument *document) const
 {
     // Scan every source line and report matches that are not suppressed.
-    for (int line = 1; line <= document->lineCount(); ++line) {
+    const int lineCount = document->lineCount();
+    for (int line = 1; line <= lineCount; ++line) {
         const QString text = QString::fromUtf8(document->lineText(line));
         // Fast-path when the file contains no
         // inline format-suppression regions.

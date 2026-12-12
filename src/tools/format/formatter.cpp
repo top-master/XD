@@ -29,7 +29,8 @@ Formatter::Formatter()
     : m_rules(formatCreateRules())
 {
     // Defaults active selection to every registered formatting and lint rule.
-    for (int i = 0; i < this->m_rules.size(); ++i) {
+    const int rulesCount = this->m_rules.size();
+    for (int i = 0; i < rulesCount; ++i) {
         this->m_selected.append(this->m_rules.at(i));
     }
 }
@@ -49,7 +50,8 @@ QList<const FormatRule * > Formatter::rules() const
 {
     QList<const FormatRule * > rules;
     // Exposes read-only rule descriptors in canonical pipeline execution order.
-    for (int i = 0; i < this->m_rules.size(); ++i) {
+    const int rulesCount = this->m_rules.size();
+    for (int i = 0; i < rulesCount; ++i) {
         rules.append(this->m_rules.at(i));
     }
     return rules;
@@ -66,10 +68,12 @@ bool Formatter::selectRules(
 {
     QList<const FormatRule * > selected;
     // Validates every requested rule name before updating selection.
-    for (int n = 0; n < names.size(); ++n) {
+    const int namesCount = names.size();
+    for (int n = 0; n < namesCount; ++n) {
         bool found = false;
         // Scans registered rule names for an exact match.
-        for (int i = 0; i < this->m_rules.size(); ++i) {
+        const int rulesCount = this->m_rules.size();
+        for (int i = 0; i < rulesCount; ++i) {
             found = found
                 || QString::fromLatin1(this->m_rules.at(i)->name())
                     == names.at(n);
@@ -81,7 +85,8 @@ bool Formatter::selectRules(
         }
     }
     // Builds filtered rule list preserving canonical pipeline order.
-    for (int i = 0; i < this->m_rules.size(); ++i) {
+    const int rulesTotal = this->m_rules.size();
+    for (int i = 0; i < rulesTotal; ++i) {
         // Keeps all rules if `names` is empty, else only matching ones.
         if (names.isEmpty()
             || names.contains(QString::fromLatin1(this->m_rules.at(i)->name()))
@@ -125,10 +130,12 @@ FormatResult Formatter::format(
     if ( ! config.checks.isEmpty()) {
         activeChecks.clear();
         // Verifies every check name listed in `config.checks` exists.
-        for (int index = 0; index < config.checks.size(); ++index) {
+        const int checksCount = config.checks.size();
+        for (int index = 0; index < checksCount; ++index) {
             bool found = false;
             // Searches registered rules for `config.checks.at(index)`.
-            for (int rule = 0; rule < m_rules.size(); ++rule) {
+            const int rulesCount = m_rules.size();
+            for (int rule = 0; rule < rulesCount; ++rule) {
                 // Stops scanning once the matching rule descriptor is found.
                 if (QString::fromLatin1(m_rules.at(rule)->name())
                         == config.checks.at(index)
@@ -145,7 +152,8 @@ FormatResult Formatter::format(
             }
         }
         // Collects matching checks in the fixed pipeline execution order.
-        for (int index = 0; index < m_rules.size(); ++index) {
+        const int rulesTotal = m_rules.size();
+        for (int index = 0; index < rulesTotal; ++index) {
             // Includes each registered rule named by `config.checks`.
             if (config.checks.contains(QString::fromLatin1(m_rules.at(index)->name())))
             {
@@ -196,7 +204,8 @@ FormatResult Formatter::format(
 
     AstRuleOptions options;
     // Maps selected AST rule names onto unified `AstRuleOptions` bit flags.
-    for (int index = 0; index < activeChecks.size(); ++index) {
+    const int activeChecksCount = activeChecks.size();
+    for (int index = 0; index < activeChecksCount; ++index) {
         const QByteArray & name = activeChecks.at(index)->name();
         options.fixMocMacro |= name == "moc-run-macro";
         options.spaceLogicalNot |= name == "not-space";
@@ -258,7 +267,8 @@ FormatResult Formatter::format(
 
     bool hasCommentChecks = false;
     // Checks whether any comment check needs a refreshed post-AST analysis.
-    for (int index = 0; index < activeChecks.size(); ++index) {
+    const int activeChecksTotal = activeChecks.size();
+    for (int index = 0; index < activeChecksTotal; ++index) {
         // Stops scanning as soon as one active comment rule is found.
         if (commentChecks.contains(activeChecks.at(index)->name())) {
             hasCommentChecks = true;
@@ -294,7 +304,8 @@ FormatResult Formatter::format(
     }
 
     // Executes active comment checks up to fixpoint across up to 8 passes.
-    for (int index = 0; index < activeChecks.size(); ++index) {
+    const int activeChecksSize = activeChecks.size();
+    for (int index = 0; index < activeChecksSize; ++index) {
         const FormatRule *rule = activeChecks.at(index);
         // Skips AST code rules already handled in the code pipeline above.
         if ( ! commentChecks.contains(rule->name())) {

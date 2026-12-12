@@ -69,7 +69,9 @@ bool Config::RegExp::split(
     int end = -1;
     // Scan past pattern and replacement delimiters
     // while skipping escaped characters.
-    for (int i = prefix.size(); i < value.size(); ++i) {
+    const int valueCount = value.size();
+    const int prefixCount = prefix.size();
+    for (int i = prefixCount; i < valueCount; ++i) {
         // Advance past backslash escapes, else
         // stop at the second unescaped slash.
         if (value.at(i) == QLatin1Char('\\') && i + 1 < value.size()) {
@@ -139,7 +141,8 @@ bool Config::RegExp::read(
     QStringList parts;
     QString part;
     // Split head into pattern and replacement sections while unescaping `\/`.
-    for (int i = int(sizeof(regExpPrefix) - 1); i < head.size() - 1; ++i) {
+    const int headCount = head.size();
+    for (int i = int(sizeof(regExpPrefix) - 1); i < headCount - 1; ++i) {
         const QChar c = head.at(i);
         // Handle escaped chars, unescaped section
         // separator slashes, else copy char.

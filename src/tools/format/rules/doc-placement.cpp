@@ -159,7 +159,8 @@ void FormatDocPlacementRule::runGroup(
     bool isField = false;
     // Scan past parameter lists to see whether
     // a semicolon precedes an opening brace.
-    for (int i = next; i < document->symbols().size(); ++i) {
+    const int symbolsCount = document->symbols().size();
+    for (int i = next; i < symbolsCount; ++i) {
         const Token inner = document->token(i);
         // Jump across parenthesized parameter clauses and exception specs.
         if (inner == LPAREN) {
@@ -174,7 +175,8 @@ void FormatDocPlacementRule::runGroup(
     }
     // Distinguish fields from function declarations
     // by stopping before parameters.
-    for (int i = next; i < document->symbols().size(); ++i) {
+    const int symbolsTotal = document->symbols().size();
+    for (int i = next; i < symbolsTotal; ++i) {
         const Token inner = document->token(i);
         // An opening parenthesis or brace marks
         // a callable rather than a data field.
@@ -240,7 +242,8 @@ void FormatDocPlacementRule::runGroup(
     // Reports an orphan doc-comment; a QDoc topic names its symbol itself.
     QByteArray all;
     // Join all comment lines to detect explicit QDoc topic directives.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         all += lines.at(i).text + '\n';
     }
     // Allow decoupled topic comments such as `@fn` or `@class` anywhere.

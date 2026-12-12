@@ -65,7 +65,8 @@ void FormatTrailingCommentRule::runGroup(
 
     // Keeps it in place inside a list that the wrapping rules lay out, where
     // the line it trails is the parameter or argument line it belongs to.
-    for (int i = 0; i < document->symbols().size(); ++i) {
+    const int symbolsCount = document->symbols().size();
+    for (int i = 0; i < symbolsCount; ++i) {
         const Token token = document->token(i);
         // Inspect only opening parentheses and brackets that delimit lists.
         if (token != LPAREN && token != LBRACK) {

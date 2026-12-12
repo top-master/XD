@@ -24,7 +24,8 @@ public:
         : files(files), next(0), told(0)
     {
         // Preallocates ordered result slots and completion flags for threads.
-        for (int i = 0; i < files.size(); ++i) {
+        const int filesCount = files.size();
+        for (int i = 0; i < filesCount; ++i) {
             results.append(FormatFileResult());
             done.append(false);
         }
@@ -100,7 +101,8 @@ void FormatThread::run()
         this->m_queue->results[index] = result;
         this->m_queue->done[index] = true;
         // Notifies listeners for every contiguous finished prefix in order.
-        while (this->m_queue->told < this->m_queue->files.size()
+        const int filesCount = this->m_queue->files.size();
+        while (this->m_queue->told < filesCount
             && this->m_queue->done.at(this->m_queue->told)
         ) {
             this->m_runner->tellFinished(
@@ -154,7 +156,8 @@ QList<FormatFileResult > FormatThreadRunner::run(const QStringList & files)
         thread->start();
     }
     // Joins all worker threads before returning collected file results.
-    for (int i = 0; i < threads.size(); ++i) {
+    const int threadsCount = threads.size();
+    for (int i = 0; i < threadsCount; ++i) {
         threads.at(i)->wait();
     }
     qDeleteAll(threads);

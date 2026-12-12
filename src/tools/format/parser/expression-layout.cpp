@@ -234,7 +234,8 @@ QByteArray FormatExpressionLayout::layout(
             != m_document->symbolEndLine(last);
     bool hasBrokenOperator = false;
     // Checks whether any chain operator already starts a new line.
-    for (int i = 0; i < operators.size() && ! hasBrokenOperator; ++i) {
+    const int operatorsCount = operators.size();
+    for (int i = 0; i < operatorsCount && ! hasBrokenOperator; ++i) {
         const int op = operators.at(i);
         hasBrokenOperator = m_document->symbolEndLine(op - 1)
                 < m_document->symbolLine(op);
@@ -281,7 +282,8 @@ QByteArray FormatExpressionLayout::layout(
     if ( ! operators.isEmpty() && operators.size() <= 2) {
         bool isShortChain = true;
         // Ensures every operator in the short candidate is member access.
-        for (int i = 0; i < operators.size() && isShortChain; ++i) {
+        const int operatorsTotal = operators.size();
+        for (int i = 0; i < operatorsTotal && isShortChain; ++i) {
             isShortChain = isMemberAccess(m_document->token(operators.at(i)));
         }
         // Takes a field as the first member, and brackets only as the call of
@@ -410,7 +412,8 @@ QByteArray FormatExpressionLayout::layout(
                     laidHead = headLines.first();
                     // Joins head continuation lines onto `laidHead`, and
                     // leaves out a line that holds no text.
-                    for (int h = 1; h < headLines.size(); ++h) {
+                    const int headLinesCount = headLines.size();
+                    for (int h = 1; h < headLinesCount; ++h) {
                         if (headLines.at(h).trimmed().isEmpty()) {
                             continue;
                         }
@@ -494,7 +497,8 @@ QByteArray FormatExpressionLayout::layout(
                 }
             }
             // Joins remaining lines from `ternaryLines()` into one text.
-            for (int i = 1; i < lines.size(); ++i) {
+            const int linesCount = lines.size();
+            for (int i = 1; i < linesCount; ++i) {
                 result += '\n' + lines.at(i);
             }
             return result;
@@ -1248,7 +1252,8 @@ QByteArray FormatExpressionLayout::layoutList(
     bool isWhole = true;
     // Verifies no element in `items` already
     // wraps across multiple source lines.
-    for (int i = 0; i < items.size(); ++i) {
+    const int itemsCount = items.size();
+    for (int i = 0; i < itemsCount; ++i) {
         const QPair<int, int > & item = items.at(i);
         isWhole = isWhole
             && m_document->symbolLine(item.first)
@@ -1408,7 +1413,8 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
             if (headLines.size() > 1) {
                 laidHead = headLines.first();
                 // Appends wrapped condition continuation lines onto `laidHead`.
-                for (int h = 1; h < headLines.size(); ++h) {
+                const int headLinesCount = headLines.size();
+                for (int h = 1; h < headLinesCount; ++h) {
                     laidHead += '\n' + headLines.at(h);
                 }
             } else if (column + textWidth(head0) > wrapMax) {
@@ -1426,7 +1432,8 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
     }
 
     // Emits each remaining ternary link, stepping indentation deeper per hop.
-    for (int i = startLink; i < links.size(); ++i) {
+    const int linksCount = links.size();
+    for (int i = startLink; i < linksCount; ++i) {
         const TernaryLink & link = links.at(i);
         const QByteArray stepPad(
             stepIndent,
@@ -1473,7 +1480,8 @@ QByteArray FormatExpressionLayout::layoutTernaryChain(
                 if (condLines.size() > 1) {
                     laidCond = condLines.first();
                     // Joins condition continuation lines onto `laidCond`.
-                    for (int h = 1; h < condLines.size(); ++h) {
+                    const int condLinesCount = condLines.size();
+                    for (int h = 1; h < condLinesCount; ++h) {
                         laidCond += '\n' + condLines.at(h);
                     }
                 } else if (stepIndent + 2 + textWidth(nextCond) > wrapTernary) {
@@ -1874,7 +1882,8 @@ bool FormatExpressionLayout::operatorLinesFit(
     );
     const int stepColumn = continuationIndent(textWidth(this->pad()));
     // Checks that each operator-led continuation line fits at `stepColumn`.
-    for (int k = 0; k < operators.size() && breaksFit; ++k) {
+    const int operatorsCount = operators.size();
+    for (int k = 0; k < operatorsCount && breaksFit; ++k) {
         const int operandLast = k + 1 < operators.size()
             ? operators.at(k + 1) - 1 : last;
         breaksFit = this->fits(
@@ -2269,7 +2278,8 @@ QByteArray FormatExpressionLayout::layoutChainRest(
     if (keepsLeading && ! isBroken && ! afterClosingLine) {
         int end = 0;
         // Advances `end` across operators that satisfy `wrapChainAt` and fit.
-        while (end < operators.size()) {
+        const int operatorsCount = operators.size();
+        while (end < operatorsCount) {
             const int start = column
                 + space.size()
                 + textWidth(this->oneLine(first, operators.at(end) - 1));
@@ -2323,7 +2333,8 @@ QByteArray FormatExpressionLayout::layoutChainRest(
         const int firstLine = m_document->symbolLine(first);
         int end = at;
         // Counts operators that already shared `firstLine` in the source.
-        while (end < operators.size()
+        const int operatorsTotal = operators.size();
+        while (end < operatorsTotal
             && m_document->symbolLine(operators.at(end)) == firstLine
         ) {
             ++end;
@@ -2386,11 +2397,13 @@ QByteArray FormatExpressionLayout::layoutChainRest(
     }
     m_paddingLevel += steps;
     // Emits each continuation operator line or preserved source line group.
-    while (at < operators.size()) {
+    const int operatorsSize = operators.size();
+    while (at < operatorsSize) {
         // Takes the operators of the user's line group, or this one alone.
         QList<int > group;
         // Finds whether the operator at `at` starts a multi-op source line.
-        for (int g = 0; g < groups.size() && group.isEmpty(); ++g) {
+        const int groupsCount = groups.size();
+        for (int g = 0; g < groupsCount && group.isEmpty(); ++g) {
             // Selects the source line group starting at `operators.at(at)`.
             if (groups.at(g).first() == operators.at(at)) {
                 group = groups.at(g);
@@ -2777,7 +2790,8 @@ static bool isSpecifierAfter(
 {
     const int line = document->symbolLine(close);
     // Looks at the words that stay on the line of the `)`.
-    for (int k = close + 1; k < document->symbols().size(); ++k) {
+    const int symbolsCount = document->symbols().size();
+    for (int k = close + 1; k < symbolsCount; ++k) {
         // Stops at the first token of the next line.
         if (document->symbolLine(k) != line) {
             return false;
@@ -2816,7 +2830,8 @@ static int argumentLines(
 {
     int lines = 0;
     const QList<QByteArray > parts = text.split('\n');
-    for (int i = 0; i < parts.size(); ++i) {
+    const int partsCount = parts.size();
+    for (int i = 0; i < partsCount; ++i) {
         const QByteArray part = parts.at(i).trimmed();
         // Leaves out the line that holds the `(` and no argument yet.
         if (part.isEmpty() || part.endsWith('(')) {
@@ -2968,7 +2983,8 @@ QByteArray FormatExpressionLayout::listLines(
     const bool hasTrailingComma = m_document->token(close - 1) == COMMA;
     QList<int > starts;
     // Collects each item's start symbol index for `lineGroups()` lookup.
-    for (int i = 0; i < items.size(); ++i) {
+    const int itemsCount = items.size();
+    for (int i = 0; i < itemsCount; ++i) {
         starts << items.at(i).first;
     }
     const QList<QList<int > > groups = keepsGroups ? this->lineGroups(starts)
@@ -2981,7 +2997,7 @@ QByteArray FormatExpressionLayout::listLines(
     int singlesUntil = 0;
     bool commaLeads = false;
     // Iterates across line groups and standalone items in `items`.
-    while (at < items.size()) {
+    while (at < itemsCount) {
         QByteArray lead = at == 0 ? layout.firstLead : layout.nextLead;
         // Moves the comma to the start of this line when source led with it.
         if (commaLeads) {
@@ -2991,7 +3007,8 @@ QByteArray FormatExpressionLayout::listLines(
         const int column = lastLineWidth(lead);
         int size = 1;
         // Checks whether `items.at(at)` begins a multi-item source group.
-        for (int g = 0; g < groups.size() && at >= singlesUntil; ++g) {
+        const int groupsCount = groups.size();
+        for (int g = 0; g < groupsCount && at >= singlesUntil; ++g) {
             // Takes the group size when its opening item matches `at`.
             if (groups.at(g).first() == items.at(at).first) {
                 size = groups.at(g).size();
@@ -3061,7 +3078,8 @@ QByteArray FormatExpressionLayout::listLines(
                 line = sourceLines.first().trimmed();
                 // Indents each preserved continuation
                 // line 4 cols past `column`.
-                for (int l = 1; l < sourceLines.size(); ++l) {
+                const int sourceLinesCount = sourceLines.size();
+                for (int l = 1; l < sourceLinesCount; ++l) {
                     line += "\n"
                         + QByteArray(column + 4, ' ')
                         + sourceLines.at(l).trimmed();
@@ -3075,7 +3093,8 @@ QByteArray FormatExpressionLayout::listLines(
             const QList<QByteArray > itemLines = line.split('\n');
             line = itemLines.first();
             // Aligns each preserved parameter continuation line cleanly.
-            for (int l = 1; l < itemLines.size(); ++l) {
+            const int itemLinesCount = itemLines.size();
+            for (int l = 1; l < itemLinesCount; ++l) {
                 line += "\n" + QByteArray(column + 4, ' ')
                     + itemLines.at(l).trimmed();
             }
@@ -3084,10 +3103,10 @@ QByteArray FormatExpressionLayout::listLines(
         // Joins the items that `joinArgs` lets share the line.
         int last = at + size - 1;
         // Packs additional following items onto this single-line `line`.
-        while (last + 1 < items.size() && ! line.contains('\n')) {
+        while (last + 1 < itemsCount && ! line.contains('\n')) {
             int nextSize = 1;
             // Checks whether the next item starts a preserved source group.
-            for (int g = 0; g < groups.size(); ++g) {
+            for (int g = 0; g < groupsCount; ++g) {
                 // Stops merging if the next item already belongs to a group.
                 if (last + 1 >= singlesUntil
                     && groups.at(g).first() == items.at(last + 1).first
@@ -3216,7 +3235,8 @@ QByteArray FormatExpressionLayout::itemText(
         .split('\n');
     QByteArray text = lines.first().trimmed();
     // Re-indents each preserved line with optional +4 step per `steps`.
-    for (int l = 1; l < lines.size(); ++l) {
+    const int linesCount = lines.size();
+    for (int l = 1; l < linesCount; ++l) {
         const bool stepsIn = l - 1 >= steps.size() || steps.at(l - 1);
         text += "\n" + this->pad()
             + (stepsIn ? "    " : "")
@@ -3328,7 +3348,8 @@ QList<QList<int > > FormatExpressionLayout::lineGroups(
     QList<QList<int > > groups;
     int line = -1;
     // Buckets consecutive token indexes that start on the same source line.
-    for (int i = 0; i < starts.size(); ++i) {
+    const int startsCount = starts.size();
+    for (int i = 0; i < startsCount; ++i) {
         const int current = m_document->symbolLine(starts.at(i));
         // Opens a new group whenever `starts.at(i)` moves to a different line.
         if (groups.isEmpty() || current != line) {

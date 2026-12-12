@@ -31,7 +31,8 @@ void FormatProseRule::runGroup(
     const QVector<bool > fenced = fencedLines(lines);
     // Rewrite lines in reverse order so that
     // earlier comment offsets remain valid.
-    for (int i = lines.size() - 1; i >= 0; --i) {
+    const int linesCount = lines.size();
+    for (int i = linesCount - 1; i >= 0; --i) {
         // Leave lines inside fenced code examples unchanged.
         if (fenced.at(i)) {
             continue;

@@ -296,7 +296,8 @@ static bool isComplexMemberChain(
     }
     int memberCount = 0;
     // Counts contiguous `.` or `->` operators at the front of `operators`.
-    while (memberCount < operators.size()
+    const int operatorsCount = operators.size();
+    while (memberCount < operatorsCount
         && isMemberAccess(document->token(operators.at(memberCount)))
     ) {
         ++memberCount;
@@ -540,7 +541,8 @@ static bool signatureHasBody(
         return false;
     }
     // Steps over the words after `)`, such as `const` or a macro.
-    for (int k = close + 1; k < document->symbols().size(); ++k) {
+    const int symbolsCount = document->symbols().size();
+    for (int k = close + 1; k < symbolsCount; ++k) {
         const Token token = document->token(k);
         // Treats a body `{` or an initializer `:` as a definition.
         if (token == LBRACE || token == COLON) {
@@ -677,7 +679,8 @@ static bool isComplexConditionGroup(
         document->symbols().at(open).from
     );
     // Evaluates each operand slice between collected logical operators.
-    for (int k = 0; k <= logicalOps.size(); ++k) {
+    const int logicalOpsCount = logicalOps.size();
+    for (int k = 0; k <= logicalOpsCount; ++k) {
         const int first = k == 0 ? open + 1 : logicalOps.at(k - 1) + 1;
         const int last = k == logicalOps.size() ? close - 1
                                                 : logicalOps.at(k) - 1;
@@ -831,7 +834,8 @@ QSet<QString > FormatScopeConditions::holding(int token)
     QSet<QString > seen;
     // Evaluates every registered condition name at `token`, once per name
     // it shares with its alias.
-    for (int i = 0; i < all.size(); ++i) {
+    const int allCount = all.size();
+    for (int i = 0; i < allCount; ++i) {
         const QString name = Config::Condition::canonicalName(all.at(i));
         // Skips the alias of a name that already answered.
         if (seen.contains(name)) {
@@ -1036,7 +1040,8 @@ FormatClassMembers FormatScopeConditions::membersOf(
         }
         headers << document->quotedIncludes();
         // Parses each readable header until the target class body is found.
-        for (int h = 0; h < headers.size(); ++h) {
+        const int headersCount = headers.size();
+        for (int h = 0; h < headersCount; ++h) {
             QFile header(document->findInclude(headers.at(h)));
             // Skips missing or unreadable header candidates.
             if (header.fileName().isEmpty()
@@ -1076,7 +1081,8 @@ QSet<QByteArray > FormatScopeConditions::baseMembersOf(
     for (int depth = 0; depth < 8 && ! queue.isEmpty(); ++depth) {
         QList<QByteArray > next;
         // Collects members and transitive bases for each class at this depth.
-        for (int b = 0; b < queue.size(); ++b) {
+        const int queueCount = queue.size();
+        for (int b = 0; b < queueCount; ++b) {
             // Skips base classes already visited to break cycles or diamonds.
             if (seen.contains(queue.at(b))) {
                 continue;
@@ -1539,14 +1545,16 @@ int FormatScopeConditions::countTargets(
     for (int level = 0; level < depth; ++level) {
         QList<int > next;
         // Collects nested call openers inside each current level target.
-        for (int k = 0; k < targets.size(); ++k) {
+        const int targetsCount = targets.size();
+        for (int k = 0; k < targetsCount; ++k) {
             const int open = targets.at(k);
             const QList<QPair<int, int > > items = targetItems(
                 m_document,
                 open
             );
             // Filters top-level `argument` slot and collects nested `call(`.
-            for (int i = 0; i < items.size(); ++i) {
+            const int itemsCount = items.size();
+            for (int i = 0; i < itemsCount; ++i) {
                 // Skips unselected 1-based slots on the initial descent hop.
                 if (level == 0 && argument > 0 && i + 1 != argument) {
                     continue;
@@ -1567,7 +1575,8 @@ int FormatScopeConditions::countTargets(
     }
     int count = 0;
     // Sums items across reached target lists, treating `(void)` as zero.
-    for (int i = 0; i < targets.size(); ++i) {
+    const int targetsTotal = targets.size();
+    for (int i = 0; i < targetsTotal; ++i) {
         const int open = targets.at(i);
         const QList<QPair<int, int > > items = targetItems(
             m_document,

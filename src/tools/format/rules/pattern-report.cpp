@@ -36,7 +36,8 @@ void FormatPatternReportRule::runGroup(
     const QList<FormatCommentLine > lines = groupLines(document, group);
     const QVector<bool > fenced = fencedLines(lines);
     // Check each non-fenced comment line against the rule pattern.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         // Ignore lines inside fenced code examples.
         if (fenced.at(i)) {
             continue;

@@ -38,7 +38,8 @@ bool hasNewlineAfterOnLine(
 {
     int i = qMax(0, endOffset);
     // Walks forward past horizontal whitespace checking for an EOL break.
-    while (i < source.size()) {
+    const int sourceCount = source.size();
+    while (i < sourceCount) {
         const char ch = source.at(i);
         // Confirms nothing follows the comment on this line past `\r` or `\n`.
         if (ch == '\n' || ch == '\r') {
@@ -317,7 +318,8 @@ void AstCommentAttacher::attach(
     }
 
     // Locates enclosing, preceding, or following AST nodes for each comment.
-    for (int i = 0; i < comments->size(); ++i) {
+    const int commentsCount = comments->size();
+    for (int i = 0; i < commentsCount; ++i) {
         AstComment *comment = comments->at(i);
         // Skips null placeholders inside the AST comment array.
         if ( ! comment) {

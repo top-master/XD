@@ -173,7 +173,8 @@ QStringList Config::Scanner::levelFiles(
     );
     // Collect existing config files along the
     // hierarchy from root to deepest level.
-    for (int i = 0; i < folders.size(); ++i) {
+    const int foldersCount = folders.size();
+    for (int i = 0; i < foldersCount; ++i) {
         const QString file = folders.at(i) + QLatin1Char('/') + fileName;
         // Skip directory levels that have no matching config file on disk.
         if (QFileInfo(file).isFile()) {

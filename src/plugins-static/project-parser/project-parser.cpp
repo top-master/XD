@@ -127,7 +127,8 @@ bool Project::Parser::runOne(
     if (values.value(QString(QLL("TEMPLATE"))).value(0) == QLL("subdirs")) {
         const QStringList entries = values.value(QString(QLL("SUBDIRS")));
         // Resolve each `SUBDIRS` entry to its target `.pro` path and recurse.
-        for (int i = 0; i < entries.size(); ++i) {
+        const int entriesCount = entries.size();
+        for (int i = 0; i < entriesCount; ++i) {
             const QString & entry = entries.at(i);
             QString file = values.value(entry + QLL(".file")).value(0);
             // Derive `<subdir>/<name>.pro` when `<entry>.file`
@@ -165,14 +166,16 @@ bool Project::Parser::runOne(
             QString(QLL("^STATIC_PLUGINS\\.[^.]+\\.(sources|headers)$")));
     QStringList borrowed;
     // Collect absolute paths contributed by embedded static plugin variables.
+    const auto valuesEnd = values.constEnd();
     for (QHash<QString, QStringList >::const_iterator it = values.constBegin();
-         it != values.constEnd();
+         it != valuesEnd;
          ++it
     ) {
         // Record files under `STATIC_PLUGINS.<id>.sources` or `.headers`.
         if (pluginFiles.match(it.key()).hasMatch()) {
             // Normalize each borrowed plugin source path relative to `folder`.
-            for (int i = 0; i < it.value().size(); ++i) {
+            const int valueCount = it.value().size();
+            for (int i = 0; i < valueCount; ++i) {
                 borrowed << Project::Parser::absolute(
                     folder,
                     it.value().at(i)
@@ -197,7 +200,8 @@ bool Project::Parser::runOne(
             QString::fromLatin1(fileVariables[v])
         );
         // Resolve every listed file relative to the project folder.
-        for (int i = 0; i < names.size(); ++i) {
+        const int namesCount = names.size();
+        for (int i = 0; i < namesCount; ++i) {
             const QString path = Project::Parser::absolute(
                 folder,
                 names.at(i)
@@ -214,7 +218,8 @@ bool Project::Parser::runOne(
     }
     const QStringList includes = values.value(QString(QLL("INCLUDEPATH")));
     // Collect unique existing include directories outside the temp scratch dir.
-    for (int i = 0; i < includes.size(); ++i) {
+    const int includesCount = includes.size();
+    for (int i = 0; i < includesCount; ++i) {
         const QString path = Project::Parser::absolute(
             folder,
             includes.at(i)
@@ -244,7 +249,8 @@ QHash<QString, QStringList > Project::Parser::parse(
     const QStringList lines = QString::fromLocal8Bit(output)
         .split(QLatin1Char('\n'));
     // Parse each `<var> = <values>` assignment line from `qmake -E` stdout.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         QString text = lines.at(i);
         // Drop a trailing CR on Windows CRLF output before regex matching.
         if (text.endsWith(QLatin1Char('\r'))) {
@@ -273,7 +279,8 @@ QStringList Project::Parser::words(const QString & line)
     bool hasWord = false;
     bool quoted = false;
     // Split qmake list entries at unquoted whitespace while stripping quotes.
-    for (int i = 0; i < line.size(); ++i) {
+    const int lineCount = line.size();
+    for (int i = 0; i < lineCount; ++i) {
         const QChar c = line.at(i);
         // Toggle quoted-word mode, end unquoted
         // words on space, else append char.

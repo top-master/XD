@@ -93,7 +93,8 @@ const DocNode *DocArena::concat(const QVector<const DocNode * > & parts)
     QVector<const DocNode * > filtered;
     filtered.reserve(parts.size());
     // Flattens nested `Concat` children and strips null or empty nodes.
-    for (int i = 0; i < parts.size(); ++i) {
+    const int partsCount = parts.size();
+    for (int i = 0; i < partsCount; ++i) {
         const DocNode *part = parts.at(i);
         // Drops null or empty-text nodes from the concatenated sequence.
         if ( ! part || part == m_emptyText) {
@@ -465,7 +466,8 @@ const DocNode *DocArena::join(
     QVector<const DocNode * > parts;
     parts.reserve(qMax(0, items.size() * 2 - 1));
     // Interleaves non-empty separators between successive elements of `items`.
-    for (int i = 0; i < items.size(); ++i) {
+    const int itemsCount = items.size();
+    for (int i = 0; i < itemsCount; ++i) {
         // Prepends `separator` before every item except the first.
         if (i > 0 && separator && separator != m_emptyText) {
             parts.append(separator);

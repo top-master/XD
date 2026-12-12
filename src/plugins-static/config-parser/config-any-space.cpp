@@ -33,7 +33,8 @@ Config::Match Config::AnySpace::match(
     Q_UNUSED(context);
     Config::Match out;
     // Verify every character is a space or horizontal tab.
-    for (int i = 0; i < value.size(); ++i) {
+    const int valueCount = value.size();
+    for (int i = 0; i < valueCount; ++i) {
         // Reject the entire string on the first non-whitespace character.
         if (value.at(i) != QLatin1Char(' ')
             && value.at(i) != QLatin1Char('\t')

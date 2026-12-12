@@ -108,7 +108,8 @@ static QString mapSpelling(
     const QVector<SpellingPair > & pairs = spellingPairs();
     QString result = text;
     // Apply every configured British-to-US spelling pair across the prose text.
-    for (int p = 0; p < pairs.size(); ++p) {
+    const int pairsCount = pairs.size();
+    for (int p = 0; p < pairsCount; ++p) {
         const QRegularExpression & word = pairs.at(p).british;
         const QString us = QString::fromLatin1(pairs.at(p).us);
         int at = 0;

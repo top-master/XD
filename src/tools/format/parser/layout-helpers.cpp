@@ -480,7 +480,8 @@ bool isClosingLine(const QByteArray & text)
         return false;
     }
     // Verifies every byte on `line` is a closing bracket or whitespace.
-    for (int i = 0; i < line.size(); ++i) {
+    const int lineCount = line.size();
+    for (int i = 0; i < lineCount; ++i) {
         const char character = line.at(i);
         // Rejects lines containing any token besides closing delimiters.
         if (character != ')'
@@ -572,7 +573,8 @@ bool hasMisplacedLines(
             ) {
                 int steps = ranges.isEmpty() ? 0 : extraPad;
                 // Accumulates 4-space steps per active range and extra flags.
-                for (int r = 0; r < ranges.size(); ++r) {
+                const int rangesCount = ranges.size();
+                for (int r = 0; r < rangesCount; ++r) {
                     steps += ranges.at(r).second ? 2 : 1;
                 }
                 wanted = continuationIndent(indent, steps);
@@ -969,7 +971,8 @@ QList<QByteArray > comparisonLines(
     QList<QByteArray > lines;
     lines << sourceText(document, first, operators.first() - 1);
     // Emits each comparison operator slice on an indented continuation line.
-    for (int k = 0; k < operators.size(); ++k) {
+    const int operatorsCount = operators.size();
+    for (int k = 0; k < operatorsCount; ++k) {
         const int end = k + 1 < operators.size() ? operators.at(k + 1) - 1
                                                  : last;
         lines << pad + sourceText(document, operators.at(k), end);
@@ -1619,7 +1622,8 @@ bool keepsUserLines(
     QList<int > counts;
     int line = -1;
     // Checks each argument item span and tallies items per line.
-    for (int i = 0; i < arguments.size(); ++i) {
+    const int argumentsCount = arguments.size();
+    for (int i = 0; i < argumentsCount; ++i) {
         const QPair<int, int > & item = arguments.at(i);
         const int from = document->symbols().at(item.first).from;
         const int itemLine = document->lineOf(from);
@@ -1665,7 +1669,8 @@ bool keepsUserLines(
     }
     const int average = qRound(qreal(arguments.size()) / counts.size());
     // Rejects uneven line item counts outside the final tail line.
-    for (int i = 0; i < counts.size(); ++i) {
+    const int countsCount = counts.size();
+    for (int i = 0; i < countsCount; ++i) {
         const bool isShortLast = i + 1 == counts.size()
             && counts.at(i) < average;
         // Propagates target item count per line on the first mistyped line.
@@ -1707,7 +1712,8 @@ bool isAlignedUnderFirst(
         )
     );
     // Verifies each line-starting argument aligns directly beneath `first`.
-    for (int i = 1; i < arguments.size(); ++i) {
+    const int argumentsCount = arguments.size();
+    for (int i = 1; i < argumentsCount; ++i) {
         const int itemLine = document->symbolLine(arguments.at(i).first);
         const bool startsLine = itemLine
                 != document->symbolLine(arguments.at(i - 1).second);
@@ -1914,7 +1920,8 @@ static bool isMacroName(const QByteArray & name)
 {
     bool letter = false;
     // Rejects a small letter, and remembers any capital one.
-    for (int i = 0; i < name.size(); ++i) {
+    const int nameCount = name.size();
+    for (int i = 0; i < nameCount; ++i) {
         const char sign = name.at(i);
         if (sign >= 'a' && sign <= 'z') {
             return false;
@@ -2113,7 +2120,8 @@ bool isCallInConditionChain(
     bool rightHasLogical = false;
     int right = close + 1;
     // Scans forward after `close` looking for a following `&&` or `||`.
-    while (right < document->symbols().size()) {
+    const int symbolsCount = document->symbols().size();
+    while (right < symbolsCount) {
         const Token tok = document->token(right);
         // Accepts immediately when a sibling `&&` or `||` follows the call.
         if (tok == ANDAND || tok == OROR) {
@@ -2321,19 +2329,19 @@ bool expandInlineBody(
     }
     const QByteArray indent = document->indentOf(line);
     const int from = document->symbolEnd(brace);
-    const int to1 = document->symbols().at(brace + 1).from;
+    const int afterOpenBrace = document->symbols().at(brace + 1).from;
     const int last = document->symbolEnd(close - 1);
-    const int to2 = document->symbols().at(close).from;
+    const int beforeCloseBrace = document->symbols().at(close).from;
     // Appends opening and closing brace line breaks when caller wants edits.
     if (edits) {
         edits->append(
             AstTransformState::SpanRewrite(
                 from,
-                to1,
+                afterOpenBrace,
                 restoreCommentsInReplacement(
                     document,
                     from,
-                    to1 - from,
+                    afterOpenBrace - from,
                     "\n" + continuationPad(indent.size())
                 )
             )
@@ -2341,11 +2349,11 @@ bool expandInlineBody(
         edits->append(
             AstTransformState::SpanRewrite(
                 last,
-                to2,
+                beforeCloseBrace,
                 restoreCommentsInReplacement(
                     document,
                     last,
-                    to2 - last,
+                    beforeCloseBrace - last,
                     "\n" + indent
                 )
             )
@@ -2670,7 +2678,8 @@ static int statementLine(
     }
     int start = k + 1;
     // Advances past leading preprocessor lines following the boundary token.
-    while (start + 1 < document->symbols().size()
+    const int symbolsCount = document->symbols().size();
+    while (start + 1 < symbolsCount
         && document->isDirectiveLine(document->symbolLine(start))
     ) {
         ++start;

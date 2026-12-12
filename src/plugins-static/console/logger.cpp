@@ -82,7 +82,8 @@ void Logger::logWarning(const QString & message)
     );
     QByteArray text = "\n";
     // Format each warning line with a styled or plain label and hanging indent.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         // Highlight `WARNING:` with ANSI bold on TTYs, else align
         // continuation lines.
         if (i == 0 && this->m_styled) {
@@ -111,7 +112,8 @@ QStringList Logger::wrap(
     QStringList lines;
     const QStringList paragraphs = text.split(QLatin1Char('\n'));
     // Wrap each explicit newline-separated paragraph independently.
-    for (int p = 0; p < paragraphs.size(); ++p) {
+    const int paragraphsCount = paragraphs.size();
+    for (int p = 0; p < paragraphsCount; ++p) {
         const QStringList words = paragraphs.at(p).split(
             QLatin1Char(' '),
             QString::SkipEmptyParts
@@ -119,7 +121,8 @@ QStringList Logger::wrap(
         QString line;
         // Pack words greedily onto the current line
         // until adding one exceeds `width`.
-        for (int w = 0; w < words.size(); ++w) {
+        const int wordsCount = words.size();
+        for (int w = 0; w < wordsCount; ++w) {
             // Flush the filled line when appending
             // the next word overflows `width`.
             if ( ! line.isEmpty()

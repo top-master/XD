@@ -23,7 +23,8 @@ QList<FormatComment > unprotectedCommentsInRange(
     QList<FormatComment > comments;
     const int end = offset + length;
     // Scans comments intersecting `[offset, end)` excluding protected blocks.
-    for (int i = document->commentAfter(offset); i < document->comments().size() && document->comments().at(i).offset < end; ++i) {
+    const int documentCount = document->comments().size();
+    for (int i = document->commentAfter(offset); i < documentCount && document->comments().at(i).offset < end; ++i) {
         const FormatComment & comment = document->comments().at(i);
         // Keeps fully enclosed unprotected comments within the replaced slice.
         if (comment.offset + comment.length <= end
@@ -91,7 +92,8 @@ int lineIndentLength(
     start = start < 0 ? 0 : start + 1;
     int width = 0;
     // Advances across leading whitespace bytes from `start`.
-    while (start + width < text.size()
+    const int textCount = text.size();
+    while (start + width < textCount
         && (text.at(start + width) == ' '
             || text.at(start + width) == '\t'
         )
@@ -147,7 +149,8 @@ Symbols tokenizeCode(
     Symbols code;
     code.reserve(all.size());
     // Separates code symbols from whitespace and extracted comment spans.
-    for (int i = 0; i < all.size(); ++i) {
+    const int allCount = all.size();
+    for (int i = 0; i < allCount; ++i) {
         const Symbol & symbol = all.at(i);
         // Skips zero-width, whitespace, and newline tokens.
         if (symbol.len <= 0
@@ -218,7 +221,8 @@ QList<AttachedComment > attachComments(
     );
 
     // Records the nearest preceding and following code token per comment.
-    for (int i = 0; i < comments.size(); ++i) {
+    const int commentsCount = comments.size();
+    for (int i = 0; i < commentsCount; ++i) {
         const FormatComment & entry = comments.at(i);
         precedingTokens[i] = document->symbolAfter(entry.offset) - 1;
         followingTokens[i] = document->symbolAfter(
@@ -227,7 +231,7 @@ QList<AttachedComment > attachComments(
     }
 
     // Classifies each comment as `OwnLine`, `EndOfLine`, or Inline placement.
-    for (int i = 0; i < comments.size(); ++i) {
+    for (int i = 0; i < commentsCount; ++i) {
         const int preceding = precedingTokens.at(i);
         const int following = followingTokens.at(i);
 
@@ -251,7 +255,7 @@ QList<AttachedComment > attachComments(
         // end-of-line placement.
         int tail = comments.at(i).offset + comments.at(i).length;
         // Walks right across adjacent comments separated only by spaces.
-        for (int k = i + 1; k < comments.size(); ++k) {
+        for (int k = i + 1; k < commentsCount; ++k) {
             // Stops extending rightward once a token or newline intervenes.
             if (followingTokens.at(k) != following
                 || ! isHorizontalGap(source, tail, comments.at(k).offset)
@@ -280,7 +284,7 @@ QList<AttachedComment > attachComments(
     }
 
     // Binds each classified comment to a span-local leading or trailing token.
-    for (int i = 0; i < comments.size(); ++i) {
+    for (int i = 0; i < commentsCount; ++i) {
         AttachedComment entry;
         entry.comment = comments.at(i);
         entry.placement = placements.at(i);
@@ -334,7 +338,7 @@ QList<AttachedComment > attachComments(
         // contiguous groups.
         int groupEnd = i + 1;
         // Collects contiguous Inline comments sharing the exact same gap.
-        while (groupEnd < comments.size()
+        while (groupEnd < commentsCount
             && placements.at(groupEnd) == AttachedComment::Inline
             && precedingTokens.at(groupEnd) == precedingGlobal
             && followingTokens.at(groupEnd) == followingGlobal
@@ -434,7 +438,8 @@ QByteArray restoreCommentsInReplacement(
         bool stripped = false;
         // Walks reverse so removals do not invalidate
         // earlier offsets in `text`.
-        for (int i = embeddedComments.size() - 1; i >= 0; --i) {
+        const int embeddedCommentsCount = embeddedComments.size();
+        for (int i = embeddedCommentsCount - 1; i >= 0; --i) {
             const FormatComment & candidate = embeddedComments.at(i);
             // Removes `candidate` if it matches one of the original comments.
             for (int orig = unmatched.size() - 1; orig >= 0; --orig) {
@@ -559,7 +564,8 @@ QByteArray restoreCommentsInReplacement(
 
     QMap<int, QList<AttachedComment > > gaps;
     // Maps each attached comment onto its target token gap in `after`.
-    for (int i = 0; i < attached.size(); ++i) {
+    const int attachedCount = attached.size();
+    for (int i = 0; i < attachedCount; ++i) {
         const AttachedComment & item = attached.at(i);
         int gap = afterCount;
         // Routes empty spans, trailing anchors, or next surviving token gaps.
@@ -622,7 +628,8 @@ QByteArray restoreCommentsInReplacement(
         QByteArray replacement;
         const QList<AttachedComment > & entries = gap.value();
         // Formats every comment queued in the current destination token gap.
-        for (int index = 0; index < entries.size(); ++index) {
+        const int entriesCount = entries.size();
+        for (int index = 0; index < entriesCount; ++index) {
             const AttachedComment & attachedEntry = entries.at(index);
             const FormatComment & comment = attachedEntry.comment;
             QByteArray body = original.mid(comment.offset, comment.length);

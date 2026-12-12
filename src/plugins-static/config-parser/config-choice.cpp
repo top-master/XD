@@ -154,7 +154,8 @@ QVariant Config::Choice::convert(const QVariant & resolved) const
     }
     const QString word = resolved.toString();
     // Canonicalize case-insensitive matches against the enum key list.
-    for (int i = 0; i < this->m_values.size(); ++i) {
+    const int valuesCount = this->m_values.size();
+    for (int i = 0; i < valuesCount; ++i) {
         // Return the canonical spelling defined in `m_values` on first match.
         if (this->m_values.at(i).compare(word, Qt::CaseInsensitive) == 0) {
             return this->m_values.at(i);

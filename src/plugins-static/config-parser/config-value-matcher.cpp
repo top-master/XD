@@ -94,7 +94,8 @@ QStringList Config::ValueMatcher::enumKeys() const
 bool Config::ValueMatcher::usesPercents(const QStringList & program)
 {
     // Scan compiled bytecode instructions for any `p:` percentage operand.
-    for (int i = 0; i < program.size(); ++i) {
+    const int programCount = program.size();
+    for (int i = 0; i < programCount; ++i) {
         // Return true immediately when a percentage
         // threshold instruction appears.
         if (program.at(i).startsWith(QLL("p:"))) {

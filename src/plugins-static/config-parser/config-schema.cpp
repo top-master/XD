@@ -33,7 +33,8 @@ void Config::Schema::addSection(const Config::Section & section)
 Config::Section Config::Schema::section(const QString & name) const
 {
     // Search registered schema sections case-insensitively for `name`.
-    for (int i = 0; i < this->m_sections.size(); ++i) {
+    const int sectionsCount = this->m_sections.size();
+    for (int i = 0; i < sectionsCount; ++i) {
         // Return the matching section definition on first hit.
         if (this->m_sections.at(i).name().compare(
                 name,
@@ -57,7 +58,8 @@ Config::Section Config::Schema::sectionOf(const QString & name) const
 {
     Config::Section found;
     // Pick the longest section prefix ending in `.` that leads `name`.
-    for (int i = 0; i < this->m_sections.size(); ++i) {
+    const int sectionsCount = this->m_sections.size();
+    for (int i = 0; i < sectionsCount; ++i) {
         const QString prefix = this->m_sections.at(i).name() + QLatin1Char('.');
         // Prefer more specific dotted subsections
         // over shorter enclosing sections.
@@ -82,7 +84,8 @@ Config::Key Config::Schema::key(const QString & name) const
     const QString lower = name.toLower();
     // Look for an explicitly registered key matching
     // the canonical lowercase name.
-    for (int i = 0; i < found.keys().size(); ++i) {
+    const int keysCount = found.keys().size();
+    for (int i = 0; i < keysCount; ++i) {
         // Return the registered schema key descriptor when found.
         if (found.keys().at(i).name == lower) {
             return found.keys().at(i);
@@ -118,7 +121,8 @@ bool Config::Schema::isExpression(
     if (Config::Numbers::parse(text).size() > 1) {
         // Return false if any key matcher claims
         // the pipe-joined numeric literal.
-        for (int i = 0; i < field.matchers.size(); ++i) {
+        const int matchersCount = field.matchers.size();
+        for (int i = 0; i < matchersCount; ++i) {
             // Let literal matchers intercept multi-number
             // settings like `75 | 51`.
             if (field.matchers.at(i)->matchLiteral(text, context).isValid) {
@@ -136,7 +140,8 @@ bool Config::Schema::isExpression(
         return true;
     }
     // Inspect compiled bytecode ops to see if evaluation uses dynamic symbols.
-    for (int i = 1; i < program.size(); ++i) {
+    const int programCount = program.size();
+    for (int i = 1; i < programCount; ++i) {
         const QString item = program.at(i);
         // Any predicate read, call, operator, ternary branch, or non-bool
         // literal needs eval.
@@ -181,7 +186,8 @@ QStringList Config::Schema::compile(
     }
     QStringList words = found.aliases.keys();
     // Collect enum words accepted by every matcher on this key.
-    for (int i = 0; i < found.matchers.size(); ++i) {
+    const int matchersCount = found.matchers.size();
+    for (int i = 0; i < matchersCount; ++i) {
         words += found.matchers.at(i)->enumKeys();
     }
     const Evaluator::CompileContext compiler(
@@ -533,7 +539,8 @@ QVariant Config::Schema::convert(
         }
     }
     // Try each key matcher in registration order until one accepts `canonical`.
-    for (int i = 0; i < found.matchers.size(); ++i) {
+    const int matchersCount = found.matchers.size();
+    for (int i = 0; i < matchersCount; ++i) {
         const QVariant value = found.matchers.at(i)->convert(canonical);
         // Return the first converted value claimed by a key matcher.
         if (value.isValid()) {

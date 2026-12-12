@@ -158,7 +158,8 @@ void FormatCodeBackticksRule::runGroup(
     const QSet<QString > & names = document->codeNames();
     const QVector<bool > fenced = fencedLines(lines);
     // Walk lines in reverse order so that span edits preserve earlier offsets.
-    for (int i = lines.size() - 1; i >= 0; --i) {
+    const int linesCount = lines.size();
+    for (int i = linesCount - 1; i >= 0; --i) {
         // Skip fenced example lines and `MARK:` divider headers.
         if (fenced.at(i) || lines.at(i).text.startsWith("MARK:")) {
             continue;

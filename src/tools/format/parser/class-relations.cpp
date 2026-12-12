@@ -162,7 +162,8 @@ QStringList relatedFiles(
     );
     QStringList paths;
     // Collects same-directory files sharing `stem` accepted by extensions.
-    for (int i = 0; i < entries.size(); ++i) {
+    const int entriesCount = entries.size();
+    for (int i = 0; i < entriesCount; ++i) {
         const QFileInfo entry = entries.at(i);
         // Appends matching stem or `_p` sibling other than `document` itself.
         if ((entry.completeBaseName() == stem
@@ -176,7 +177,8 @@ QStringList relatedFiles(
     }
     const QStringList includes = document->quotedIncludes();
     // Appends resolvable quoted `#include` paths accepted by `fileConfig`.
-    for (int i = 0; i < includes.size(); ++i) {
+    const int includesCount = includes.size();
+    for (int i = 0; i < includesCount; ++i) {
         const QString path = document->findInclude(includes.at(i));
         // Deduplicates resolved include files before appending to `paths`.
         if ( ! path.isEmpty()
@@ -238,7 +240,8 @@ FormatDocument *readRelated(
     const QString key = cleanPath(path);
     bool scheduled = false;
     // Checks whether `path` belongs to the scheduled file batch.
-    for (int i = 0; i < config.scheduledFiles.size(); ++i) {
+    const int scheduledFilesCount = config.scheduledFiles.size();
+    for (int i = 0; i < scheduledFilesCount; ++i) {
         // Sets `scheduled` when normalized entry path matches `key`.
         if (cleanPath(config.scheduledFiles.at(i)) == key) {
             scheduled = true;
@@ -303,7 +306,8 @@ int matchBase(
     starts << 0;
     int depth = 0;
     // Collects top-level `::` segment starts in `baseDocument`.
-    for (int i = 0; i < baseDocument.symbols().size(); ++i) {
+    const int symbolsCount = baseDocument.symbols().size();
+    for (int i = 0; i < symbolsCount; ++i) {
         const Token token = baseDocument.token(i);
         // Tracks angle depth so `::` inside template args stays grouped.
         if (token == LANGLE) {
@@ -320,7 +324,8 @@ int matchBase(
         }
     }
     // Tries matching full or suffix qualifier paths ending at `::`.
-    for (int candidate = 0; candidate < starts.size(); ++candidate) {
+    const int startsCount = starts.size();
+    for (int candidate = 0; candidate < startsCount; ++candidate) {
         int last = first;
         // Accepts leading global `::` only at full root when permitted.
         if (document->token(first) == SCOPE
@@ -334,7 +339,8 @@ int matchBase(
         }
         bool matches = true;
         // Compares each token lexeme in the candidate suffix slice against doc.
-        for (int i = starts.at(candidate); i < baseDocument.symbols().size(); ++i, ++last) {
+        const int symbolsTotal = baseDocument.symbols().size();
+        for (int i = starts.at(candidate); i < symbolsTotal; ++i, ++last) {
             // Fails match as soon as bounds or token spellings diverge.
             if (last >= document->symbols().size()
                 || document->lexem(last) != baseDocument.lexem(i)
@@ -360,7 +366,8 @@ QByteArray baseIdentifier(const QByteArray &base)
     QByteArray name;
     int depth = 0;
     // Finds the last top-level identifier outside template arguments.
-    for (int i = 0; i < document.symbols().size(); ++i) {
+    const int symbolsCount = document.symbols().size();
+    for (int i = 0; i < symbolsCount; ++i) {
         const Token token = document.token(i);
         // Updates template nesting depth or stores depth-0 identifier text.
         if (token == LANGLE) {
@@ -520,7 +527,8 @@ static bool sameType(
         return false;
     }
     // Compares every token lexeme across the normalized base declaration.
-    for (int i = 0; i < expected.symbols().size(); ++i) {
+    const int symbolsCount = expected.symbols().size();
+    for (int i = 0; i < symbolsCount; ++i) {
         // Fails on any token spelling mismatch against `expected`.
         if (document->lexem(first + i) != expected.lexem(i)) {
             return false;
@@ -662,7 +670,8 @@ static QByteArray joinNames(const QList<QByteArray > &names)
 {
     QByteArray result;
     // Concatenates namespace and class parts with `::` between items.
-    for (int i = 0; i < names.size(); ++i) {
+    const int namesCount = names.size();
+    for (int i = 0; i < namesCount; ++i) {
         // Inserts `::` ahead of every segment after the first.
         if ( ! result.isEmpty()) {
             result += "::";
@@ -697,7 +706,8 @@ int findQualifiedClass(
         const QByteArray &name)
 {
     // Scans class scopes comparing each qualified name against `name`.
-    for (int i = 0; i < document->symbols().size(); ++i) {
+    const int symbolsCount = document->symbols().size();
+    for (int i = 0; i < symbolsCount; ++i) {
         // Returns matching opening `{` token index once found.
         if (document->token(i) == LBRACE
             && document->braceScope(i) == FormatDocument::ClassScope
@@ -776,7 +786,8 @@ static QByteArray qualifiedMemberOwner(
             false
         );
         // Inserts outer namespace names in reverse so outer sits leftmost.
-        for (int i = prefix.size() - 1; i >= 0; --i) {
+        const int prefixCount = prefix.size();
+        for (int i = prefixCount - 1; i >= 0; --i) {
             names.prepend(prefix.at(i));
         }
     }
@@ -807,7 +818,8 @@ QByteArray ownerOf(
     }
     int headerStart = document->headStart(token);
     // Scans forward to detect out-of-line headers and ctor initializer lists.
-    for (int next = token + 1; next < document->symbols().size(); ++next) {
+    const int symbolsCount = document->symbols().size();
+    for (int next = token + 1; next < symbolsCount; ++next) {
         // Stops forward scan upon hitting statement semicolon terminator.
         if (document->token(next) == SEMIC) {
             break;
@@ -1002,7 +1014,8 @@ static bool usesBase(
 {
     FormatScopeConditions scopes(document);
     // Scans identifiers and `::` prefixes for `super::` or `Base::` accesses.
-    for (int i = 0; i < document->symbols().size(); ++i) {
+    const int symbolsCount = document->symbols().size();
+    for (int i = 0; i < symbolsCount; ++i) {
         // Pre-filters to non-directive `Name::` / `Name<` / `::Name` tokens.
         if ((document->token(i) != IDENTIFIER
                 && document->token(i) != SCOPE
@@ -1063,7 +1076,8 @@ static bool isNeeded(
     ).toString();
     const QStringList paths = relatedFiles(document, fileConfig);
     // Checks related sibling `.cpp` and header files for `usesBase()`.
-    for (int i = 0; i < paths.size(); ++i) {
+    const int pathsCount = paths.size();
+    for (int i = 0; i < pathsCount; ++i) {
         QScopedPointer<FormatDocument > related(
                 readRelated(paths.at(i), document->formatConfig(), false));
         // Succeeds if a readable sibling file references `base` in `className`.
@@ -1115,7 +1129,8 @@ static bool willHaveSuper(
     bool scheduled = false;
     const QString path = cleanPath(document->path());
     // Verifies `document` is among files scheduled for transformation.
-    for (int i = 0; i < config.scheduledFiles.size(); ++i) {
+    const int scheduledFilesCount = config.scheduledFiles.size();
+    for (int i = 0; i < scheduledFilesCount; ++i) {
         // Marks scheduled once normalized path matches an active target file.
         if (cleanPath(config.scheduledFiles.at(i)) == path) {
             scheduled = true;

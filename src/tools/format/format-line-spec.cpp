@@ -38,7 +38,8 @@ bool FormatLineSpec::resolveAll(
     ranges->clear();
     int anchor = 1;
     // Resolves each `-L` range spec sequentially, updating search `anchor`.
-    for (int i = 0; i < specs.size(); ++i) {
+    const int specsCount = specs.size();
+    for (int i = 0; i < specsCount; ++i) {
         int first = 0;
         int last = 0;
         // Stops and reports `error` on the first spec that fails to parse.
@@ -227,7 +228,8 @@ bool FormatLineSpec::parseLine(
         return false;
     }
     // Scans lines from `searchFrom` forward until `regex` matches a line.
-    for (int i = qMax(searchFrom, 1); i <= lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = qMax(searchFrom, 1); i <= linesCount; ++i) {
         // Returns the 1-based index of the first matching line.
         if (regex.match(QString::fromUtf8(lines.at(i - 1))).hasMatch()) {
             *line = i;
@@ -246,7 +248,8 @@ int FormatLineSpec::splitAt(const QString & spec)
 {
     bool inRegex = false;
     // Scans `spec` skipping escaped `/` and commas inside regex delimiters.
-    for (int i = 0; i < spec.size(); ++i) {
+    const int specCount = spec.size();
+    for (int i = 0; i < specCount; ++i) {
         const QChar c = spec.at(i);
         // Ignores escaped characters inside active `/.../` regex literals.
         if (c == QLatin1Char('\\') && inRegex) {

@@ -22,7 +22,8 @@ static QString canonicalName(const QString & name)
     canonical.reserve(name.size());
     bool upper = false;
     // Convert hyphen or underscore word separators into CamelCase identifiers.
-    for (int i = 0; i < name.size(); ++i) {
+    const int nameCount = name.size();
+    for (int i = 0; i < nameCount; ++i) {
         const QChar c = name.at(i);
         // Capitalize the letter following `-` or
         // `_` once non-empty prefix exists.
@@ -59,7 +60,8 @@ static QString spelledLike(
 {
     QChar separator;
     // Detect the separator style (`-` or `_`) preferred by `spelling`.
-    for (int i = 0; i < spelling.size() && separator.isNull(); ++i) {
+    const int spellingCount = spelling.size();
+    for (int i = 0; i < spellingCount && separator.isNull(); ++i) {
         // Record the first separator character
         // seen in the user-provided spelling.
         if (spelling.at(i) == QLatin1Char('-')
@@ -75,7 +77,8 @@ static QString spelledLike(
     QString spelled;
     // Re-insert the detected separator before
     // each internal uppercase word boundary.
-    for (int i = 0; i < canonical.size(); ++i) {
+    const int canonicalCount = canonical.size();
+    for (int i = 0; i < canonicalCount; ++i) {
         const QChar c = canonical.at(i);
         // Split CamelCase words back using `separator` and lowercase letters.
         if (i > 0 && c.isUpper()) {
@@ -111,7 +114,8 @@ public:
         const QStringList names = context->names();
         // Canonicalize every context predicate
         // name for hyphen and underscore folding.
-        for (int i = 0; i < names.size(); ++i) {
+        const int namesCount = names.size();
+        for (int i = 0; i < namesCount; ++i) {
             m_names.insert(canonicalName(names.at(i)));
         }
     }
@@ -142,7 +146,8 @@ private:
     inline QString peek()
     {
         // Skip insignificant whitespace before reading the next token.
-        while (m_at < m_text.size() && m_text.at(m_at).isSpace()) {
+        const int textCount = m_text.size();
+        while (m_at < textCount && m_text.at(m_at).isSpace()) {
             ++m_at;
         }
         // Return an empty token string when the scanner reaches end-of-input.
@@ -156,7 +161,8 @@ private:
             int end = m_at + 1;
             // Scan forward to closing `"` while stepping
             // two chars past `\` escapes.
-            while (end < m_text.size()
+            const int textTotal = m_text.size();
+            while (end < textTotal
                 && m_text.at(end) != QLatin1Char('"')
             ) {
                 end += m_text.at(end) == QLatin1Char('\\') ? 2 : 1;
@@ -184,7 +190,8 @@ private:
             const QStringList names = m_context->names();
             // Prefer the longest declared predicate matching
             // case-insensitively here.
-            for (int i = 0; i < names.size(); ++i) {
+            const int namesCount = names.size();
+            for (int i = 0; i < namesCount; ++i) {
                 const QString name = names.at(i);
                 const int end = m_at + name.size();
                 // Match whole hyphenated predicate names on token boundaries.
@@ -210,7 +217,8 @@ private:
             }
             int end = m_at + 1;
             // Read the leading alphanumeric or underscore identifier segment.
-            while (end < m_text.size()
+            const int textSize = m_text.size();
+            while (end < textSize
                 && (m_text.at(end).isLetterOrNumber()
                     || m_text.at(end) == QLatin1Char('_')
                 )
@@ -231,7 +239,8 @@ private:
                 ++end;
                 // Consume remaining hyphen-delimited
                 // predicate identifier parts.
-                while (end < m_text.size()
+                const int textLength = m_text.size();
+                while (end < textLength
                     && (m_text.at(end).isLetterOrNumber()
                         || m_text.at(end) == QLatin1Char('_')
                         || m_text.at(end) == QLatin1Char('-')
@@ -252,7 +261,8 @@ private:
             int end = m_at + 1;
             // Consume digits and decimal points
             // belonging to the numeric literal.
-            while (end < m_text.size()
+            const int textLimit = m_text.size();
+            while (end < textLimit
                 && (m_text.at(end).isDigit()
                     || m_text.at(end) == QLatin1Char('.')
                 )
@@ -614,7 +624,8 @@ bool ExpressionCompiler::resolveMismatch(
 {
     // Compares the name with each known one written the same way, hence
     // only case may differ, and no `-` or `_` sign may move.
-    for (int i = 0; i < known.size(); ++i) {
+    const int knownCount = known.size();
+    for (int i = 0; i < knownCount; ++i) {
         const QString spelled = spelledLike(known.at(i), spelling);
         // Require case-insensitive equality under
         // identical separator placement.
@@ -754,7 +765,8 @@ bool ExpressionCompiler::isDefined(const QString &token) const
     const QStringList names = this->knownNames();
     // Match `token` against all known names ignoring
     // case, hyphens, and underscores.
-    for (int i = 0; i < names.size(); ++i) {
+    const int namesCount = names.size();
+    for (int i = 0; i < namesCount; ++i) {
         // Return true once any normalized known name matches `folded`.
         if (foldedName(names.at(i)) == folded) {
             return true;
@@ -803,7 +815,8 @@ QString ExpressionCompiler::wordAt() const
     const QStringList words = this->m_context->enumKeys();
     // Pick the longest declared enum word matching
     // on a clean identifier boundary.
-    for (int i = 0; i < words.size(); ++i) {
+    const int wordsCount = words.size();
+    for (int i = 0; i < wordsCount; ++i) {
         const QString & listed = words.at(i);
         const int end = this->m_at + listed.size();
         // Match enum strings case-insensitively when followed by a delimiter.
@@ -834,7 +847,8 @@ QString ExpressionCompiler::wordAt() const
         end += 2;
     }
     // Consume consecutive `::`-delimited C++ identifier segments.
-    while (end < this->m_text.size()) {
+    const int textCount = this->m_text.size();
+    while (end < textCount) {
         const QChar first = this->m_text.at(end);
         // Break unless the current position starts a C++ identifier segment.
         if ( ! ((first >= QLatin1Char('A')
@@ -850,7 +864,7 @@ QString ExpressionCompiler::wordAt() const
         ++end;
         // Consume alphanumeric and underscore continuation
         // chars inside one segment.
-        while (end < this->m_text.size()) {
+        while (end < textCount) {
             const QChar c = this->m_text.at(end);
             // Stop at the first non-identifier character
             // after the segment start.
@@ -920,7 +934,8 @@ bool ExpressionCompiler::valueWord(const QString &token)
     }
     const QStringList words = this->m_context->enumKeys();
     // Canonicalize case-insensitive matches against the permitted enum list.
-    for (int i = 0; i < words.size(); ++i) {
+    const int wordsCount = words.size();
+    for (int i = 0; i < wordsCount; ++i) {
         // Emit the exact enum spelling from `words` on match.
         if (words.at(i).compare(text, Qt::CaseInsensitive) == 0) {
             this->m_program << (QString(QLL("s:")) + words.at(i));
@@ -1336,7 +1351,8 @@ Config::Match Config::Condition::match(
     QString text;
     // Normalize spacing around boolean `&` and
     // `|` operators outside quoted text.
-    for (int i = 0; i < normalized.size(); ++i) {
+    const int normalizedCount = normalized.size();
+    for (int i = 0; i < normalizedCount; ++i) {
         const QChar c = normalized.at(i);
         // Surround operators with single spaces and drop extraneous whitespace.
         if (c == QLatin1Char('|') || c == QLatin1Char('&')) {
@@ -1443,7 +1459,8 @@ bool Config::Condition::checkPercents(
         QString *error)
 {
     // Verify each encoded percent instruction is allowed and bounded 0%..100%.
-    for (int i = 0; i < program.size(); ++i) {
+    const int programCount = program.size();
+    for (int i = 0; i < programCount; ++i) {
         // Finds a percent term, `p:<number>`.
         const QString & item = program.at(i);
         // Ignore opcodes other than percentage literals (`p:`).
@@ -1528,8 +1545,9 @@ bool Lookup::holds(const QString &name) const
         return value;
     }
     // Search the explicit predicate set using canonicalized name comparison.
+    const auto holdingEnd = this->m_holding.constEnd();
     for (QSet<QString >::const_iterator i = this->m_holding.constBegin();
-         i != this->m_holding.constEnd();
+         i != holdingEnd;
          ++i
     ) {
         // Return true once any held name matches `canonical`.
@@ -1777,7 +1795,8 @@ static bool operandNumber(
         }
         bool hasDigits = false;
         // Consume integer part ASCII digits.
-        while (length < text.size()
+        const int textCount = text.size();
+        while (length < textCount
             && text.at(length) >= QLatin1Char('0')
             && text.at(length) <= QLatin1Char('9')
         ) {
@@ -1788,7 +1807,8 @@ static bool operandNumber(
         if (length < text.size() && text.at(length) == QLatin1Char('.')) {
             ++length;
             // Read fractional ASCII digits following the decimal point.
-            while (length < text.size()
+            const int textTotal = text.size();
+            while (length < textTotal
                 && text.at(length) >= QLatin1Char('0')
                 && text.at(length) <= QLatin1Char('9')
             ) {
@@ -1817,7 +1837,8 @@ static bool operandNumber(
             }
             const int digits = exponent;
             // Consume exponent digits if at least one follows `e` / `E`.
-            while (exponent < text.size()
+            const int textSize = text.size();
+            while (exponent < textSize
                 && text.at(exponent) >= QLatin1Char('0')
                 && text.at(exponent) <= QLatin1Char('9')
             ) {
@@ -1918,7 +1939,8 @@ bool calculate(
     QList<Operand > stack;
     // Execute bytecode instructions sequentially
     // after the `@expression` header.
-    for (int i = 1; i < program.size(); ++i) {
+    const int programCount = program.size();
+    for (int i = 1; i < programCount; ++i) {
         const QString item = program.at(i);
         // Dispatch literals, variable loads, jumps, operators, and `z:`.
         if (item.startsWith(QLL("n:"))) {
@@ -1964,7 +1986,8 @@ bool calculate(
             }
 
             // Walks a path such as `cfg.wrapMax` to its last member.
-            for (int step = 1; step < path.size(); ++step) {
+            const int pathCount = path.size();
+            for (int step = 1; step < pathCount; ++step) {
                 const QVariant answer = Config::Scopes::resolve(
                     function,
                     context,
@@ -1986,7 +2009,9 @@ bool calculate(
             }
             QVariantList arguments;
             // Pop `count` stack operands into the QMetaMethod argument list.
-            for (int k = stack.size() - count; k < stack.size(); ++k) {
+            const int stackTotal = stack.size();
+            const int stackCount = stack.size();
+            for (int k = stackCount - count; k < stackTotal; ++k) {
                 const Operand & argument = stack.at(k);
                 arguments << (argument.isText ? QVariant(argument.text)
                                               : QVariant(argument.number));

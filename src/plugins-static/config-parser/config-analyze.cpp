@@ -22,11 +22,12 @@ bool Config::Evaluator::isBooleanProgram(const QStringList & program)
     }
     QList<bool > reachesEnd;
     // Seeds reachability for each bytecode slot up to the trailing exit index.
-    for (int i = 0; i <= program.size(); ++i) {
+    const int programCount = program.size();
+    for (int i = 0; i <= programCount; ++i) {
         reachesEnd << (i == program.size());
     }
     // Propagates exit reachability backward across unconditional choice jumps.
-    for (int i = program.size() - 1; i >= 1; --i) {
+    for (int i = programCount - 1; i >= 1; --i) {
         const QString & item = program.at(i);
         // Tracks `goto:<target>` chains ending at the top-level exit.
         if (item.startsWith(QLL("goto:"))) {
@@ -42,7 +43,7 @@ bool Config::Evaluator::isBooleanProgram(const QStringList & program)
     }
     bool checked = false;
     // Verifies every terminal instruction before an exit yields a boolean.
-    for (int i = 1; i < program.size(); ++i) {
+    for (int i = 1; i < programCount; ++i) {
         // Skips instructions that do not finish top-level evaluation.
         if ( ! reachesEnd.at(i + 1)) {
             continue;

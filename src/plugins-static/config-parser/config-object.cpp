@@ -166,7 +166,8 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
     if ( ! m_schema->isExpression(keyName, value, place)) {
         // Test each key matcher for a literal match
         // and convert to expression value.
-        for (int i = 0; i < key.matchers.size(); ++i) {
+        const int matchersCount = key.matchers.size();
+        for (int i = 0; i < matchersCount; ++i) {
             const Config::ValueMatcher *matcher = key.matchers.at(i).data();
             const Config::Match matched = matcher->matchLiteral(
                 value,

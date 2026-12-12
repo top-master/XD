@@ -372,7 +372,8 @@ QStringList FormatFileConfig::listItems(const QString &text)
         QString::SkipEmptyParts
     );
     // Trims and unquotes every comma-separated list item in place.
-    for (int i = 0; i < items.size(); ++i) {
+    const int itemsCount = items.size();
+    for (int i = 0; i < itemsCount; ++i) {
         QString item = items.at(i).trimmed();
         // Strips matching surrounding double or single quotes from `item`.
         if (item.size() >= 2
@@ -395,7 +396,8 @@ static QStringList extensionList(const QString &text)
 {
     QStringList extensions = FormatFileConfig::listItems(text);
     // Normalizes `*.ext` or `.ext` items to lowercase bare extensions.
-    for (int i = 0; i < extensions.size(); ++i) {
+    const int extensionsCount = extensions.size();
+    for (int i = 0; i < extensionsCount; ++i) {
         QString extension = extensions.at(i);
         // Strips wildcard `*.` or single `.` extension prefix.
         if (extension.startsWith(QLL("*."))) {
@@ -436,7 +438,8 @@ public:
                 return out;
             }
             // Rejects empty items or accidental regex or bracket syntax chars.
-            for (int i = 0; i < extensions.size(); ++i) {
+            const int extensionsTotal = extensions.size();
+            for (int i = 0; i < extensionsTotal; ++i) {
                 // Fails when suffix `i` contains empty slots or path tokens.
                 if (extensions.at(i).isEmpty()
                     || extensions.at(i).contains(QLatin1Char('/'))
@@ -491,7 +494,8 @@ public:
             return out;
         }
         // Verifies every parsed list item matches `m_pattern`.
-        for (int i = 0; i < names.size(); ++i) {
+        const int namesCount = names.size();
+        for (int i = 0; i < namesCount; ++i) {
             // Fails validation if any item violates the key pattern.
             if ( ! pattern.match(names.at(i)).hasMatch()) {
                 return out;
@@ -1032,7 +1036,8 @@ QVariant FormatFileConfig::resolveSetting(
     // matchers or direct schema cast.
     if ( ! schema->isExpression(key, text, context)) {
         // Checks key matchers for a fast context-aware literal conversion.
-        for (int i = 0; i < field.matchers.size(); ++i) {
+        const int matchersCount = field.matchers.size();
+        for (int i = 0; i < matchersCount; ++i) {
             const Config::Match matched =
                 field.matchers.at(i)->matchLiteral(text, context);
             // Evaluates and marks resolved when
@@ -1104,7 +1109,8 @@ bool FormatFileConfig::computedHasExpression(const QString & key) const
     if ( ! expression) {
         expression = field.allowsCode();
         // Clears `expression` if any key matcher claims `text` literally.
-        for (int i = 0; i < field.matchers.size(); ++i) {
+        const int matchersCount = field.matchers.size();
+        for (int i = 0; i < matchersCount; ++i) {
             // Treats `text` as a literal once a matcher accepts it verbatim.
             if (field.matchers.at(i)->matchLiteral(text, &context).isValid) {
                 expression = false;
@@ -1233,14 +1239,16 @@ bool FormatFileConfig::readConfig(
         QString *error)
 {
     // Applies `--config-add` override files in command-line order.
-    for (int i = 0; i < config.adds.size(); ++i) {
+    const int addsCount = config.adds.size();
+    for (int i = 0; i < addsCount; ++i) {
         // Stops and reports `error` if an override file fails validation.
         if ( ! parser->readFile(config.adds.at(i), error)) {
             return false;
         }
     }
     // Applies inline `-c section.key=value` assignments in order.
-    for (int i = 0; i < config.assignments.size(); ++i) {
+    const int assignmentsCount = config.assignments.size();
+    for (int i = 0; i < assignmentsCount; ++i) {
         QString reason;
         // Stops with `-c <reason>` if any CLI assignment is invalid.
         if ( ! parser->assign(config.assignments.at(i), &reason)) {
@@ -1319,7 +1327,8 @@ static bool isConstant(const QStringList & program)
         return false;
     }
     // Rejects programs referencing any variable lookup or function call.
-    for (int i = 1; i < program.size(); ++i) {
+    const int programCount = program.size();
+    for (int i = 1; i < programCount; ++i) {
         const QString & item = program.at(i);
         // Permits only pure numeric literals, operators, and branch opcodes.
         if ( ! item.startsWith(QLL("n:"))
@@ -1345,7 +1354,8 @@ static QList<int > columnsOf(const QString & value)
     const QList<qint64 > numbers = Config::Numbers::parse(value);
     QList<int > columns;
     // Narrow-converts validated 64-bit schema numbers into column integers.
-    for (int i = 0; i < numbers.size(); ++i) {
+    const int numbersCount = numbers.size();
+    for (int i = 0; i < numbersCount; ++i) {
         columns << int(numbers.at(i));
     }
     return columns;
@@ -1466,7 +1476,8 @@ QList<QPair<QString, QString > > FormatFileConfig::expandPrevious(
     QList<QPair<QString, QString > > expanded;
     QString previous;
     // Expands shorthand leading `&` and second `&` anchors across entries.
-    for (int i = 0; i < entries.size(); ++i) {
+    const int entriesCount = entries.size();
+    for (int i = 0; i < entriesCount; ++i) {
         QString key = entries.at(i).first;
         // Records full keys as new anchors or expands `&` shorthand prefixes.
         if ( ! key.startsWith(QLatin1Char('&'))) {

@@ -108,7 +108,8 @@ private:
 
         // Partition unprinted comments into leading
         // lines and trailing suffixes.
-        for (int i = 0; i < node->comments.size(); ++i) {
+        const int commentsCount = node->comments.size();
+        for (int i = 0; i < commentsCount; ++i) {
             const AstComment *c = node->comments.at(i);
             // Skip comments already emitted by an enclosing or sibling node.
             if (c->printed) {
@@ -166,7 +167,8 @@ private:
         QVector<const DocNode * > parts;
         const AstComment *prev = Q_NULLPTR;
         // Emit unprinted dangling comments inside an otherwise empty container.
-        for (int i = 0; i < container->comments.size(); ++i) {
+        const int commentsCount = container->comments.size();
+        for (int i = 0; i < commentsCount; ++i) {
             const AstComment *c = container->comments.at(i);
             // Ignore non-dangling comments or comments
             // already emitted elsewhere.
@@ -202,7 +204,8 @@ private:
         parts.reserve(nodes.size() * 2);
         const AstNode *prev = Q_NULLPTR;
         // Join sibling AST nodes with hardlines and preserved blank-line gaps.
-        for (int i = 0; i < nodes.size(); ++i) {
+        const int nodesCount = nodes.size();
+        for (int i = 0; i < nodesCount; ++i) {
             const AstNode *child = nodes.at(i);
             // Separate consecutive items and keep intentional
             // blank lines between them.
@@ -543,7 +546,8 @@ private:
             QVector<const DocNode * > argDocs;
             argDocs.reserve(node->items.size());
             // Lowers each call argument AST child into its own Doc node.
-            for (int i = 0; i < node->items.size(); ++i) {
+            const int itemsCount = node->items.size();
+            for (int i = 0; i < itemsCount; ++i) {
                 argDocs.append(this->build(node->items.at(i)));
             }
             const DocNode *sep = m_arena->concat(
@@ -671,7 +675,8 @@ private:
         // Advances byte cursor to `limit` while splicing queued rewrites.
         while (m_cursor < limit) {
             // Emits pure insertions anchored exactly at the current cursor.
-            while (m_spanIndex < spans.size()
+            const int spansCount = spans.size();
+            while (m_spanIndex < spansCount
                 && spans.at(m_spanIndex).from == m_cursor
                 && spans.at(m_spanIndex).to == m_cursor
             ) {
@@ -714,7 +719,8 @@ private:
             }
         }
         // Emits zero-length insertions anchored right at `limit`.
-        while (m_spanIndex < spans.size()
+        const int spansTotal = spans.size();
+        while (m_spanIndex < spansTotal
             && spans.at(m_spanIndex).from == m_cursor
             && spans.at(m_spanIndex).to == m_cursor
         ) {
@@ -759,7 +765,8 @@ private:
             }
         }
         // Collects general container child nodes inside `[rangeStart, End]`.
-        for (int i = 0; i < node->children.size(); ++i) {
+        const int childrenCount = node->children.size();
+        for (int i = 0; i < childrenCount; ++i) {
             const AstNode *c = node->children.at(i);
             // Appends child statements and decls inside range bounds.
             if (c
@@ -770,7 +777,8 @@ private:
             }
         }
         // Collects argument and parameter list items inside range bounds.
-        for (int i = 0; i < node->items.size(); ++i) {
+        const int itemsCount = node->items.size();
+        for (int i = 0; i < itemsCount; ++i) {
             const AstNode *c = node->items.at(i);
             // Appends list items falling inside `[rangeStart, rangeEnd]`.
             if (c
@@ -781,7 +789,8 @@ private:
             }
         }
         // Collects constructor initializer nodes inside `[rangeStart, End]`.
-        for (int i = 0; i < node->initializers.size(); ++i) {
+        const int initializersCount = node->initializers.size();
+        for (int i = 0; i < initializersCount; ++i) {
             const AstNode *c = node->initializers.at(i);
             // Appends initializer children falling inside the node span.
             if (c
@@ -809,7 +818,8 @@ private:
 
         QVector<const DocNode * > nodeParts;
         // Lowers child subtrees in source order while emitting source gaps.
-        for (int i = 0; i < children.size(); ++i) {
+        const int childrenCount = children.size();
+        for (int i = 0; i < childrenCount; ++i) {
             const AstNode *child = children.at(i);
             // Skips duplicate child slots already covered by an earlier slot.
             if (child->endOffset <= m_cursor) {
@@ -857,7 +867,8 @@ private:
             if (replaceEnd > m_cursor) {
                 m_cursor = replaceEnd;
                 // Skips span rewrites already covered by the replaced tail.
-                while (m_spanIndex < m_state.spanRewrites.size()
+                const int spanRewritesCount = m_state.spanRewrites.size();
+                while (m_spanIndex < spanRewritesCount
                     && m_state.spanRewrites.at(m_spanIndex).to <= m_cursor
                 ) {
                     ++m_spanIndex;

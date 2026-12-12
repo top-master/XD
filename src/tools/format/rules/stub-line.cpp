@@ -43,7 +43,8 @@ void FormatStubLineRule::runGroup(
     }
     const QVector<bool > fenced = fencedLines(lines);
     // Inspect wrapped continuation lines after the opening line of the block.
-    for (int i = 1; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 1; i < linesCount; ++i) {
         const QByteArray & text = lines.at(i).text;
         const QByteArray & above = lines.at(i - 1).text;
         // Skip fenced blocks, list items, doc commands, and heading-led lines.

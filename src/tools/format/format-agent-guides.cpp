@@ -186,7 +186,8 @@ QString FormatAgentGuides::keepTarget(
     QStringList kept;
     QString block;
     // Filters template lines to global text plus sections matching `target`.
-    for (int l = 0; l < lines.size(); ++l) {
+    const int linesCount = lines.size();
+    for (int l = 0; l < linesCount; ++l) {
         const QString line = lines.at(l).trimmed();
         // Enters a conditional section block at `{{#<name>}}`.
         if (line.startsWith(QLL("{{#")) && line.endsWith(QLL("}}"))) {
@@ -257,7 +258,8 @@ QString FormatAgentGuides::writeUsage()
 void FormatAgentGuides::removePrompts()
 {
     // Removes each prompt file created during the finished agent round.
-    for (int p = 0; p < this->m_prompts.size(); ++p) {
+    const int promptsCount = this->m_prompts.size();
+    for (int p = 0; p < promptsCount; ++p) {
         QFile::remove(this->m_prompts.at(p));
     }
     this->m_prompts.clear();
@@ -315,7 +317,8 @@ void FormatAgentGuides::removeLeftovers() const
         QDir::Dirs | QDir::NoDotAndDotDot
     );
     // Inspects candidate leftover guide folders and removes unlocked ones.
-    for (int n = 0; n < names.size(); ++n) {
+    const int namesCount = names.size();
+    for (int n = 0; n < namesCount; ++n) {
         const QString path = temp.filePath(names.at(n));
         // Skips active, non-matching, or unguided temporary directories.
         if (names.at(n) == own
@@ -334,7 +337,8 @@ void FormatAgentGuides::removeLeftovers() const
         );
         bool isOwn = true;
         // Verifies every entry inside `path` is a known formatter guide file.
-        for (int e = 0; e < entries.size() && isOwn; ++e) {
+        const int entriesCount = entries.size();
+        for (int e = 0; e < entriesCount && isOwn; ++e) {
             isOwn = QFileInfo(path + QLatin1Char('/') + entries.at(e)).isFile()
                 && FormatAgentGuides::isOwnFile(entries.at(e));
         }

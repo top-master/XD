@@ -33,7 +33,8 @@ static QString mapAsWith(
     }
     // Replace each "just like" occurrence with "just like"
     // using matching casing.
-    for (int i = 0; i < matches.size(); ++i) {
+    const int matchesCount = matches.size();
+    for (int i = 0; i < matchesCount; ++i) {
         const QRegularExpressionMatch & found = matches.at(i);
         const bool upper = found.captured(1) == QLL("A");
         result.replace(

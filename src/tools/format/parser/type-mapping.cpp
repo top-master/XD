@@ -105,7 +105,8 @@ static QRegExp keyPattern(const QString & key)
     const QStringList pieces = name.split(QLatin1Char('*'));
     QStringList escaped;
     // Escapes each literal segment around wildcard `*` tokens.
-    for (int i = 0; i < pieces.size(); ++i) {
+    const int piecesCount = pieces.size();
+    for (int i = 0; i < piecesCount; ++i) {
         escaped << QRegExp::escape(pieces.at(i));
     }
     return QRegExp(escaped.join(QString(QLL("([A-Za-z0-9_]*)"))));
@@ -137,7 +138,8 @@ QString readName(
         ++k;
     }
     // Reads alternating identifier and `::` segments across the name.
-    while (k < document->symbols().size()
+    const int symbolsCount = document->symbols().size();
+    while (k < symbolsCount
         && document->token(k) == IDENTIFIER
     ) {
         name += QString::fromLatin1(document->lexem(k));
@@ -232,9 +234,11 @@ QStringList visibleScopes(
     }
     scopes << QString();
     // Appends active `using namespace` scopes in outward appearance order.
-    for (int i = 0; i < usings.size(); ++i) {
+    const int usingsCount = usings.size();
+    for (int i = 0; i < usingsCount; ++i) {
         // Iterates each imported namespace inside stack level `i`.
-        for (int u = 0; u < usings.at(i).size(); ++u) {
+        const int usingsTotal = usings.at(i).size();
+        for (int u = 0; u < usingsTotal; ++u) {
             // Avoids duplicate scope entries across nested blocks.
             if ( ! scopes.contains(usings.at(i).at(u))) {
                 scopes << usings.at(i).at(u);
@@ -258,7 +262,8 @@ QStringList candidates(
     }
     QStringList names;
     // Qualifies `written` with every enclosing or imported scope prefix.
-    for (int i = 0; i < scopes.size(); ++i) {
+    const int scopesCount = scopes.size();
+    for (int i = 0; i < scopesCount; ++i) {
         names << (scopes.at(i).isEmpty() ? written
                                          : scopes.at(i) + QLL("::") + written);
     }
@@ -294,7 +299,8 @@ static bool bindArguments(
     const QRegExp parameter(QString(QLL("^\\$([1-9][0-9]*)$")));
     bound->clear();
     // Binds each numbered `$1..$N` slot and checks repeated slot agreement.
-    for (int i = 0; i < parameters.size(); ++i) {
+    const int parametersCount = parameters.size();
+    for (int i = 0; i < parametersCount; ++i) {
         // Requires every parameter slot in `key` to be a `$N` placeholder.
         if ( ! parameter.exactMatch(parameters.at(i).trimmed())) {
             return false;
@@ -333,10 +339,12 @@ int mappingOf(
         QStringList *bound)
 {
     // Tests mapping rules in configuration order against candidate full names.
-    for (int m = 0; m < mappings.size(); ++m) {
+    const int mappingsCount = mappings.size();
+    for (int m = 0; m < mappingsCount; ++m) {
         QRegExp pattern = keyPattern(mappings.at(m).first);
         // Checks each candidate scope-qualified spelling of the callee.
-        for (int n = 0; n < names.size(); ++n) {
+        const int namesCount = names.size();
+        for (int n = 0; n < namesCount; ++n) {
             // Skips names that do not match the mapping key pattern.
             if ( ! pattern.exactMatch(names.at(n))) {
                 continue;
@@ -366,7 +374,8 @@ QString shortestName(
 {
     const QStringList parts = fullName(name).split(QString(QLL("::")));
     // Tries stripping the longest enclosing prefix visible in `scopes` first.
-    for (int start = parts.size() - 1; start > 0; --start) {
+    const int partsCount = parts.size();
+    for (int start = partsCount - 1; start > 0; --start) {
         const QString prefix = QStringList(parts.mid(0, start))
             .join(QString(QLL("::")));
         // Drops `prefix` once it is already visible at the call site.
@@ -564,7 +573,8 @@ static QStringList splitArguments(const QString & inner)
     QChar quote;
     int first = 0;
     // Scans `inner` character by character with a sentinel `,` at `size()`.
-    for (int k = 0; k <= inner.size(); ++k) {
+    const int innerCount = inner.size();
+    for (int k = 0; k <= innerCount; ++k) {
         const QChar c = k < inner.size() ? inner.at(k)
                                          : QChar(QLatin1Char(','));
         // Tracks escape sequences and closing quotes inside literals.
@@ -646,7 +656,8 @@ static bool literalValues(
     QString piece;
     bool quoted = false;
     // Splits `text` on commas outside double-quoted string literals.
-    for (int k = 0; k < text.size(); ++k) {
+    const int textCount = text.size();
+    for (int k = 0; k < textCount; ++k) {
         const QChar c = text.at(k);
         // Preserves escaped characters inside double-quoted literal pieces.
         if (quoted && c == QLatin1Char('\\') && k + 1 < text.size()) {
@@ -674,7 +685,8 @@ static bool literalValues(
         pieces << piece.trimmed();
     }
     // Parses each trimmed piece as an unescaped string or base-10 integer.
-    for (int i = 0; i < pieces.size(); ++i) {
+    const int piecesCount = pieces.size();
+    for (int i = 0; i < piecesCount; ++i) {
         const QString & literal = pieces.at(i);
         // Unescapes C++ double-quoted literal pieces directly into `QString`.
         if (literal.size() >= 2
@@ -825,7 +837,8 @@ static bool fillTemplate(
     result->clear();
     bool quoted = false;
     // Walks `pattern` expanding `$` shorthands and unquoted scope steps.
-    for (int k = 0; k < pattern.size(); ++k) {
+    const int patternCount = pattern.size();
+    for (int k = 0; k < patternCount; ++k) {
         const QString rest = pattern.mid(k);
         QRegExp identifierAt = identifier;
         QString shorthand;
@@ -868,7 +881,8 @@ static bool fillTemplate(
             // Converts 1-based `$N` shorthand into a 0-based `args[N-1]` step.
             int end = 1;
             // Consumes all digits belonging to the placeholder index.
-            while (end < rest.size() && rest.at(end).isDigit()) {
+            const int restCount = rest.size();
+            while (end < restCount && rest.at(end).isDigit()) {
                 ++end;
             }
             shorthand = QLatin1Char('[')
@@ -961,7 +975,8 @@ static bool fillPositions(
     }
     *result = pattern;
     // Substitutes bound arguments sequentially for each placeholder index.
-    for (int i = 0; i < positions.size(); ++i) {
+    const int positionsCount = positions.size();
+    for (int i = 0; i < positionsCount; ++i) {
         // Fails when an expected positional argument slot was never bound.
         if (arguments.at(i).isNull()) {
             return false;
@@ -997,7 +1012,8 @@ bool replacement(
         QString *error)
 {
     // Iterates up to `mappings.size()` hops so chained mappings terminate.
-    for (int step = 0; step <= mappings.size(); ++step) {
+    const int mappingsCount = mappings.size();
+    for (int step = 0; step <= mappingsCount; ++step) {
         QString value = mappings.at(m).second;
         const QSharedPointer<Config::Scopes::Scope > scope =
             FormatTemplateObject::argumentScope(value);
@@ -1055,7 +1071,8 @@ bool replacement(
         if (literal) {
             QString expanded;
             // Replaces standalone `*` while leaving `$*` intact for later use.
-            for (int k = 0; k < value.size(); ++k) {
+            const int valueCount = value.size();
+            for (int k = 0; k < valueCount; ++k) {
                 // Substitutes `*` when not preceded by `$`.
                 if (value.at(k) == QLatin1Char('*')
                     && (k == 0

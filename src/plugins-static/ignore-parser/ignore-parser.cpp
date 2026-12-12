@@ -76,7 +76,8 @@ static QString globToRegex(const QString & glob)
     QString regex;
     // Translate each gitignore glob token into
     // its regular expression equivalent.
-    for (int i = 0; i < glob.size(); ++i) {
+    const int globCount = glob.size();
+    for (int i = 0; i < globCount; ++i) {
         const QChar c = glob.at(i);
         // Dispatch backslash escapes, `**` globs,
         // wildcards, classes, else literals.
@@ -231,7 +232,8 @@ bool IgnoreParser::isIgnored(
         absolute
     );
     // Test ancestor directories top-down before checking `absolute` itself.
-    for (int i = 1; i < folders.size(); ++i) {
+    const int foldersCount = folders.size();
+    for (int i = 1; i < foldersCount; ++i) {
         const QString & current = folders.at(i);
         // Keep intermediate folders traversed toward
         // an explicitly included path open.
@@ -274,7 +276,8 @@ QString IgnoreParser::excludingRule(
     paths << absolute;
     // Walk ancestors and then target path to find
     // the highest rule that excludes it.
-    for (int i = 0; i < paths.size(); ++i) {
+    const int pathsCount = paths.size();
+    for (int i = 0; i < pathsCount; ++i) {
         const QString & current = paths.at(i);
         const bool last = i + 1 == paths.size();
         const IgnoreRule *decider = Q_NULLPTR;
@@ -332,18 +335,21 @@ bool IgnoreParser::matchesLast(
 
     const QStringList folders = Config::Scanner::levelFolders(root, path);
     // Apply ignore files from root down to `path` so that deeper rules win.
-    for (int i = 0; i < folders.size(); ++i) {
+    const int foldersCount = folders.size();
+    for (int i = 0; i < foldersCount; ++i) {
         const QString & folder = folders.at(i);
         // Check each configured ignore filename (such
         // as `.gitignore`, `.formatignore`).
-        for (int f = 0; f < this->m_fileNames.size(); ++f) {
+        const int fileNamesCount = this->m_fileNames.size();
+        for (int f = 0; f < fileNamesCount; ++f) {
             const QList<IgnoreRule > & rules = this->rulesOf(
                 folder + QLatin1Char('/') + this->m_fileNames.at(f)
             );
             const QString relative = path.mid(folder.size() + 1);
             // Let the last matching rule in file order
             // flip `ignored` and set `decider`.
-            for (int r = 0; r < rules.size(); ++r) {
+            const int rulesCount = rules.size();
+            for (int r = 0; r < rulesCount; ++r) {
                 const IgnoreRule & rule = rules.at(r);
                 // Match directory-only patterns strictly against directories.
                 if (( ! rule.directoryOnly
@@ -385,7 +391,8 @@ const QList<IgnoreRule > &IgnoreParser::rulesOf(const QString & file)
         const QStringList lines = QString::fromUtf8(input.readAll())
             .split(QLatin1Char('\n'));
         // Parse each ignore line into an `IgnoreRule` entry.
-        for (int i = 0; i < lines.size(); ++i) {
+        const int linesCount = lines.size();
+        for (int i = 0; i < linesCount; ++i) {
             IgnoreRule rule;
             // Store valid rules with file location metadata for diagnostics.
             if (IgnoreParser::parseRule(lines.at(i), base, &rule)) {
@@ -405,7 +412,8 @@ const QList<IgnoreRule > &IgnoreParser::rulesOf(const QString & file)
 bool IgnoreParser::isOnExplicitPath(const QString & path) const
 {
     // Match exact explicit paths and any parent folder along the path to one.
-    for (int i = 0; i < this->m_explicitPaths.size(); ++i) {
+    const int explicitPathsCount = this->m_explicitPaths.size();
+    for (int i = 0; i < explicitPathsCount; ++i) {
         const QString & explicitPath = this->m_explicitPaths.at(i);
         // Keep `path` unignored if it equals or
         // is an ancestor of an explicit target.
@@ -425,7 +433,8 @@ bool IgnoreParser::isInsideExplicitPath(const QString & path) const
 {
     // Check whether `path` is a descendant inside
     // any explicitly added directory.
-    for (int i = 0; i < this->m_explicitPaths.size(); ++i) {
+    const int explicitPathsCount = this->m_explicitPaths.size();
+    for (int i = 0; i < explicitPathsCount; ++i) {
         // Return true when an explicit root prefix
         // followed by `/` leads `path`.
         if (path.startsWith(
@@ -482,7 +491,8 @@ void IgnoreParser::collect(
     );
     // Recurse into non-ignored subdirectories and collect matching
     // non-ignored files.
-    for (int i = 0; i < entries.size(); ++i) {
+    const int entriesCount = entries.size();
+    for (int i = 0; i < entriesCount; ++i) {
         const QFileInfo & entry = entries.at(i);
         const QString path = QDir::cleanPath(entry.absoluteFilePath());
         // Recurse only into directories permitted by the ignore rules.

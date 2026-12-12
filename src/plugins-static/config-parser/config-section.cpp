@@ -49,7 +49,8 @@ void Config::Section::addKey(
     key.referenceThreshold = referenceThreshold;
     QHash<QString, QString >::const_iterator alias = aliases.constBegin();
     // Normalize every alias spelling to lowercase for case-insensitive lookup.
-    for (; alias != aliases.constEnd(); ++alias) {
+    const auto aliasesEnd = aliases.constEnd();
+    for (; alias != aliasesEnd; ++alias) {
         key.aliases.insert(alias.key().toLower(), alias.value());
     }
     this->m_keys.append(key);
@@ -94,13 +95,15 @@ void Config::Section::extend(
         const QStringList & names)
 {
     // Copy each requested base key definition into this section as an override.
-    for (int n = 0; n < names.size(); ++n) {
+    const int namesCount = names.size();
+    for (int n = 0; n < namesCount; ++n) {
         const QString baseName = (base.name()
                 + QLatin1Char('.')
                 + names.at(n)
             ).toLower();
         // Search the base section keys for the target key matching `baseName`.
-        for (int k = 0; k < base.keys().size(); ++k) {
+        const int keysCount = base.keys().size();
+        for (int k = 0; k < keysCount; ++k) {
             Config::Key key = base.keys().at(k);
             // Skip unrelated keys in the base section.
             if (key.name != baseName) {
@@ -155,7 +158,8 @@ void Config::Section::extendPrefixed(
     const QString start = (base.name() + QLatin1Char('.') + prefix).toLower();
     QStringList names;
     // Gather all keys in `base` whose names begin with the requested prefix.
-    for (int k = 0; k < base.keys().size(); ++k) {
+    const int keysCount = base.keys().size();
+    for (int k = 0; k < keysCount; ++k) {
         const QString & name = base.keys().at(k).name;
         // Strip the section prefix before queuing the key name for `extend()`.
         if (name.startsWith(start)) {
@@ -177,7 +181,8 @@ void Config::Section::addKey(
 {
     Config::Matchers matchers;
     // Wrap each fixed keyword string into a `Config::Word` matcher instance.
-    for (int i = 0; i < words.size(); ++i) {
+    const int wordsCount = words.size();
+    for (int i = 0; i < wordsCount; ++i) {
         matchers << Config::Word::create(words.at(i));
     }
     this->addKey(name, matchers, defaultValue, aliases);

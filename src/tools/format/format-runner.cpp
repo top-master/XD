@@ -132,7 +132,8 @@ QList<FormatFileResult > FormatRunner::run(const QStringList & files)
     }
     QList<FormatFileResult > results;
     // Formats each file sequentially and notifies listeners in input order.
-    for (int i = 0; i < files.size(); ++i) {
+    const int filesCount = files.size();
+    for (int i = 0; i < filesCount; ++i) {
         results.append(this->formatFile(files.at(i)));
         this->tellFinished(results.last());
     }
@@ -205,7 +206,8 @@ bool FormatRunner::prepareRun(
     const QList<const FormatRule * > rules = config.checks.isEmpty()
         ? this->m_formatter->selectedRules() : this->m_formatter->rules();
     // Checks whether any active rule reads companion files across the run.
-    for (int i = 0; i < rules.size(); ++i) {
+    const int rulesCount = rules.size();
+    for (int i = 0; i < rulesCount; ++i) {
         // Considers rules active under default selection or explicit checks.
         if (config.checks.isEmpty()
             || config.checks.contains(QString::fromLatin1(rules.at(i)->name()))
@@ -224,7 +226,8 @@ bool FormatRunner::prepareRun(
         return false;
     }
     // Snapshots each readable scheduled file so parallel writes do not race.
-    for (int i = 0; i < config.scheduledFiles.size(); ++i) {
+    const int scheduledFilesCount = config.scheduledFiles.size();
+    for (int i = 0; i < scheduledFilesCount; ++i) {
         const QString original = QDir::cleanPath(QFileInfo(
             config.scheduledFiles.at(i)
         ).absoluteFilePath());
@@ -272,7 +275,8 @@ QList<FormatFileResult > FormatRunner::runFailure(
 {
     QList<FormatFileResult > results;
     // Emits failure result records for every file in the aborted batch.
-    for (int i = 0; i < files.size(); ++i) {
+    const int filesCount = files.size();
+    for (int i = 0; i < filesCount; ++i) {
         FormatFileResult result;
         result.path = files.at(i);
         result.error = error;

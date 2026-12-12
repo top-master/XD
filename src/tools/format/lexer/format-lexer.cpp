@@ -1229,7 +1229,8 @@ QList<FormatComment > FormatLexer::scanComments(
     QVector<int > lineStarts;
     lineStarts.append(0);
     // Records byte start offset of every source line after `\n`.
-    for (int i = 0; i < input.size(); ++i) {
+    const int inputCount = input.size();
+    for (int i = 0; i < inputCount; ++i) {
         // Appends offset immediately past each newline byte.
         if (input.at(i) == '\n') {
             lineStarts.append(i + 1);
@@ -1238,7 +1239,8 @@ QList<FormatComment > FormatLexer::scanComments(
 
     int previousCodeLine = 0;
     // Walks lexed tokens extracting comments and standalone docstrings.
-    for (int i = 0; i < all.size(); ++i) {
+    const int allCount = all.size();
+    for (int i = 0; i < allCount; ++i) {
         const FormatSymbol & symbol = all.at(i);
         // Ignores invalid or zero-length sentinel tokens.
         if (symbol.len <= 0 || symbol.token == NOTOKEN) {

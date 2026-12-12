@@ -123,7 +123,8 @@ int statementEnd(
         int index)
 {
     // Scans forward from `index` until `;` or an enclosing block delimiter.
-    for (int i = index; i < document->symbols().size(); ++i) {
+    const int symbolsCount = document->symbols().size();
+    for (int i = index; i < symbolsCount; ++i) {
         const Token token = document->token(i);
         // Returns as soon as the top-level `;` terminator appears.
         if (token == SEMIC) {
@@ -189,7 +190,8 @@ int lambdaBody(
         body = document->match(body) + 1;
     }
     // Skips trailing specifiers such as `mutable` or return type to `{`.
-    while (body < document->symbols().size()
+    const int symbolsCount = document->symbols().size();
+    while (body < symbolsCount
         && document->token(body) != LBRACE
         && document->token(body) != SEMIC
         && document->token(body) != RPAREN
@@ -489,7 +491,8 @@ bool isStaticVariable(
 {
     int depth = 0;
     // Scans after `static` over a possibly templated type until the declarator.
-    for (int k = index + 1; k + 1 < document->symbols().size(); ++k) {
+    const int symbolsCount = document->symbols().size();
+    for (int k = index + 1; k + 1 < symbolsCount; ++k) {
         const Token token = document->token(k);
         // Tracks template nesting depth across `<`, `>`, and `>>` tokens.
         if (token == LANGLE) {
@@ -612,7 +615,8 @@ void reportStatementShapes(
     if (document->token(k) == LANGLE) {
         int depth = 0;
         // Scans until template angle brackets balance or a delimiter ends it.
-        for (; k < document->symbols().size(); ++k) {
+        const int symbolsCount = document->symbols().size();
+        for (; k < symbolsCount; ++k) {
             const Token token = document->token(k);
             depth += token == LANGLE
                 ? 1 : (token == RANGLE ? -1 : (token == GTGT ? -2 : 0));

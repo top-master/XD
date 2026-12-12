@@ -1995,7 +1995,8 @@ AstParseResult AstParser::parse(
     result.comments.reserve(comments.size());
     // Wraps each lexed `FormatComment` into an arena-allocated
     // `AstComment` node.
-    for (int i = 0; i < comments.size(); ++i) {
+    const int commentsCount = comments.size();
+    for (int i = 0; i < commentsCount; ++i) {
         const FormatComment & src = comments.at(i);
         AstComment *ac = arena->createComment();
         ac->index = i;

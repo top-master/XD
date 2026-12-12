@@ -151,7 +151,8 @@ void FormatDocTagSignRule::runGroup(
     const QList<FormatComment > & comments = document->comments();
     // Verify all comments in the group are doc
     // comments and check line selection.
-    for (int k = 0; k < group.size(); ++k) {
+    const int groupCount = group.size();
+    for (int k = 0; k < groupCount; ++k) {
         // Bail out immediately if any entry in the group is a plain comment.
         if ( ! comments.at(group.at(k)).isDoc()) {
             return;
@@ -165,7 +166,8 @@ void FormatDocTagSignRule::runGroup(
         }
     }
     // Check whether formatting targets only a selected line range of the file.
-    for (int line = 1; line <= document->lineCount() && ! isRanged; ++line) {
+    const int lineCount = document->lineCount();
+    for (int line = 1; line <= lineCount && ! isRanged; ++line) {
         isRanged = ! document->isLineSelected(line);
     }
     const int offset = comments.at(group.first()).offset;
@@ -183,10 +185,11 @@ void FormatDocTagSignRule::runGroup(
 
     // Writes each command of the group with that sign from back to front so
     // earlier offsets stay valid.
-    for (int k = group.size() - 1; k >= 0; --k) {
+    for (int k = groupCount - 1; k >= 0; --k) {
         const QList<int > offsets = this->tags(document, group.at(k));
         // Replace tag sigils in reverse offset order inside each comment block.
-        for (int t = offsets.size() - 1; t >= 0; --t) {
+        const int offsetsCount = offsets.size();
+        for (int t = offsetsCount - 1; t >= 0; --t) {
             // Rewrite only tags whose current prefix
             // sign differs from the chosen sign.
             if (document->text().at(offsets.at(t)) != sign) {
@@ -279,14 +282,16 @@ char FormatDocTagSignRule::fileSign(
     int backslashes = 0;
     const QList<FormatComment > & comments = document->comments();
     // Tally existing `@` vs backslash doc tags across the entire file.
-    for (int i = 0; i < comments.size(); ++i) {
+    const int commentsCount = comments.size();
+    for (int i = 0; i < commentsCount; ++i) {
         // Skip non-doc comments when computing the dominant file tag style.
         if ( ! comments.at(i).isDoc()) {
             continue;
         }
         const QList<int > offsets = this->tags(document, i);
         // Count each recognized tag sigil in the current doc comment.
-        for (int t = 0; t < offsets.size(); ++t) {
+        const int offsetsCount = offsets.size();
+        for (int t = 0; t < offsetsCount; ++t) {
             // Increment `@` count on at-sign tags,
             // else increment backslash count.
             if (document->text().at(offsets.at(t)) == '@') {

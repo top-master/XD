@@ -51,7 +51,8 @@ bool isMacroName(const QByteArray & name)
         return false;
     }
     // Verifies every character is an uppercase ASCII letter, digit, or `_`.
-    for (int i = 0; i < name.size(); ++i) {
+    const int nameCount = name.size();
+    for (int i = 0; i < nameCount; ++i) {
         const char c = name.at(i);
         // Fails immediately on lowercase letters or punctuation inside `name`.
         if ( ! (c >= 'A'
@@ -174,7 +175,8 @@ FormatClassMembers collectMembers(
     bool isStatic = false;
     bool skip = false;
     // Scans direct class tokens collecting member and static member names.
-    for (int t = 0; t < tokens.size(); ++t) {
+    const int tokensTotal = tokens.size();
+    for (int t = 0; t < tokensTotal; ++t) {
         const int i = tokens.at(t);
         const Token token = document->token(i);
         // Resets per-declaration state at semicolons, braces, and labels.
@@ -235,7 +237,8 @@ FormatClassMembers collectMembers(
         // Skips parameter declaration names inside method parameter lists.
         if (after == LPAREN && document->match(i + 1) > 0) {
             // Steps over the parameters, whose names are no members.
-            while (t + 1 < tokens.size()
+            const int tokensCount = tokens.size();
+            while (t + 1 < tokensCount
                 && tokens.at(t + 1) <= document->match(i + 1)
             ) {
                 ++t;
@@ -291,7 +294,8 @@ int findClassBody(
         const QByteArray & className)
 {
     // Searches all `ClassScope` braces for the class matching `className`.
-    for (int i = 0; i < document->symbols().size(); ++i) {
+    const int symbolsCount = document->symbols().size();
+    for (int i = 0; i < symbolsCount; ++i) {
         // Returns the opening brace token once `className` matches.
         if (document->token(i) == LBRACE
             && document->braceScope(i) == FormatDocument::ClassScope

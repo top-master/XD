@@ -40,7 +40,8 @@ void FormatCommentCaseRule::runGroup(
     }
     int first = 0;
     // Skip leading blank lines inside the comment block.
-    while (first < lines.size() && lines.at(first).text.isEmpty()) {
+    const int linesCount = lines.size();
+    while (first < linesCount && lines.at(first).text.isEmpty()) {
         ++first;
     }
     // Exit when the comment group contains no non-empty text lines.
@@ -55,7 +56,8 @@ void FormatCommentCaseRule::runGroup(
     }
     int end = 0;
     // Scan the leading identifier-like word to inspect casing and punctuation.
-    while (end < text.size()
+    const int textCount = text.size();
+    while (end < textCount
         && (QChar::isLetterOrNumber(uchar(text.at(end)))
             || text.at(end) == '_'
         )
@@ -77,7 +79,8 @@ void FormatCommentCaseRule::runGroup(
         || next == '#'
         || word.contains('_');
     // Treat mixed-case or digit-bearing tokens as code names rather than prose.
-    for (int i = 1; i < word.size() && ! isCode; ++i) {
+    const int wordCount = word.size();
+    for (int i = 1; i < wordCount && ! isCode; ++i) {
         isCode = QChar::isUpper(uchar(word.at(i)))
             || QChar::isDigit(uchar(word.at(i)));
     }

@@ -33,7 +33,8 @@ QList<FormatCommentLine > commentLines(
             // Skips `//` and up to two trailing Doxygen marker characters.
             start = 2;
             // Consumes optional `/`, `!`, or `<` marker bytes after `//`.
-            while (start < text.size()
+            const int textCount = text.size();
+            while (start < textCount
                 && (text.at(start) == '/'
                     || text.at(start) == '!'
                     || text.at(start) == '<'
@@ -44,7 +45,8 @@ QList<FormatCommentLine > commentLines(
             }
         }
         // Skips horizontal spaces or tabs immediately following the opener.
-        while (start < text.size()
+        const int textTotal = text.size();
+        while (start < textTotal
             && (text.at(start) == ' '
                 || text.at(start) == '\t'
             )
@@ -78,7 +80,8 @@ QList<FormatCommentLine > commentLines(
                                                            : text.size();
     } else {
         // Consumes optional `*` or `!` doc marker after `/*`.
-        while (open < text.size()
+        const int textSize = text.size();
+        while (open < textSize
             && (text.at(open) == '*'
                 || text.at(open) == '!'
             )
@@ -147,7 +150,8 @@ QList<FormatCommentLine > groupLines(
 {
     QList<FormatCommentLine > lines;
     // Appends extracted lines from every comment member in `group`.
-    for (int i = 0; i < group.size(); ++i) {
+    const int groupCount = group.size();
+    for (int i = 0; i < groupCount; ++i) {
         lines << commentLines(document, group.at(i));
     }
     return lines;
@@ -162,7 +166,8 @@ bool isSingleWord(const QList<FormatCommentLine > & lines)
 {
     int words = 0;
     // Scans lines checking whether exactly one non-empty spaceless word sits.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         const QByteArray & text = lines.at(i).text;
         // Ignores blank separator lines inside the comment group.
         if (text.isEmpty()) {
@@ -187,7 +192,8 @@ bool isSingleWord(const QList<FormatCommentLine > & lines)
 bool looksLikeCode(const QList<FormatCommentLine > & lines)
 {
     // Checks each line for directive prefixes, braces, or statement `;`.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         const QByteArray & text = lines.at(i).text;
         // Treats `#`, brace endings, and `*/` endings as commented-out code.
         if (text.startsWith('#')
@@ -231,7 +237,8 @@ QVector<bool > fencedLines(const QList<FormatCommentLine > & lines)
     );
     bool inFence = false;
     // Toggles fenced code block state across opening and closing ``` lines.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         const bool isFence = lines.at(i).text.startsWith("```");
         fenced[i] = inFence || isFence;
         // Flips `inFence` whenever encountering a triple-backtick delimiter.
@@ -254,7 +261,8 @@ QString mapProse(
     QString result;
     int from = 0;
     // Alternates between unquoted prose spans and inline `` `...` `` spans.
-    while (from <= text.size()) {
+    const int textCount = text.size();
+    while (from <= textCount) {
         int tick = text.indexOf(QLatin1Char('`'), from);
         // Transforms the remaining tail when no opening backtick remains.
         if (tick < 0) {
@@ -286,7 +294,8 @@ QList<QList<int > > commentGroups(
 {
     QList<QList<int > > groups;
     // Coalesces consecutive vertically aligned non-trailing `//` comments.
-    for (int i = 0; i < document->comments().size(); ++i) {
+    const int commentsCount = document->comments().size();
+    for (int i = 0; i < commentsCount; ++i) {
         const FormatComment & comment = document->comments().at(i);
         // Considers appending to prior group when current is a standalone `//`.
         if ( ! groups.isEmpty()
@@ -333,7 +342,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
     QList<FormatConfigDirective > directives;
     const QList<QList<int > > groups = commentGroups(document, false);
     // Scans grouped comments for `Format rule` and `@formatter` directives.
-    for (int groupIndex = 0; groupIndex < groups.size(); ++groupIndex) {
+    const int groupsCount = groups.size();
+    for (int groupIndex = 0; groupIndex < groupsCount; ++groupIndex) {
         const QList<int > &group = groups.at(groupIndex);
         const QList<FormatCommentLine > lines = groupLines(
             document,
@@ -343,7 +353,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
             .at(group.first())
             .isLine();
         // Inspects each line inside `group` for recognized directive heads.
-        for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
+        const int linesCount = lines.size();
+        for (int lineIndex = 0; lineIndex < linesCount; ++lineIndex) {
             // Stops inside block comments once header paragraph ends at text.
             if ( ! lineComments
                 && lineIndex > 0
@@ -433,7 +444,7 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
             ) {
                 int end = lineIndex + 2;
                 // Collects config lines up to closing ``` fence delimiter.
-                while (end < lines.size()
+                while (end < linesCount
                     && QString::fromUtf8(lines.at(end).text).trimmed()
                         != QLL("```")
                 ) {
@@ -529,7 +540,8 @@ bool isClosingLabel(
         return directive.startsWith("endif") || directive.startsWith("else");
     }
     // Ensures trailing code on non-directive lines is solely `}`, `;`, space.
-    for (int i = 0; i < code.size(); ++i) {
+    const int codeCount = code.size();
+    for (int i = 0; i < codeCount; ++i) {
         const char c = code.at(i);
         // Rejects lines with real statements ahead of the trailing comment.
         if (c != '}' && c != ';' && c != ' ' && c != '\t') {
@@ -565,17 +577,19 @@ QList<QPair<int, int > > tableRanges(const FormatDocument *document)
 {
     QList<QPair<int, int > > ranges;
     // Scans comments for `format: table` markers protecting following `{...}`.
-    for (int i = 0; i < document->comments().size(); ++i) {
+    const int commentsCount = document->comments().size();
+    for (int i = 0; i < commentsCount; ++i) {
         // Skips regular comments lacking the `format: table` marker phrase.
         if ( ! document->commentText(i).contains("format: table")) {
             continue;
         }
         const FormatComment & comment = document->comments().at(i);
         // Finds the opening `{` of the table initializer ahead of any `;`.
+        const int symbolsCount = document->symbols().size();
         for (int k = document->symbolAfter(
                 comment.offset + comment.length
             );
-            k < document->symbols().size();
+            k < symbolsCount;
             ++k
         ) {
             const Token token = document->token(k);
@@ -605,7 +619,8 @@ QString proseOnly(const QString & text)
     QString result = text;
     bool inCode = false;
     // Blanks backtick delimiters and quoted inline code characters to space.
-    for (int i = 0; i < result.size(); ++i) {
+    const int resultCount = result.size();
+    for (int i = 0; i < resultCount; ++i) {
         // Toggles inline code state at backticks and blanks code characters.
         if (result.at(i) == QLatin1Char('`')) {
             inCode = ! inCode;

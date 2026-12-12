@@ -34,7 +34,8 @@ bool isInDisabledRange(
         int offset)
 {
     // Checks each disabled half-open `[first, second)` byte interval.
-    for (int i = 0; i < ranges.size(); ++i) {
+    const int rangesCount = ranges.size();
+    for (int i = 0; i < rangesCount; ++i) {
         // Matches when `offset` lies within the current range bounds.
         if (offset >= ranges.at(i).first && offset < ranges.at(i).second) {
             return true;
@@ -85,7 +86,8 @@ bool isSpanSelected(
         qMax(startOffset, endOffset - 1)
     );
     // Tests `[firstLine, lastLine]` against every active selection interval.
-    for (int i = 0; i < lineRanges.size(); ++i) {
+    const int lineRangesCount = lineRanges.size();
+    for (int i = 0; i < lineRangesCount; ++i) {
         // Returns true as soon as any selected line range overlaps the span.
         if (lastLine >= lineRanges.at(i).first
             && firstLine <= lineRanges.at(i).second
@@ -148,7 +150,8 @@ void transformNodeBasic(
     ) {
         bool hasTrailingLabel = false;
         // Checks attached comments for an existing trailing namespace label.
-        for (int i = 0; i < node->comments.size(); ++i) {
+        const int commentsCount = node->comments.size();
+        for (int i = 0; i < commentsCount; ++i) {
             AstComment *c = node->comments.at(i);
             // Marks present when a trailing comment follows the closing `}`.
             if (c->placement == AstComment::Trailing
@@ -165,7 +168,8 @@ void transformNodeBasic(
     }
 
     // Transforms nested child AST nodes recursively in declaration order.
-    for (int i = 0; i < node->children.size(); ++i) {
+    const int childrenCount = node->children.size();
+    for (int i = 0; i < childrenCount; ++i) {
         transformNodeBasic(
             node->children.at(i),
             comments,
@@ -313,7 +317,8 @@ QList<QByteArray > commentedSignatureLines(
     }
     bool trailsLast = false;
     // Checks whether a `//` line comment sits directly after the final param.
-    for (int index = 0; index < document->comments().size() && ! trailsLast; ++index) {
+    const int commentsCount = document->comments().size();
+    for (int index = 0; index < commentsCount && ! trailsLast; ++index) {
         const FormatComment & comment = document->comments().at(index);
         trailsLast = comment.isLine() && comment.offset >= document->symbolEnd(
             close - 1)
@@ -381,7 +386,8 @@ void addAtomicGroup(
     bool anyDiff = false;
     const QByteArray & text = doc->text();
     // Validates bounds and editability for every span inside `group`.
-    for (int i = 0; i < group.size(); ++i) {
+    const int groupCount = group.size();
+    for (int i = 0; i < groupCount; ++i) {
         const AstTransformState::SpanRewrite & s = group.at(i);
         // Rejects the entire group if any span has invalid byte bounds.
         if (s.from < 0 || s.to < s.from || s.to > text.size()) {
@@ -441,7 +447,8 @@ void shiftRangesAndIssues(
 {
     const QByteArray & text = doc->text();
     // Iterates backward so earlier line numbers stay invariant while shifting.
-    for (int i = nonOverlapping.size() - 1; i >= 0; --i) {
+    const int nonOverlappingCount = nonOverlapping.size();
+    for (int i = nonOverlappingCount - 1; i >= 0; --i) {
         const AstTransformState::SpanRewrite & span = nonOverlapping.at(i);
         const int line = doc->lineOf(span.from);
         const int oldLineStart = doc->lineStart(line);
@@ -455,7 +462,8 @@ void shiftRangesAndIssues(
             const int shiftLine = (span.from == oldLineStart) ? line - 1 : line;
             // Adjusts every `--lines` interval intersecting
             // or after `shiftLine`.
-            for (int r = 0; r < ranges->size(); ++r) {
+            const int rangesCount = ranges->size();
+            for (int r = 0; r < rangesCount; ++r) {
                 QPair<int, int > *range = &((*ranges)[r]);
                 // Shifts both bounds when `range`
                 // lies strictly past `shiftLine`.
@@ -489,7 +497,8 @@ SpanList filterNonOverlapping(
     int lastEnd = 0;
     const QByteArray & text = doc->text();
     // Greedily accepts sorted spans past `lastEnd` that actually change text.
-    for (int i = 0; i < sorted.size(); ++i) {
+    const int sortedCount = sorted.size();
+    for (int i = 0; i < sortedCount; ++i) {
         const AstTransformState::SpanRewrite & s = sorted.at(i);
         // Drops spans overlapping a previously
         // accepted rewrite or invalid bounds.
@@ -553,7 +562,8 @@ bool TransformContext::commitPhase(
     int cursor = 0;
     // Splices accepted span bytes sequentially
     // into the updated text buffer.
-    for (int i = 0; i < spans.size(); ++i) {
+    const int spansCount = spans.size();
+    for (int i = 0; i < spansCount; ++i) {
         const AstTransformState::SpanRewrite & s = spans.at(i);
         nextText.append(oldText.constData() + cursor, s.from - cursor);
         nextText.append(s.bytes);
@@ -754,7 +764,8 @@ static bool insideKeptChain(
         int limit)
 {
     // Checks the innermost brackets first, then the ones around them.
-    for (int b = brackets.size() - 1; b >= 0; --b) {
+    const int bracketsCount = brackets.size();
+    for (int b = bracketsCount - 1; b >= 0; --b) {
         const int open = brackets.at(b);
         const Token opener = source->token(open);
         int member = -1;
@@ -1528,7 +1539,8 @@ void collectReplaceTypes(
         const QString last = QString::fromLatin1(source->lexem(index));
         bool mayMatch = false;
         // Pre-filters candidate calls by matching trailing identifier parts.
-        for (int m = 0; m < config.replaceTypes.size() && ! mayMatch; ++m) {
+        const int replaceTypesCount = config.replaceTypes.size();
+        for (int m = 0; m < replaceTypesCount && ! mayMatch; ++m) {
             mayMatch = FormatTypeMapping::lastPartMatches(
                 config.replaceTypes.at(m).first,
                 last
@@ -1782,7 +1794,8 @@ void collectTemplateCloseSpace(
         if (valid && ! closers.isEmpty()) {
             SpanList group;
             // Queues atomic closer-spacing rewrites for `closers`.
-            for (int closer = 0; closer < closers.size(); ++closer) {
+            const int closersCount = closers.size();
+            for (int closer = 0; closer < closersCount; ++closer) {
                 const int token = closers.at(closer);
                 const int offset = source->symbols().at(token).from;
                 const bool spaced = offset > 0
@@ -1924,7 +1937,8 @@ void runEarlyDiagnostics(
             QSet<QByteArray > reported;
             const QList<int > tokens = classBodyTokens(source, index);
             // Scans class method signatures grouping by name and arity.
-            for (int t = 0; t < tokens.size(); ++t) {
+            const int tokensCount = tokens.size();
+            for (int t = 0; t < tokensCount; ++t) {
                 const int i = tokens.at(t);
                 // Filters to method declaration `name(` headers inside class.
                 if (source->token(i) != IDENTIFIER
@@ -2291,7 +2305,8 @@ void collectSuperReferences(
             );
             const QStringList paths = pathsByExtensions.value(extensions);
             // Searches related headers until `className`'s `{` brace is found.
-            for (int path = 0; found < 0 && path < paths.size(); ++path) {
+            const int pathsCount = paths.size();
+            for (int path = 0; found < 0 && path < pathsCount; ++path) {
                 QSharedPointer<FormatDocument > related(
                         FormatRelations::readRelated(
                             paths.at(path),
@@ -2575,7 +2590,8 @@ void collectInlineKeywords(
         QList<QPair<int, int > > lackingOverrides;
         const QList<int > tokens = classBodyTokens(source, brace);
         // Scans inline method definitions inside the class body.
-        for (int t = 0; t < tokens.size(); ++t) {
+        const int tokensCount = tokens.size();
+        for (int t = 0; t < tokensCount; ++t) {
             const int body = tokens.at(t);
             // Ignores tokens other than inline function body `{` openers.
             if (source->token(body) != LBRACE
@@ -2644,13 +2660,15 @@ void collectInlineKeywords(
             continue;
         }
         // Emits `inline ` additions for plain non-override class methods.
-        for (int i = 0; i < lacking.size(); ++i) {
+        const int lackingCount = lacking.size();
+        for (int i = 0; i < lackingCount; ++i) {
             SpanList group;
             buildAddInlineKeywordSpans(source, lacking.at(i), &group);
             addAtomicGroup(source, group, out);
         }
         // Emits combined `inline ` and override-marker updates atomically.
-        for (int i = 0; i < lackingOverrides.size(); ++i) {
+        const int lackingOverridesCount = lackingOverrides.size();
+        for (int i = 0; i < lackingOverridesCount; ++i) {
             const QPair<int, int > item = lackingOverrides.at(i);
             const int offset = source->symbols().at(item.second).from;
             const QString marker = settingValueAt(
@@ -3377,12 +3395,14 @@ void collectWrapTernaries(
             : QList<QByteArray >() << lines.first();
         QByteArray text;
         // Joins formatted head lines onto the opening output buffer `text`.
-        for (int l = 0; l < head.size(); ++l) {
+        const int headCount = head.size();
+        for (int l = 0; l < headCount; ++l) {
             text += (l > 0 ? "\n" : "") + head.at(l);
         }
         // Formats remaining `?` and `:` branch
         // lines and any nested final branch.
-        for (int l = 1; l < lines.size(); ++l) {
+        const int linesCount = lines.size();
+        for (int l = 1; l < linesCount; ++l) {
             int nestedQuestion = -1;
             int nestedColon = -1;
             // Formats an embedded nested ternary inside the final `:` branch.
@@ -3411,7 +3431,8 @@ void collectWrapTernaries(
                 prefix += ": ";
                 text += "\n" + prefix + nestedHead.first();
                 // Appends wrapped lines of `nestedHead` beyond its first line.
-                for (int part = 1; part < nestedHead.size(); ++part) {
+                const int nestedHeadCount = nestedHead.size();
+                for (int part = 1; part < nestedHeadCount; ++part) {
                     text += "\n" + nestedHead.at(part);
                 }
                 const QByteArray middle = sourceText(
@@ -3739,7 +3760,8 @@ void collectWrapParameters(
         if (alreadyBroken) {
             eligible = eligible && items.size() >= 2;
             // Ensures un-commented broken parameters each span a single line.
-            for (int item = 0; item < items.size() && eligible && ! commented; ++item) {
+            const int itemsCount = items.size();
+            for (int item = 0; item < itemsCount && eligible && ! commented; ++item) {
                 eligible = source->symbolLine(items.at(item).first)
                         == source->symbolEndLine(items.at(item).second);
             }
@@ -5469,14 +5491,16 @@ void recordShiftContinuations(
     QMap<int, QList<LineShiftRecord > > byLine;
     // Groups column growth records by source
     // line before scanning continuations.
-    for (int i = 0; i < growths.size(); ++i) {
+    const int growthsCount = growths.size();
+    for (int i = 0; i < growthsCount; ++i) {
         byLine[document->symbolLine(growths.at(i).index)].append(growths.at(i));
     }
     QMap<int, QList<LineShiftRecord > >::const_iterator it =
         byLine.constBegin();
     // Propagates each line's column deltas across
     // its wrapped continuation span.
-    for (; it != byLine.constEnd(); ++it) {
+    const auto byLineEnd = byLine.constEnd();
+    for (; it != byLineEnd; ++it) {
         const int line = it.key();
         const QList<LineShiftRecord > & onLine = it.value();
         int endLine = line;
@@ -5522,7 +5546,8 @@ void recordShiftContinuations(
                 ? indentOverrides->value(other) : document->indentOf(other);
             int shift = 0;
             // Sums deltas from anchors whose column precedes `other`'s indent.
-            for (int g = 0; g < onLine.size(); ++g) {
+            const int onLineCount = onLine.size();
+            for (int g = 0; g < onLineCount; ++g) {
                 // Applies shift only when the continuation
                 // aligns right of `column`.
                 if (onLine.at(g).column < indent.size()) {
@@ -5690,7 +5715,8 @@ void collectContinuationIndentAndExpandBodies(
     QHash<int, QByteArray > indentOverrides;
     QHash<int, int >::const_iterator it = initialLineShifts.constBegin();
     // Applies precomputed line shifts from earlier `this->` edits first.
-    for (; it != initialLineShifts.constEnd(); ++it) {
+    const auto initialLineShiftsEnd = initialLineShifts.constEnd();
+    for (; it != initialLineShiftsEnd; ++it) {
         const int line = it.key();
         const int shift = it.value();
         const QByteArray cur = source->indentOf(line);
@@ -6097,7 +6123,8 @@ void collectContinuationIndentAndExpandBodies(
                         subShift.constBegin();
                     // Applies follow-up column delta to each dependent
                     // continuation line.
-                    for (; sit != subShift.constEnd(); ++sit) {
+                    const auto subShiftEnd = subShift.constEnd();
+                    for (; sit != subShiftEnd; ++sit) {
                         const int other = sit.key();
                         const int delta = sit.value();
                         const QByteArray oc =
@@ -6186,11 +6213,13 @@ void collectContinuationIndentAndExpandBodies(
             int shallowest = -1;
             // Measures the minimum non-empty indentation
             // across inner body lines.
-            for (int l = 0; l < lines.size(); ++l) {
+            const int linesCount = lines.size();
+            for (int l = 0; l < linesCount; ++l) {
                 const QByteArray & lineText = lines.at(l);
                 int width = 0;
                 // Counts leading spaces and tabs to locate the first code byte.
-                while (width < lineText.size()
+                const int lineTextCount = lineText.size();
+                while (width < lineTextCount
                     && (lineText.at(width) == ' '
                         || lineText.at(width) == '\t'
                     )
@@ -6214,7 +6243,8 @@ void collectContinuationIndentAndExpandBodies(
             }
             // Emits remaining inner lines shifted
             // up to the target `bodyIndent`.
-            for (int l = 0; l < lines.size(); ++l) {
+            const int linesTotal = lines.size();
+            for (int l = 0; l < linesTotal; ++l) {
                 const QByteArray & lineText = lines.at(l);
                 const QByteArray pad = lineText.trimmed().isEmpty()
                     ? QByteArray() : QByteArray(shift, ' ');
@@ -6227,7 +6257,8 @@ void collectContinuationIndentAndExpandBodies(
 
     QHash<int, QByteArray >::const_iterator iit = indentOverrides.constBegin();
     // Emits span rewrites for every line whose computed indent changed.
-    for (; iit != indentOverrides.constEnd(); ++iit) {
+    const auto indentOverridesEnd = indentOverrides.constEnd();
+    for (; iit != indentOverridesEnd; ++iit) {
         const int line = iit.key();
         const QByteArray oldIndent = source->indentOf(line);
         // Replaces old leading whitespace when the target indent differs.
@@ -6311,7 +6342,8 @@ void collectNamespaceLabels(
         return;
     }
     // Scans direct child declarations looking for `NamespaceDecl` blocks.
-    for (int i = 0; i < root->children.size(); ++i) {
+    const int childrenCount = root->children.size();
+    for (int i = 0; i < childrenCount; ++i) {
         const AstNode *child = root->children.at(i);
         // Updates the closing-brace label for each namespace declaration.
         if (child->kind == AstNode::NamespaceDecl) {

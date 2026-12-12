@@ -112,7 +112,8 @@ static QStringList logicalPaths(const QStringList & paths)
 {
     QStringList resolved;
     // Resolves each CLI path through `$PWD` symlink preservation rules.
-    for (int i = 0; i < paths.size(); ++i) {
+    const int pathsCount = paths.size();
+    for (int i = 0; i < pathsCount; ++i) {
         resolved << logicalPath(paths.at(i));
     }
     return resolved;
@@ -270,7 +271,8 @@ static QStringList keptProjectFiles(
 {
     QStringList kept;
     // Filters out duplicates and files excluded by ignore rules.
-    for (int i = 0; i < taken.size(); ++i) {
+    const int takenCount = taken.size();
+    for (int i = 0; i < takenCount; ++i) {
         // Keeps newly seen project files not matching any ignore pattern.
         if ( ! known.contains(taken.at(i))
             && ! ignores->isIgnored(taken.at(i), false)
@@ -458,7 +460,8 @@ static bool readGitChanges(
     QString file;
     bool inHeader = false;
     // Extracts post-change file paths and `+first,count` line ranges.
-    for (int i = 0; i < lines.size(); ++i) {
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
         QByteArray line = lines.at(i);
         // Strips CRLF carriage return before matching diff prefixes.
         if (line.endsWith('\r')) {
@@ -536,10 +539,12 @@ static QString agentRequests(
 {
     QString text;
     // Emits `#:` action lines for every deferred request across all files.
-    for (int i = 0; i < results.size(); ++i) {
+    const int resultsCount = results.size();
+    for (int i = 0; i < resultsCount; ++i) {
         const FormatFileResult & result = results.at(i);
         // Formats each per-file request and records its host file path once.
-        for (int k = 0; k < result.requests.size(); ++k) {
+        const int requestsCount = result.requests.size();
+        for (int k = 0; k < requestsCount; ++k) {
             const FormatIssue & request = result.requests.at(k);
             const QString lines = request.endLine > request.line
                 ? QString(QLL("%1-%2")).arg(request.line).arg(request.endLine)
@@ -651,7 +656,8 @@ static int logResults(
 {
     int code = ExitClean;
     // Logs errors, changes, issues, and warnings while aggregating exit code.
-    for (int i = 0; i < results.size(); ++i) {
+    const int resultsCount = results.size();
+    for (int i = 0; i < resultsCount; ++i) {
         const FormatFileResult & result = results.at(i);
         const QString path = QDir::fromNativeSeparators(result.path);
         // Logs fatal file errors and escalates exit code to `ExitError`.
@@ -670,7 +676,8 @@ static int logResults(
             code = qMax(code, int(ExitDirty));
         }
         // Prints all reported issues or errors and ensures `ExitDirty` status.
-        for (int k = 0; k < result.issues.size(); ++k) {
+        const int issuesCount = result.issues.size();
+        for (int k = 0; k < issuesCount; ++k) {
             const FormatIssue & issue = result.issues.at(k);
             const QString line = QString(QLL("%1:%2: %3: %4")).arg(path).arg(issue.line)
                 .arg(QString::fromLatin1(issue.rule), issue.message);
@@ -684,7 +691,8 @@ static int logResults(
             code = qMax(code, int(ExitDirty));
         }
         // Prints inline-configuration warnings onto diagnostic output stream.
-        for (int k = 0; k < result.warnings.size(); ++k) {
+        const int warningsCount = result.warnings.size();
+        for (int k = 0; k < warningsCount; ++k) {
             logger->logDiagnostic(result.warnings.at(k).message);
         }
     }
@@ -943,7 +951,8 @@ int main(
     if (parser.isSet(listRulesOption)) {
         const QList<const FormatRule * > all = formatter.rules();
         // Lists one rule per output line in canonical execution order.
-        for (int i = 0; i < all.size(); ++i) {
+        const int allCount = all.size();
+        for (int i = 0; i < allCount; ++i) {
             logger.logLine(
                 QString::fromLatin1(all.at(i)->name())
                     + QLatin1Char('\t')
@@ -986,7 +995,8 @@ int main(
     config.adds = logicalPaths(parser.values(configAddOption));
     const QStringList includes = logicalPaths(parser.values(includeOption));
     // Normalizes each `-I` include directory to an absolute cleaned path.
-    for (int i = 0; i < includes.size(); ++i) {
+    const int includesCount = includes.size();
+    for (int i = 0; i < includesCount; ++i) {
         config.includePaths << QDir::cleanPath(
             QFileInfo(includes.at(i)).absoluteFilePath()
         );
@@ -999,13 +1009,15 @@ int main(
     QStringList specs;
     const QStringList specLists = parser.values(specsOption);
     // Collects comma-separated `--specs` names in order without duplicates.
-    for (int i = 0; i < specLists.size(); ++i) {
+    const int specListsCount = specLists.size();
+    for (int i = 0; i < specListsCount; ++i) {
         const QStringList names = specLists.at(i).split(
             QLatin1Char(','),
             QString::SkipEmptyParts
         );
         // Trims each spec name and appends previously unseen entries.
-        for (int k = 0; k < names.size(); ++k) {
+        const int namesCount = names.size();
+        for (int k = 0; k < namesCount; ++k) {
             const QString name = names.at(k).trimmed();
             // Deduplicates non-empty qmake spec names.
             if ( ! name.isEmpty() && ! specs.contains(name)) {
@@ -1043,7 +1055,8 @@ int main(
     }
     const QStringList projectFolders = projectFiles.includePaths();
     // Merges project include folders discovered by qmake after `-I` paths.
-    for (int i = 0; i < projectFolders.size(); ++i) {
+    const int projectFoldersCount = projectFolders.size();
+    for (int i = 0; i < projectFoldersCount; ++i) {
         // Appends unseen include folders from project discovery.
         if ( ! config.includePaths.contains(projectFolders.at(i))) {
             config.includePaths << projectFolders.at(i);
@@ -1051,7 +1064,8 @@ int main(
     }
     const QStringList assignments = parser.values(configOption);
     // Normalizes `-c=...` spellings by stripping any leading `=` separator.
-    for (int i = 0; i < assignments.size(); ++i) {
+    const int assignmentsCount = assignments.size();
+    for (int i = 0; i < assignmentsCount; ++i) {
         QString assignment = assignments.at(i);
         // Strips leading `=` introduced by `-c=key=value` short syntax.
         if (assignment.startsWith(QLatin1Char('='))) {
@@ -1087,7 +1101,8 @@ int main(
     QStringList folders;
     const QStringList dirs = logicalPaths(parser.values(dirOption));
     // Validates `--dir` paths as existing directories and registers them.
-    for (int i = 0; i < dirs.size(); ++i) {
+    const int dirsCount = dirs.size();
+    for (int i = 0; i < dirsCount; ++i) {
         // Aborts if an explicit `--dir` argument does not name a directory.
         if ( ! QFileInfo(dirs.at(i)).isDir()) {
             logger.logError(QString(QLL("not a directory: %1"))
@@ -1099,7 +1114,8 @@ int main(
     QStringList files;
     const QStringList paths = logicalPaths(parser.positionalArguments());
     // Classifies positional arguments into explicit directories or files.
-    for (int i = 0; i < paths.size(); ++i) {
+    const int pathsCount = paths.size();
+    for (int i = 0; i < pathsCount; ++i) {
         const QString & path = paths.at(i);
         // Handles trailing-slash directory arguments separately from files.
         if (isDirectorySpelling(path)) {
@@ -1126,7 +1142,8 @@ int main(
     }
     QHash<QString, FormatFileConfig > sourceSettings;
     // Seeds ignore traversal caches along each explicitly named directory.
-    for (int i = 0; i < folders.size(); ++i) {
+    const int foldersCount = folders.size();
+    for (int i = 0; i < foldersCount; ++i) {
         ignores.addExplicitPath(folders.at(i));
     }
 
@@ -1155,7 +1172,8 @@ int main(
     if (parser.isSet(skipIgnoredOption)) {
         QStringList keptFiles;
         // Drops explicitly named files matched by `.formatignore`/`.gitignore`.
-        for (int i = 0; i < files.size(); ++i) {
+        const int filesCount = files.size();
+        for (int i = 0; i < filesCount; ++i) {
             // Keeps files not matched by any exclusion rule.
             if (ignores.excludingRule(files.at(i), false).isEmpty()) {
                 keptFiles << files.at(i);
@@ -1163,7 +1181,8 @@ int main(
         }
         QStringList keptFolders;
         // Drops explicitly named folders matched by active ignore rules.
-        for (int i = 0; i < folders.size(); ++i) {
+        const int foldersTotal = folders.size();
+        for (int i = 0; i < foldersTotal; ++i) {
             // Keeps directories not excluded by active ignore patterns.
             if (ignores.excludingRule(folders.at(i), true).isEmpty()) {
                 keptFolders << folders.at(i);
@@ -1188,7 +1207,8 @@ int main(
         named << folders;
         int excluded = 0;
         // Warns on each explicitly requested path covered by an ignore rule.
-        for (int i = 0; i < named.size(); ++i) {
+        const int namedCount = named.size();
+        for (int i = 0; i < namedCount; ++i) {
             const QString rule = ignores.excludingRule(
                 named.at(i),
                 QFileInfo(named.at(i)).isDir()
@@ -1218,7 +1238,8 @@ int main(
         }
     }
     // Walks each requested directory and adds matching source files.
-    for (int i = 0; i < folders.size(); ++i) {
+    const int foldersSize = folders.size();
+    for (int i = 0; i < foldersSize; ++i) {
         const QString root = QDir::cleanPath(folders.at(i));
         const QStringList found = ignores.findFiles(
             root,
@@ -1230,7 +1251,8 @@ int main(
             QFileInfo(root).absoluteFilePath()
         );
         // Filters discovered files against `[General] extensions`.
-        for (int f = 0; f < found.size(); ++f) {
+        const int foundCount = found.size();
+        for (int f = 0; f < foundCount; ++f) {
             bool matches = false;
             // Evaluates source extension matchers and fails on config errors.
             if ( ! matchesSource(
@@ -1257,7 +1279,8 @@ int main(
         files
     );
     // Filters unignored `--project` files against source extension rules.
-    for (int i = 0; i < projectSources.size(); ++i) {
+    const int projectSourcesCount = projectSources.size();
+    for (int i = 0; i < projectSourcesCount; ++i) {
         bool matches = false;
         // Evaluates `[General] extensions` for each discovered project file.
         if ( ! matchesSource(
@@ -1283,7 +1306,8 @@ int main(
         changed.sort();
         QStringList sources;
         // Filters changed git files by extension configuration.
-        for (int i = 0; i < changed.size(); ++i) {
+        const int changedCount = changed.size();
+        for (int i = 0; i < changedCount; ++i) {
             bool matches = false;
             // Checks `[General] extensions` for each modified file in diff.
             if ( ! matchesSource(
@@ -1407,7 +1431,8 @@ int main(
         }
         QList<QByteArray > before;
         // Snapshots bytes of each requested file before handing off to agent.
-        for (int i = 0; i < asked.size(); ++i) {
+        const int askedCount = asked.size();
+        for (int i = 0; i < askedCount; ++i) {
             before << readFile(asked.at(i));
         }
         output.flush();
@@ -1420,7 +1445,8 @@ int main(
         answered = true;
         QStringList changed;
         // Identifies which requested files the agent actually modified.
-        for (int i = 0; i < asked.size(); ++i) {
+        const int askedTotal = asked.size();
+        for (int i = 0; i < askedTotal; ++i) {
             // Re-formats only files whose content changed since snapshot.
             if (readFile(asked.at(i)) != before.at(i)) {
                 changed << asked.at(i);
@@ -1444,11 +1470,13 @@ int main(
     {
         int errorCount = 0;
         int warningCount = 0;
-        for (int i = 0; i < results.size(); ++i) {
+        const int resultsCount = results.size();
+        for (int i = 0; i < resultsCount; ++i) {
             if ( ! results.at(i).error.isEmpty()) {
                 ++errorCount;
             }
-            for (int k = 0; k < results.at(i).issues.size(); ++k) {
+            const int issuesCount = results.at(i).issues.size();
+            for (int k = 0; k < issuesCount; ++k) {
                 if (results.at(i).issues.at(k).isError) {
                     ++errorCount;
                 }

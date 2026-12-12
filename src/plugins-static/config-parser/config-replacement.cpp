@@ -35,7 +35,8 @@ bool Config::Replacement::parse(
     QString literal;
     // Scan the template string into alternating
     // literal chunks and group indices.
-    for (int i = 0; i < text.size(); ++i) {
+    const int textCount = text.size();
+    for (int i = 0; i < textCount; ++i) {
         const QChar c = text.at(i);
         // Append plain characters or a trailing backslash
         // directly to the current literal.
@@ -103,7 +104,8 @@ QString Config::Replacement::apply(
         const QRegularExpressionMatch match = matches.next();
         result += subject.midRef(last, match.capturedStart() - last);
         // Emit every literal piece followed by its optional captured substring.
-        for (int i = 0; i < this->m_literals.size(); ++i) {
+        const int literalsCount = this->m_literals.size();
+        for (int i = 0; i < literalsCount; ++i) {
             result += this->m_literals.at(i);
             // Append the referenced capture text
             // when this chunk precedes a group.

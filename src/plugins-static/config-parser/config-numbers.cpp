@@ -54,7 +54,8 @@ QList<qint64 > Config::Numbers::parse(const QString & value)
     QList<qint64 > numbers;
     const QStringList parts = value.split(QLatin1Char('|'));
     // Parse each pipe-separated token into a signed 64-bit integer.
-    for (int i = 0; i < parts.size(); ++i) {
+    const int partsCount = parts.size();
+    for (int i = 0; i < partsCount; ++i) {
         bool ok = false;
         const qint64 number = parts.at(i).trimmed().toLongLong(&ok);
         // Abort and return an empty list if any part is not an integer.
@@ -90,7 +91,8 @@ Config::Match Config::Numbers::match(
     QStringList parts;
     // Validate bounds for each parsed integer
     // and rebuild normalized formatting.
-    for (int i = 0; i < numbers.size(); ++i) {
+    const int numbersCount = numbers.size();
+    for (int i = 0; i < numbersCount; ++i) {
         // Reject values outside the inclusive minimum-to-maximum bounds.
         if (numbers.at(i) < this->m_minimum
             || numbers.at(i) > this->m_maximum

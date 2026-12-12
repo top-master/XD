@@ -40,7 +40,8 @@ bool FormatProjectReader::readSpec(
         << QString(QLL("-spec"))
         << this->m_specs.at(index);
     // Parses each `.pro` project using the selected qmake mkspec.
-    for (int i = 0; i < this->m_projects.size(); ++i) {
+    const int projectsCount = this->m_projects.size();
+    for (int i = 0; i < projectsCount; ++i) {
         Project::Parser parser;
         // Stops immediately if invoking qmake on the project fails.
         if ( ! parser.run(
@@ -63,7 +64,8 @@ bool FormatProjectReader::readSpec(
 void FormatProjectReader::readFrom(int index)
 {
     // Iterates over remaining specs from `index` onward until first failure.
-    for (int s = index; s < this->m_specs.size(); ++s) {
+    const int specsCount = this->m_specs.size();
+    for (int s = index; s < specsCount; ++s) {
         QString error;
         // Saves the first qmake failure message and stops reading specs.
         if ( ! this->readSpec(s, &error)) {
