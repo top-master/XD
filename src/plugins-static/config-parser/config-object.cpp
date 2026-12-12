@@ -137,7 +137,8 @@ bool Config::CfgObject::hasDynamicValue(const QByteArray & name) const
 */
 QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
 {
-    Config::Cache::skip();
+    // Keeps the value cachable while the setting it names reads no place,
+    // which its own resolution marks (see `Config::Cache::skip()`).
     const Config::Evaluator::Context *place = this->context();
     const Config::Settings *settings = place ? place->settings() : Q_NULLPTR;
     // Require both active settings and schema metadata to resolve properties.

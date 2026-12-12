@@ -1015,6 +1015,33 @@ QVariant FormatFileConfig::resolveCached(
 }
 
 /*!
+    Builds the program that the value text of the setting @a key compiled
+    before, or names none while no ask compiled that text.
+*/
+const QStringList *FormatFileConfig::compiledProgram(const QString & key) const
+{
+    const QHash<QString, QStringList >::const_iterator known =
+        m_programCache.constFind(key);
+    // Answers the kept program, which these settings keep until a new load.
+    if (known != m_programCache.constEnd()) {
+        return &*known;
+    }
+    return Q_NULLPTR;
+}
+
+/*!
+    Keeps @a program, which the value text of the setting @a key compiled,
+    to spare the compile of each later ask of the same text.
+*/
+void FormatFileConfig::keepProgram(
+        const QString & key,
+        const QStringList & program
+    ) const
+{
+    m_programCache.insert(key, program);
+}
+
+/*!
     Resolves @a key from these settings at @a context.
 */
 QVariant FormatFileConfig::resolveSetting(
@@ -1030,11 +1057,18 @@ QVariant FormatFileConfig::resolveSetting(
         return QVariant();
     }
     const QRef<const Config::Schema > schema = FormatFileConfig::schema();
-    const Config::Key field = schema->key(key);
     const QString text = settings.value(schema, key);
+    // Answers from the program this setting's text compiled before, which
+    // spares both the compile and the schema lookup of each ask at a place.
+    const QStringList *known = this->compiledProgram(key);
+    if (known) {
+        return this->resolveCached(key, *known, context);
+    }
+    const Config::Key field = schema->key(key);
+    const bool expression = schema->isExpression(key, text, context);
     // Resolves non-expression values via literal
     // matchers or direct schema cast.
-    if ( ! schema->isExpression(key, text, context)) {
+    if ( ! expression) {
         // Checks key matchers for a fast context-aware literal conversion.
         const int matchersCount = field.matchers.size();
         for (int i = 0; i < matchersCount; ++i) {
@@ -1073,6 +1107,11 @@ QVariant FormatFileConfig::resolveSetting(
     if ( ! context->lastCompiled()) {
         context->markResolveFailed(context->lastErrorForCompile());
         return QVariant();
+    }
+    // Keeps the program of a setting that reads its place, which the next
+    // ask of the same text answers without another compile.
+    if (expression) {
+        this->keepProgram(key, program);
     }
     return this->resolveCached(key, program, context);
 }
@@ -1558,6 +1597,7 @@ bool FormatFileConfig::fromParser(
 {
     fileConfig->settings = parser.settings();
     fileConfig->m_expressionCache.clear();
+    fileConfig->m_programCache.clear();
     const FormatSettingsContext settingsContext(fileConfig);
     const Config::Evaluator::Context *previousContext = parser.setContext(
         &settingsContext

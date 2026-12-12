@@ -191,11 +191,19 @@ public:
 private:
 
     bool computedHasExpression(const QString & key) const;
+    const QStringList *compiledProgram(const QString & key) const;
+    void keepProgram(
+            const QString & key,
+            const QStringList & program
+        ) const;
 
     mutable Config::Cache m_cache;
     /// Remembers the kind of each setting that the settings give it, which
     /// `hasExpression()` makes out anew for each ask otherwise.
     mutable QHash<QString, bool > m_expressionCache;
+    /// Remembers the program that each setting's text compiled, which
+    /// `resolveSetting()` compiles anew for each ask otherwise.
+    mutable QHash<QString, QStringList > m_programCache;
 };
 
 #endif // FORMAT_FILE_CONFIG_H

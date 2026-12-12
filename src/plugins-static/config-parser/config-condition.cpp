@@ -1968,7 +1968,12 @@ bool calculate(
             }
         } else if (item.startsWith(QLL("r:"))) {
             // Invoke a `Config::Scopes` member path with stacked arguments.
-            Config::Cache::skip();
+            // A `cfg.` read marks the place through the setting it names,
+            // which that setting's own resolution does (see
+            // `Config::Cache::skip()`); every other member reads it here.
+            if ( ! item.startsWith(QLL("r:cfg."))) {
+                Config::Cache::skip();
+            }
             // Calls a member of an object of `Config::Scopes`.
             const int split = item.lastIndexOf(QLatin1Char(':'));
             const QStringList path = item.mid(2, split - 2)

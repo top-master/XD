@@ -54,6 +54,11 @@ FormatArgsArray *FormatTemplateObject::args() const
 QVariant FormatTemplateObject::dynamicValue(const QByteArray & name) const
 {
     bool valid = false;
+    // Answers no name but a `$1`, `$2`, and the like: a lookup of another
+    // name reads no place, and builds no arguments.
+    if ( ! name.startsWith('$')) {
+        return QVariant();
+    }
     const int index = name.mid(1).toInt(&valid) - 1;
     FormatArgsArray *arguments = this->args();
     // Return invalid when the placeholder index is out of bounds or unset.
