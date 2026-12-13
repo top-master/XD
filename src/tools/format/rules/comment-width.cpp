@@ -71,6 +71,18 @@ static FormatFileConfig commentSettingsAt(
     ).toString();
     config.wrapComma = comma == QLL("hard") ? FormatFileConfig::WrapCommaHard
                                             : FormatFileConfig::WrapCommaSoft;
+    const QString dot = settingValueAt(
+        document,
+        offset,
+        QString(QLL("comments.wrapDot")),
+        QString(config.wrapDot == FormatFileConfig::WrapDotAlways
+            ? QLL("always")
+            : config.wrapDot == FormatFileConfig::WrapDotSoft
+                ? QLL("soft") : QLL("hard"))
+    ).toString();
+    config.wrapDot = dot == QLL("always") ? FormatFileConfig::WrapDotAlways
+        : dot == QLL("soft") ? FormatFileConfig::WrapDotSoft
+                             : FormatFileConfig::WrapDotHard;
     const QString target = settingValueAt(
         document,
         offset,
@@ -275,7 +287,24 @@ QStringList FormatCommentWidthRule::wrap(
             const bool wordComma = before == QLatin1Char(',')
                 && (i < 2 || rest.at(i - 2) != QLatin1Char(')'))
                 && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;
-            const int window = wordComma ? fileConfig.wrapEmptyLimit : 25;
+            // A `.` of a name such as `section.key` carries no space after
+            // it, hence no sentence dot reaches here.
+            const bool sentenceDot = before == QLatin1Char('.')
+                && i >= 2
+                && rest.at(i - 2).isLetterOrNumber();
+            // `soft` treats a sentence's `.` like a word's `,`, `hard` like
+            // the other punctuation, and `always` ends the line after it.
+            int window = 25;
+            if (wordComma
+                || (sentenceDot
+                    && fileConfig.wrapDot == FormatFileConfig::WrapDotSoft)
+            ) {
+                window = fileConfig.wrapEmptyLimit;
+            } else if (sentenceDot
+                && fileConfig.wrapDot == FormatFileConfig::WrapDotAlways
+            ) {
+                window = column;
+            }
             // Record the punctuation break closest to column inside
             // the preferred window.
             if ((afterPunctuation

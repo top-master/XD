@@ -4235,6 +4235,33 @@ void tst_FormatRules::testCommentWidth_shouldWrap_data()
                 "        // of which only the last answers; the first two are loopback\n"
                 "        // addresses where server-dummy drops each connection attempt.\n"
         );
+    QTest::newRow("dot after a sentence, hard, the default")
+        << QString(QLL("[Comments]\nwrapMax = 60\ntarget = any\n"))
+        << QByteArray(
+            "// First clause of a fairly long note ends. And more words follow here.\n"
+        )
+        << QByteArray(
+            "// First clause of a fairly long note ends.\n"
+                "// And more words follow here.\n"
+        );
+    QTest::newRow("dot after a sentence, soft")
+        << QString(QLL("[Comments]\nwrapMax = 60\nwrapDot = soft\ntarget = any\n"))
+        << QByteArray(
+            "// First clause of a fairly long note ends. And more words follow here.\n"
+        )
+        << QByteArray(
+            "// First clause of a fairly long note ends. And more\n"
+                "// words follow here.\n"
+        );
+    QTest::newRow("dot after a sentence, always, past the other punctuation window")
+        << QString(QLL("[Comments]\nwrapMax = 80\nwrapDot = always\ntarget = any\n"))
+        << QByteArray(
+            "// A short note ends here. And then a long second sentence follows to fill the line up.\n"
+        )
+        << QByteArray(
+            "// A short note ends here.\n"
+                "// And then a long second sentence follows to fill the line up.\n"
+        );
     QTest::newRow("short line takes a long next word")
         << QString(QLL("[Comments]\ntarget = any\n"))
         << QByteArray(
@@ -6586,8 +6613,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "        QString(QLL(\"structure.typedefSuper\")),\n"
                 "        fileConfig.typedefSuperProgram,\n"
                 "        &context\n"
-                "    )\n"
-                "        .toString();\n"
+                "    ).toString();\n"
                 "    const QString alt = fileConfig.resolveCached(\n"
                 "        QString(QLL(\"structure.typedefSuper\")),\n"
                 "        fileConfig.typedefSuperProgram,\n"
@@ -6595,6 +6621,45 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "    ).toString();\n"
                 "}\n"
         );
+    QTest::newRow("line-join joins a member that follows a line of closing brackets")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    const QByteArray header = m_source.mid(\n"
+                "        node->startOffset,\n"
+                "        bodyFrom - node->startOffset\n"
+                "    )\n"
+                "        .trimmed();\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    const QByteArray header = m_source.mid(\n"
+                "        node->startOffset,\n"
+                "        bodyFrom - node->startOffset\n"
+                "    ).trimmed();\n"
+                "}\n");
+    QTest::newRow("line-join keeps a member that already follows closing brackets")
+        << QString(QLL("line-join,operator-wrap,args-wrap"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    const QByteArray header = m_source.mid(\n"
+                "        node->startOffset,\n"
+                "        bodyFrom - node->startOffset\n"
+                "    ).trimmed();\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    const QByteArray header = m_source.mid(\n"
+                "        node->startOffset,\n"
+                "        bodyFrom - node->startOffset\n"
+                "    ).trimmed();\n"
+                "}\n");
     QTest::newRow("joinChain=always overrides wrapSubChain and wrapChainAt")
         << QString(QLL("line-join,operator-wrap,args-wrap"))
         << QString(QLL("a.cpp"))
@@ -6665,8 +6730,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                    QString(QLL(\"structure.typedefSuper\")),\n"
                 "                    fileConfig.typedefSuperProgram,\n"
                 "                    &context\n"
-                "                )\n"
-                "                .toString();\n"
+                "                ).toString();\n"
                 "            const QString alt = fileConfig.anVeryLongFirstMemberName()\n"
                 "                .resolveCached(\n"
                 "                    QString(QLL(\"structure.typedefSuper\")),\n"

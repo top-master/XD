@@ -23,6 +23,7 @@ class FormatFileConfig
 public:
 
     enum WrapComma { WrapCommaSoft, WrapCommaHard };
+    enum WrapDot { WrapDotSoft, WrapDotHard, WrapDotAlways };
     enum CommentTarget { CommentTargetLong, CommentTargetAny };
     enum CodeTarget { CodeTargetLong, CodeTargetAny };
     enum Compact { CompactNever, CompactAlways };
@@ -32,7 +33,7 @@ public:
         : refSuffix(" "), moveSuffix(FormatSpacing::keep())
         , padding("    ")
         , wrapMax(80), wrapTernaryAt(80), wrapTernaryCondition(false), joinTernary(true), wrapArgsOver(3), wrapConditionsOver(1), joinArgs(1), commentWrapMax(80), wrapExtendsForKeywords(20), wrapEmptyLimit(8)
-        , wrapComma(WrapCommaSoft), commentTarget(CommentTargetLong), codeTarget(CodeTargetLong)
+        , wrapComma(WrapCommaSoft), wrapDot(WrapDotHard), commentTarget(CommentTargetLong), codeTarget(CodeTargetLong)
         , compact(CompactNever), reusePadding(CompactNever)
         , joinChain(CompactNever)
         , docTagSign('@'), nameMismatch(Config::NameMismatchWarn)
@@ -158,6 +159,7 @@ public:
     int wrapExtendsForKeywords;
     int wrapEmptyLimit;
     WrapComma wrapComma;
+    WrapDot wrapDot;
     CommentTarget commentTarget;
     CodeTarget codeTarget;
     QStringList wrapMistakes;

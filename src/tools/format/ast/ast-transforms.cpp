@@ -1104,12 +1104,17 @@ void collectLineJoin(
                             source->symbols().at(cursor).from
                         );
                     }
+                    // A member may follow a line that holds only closing
+                    // brackets, hence that join goes on, and only a later
+                    // member follows `[Structure] wrapSubChain`.
                     if ( ! joinsFirst
                         && ! chainOperators.isEmpty()
                         && ! conditions.joinsChain(
                             chainFirst,
                             chainLast,
                             chainOperators)
+                        && ! isClosingLine(source->codeLineText(
+                            source->symbolEndLine(cursor)))
                     ) {
                         break;
                     }

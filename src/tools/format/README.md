@@ -260,6 +260,13 @@ wrapSpecifiers = {
   break after a word's `,` only within `wrapEmptyLimit` columns of the wrap
   column; `hard` lets it break there within the 25 columns of the other
   punctuation. A `),` counts as its `)` either way.
+- `wrapDot` (in `[Comments]`): what a comment line does with the `.` that
+  ends a sentence. `hard` (the default) counts it as the other punctuation:
+  a line breaks after it within 25 columns of the wrap column. `soft` counts
+  it as a word's `,`: a line breaks after it within `wrapEmptyLimit` columns
+  only. `always` breaks after it wherever it stands before that column, hence
+  each sentence ends a line. A `.` of a name such as `section.key` counts
+  not, since no space follows it.
 - `target` (in `[Comments]`): `long` (the default) wraps again only a comment
   paragraph with a line past `wrapMax`; `any` also wraps one whose lines leave
   room unused (see "Wrapping comments" below). `--any-comment` sets `any`.

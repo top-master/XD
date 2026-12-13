@@ -64,6 +64,11 @@
     * `wrapComma` (`[Comments]`): `soft` (the default) lets a line break
       after a word's `,` only within `wrapEmptyLimit` columns of the wrap
       column, and `hard` within the 25 columns of the other punctuation;
+    * `wrapDot` (`[Comments]`): `hard` (the default) breaks a line after a
+      sentence's `.` within the 25 columns of the other punctuation, `soft`
+      within `wrapEmptyLimit` columns only, and `always` wherever it stands
+      before the column; a `.` of a name such as `section.key` counts not,
+      since no space follows it;
     * `target` (`[Comments]`): `long` (the default) rewraps only a comment
       paragraph that has a line past the limit, and `any` also one whose
       lines leave room unused (see FormatCommentWidthRule); the command line's
@@ -838,6 +843,12 @@ FormatSchema::FormatSchema()
         QString(QLL("wrapComma")),
         QStringList() << QString(QLL("soft")) << QString(QLL("hard")),
         QString(QLL("soft"))
+    );
+    comments.addKey(
+        QString(QLL("wrapDot")),
+        QStringList() << QString(QLL("soft")) << QString(QLL("hard"))
+                      << QString(QLL("always")),
+        QString(QLL("hard"))
     );
     comments.addKey(
         QString(QLL("target")),
@@ -1766,6 +1777,9 @@ bool FormatFileConfig::fromParser(
         .toInt();
     fileConfig->wrapComma = parser.value(QString(QLL("comments.wrapComma")))
             == QLL("hard") ? WrapCommaHard : WrapCommaSoft;
+    const QString wrapDot = parser.value(QString(QLL("comments.wrapDot")));
+    fileConfig->wrapDot = wrapDot == QLL("always") ? WrapDotAlways
+        : wrapDot == QLL("soft") ? WrapDotSoft : WrapDotHard;
     fileConfig->commentTarget = parser.value(QString(QLL("comments.target")))
             == QLL("any") ? CommentTargetAny : CommentTargetLong;
     fileConfig->codeTarget = parser.value(QString(QLL("structure.target")))
