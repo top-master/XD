@@ -283,9 +283,9 @@ QString mapProse(
 }
 
 /*!
-    Groups the comments of @a document into whole comments: the `//` comments
-    on lines of their own that follow each other at one column, with the same
-    doc-comment marker, form one group, and every other
+    Groups the comments of @a document into whole comments: the `//`
+    comments on lines of their own that follow each other at one column,
+    with the same doc-comment marker, form one group, and every other
     comment forms a group of its own.
 */
 QList<QList<int > > commentGroups(
@@ -379,8 +379,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
                 directive.kind = FormatConfigDirective::Add;
                 prefix = sizeof("Format rule:") - 1;
             } else if (text == "Format rule end.") {
-                // Emits explicit `Format rule end.`
-                // block terminator immediately.
+                // Emits explicit `Format rule end.` block
+                // terminator immediately.
                 directive.kind = FormatConfigDirective::End;
                 directives.append(directive);
                 continue;
@@ -395,8 +395,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
                 if (name.endsWith('.')) {
                     name.chop(1);
                 }
-                // Accepts common `@formater` typo
-                // and normalizes to `@formatter`.
+                // Accepts common `@formater` typo and
+                // normalizes to `@formatter`.
                 if (name.startsWith("@formater")) {
                     name.replace(0, sizeof("@formater") - 1, "@formatter");
                 }
@@ -452,8 +452,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
                     if (formatterAlias) {
                         directive.lines.appendCompact(lines.at(end).text);
                     } else {
-                        // Stores standard `Format rule`
-                        // config body line verbatim.
+                        // Stores standard `Format rule` config
+                        // body line verbatim.
                         directive.lines.append(lines.at(end).text);
                     }
                     ++end;
@@ -464,8 +464,8 @@ QList<FormatConfigDirective > configDirectives(const FormatDocument *document)
                         + lines.at(end).text.size();
                     lineIndex = end;
                 } else {
-                    // Discards incomplete directive
-                    // lines without closing fence.
+                    // Discards incomplete directive lines
+                    // without closing fence.
                     directive.lines.clear();
                 }
             } else if ( ! body.isEmpty()) {
@@ -644,9 +644,9 @@ Q_GLOBAL_STATIC_WITH_ARGS(
 )
 
 /*!
-    Tells whether @a word of a comment (with any punctuation around it) is a
-    code keyword rather than a plain word: a name in backticks, or one that
-    carries the marks of code, such as `readAll()` or
+    Tells whether @a word of a comment (with any punctuation around it)
+    is a code keyword rather than a plain word: a name in backticks,
+    or one that carries the marks of code, such as `readAll()` or
     `QSslConfiguration::setSessionTicketKey`.
 */
 bool isCodeWord(const QString & word)
@@ -756,9 +756,8 @@ Q_GLOBAL_STATIC_WITH_ARGS(
 
 /*!
     Tells whether @a comment is a label of a known form for the `}` of a
-    namespace: `// namespace`, `// end namespace xyz`, or
-    `// end of namespace xyz`, in any case, with the name in quotes or none,
-    and with or without a period.
+    namespace: `// namespace`, `// end namespace xyz`, or `// end of namespace xyz`,
+    in any case, with the name in quotes or none, and with or without a period.
 */
 bool isNamespaceLabel(const QByteArray & comment)
 {

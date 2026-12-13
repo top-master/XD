@@ -23,8 +23,8 @@
     * `assignments` (`-c` and `--config`): `<section>.<key>=<value>`
       settings, read last;
     * `includePaths` (`-I` and `-i`): the folders, besides a file's own,
-      that hold the headers its quoted `#include`s name, the way a
-      compiler searches them (see FormatDocument::findInclude());
+      that hold the headers its quoted `#include`s name, the way a compiler
+      searches them (see FormatDocument::findInclude());
     * `scheduledFiles`, `fileLineSpecs`, and `lineSpecs`: the run's file set
       and selected lines, for decisions involving another file;
     * `snapshots` and `snapshotManifest`: the original files and the manifest

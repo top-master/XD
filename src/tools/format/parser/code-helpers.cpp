@@ -382,8 +382,8 @@ bool isReferenceDeclaration(
         ) {
             hasQualifier = true;
         }
-        // Steps past a closing template argument
-        // list to the base template name.
+        // Steps past a closing template argument list to the
+        // base template name.
         if (token == RANGLE || token == GTGT) {
             // Steps back to the template's `<`.
             int depth = 0;
@@ -400,8 +400,8 @@ bool isReferenceDeclaration(
             --start;
             continue;
         }
-        // Continues backward across identifiers,
-        // scopes, pointers, and qualifiers.
+        // Continues backward across identifiers, scopes,
+        // pointers, and qualifiers.
         if (token == IDENTIFIER
             || token == SCOPE
             || token == CONST
@@ -501,8 +501,8 @@ bool isStaticVariable(
             // Decrements template depth by two for `>>` or one for `>`.
             depth -= token == GTGT ? 2 : 1;
         } else if (depth <= 0 && token == IDENTIFIER) {
-            // Checks whether this outer identifier
-            // precedes a declarator boundary.
+            // Checks whether this outer identifier precedes a
+            // declarator boundary.
             const Token next = document->token(k + 1);
             // Accepts `static Type var;` and initialized declarations.
             if (k > index + 1
@@ -715,8 +715,8 @@ void reportLongInlineBody(
     int lines = 0;
     // Counts non-empty code lines strictly between `{` and `}`.
     for (int line = document->symbolLine(brace) + 1; line < document->symbolLine(close); ++line) {
-        // Increments only when the line contains
-        // at least one non-comment symbol.
+        // Increments only when the line contains at least one
+        // non-comment symbol.
         if (document->firstSymbolOfLine(line) >= 0) {
             ++lines;
         }

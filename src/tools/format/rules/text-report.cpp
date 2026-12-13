@@ -24,11 +24,11 @@ void FormatTextReportRule::run(FormatDocument *document) const
     const int lineCount = document->lineCount();
     for (int line = 1; line <= lineCount; ++line) {
         const QString text = QString::fromUtf8(document->lineText(line));
-        // Fast-path when the file contains no
-        // inline format-suppression regions.
+        // Fast-path when the file contains no inline
+        // format-suppression regions.
         if ( ! document->hasDisabledFormatting()) {
-            // Emit one report at the line start
-            // if the pattern matches anywhere.
+            // Emit one report at the line start if the
+            // pattern matches anywhere.
             if (this->m_pattern.match(text).hasMatch()) {
                 document->report(
                     document->lineStart(line),

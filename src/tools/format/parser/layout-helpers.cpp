@@ -159,8 +159,8 @@ int wrapMaxAt(
 }
 
 /*!
-    Builds the column a conditional expression's lines wrap at,
-    `[Structure] wrapTernaryAt` at @a offset; at least 1.
+    Builds the column a conditional expression's lines wrap at, `[Structure] wrapTernaryAt`
+    at @a offset; at least 1.
 */
 int wrapTernaryAt(
         const FormatDocument *document,
@@ -546,11 +546,11 @@ bool closesEarlierLine(
     line adds one more step to its next lines, until the `,` that ends it,
     unless that line left a bracket open, closes a bracket opened on an
     earlier line, ends with a string literal, or starts with a string literal
-    (see startsWithStringLiteral()). Adjacent string literals take that extra
-    step; a bracket opened while an argument had that step keeps it for its
-    own lines. A line that starts with a
-    binary operator, right below another one that does, sits at that
-    line's indent; hence the operator lines of one chain line up.
+    (see startsWithStringLiteral()). Adjacent string literals take that
+    extra step; a bracket opened while an argument had that step keeps it
+    for its own lines. A line that starts with a binary operator, right
+    below another one that does, sits at that line's indent;
+    hence the operator lines of one chain line up.
 */
 bool hasMisplacedLines(
         const FormatDocument *document,
@@ -898,10 +898,10 @@ QList<int > loosestOperators(
 }
 
 /*!
-    Tells whether the token at @a token of @a document stands at or past
-    `[Structure] wrapArgsAt`: whether its condition (see
-    FormatScopeConditions::holds()) holds, its `spaceUsed` being the share
-    of `[Structure] wrapMax` the line uses up to right after the token.
+    Tells whether the token at @a token of @a document stands at or
+    past `[Structure] wrapArgsAt`: whether its condition
+    (see FormatScopeConditions::holds()) holds, its `spaceUsed` being the
+    share of `[Structure] wrapMax` the line uses up to right after the token.
     A list may break after such a `(`; a value may move below such an `=`.
 */
 bool reachesWrapArgsAt(
@@ -1163,8 +1163,7 @@ bool isDeclarationParen(
             break;
         }
     }
-    // Detects function-pointer declaration groups
-    // shaped like `Ret (*name)(...)`.
+    // Detects function-pointer declaration groups shaped like `Ret (*name)(...)`.
     if ( ! isOperator && document->token(name) == RPAREN) {
         const int pointerOpen = document->match(name);
         // Verifies an interior `*` and preceding return type ahead of `(*`.
@@ -1224,14 +1223,14 @@ bool isDeclarationParen(
                     break;
                 }
             }
-            // Rejects relational `a > fn(x)` comparisons
-            // misread as template return.
+            // Rejects relational `a > fn(x)` comparisons misread
+            // as template return.
             if ( ! closed) {
                 return false;
             }
         }
-        // Screens local function or block scopes
-        // against comparison or binary heads.
+        // Screens local function or block scopes against
+        // comparison or binary heads.
         if (scope == FormatDocument::FunctionScope
             || scope == FormatDocument::BlockScope
         ) {
@@ -1599,17 +1598,17 @@ bool joinsClosingLine(
 /*!
     Tells whether the layout keeps the lines the user broke the list over,
     from the token @a open of @a document to its closing token @a close,
-    whose items are @a arguments: the settings @a fileConfig take
-    `[Structure] target` as `long`, and the lines look meant:
+    whose items are @a arguments: the settings @a fileConfig take `[Structure] target`
+    as `long`, and the lines look meant:
 
-    * each item sits whole on one line;
-    * none of them passes the wrap column (see wrapColumn());
-    * no item of a later line starts past the end of the line above, which
+    * each item sits whole on one line; none of them passes the wrap column
+    * (see wrapColumn()); no item of a later line starts past the end of
+    * the line above, which
       leaves room the user did not use;
     * each line holds the average count of items per line, rounded, or the
-      last line fewer, as no more items may follow; unless
-      `[Structure] wrapMistakes`, asked at the list through @a conditions,
-      picks `never`.
+      last line fewer, as no more items may follow;
+      unless `[Structure] wrapMistakes`, asked at the list through
+      @a conditions, picks `never`.
 
     For a line that strays from that average, @a joinCount gets the count of
     items per line `wrapMistakes` lays the list out with: the average for
@@ -1989,8 +1988,7 @@ static int enclosingBracket(
 
 /*!
     @code
-    // Recognizes both plain and template-parameterized calls:
-    fn(a, b);
+    // Recognizes both plain and template-parameterized calls: fn(a, b);
     QSharedPointer<const Config::ValueMatcher >(new Config::Choice(...));
     @endcode
 
@@ -2216,11 +2214,11 @@ int controlKeywordFor(
 }
 
 /*!
-    Finds a statement starting on @a line of @a document and gives
-    its first token to @a first and its `;` to @a last. Returns false unless
-    the statement ends with its only top-level `;` on the same line or
-    the closing line of a nested expression,
-    holds no comment, and is no control statement.
+    Finds a statement starting on @a line of @a document and gives its
+    first token to @a first and its `;` to @a last.
+    Returns false unless the statement ends with its only top-level `;` on
+    the same line or the closing line of a nested expression, holds no comment,
+    and is no control statement.
 */
 bool findWholeStatement(
         const FormatDocument *document,
@@ -2715,10 +2713,10 @@ static int statementLine(
     Finds the group that the token at @a index of @a document belongs to:
     the innermost `(` or `[` still open before it, or a braced initializer,
     else the start of its statement. Past a preprocessor line, only a
-    matching open bracket that spans it makes a group; otherwise the
-    statement's start is found past the directive lines (see
-    statementLine()). Returns that bracket's index, or -1 for the statement,
-    and gives the line that opened the group to @a base; sets
+    matching open bracket that spans it makes a group;
+    otherwise the statement's start is found past the directive lines
+    (see statementLine()). Returns that bracket's index, or -1 for the
+    statement, and gives the line that opened the group to @a base; sets
     @a keepsIndent for a group whose lines align under its first item.
 */
 int continuationGroup(
@@ -2831,9 +2829,8 @@ bool isForCondition(
 
 /*!
     @code
-    // Nested parentheses inside a control condition step 4 spaces per opener
-    // (skipping compacted double openers when compact = always):
-    if ( ! ((a
+    // Nested parentheses inside a control condition step 4 spaces per opener //
+    (skipping compacted double openers when compact = always): if ( ! ((a
                 && b)
             || c)) {
     @endcode
@@ -2888,8 +2885,8 @@ int conditionSteps(
                         if (reusedParents.contains(cur)) {
                             ++steps;
                         }
-                        // Removes the extra step contributed
-                        // by the compacted `(`.
+                        // Removes the extra step contributed by
+                        // the compacted `(`.
                         if (document->symbolLine(cur) == base) {
                             --steps;
                         }
@@ -2976,8 +2973,8 @@ QByteArray oneLineTokens(
             ) {
                 gap.clear();
             } else if (gap.contains('\n')) {
-                // Collapses line breaks to nothing
-                // inside delimiters or a comma.
+                // Collapses line breaks to nothing inside
+                // delimiters or a comma.
                 const bool isTight = before == LPAREN
                     || before == LBRACK
                     || after == RPAREN

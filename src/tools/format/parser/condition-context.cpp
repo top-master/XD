@@ -339,10 +339,10 @@ void FormatConditionContext::setGlobalObjects(Config::Scopes::Scope *scope)
 }
 
 /*!
-    Pushes the scope of a count setting (`wrapArgsOver`,
-    `wrapConditionsOver` and `joinArgs`), whose conditions alone may say
-    `value` (see value()); a caller holds it while it compiles or evaluates
-    such a setting, and `value` goes with the last pointer to it.
+    Pushes the scope of a count setting (`wrapArgsOver`, `wrapConditionsOver`
+    and `joinArgs`), whose conditions alone may say `value` (see value());
+    a caller holds it while it compiles or evaluates such a setting,
+    and `value` goes with the last pointer to it.
 */
 QSharedPointer<Config::Scopes::Scope > FormatConditionContext::pushCountScope()
 {

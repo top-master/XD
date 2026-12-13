@@ -43,8 +43,8 @@ FormatScopeConditions::FormatScopeConditions(const FormatDocument *document)
 /*!
     Builds the names a condition takes, each one true at a token when:
 
-    * `always`: always, and `never`: never;
-    * `already-existing`: the token is a member name that already follows
+    * `always`: always, and `never`: never; `already-existing`: the
+    * token is a member name that already follows
       `this->`;
     * `is-base-member`: the token is a member name that a base class
       declares, and the scope's own class does not;
@@ -939,8 +939,8 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
                 && document->token(scopeToken) == LANGLE
             ) {
                 int depth = 0;
-                // Balances nested template brackets
-                // until depth returns to zero.
+                // Balances nested template brackets until
+                // depth returns to zero.
                 for (; scopeToken < brace; ++scopeToken) {
                     const Token angle = document->token(scopeToken);
                     depth += angle == LANGLE ? 1 : 0;
@@ -953,8 +953,8 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
                 ++scopeToken;
                 scope.isTemplate = scope.isTemplate || depth == 0;
             }
-            // Requires `<Class>::` at `scopeToken`
-            // to match outline definitions.
+            // Requires `<Class>::` at `scopeToken` to match
+            // outline definitions.
             if (token != IDENTIFIER
                 || document->token(scopeToken) != SCOPE
             ) {
@@ -999,9 +999,9 @@ FormatMemberScope FormatScopeConditions::functionScope(int brace)
 }
 
 /*!
-    Answers the index of the `{` of the outermost function body that holds
-    the token @a token, or -1 when none does (see
-    FormatDocument::enclosingFunctionBody()).
+    Answers the index of the `{` of the outermost function body that
+    holds the token @a token, or -1 when none does
+    (see FormatDocument::enclosingFunctionBody()).
 */
 int FormatScopeConditions::enclosingFunctionBody(int token) const
 {

@@ -12,8 +12,7 @@
 namespace {
 
 /*!
-    Collects unprotected comments completely
-    contained in `[offset, offset+length)`.
+    Collects unprotected comments completely contained in `[offset, offset+length)`.
 */
 QList<FormatComment > unprotectedCommentsInRange(
         const FormatDocument *document,
@@ -135,8 +134,8 @@ int lineNumberAtOffset(
 }
 
 /*!
-    Lexes `text`, returning non-comment tokens
-    and optionally collecting comments.
+    Lexes `text`, returning non-comment tokens and optionally
+    collecting comments.
 */
 Symbols tokenizeCode(
         const QByteArray & text,
@@ -436,8 +435,8 @@ QByteArray restoreCommentsInReplacement(
     if ( ! embeddedComments.isEmpty()) {
         QList<FormatComment > unmatched = comments;
         bool stripped = false;
-        // Walks reverse so removals do not invalidate
-        // earlier offsets in `text`.
+        // Walks reverse so removals do not invalidate earlier
+        // offsets in `text`.
         const int embeddedCommentsCount = embeddedComments.size();
         for (int i = embeddedCommentsCount - 1; i >= 0; --i) {
             const FormatComment & candidate = embeddedComments.at(i);
@@ -515,8 +514,8 @@ QByteArray restoreCommentsInReplacement(
         // Maps identical trailing tokens directly 1-to-1 backward from ends.
         while (beforeEnd > prefix
             && afterEnd > prefix
-            && beforeTokens.at(beforeEnd - 1) == afterTokens.at(
-                afterEnd - 1)
+            && beforeTokens.at(beforeEnd - 1)
+                == afterTokens.at(afterEnd - 1)
         ) {
             destinations[--beforeEnd] = --afterEnd;
         }
@@ -551,8 +550,8 @@ QByteArray restoreCommentsInReplacement(
                 } else if (shared.at(b + 1).at(a) >= shared.at(b).at(
                     a + 1
                 )) {
-                    // Skips unmatched original token
-                    // when `b + 1` keeps higher LCS.
+                    // Skips unmatched original token when
+                    // `b + 1` keeps higher LCS.
                     ++b;
                 } else {
                     // Skips inserted replacement token when `a + 1` keeps LCS.
@@ -749,8 +748,8 @@ QByteArray restoreCommentsInReplacement(
                 && ! newlineOutside
                 && ! eofOutside
             ) {
-                // Restores original whitespace or
-                // single space after block text.
+                // Restores original whitespace or single
+                // space after block text.
                 if (attachedEntry.role == AttachedComment::Trailing
                     && newline >= 0
                     && followingContent

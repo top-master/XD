@@ -60,8 +60,8 @@ void FormatCommentPeriodRule::runGroup(
         return;
     }
     const char end = text.at(text.size() - 1);
-    // Keep lines already ending with sentence
-    // punctuation or starting a doc command.
+    // Keep lines already ending with sentence punctuation or
+    // starting a doc command.
     if (end == '.'
         || end == '!'
         || end == '?'

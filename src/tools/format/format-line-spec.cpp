@@ -80,8 +80,8 @@ bool FormatLineSpec::resolve(
 {
     const int count = lines.size();
 
-    // Resolves `:<funcname>`.
-    // Handles git-style `:funcname` function-range specifications.
+    // Resolves `:<funcname>`. Handles git-style `:funcname`
+    // function-range specifications.
     if (spec.startsWith(QLatin1Char(':'))) {
         const QRegularExpression pattern(spec.mid(1));
         // Rejects malformed regular expressions in `:funcname` specs.

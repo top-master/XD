@@ -17,8 +17,8 @@ int lineOfOffset(
     // Binary search for the last line start at or before the target offset.
     while (low < high) {
         const int mid = low + (high - low) / 2;
-        // Narrow the search to the upper half
-        // when the midpoint precedes offset.
+        // Narrow the search to the upper half when the
+        // midpoint precedes offset.
         if (lineStarts.at(mid) <= offset) {
             low = mid + 1;
         } else {
@@ -41,8 +41,8 @@ bool hasBlankLineBetween(
         // Track each newline seen inside the gap slice.
         if (source.at(i) == '\n') {
             ++newlines;
-            // Return early once two newlines prove
-            // at least one blank line exists.
+            // Return early once two newlines prove at least one
+            // blank line exists.
             if (newlines >= 2) {
                 return true;
             }
@@ -106,8 +106,8 @@ private:
         QVector<const DocNode * > trailing;
         const AstComment *prevLeading = Q_NULLPTR;
 
-        // Partition unprinted comments into leading
-        // lines and trailing suffixes.
+        // Partition unprinted comments into leading lines and
+        // trailing suffixes.
         const int commentsCount = node->comments.size();
         for (int i = 0; i < commentsCount; ++i) {
             const AstComment *c = node->comments.at(i);
@@ -132,8 +132,8 @@ private:
                 prevLeading = c;
             } else if (c->placement == AstComment::Trailing) {
                 // Queue inline trailing comments onto the same logical line.
-                // Defer line-end comments to `lineSuffix`
-                // when hinted, else append inline.
+                // Defer line-end comments to `lineSuffix` when hinted,
+                // else append inline.
                 if (c->trailingHint) {
                     trailing.append(
                         m_arena->lineSuffix(
@@ -170,8 +170,8 @@ private:
         const int commentsCount = container->comments.size();
         for (int i = 0; i < commentsCount; ++i) {
             const AstComment *c = container->comments.at(i);
-            // Ignore non-dangling comments or comments
-            // already emitted elsewhere.
+            // Ignore non-dangling comments or comments already
+            // emitted elsewhere.
             if (c->placement != AstComment::Dangling || c->printed) {
                 continue;
             }
@@ -195,8 +195,8 @@ private:
             const QVector<AstNode * > & nodes,
             const AstNode *container)
     {
-        // Fall back to container dangling comments
-        // when no child statements exist.
+        // Fall back to container dangling comments when no
+        // child statements exist.
         if (nodes.isEmpty()) {
             return this->printDanglingComments(container);
         }
@@ -207,12 +207,12 @@ private:
         const int nodesCount = nodes.size();
         for (int i = 0; i < nodesCount; ++i) {
             const AstNode *child = nodes.at(i);
-            // Separate consecutive items and keep intentional
-            // blank lines between them.
+            // Separate consecutive items and keep intentional blank
+            // lines between them.
             if (i > 0) {
                 parts.append(m_arena->hardline());
-                // Insert an extra hardline when the source
-                // had a blank line between items.
+                // Insert an extra hardline when the source had a blank
+                // line between items.
                 if (prev
                     && hasBlankLineBetween(
                         m_source,
@@ -247,8 +247,8 @@ private:
 
     const DocNode *buildCore(const AstNode *node)
     {
-        // Emit untouched source bytes for nodes marked
-        // verbatim outside the file root.
+        // Emit untouched source bytes for nodes marked verbatim
+        // outside the file root.
         if (node->preserveVerbatim
             && node->kind != AstNode::TranslationUnit
         ) {
@@ -359,8 +359,8 @@ private:
             );
         }
         case AstNode::TemplateDecl: {
-            // Print malformed template declarations
-            // verbatim when inner is absent.
+            // Print malformed template declarations verbatim
+            // when inner is absent.
             if ( ! node->inner) {
                 return m_arena->verbatim(
                     m_source.mid(
@@ -423,8 +423,8 @@ private:
                     m_arena->text(")")
                 )
             ));
-            // Place braced bodies on the same line,
-            // else indent single statements below.
+            // Place braced bodies on the same line, else indent
+            // single statements below.
             if (node->body && (node->body->isBlock || node->needsBraces)) {
                 parts.append(m_arena->text(" "));
                 parts.append(bodyDoc);
@@ -433,8 +433,8 @@ private:
                     m_arena->concat(m_arena->hardline(), bodyDoc)
                 ));
             }
-            // Append an `else` clause when the conditional
-            // has a fallback branch.
+            // Append an `else` clause when the conditional has
+            // a fallback branch.
             if (node->elseBranch) {
                 parts.append(m_arena->text(" else "));
                 parts.append(this->build(node->elseBranch));
@@ -482,8 +482,8 @@ private:
                     m_arena->text(")")
                 )
             ));
-            // Separate braced bodies by one space,
-            // else indent the child statement.
+            // Separate braced bodies by one space, else indent
+            // the child statement.
             if (node->body->isBlock || node->needsBraces) {
                 parts.append(m_arena->text(" "));
                 parts.append(bodyDoc);

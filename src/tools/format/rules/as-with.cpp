@@ -26,8 +26,8 @@ static QString mapAsWith(
     QString result = text;
     QRegularExpressionMatchIterator it = asWithPattern()->globalMatch(text);
     QList<QRegularExpressionMatch > matches;
-    // Collect matches in reverse order so that
-    // replacements preserve earlier offsets.
+    // Collect matches in reverse order so that replacements
+    // preserve earlier offsets.
     while (it.hasNext()) {
         matches.prepend(it.next());
     }

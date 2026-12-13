@@ -416,8 +416,8 @@ bool FormatDocument::setInlineConfiguration(
         }
         // Pushes, pops, or mutates layered config according to directive kind.
         if (directive.kind == FormatConfigDirective::Begin) {
-            // Ignores unmatched begin blocks rather
-            // than corrupting stack depth.
+            // Ignores unmatched begin blocks rather than
+            // corrupting stack depth.
             if ( ! matched.at(i)) {
                 continue;
             }
@@ -545,8 +545,8 @@ QList<FormatIssue > FormatDocument::inlineWarnings(bool verbose) const
 }
 
 /*!
-    Tokenizes the text, then lists its line starts, its
-    code tokens, and its comments.
+    Tokenizes the text, then lists its line starts, its code
+    tokens, and its comments.
 */
 void FormatDocument::analyze()
 {

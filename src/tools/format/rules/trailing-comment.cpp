@@ -43,8 +43,8 @@ void FormatTrailingCommentRule::runGroup(
     const int line = document->commentLine(index);
     const int end = comment.offset + comment.length;
     const int lineEnd = document->lineEnd(line);
-    // Report multi-line trailing comments instead
-    // of automatically hoisting them.
+    // Report multi-line trailing comments instead of
+    // automatically hoisting them.
     if (document->commentEndLine(index) != line) {
         document->report(
             comment.offset,
@@ -87,8 +87,8 @@ void FormatTrailingCommentRule::runGroup(
     // qualifier of a wrapped signature.
     if (line > 0) {
         const QByteArray above = document->lineText(line - 1).trimmed();
-        // Avoid hoisting above a continuation line
-        // that belongs to a header above.
+        // Avoid hoisting above a continuation line that belongs
+        // to a header above.
         if ( ! above.isEmpty()
             && ! above.endsWith(';')
             && ! above.endsWith('{')
@@ -102,8 +102,8 @@ void FormatTrailingCommentRule::runGroup(
 
     // Turns a trailing doc marker into a leading one.
     QByteArray text = document->commentText(index);
-    // Strip the `<` back-reference marker when
-    // converting to a leading doc comment.
+    // Strip the `<` back-reference marker when converting to a
+    // leading doc comment.
     if (text.startsWith("///<")
         || text.startsWith("//!<")
         || text.startsWith("/**<")

@@ -60,8 +60,8 @@ static QString backtickNames(
             || name.contains(QLL("::"));
         const bool isKnown = names->contains(name)
             && codeLikePattern()->match(name).hasMatch();
-        // Skip plain prose words that are neither
-        // chains, calls, nor known symbols.
+        // Skip plain prose words that are neither chains, calls,
+        // nor known symbols.
         if ( ! isChain && (chainsOnly || ( ! isCall && ! isKnown))) {
             continue;
         }
@@ -175,8 +175,8 @@ void FormatCodeBackticksRule::runGroup(
             // Inspect every code-like match on this doc line for arrow chains.
             while (chains.hasNext()) {
                 const QString chain = chains.next().captured(1);
-                // Report member chains so an AI pass
-                // can replace them with links.
+                // Report member chains so an AI pass can
+                // replace them with links.
                 if (chain.contains(QLL("->"))) {
                     document->request(
                         lines.at(i).offset,

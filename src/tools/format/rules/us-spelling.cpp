@@ -113,8 +113,8 @@ static QString mapSpelling(
         const QRegularExpression & word = pairs.at(p).british;
         const QString us = QString::fromLatin1(pairs.at(p).us);
         int at = 0;
-        // Replace each whole-word match sequentially
-        // while advancing past replacements.
+        // Replace each whole-word match sequentially while advancing
+        // past replacements.
         for (;;) {
             const QRegularExpressionMatch found = word.match(result, at);
             // Stop scanning once no further matches of this word remain.
@@ -122,8 +122,8 @@ static QString mapSpelling(
                 break;
             }
             QString spelled = us;
-            // Preserve leading capitalization when
-            // the source word started uppercase.
+            // Preserve leading capitalization when the source word
+            // started uppercase.
             if (result.at(found.capturedStart()).isUpper()) {
                 spelled[0] = spelled.at(0).toUpper();
             }

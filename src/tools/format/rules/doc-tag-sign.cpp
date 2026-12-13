@@ -149,8 +149,8 @@ void FormatDocTagSignRule::runGroup(
     bool isNew = true;
     bool isRanged = false;
     const QList<FormatComment > & comments = document->comments();
-    // Verify all comments in the group are doc
-    // comments and check line selection.
+    // Verify all comments in the group are doc comments and
+    // check line selection.
     const int groupCount = group.size();
     for (int k = 0; k < groupCount; ++k) {
         // Bail out immediately if any entry in the group is a plain comment.
@@ -159,8 +159,8 @@ void FormatDocTagSignRule::runGroup(
         }
         const int from = document->commentLine(group.at(k));
         const int to = document->commentEndLine(group.at(k));
-        // Track whether every line spanning this
-        // doc comment lies inside the selection.
+        // Track whether every line spanning this doc comment lies
+        // inside the selection.
         for (int line = from; line <= to; ++line) {
             isNew = isNew && document->isLineSelected(line);
         }
@@ -190,8 +190,8 @@ void FormatDocTagSignRule::runGroup(
         // Replace tag sigils in reverse offset order inside each comment block.
         const int offsetsCount = offsets.size();
         for (int t = offsetsCount - 1; t >= 0; --t) {
-            // Rewrite only tags whose current prefix
-            // sign differs from the chosen sign.
+            // Rewrite only tags whose current prefix sign differs
+            // from the chosen sign.
             if (document->text().at(offsets.at(t)) != sign) {
                 document->rewriteCommentSpan(
                     offsets.at(t),
@@ -231,8 +231,8 @@ QList<int > FormatDocTagSignRule::tags(
             inTicks = ! inTicks;
             continue;
         }
-        // Ignore characters inside backticks and
-        // anything other than `@` or `\`.
+        // Ignore characters inside backticks and anything
+        // other than `@` or `\`.
         if (inTicks || (c != '@' && c != '\\')) {
             continue;
         }
@@ -292,8 +292,8 @@ char FormatDocTagSignRule::fileSign(
         // Count each recognized tag sigil in the current doc comment.
         const int offsetsCount = offsets.size();
         for (int t = 0; t < offsetsCount; ++t) {
-            // Increment `@` count on at-sign tags,
-            // else increment backslash count.
+            // Increment `@` count on at-sign tags, else
+            // increment backslash count.
             if (document->text().at(offsets.at(t)) == '@') {
                 ++ats;
             } else {

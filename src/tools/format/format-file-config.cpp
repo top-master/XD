@@ -41,8 +41,8 @@
     * `wrapMax` (`[Structure]`): the column no line may pass, for the code
       rules that wrap a line; 80 without a `.formatrc`;
     * `wrapTernaryAt` (`[Structure]`): the column a conditional expression's
-      `?` and `:` lines wrap at; a condition or a column, such as
-      `cfg.wrapMax` (the default), `cfg.wrapBegin`, or `75`;
+      `?` and `:` lines wrap at; a condition or a column, such as `cfg.wrapMax`
+      (the default), `cfg.wrapBegin`, or `75`;
     * `wrapTernaryCondition` (`[Structure]`): `true` (also spelled `on`)
       always moves a conditional's `?` away from the condition that holds it,
       even when both fit on one line, and `false` (also spelled `off`, the
@@ -79,34 +79,33 @@
       a `.formatrc`;
     * `wrapChainAt` (`[Structure]`): where an operator chain that does not
       fit one line breaks before its operators (see FormatExpressionLayout):
-      a condition of the same names, which may compare `spaceUsed` (the
-      share of `wrapMax` used up to where an operator starts) with
-      percents, such as
-      `(spaceUsed > 40% & is-non-header) | (spaceUsed > 30% & is-header)`;
-      the operators before it stay on the chain's first line.
-      `spaceUsed > 40%` without a `.formatrc`;
+      a condition of the same names, which may compare `spaceUsed`
+      (the share of `wrapMax` used up to where an operator starts)
+      with percents, such as `(spaceUsed > 40% & is-non-header) | (spaceUsed > 30% & is-header)`;
+      the operators before it stay on the chain's first line. `spaceUsed > 40%`
+      without a `.formatrc`;
     * `wrapArgsAt` (`[Structure]`): where a call whose arguments do not fit
-      one line breaks after its `(`, one argument per line (see
-      FormatExpressionLayout): a condition like `wrapChainAt`, where `spaceUsed`
-      is the share of `wrapMax` used up to the `(`. It
-      follows `wrapChainAt` until a `.formatrc` sets it, since an argument
-      list is a chain of commas;
+      one line breaks after its `(`, one argument per line
+      (see FormatExpressionLayout): a condition like `wrapChainAt`,
+      where `spaceUsed` is the share of `wrapMax` used up to the `(`.
+      It follows `wrapChainAt` until a `.formatrc` sets it, since an
+      argument list is a chain of commas;
     * `wrapSignatureAt` (`[Structure]`): `wrapArgsAt` for the parameter
       list of a declaration or definition (a function, a method, or a
-      constructor), which past `wrapMax` starts on the next line where it
-      holds (see FormatExpressionLayout); the other `wrapArgs` keys still
-      apply there. `spaceUsed > cfg.wrapArgsAt * 0.875` without a
-      `.formatrc`: past 87.5% of the share `wrapArgsAt` gives at the place;
+      constructor), which past `wrapMax` starts on the next line where it holds
+      (see FormatExpressionLayout); the other `wrapArgs` keys still apply there.
+      `spaceUsed > cfg.wrapArgsAt * 0.875` without a `.formatrc`: past
+      87.5% of the share `wrapArgsAt` gives at the place;
     * `wrapSpecifiers` (`[Structure]`): `true` puts the `)` of a signature
       that broke over lines, and the words after it, such as `const` or
-      `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the
-      head, and `false` leaves them at the last parameter (see
-      FormatExpressionLayout); `argCount(0) > 1` without a `.formatrc`;
+      `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the head,
+      and `false` leaves them at the last parameter
+      (see FormatExpressionLayout); `argCount(0) > 1` without a `.formatrc`;
     * `wrapArgsOver` (`[Structure]`): how many arguments, or parameters, a
-      list holds at most before it may always break, whatever
-      `wrapArgsAt` says (see FormatExpressionLayout).
-      A condition can instead decide per target using its argument count,
-      remaining space, and scope; 3 without a `.formatrc`;
+      list holds at most before it may always break, whatever `wrapArgsAt` says
+      (see FormatExpressionLayout). A condition can instead decide per
+      target using its argument count, remaining space, and scope;
+      3 without a `.formatrc`;
     * `wrapConditionsOver` (`[Structure]`): how many of the `&&` and `||`
       operands of an `if` or `while` the range that `wrapConditionsPer`
       names holds once the condition breaks (see FormatConditionLayout);
@@ -118,12 +117,12 @@
       `spaceRemaining < 20% || count(cfg.wrapConditionsPer) > 2 ? 1 : 2`
       without a `.formatrc`;
     * `wrapConditionsPer` (`[Structure]`): the range that
-      `wrapConditionsOver` counts: `line`, the operands of each line;
-      `pair`, those of the closest pair of parentheses, or of one argument
-      when the operands are a call's argument; `pair-bundle`, those of the
-      closest parentheses of a call, else of the `if` or `while`, nested
-      groups included; or `pair-root`, every operand of the `if` or
-      `while`. `pair-bundle` without a `.formatrc`;
+      `wrapConditionsOver` counts: `line`, the operands of each line; `pair`,
+      those of the closest pair of parentheses, or of one argument when the
+      operands are a call's argument; `pair-bundle`, those of the closest
+      parentheses of a call, else of the `if` or `while`, nested groups
+      included; or `pair-root`, every operand of the `if` or `while`.
+      `pair-bundle` without a `.formatrc`;
     * `joinArgs` (`[Structure]`): how many arguments of a broken list may
       share a line, where the list would else give each argument a line of
       its own (see FormatExpressionLayout); a condition, evaluated at each
@@ -149,29 +148,27 @@
       in question (see FormatConditionObject);
     * `compact` (`[Structure]`): `always` closes wrapped condition groups on
       their last operand line (`)) {` or `))`); `never` puts every broken
-      `)` on a line of its own; the default condition
-      `is-complex || is-root ? never : always` closes simple condition
-      sub-groups inline while giving control roots and complex groups
-      their own closing line;
+      `)` on a line of its own; the default condition `is-complex || is-root ? never : always`
+      closes simple condition sub-groups inline while giving control roots
+      and complex groups their own closing line;
     * `reusePadding` (`[Structure]`): `always` lets a wrapped condition
       sub-group at the end of a parenthesized group reuse its parent's
-      continuation step when nothing follows it in that parent, and `never`
-      keeps its own step; the default is
-      `cfg.compact == "always" ? always : never`;
+      continuation step when nothing follows it in that parent, and
+      `never` keeps its own step; the default is `cfg.compact == "always" ? always : never`;
     * `bodyBraces` (`[Structure]`): `true` (the default) lets
-      a body that closes in a chain of brackets move to
-      its own lines, and `false` leaves such a body as it is; a condition
-      selects the bodies where the rule applies.
+      a body that closes in a chain of brackets move to its own lines,
+      and `false` leaves such a body as it is; a condition selects the
+      bodies where the rule applies.
 
     Each spacing key takes any run of spaces and/or tabs to write there
     (`" "` for one space, `"\t"` for a tab, `""` or `none` for no space),
-    `keep-as-is` (the spacing found stays), or
-    `regexp/<pattern>/<replacement>/` (see Config::RegExp); FormatSpacing
-    carries the choice. Without a `.formatrc`, `refSuffix` is a space, as the
-    C++ rules ask, and `moveSuffix` keeps what it finds.
+    `keep-as-is` (the spacing found stays), or `regexp/<pattern>/<replacement>/`
+    (see Config::RegExp); FormatSpacing carries the choice.
+    Without a `.formatrc`, `refSuffix` is a space, as the C++ rules ask,
+    and `moveSuffix` keeps what it finds.
 
-    The `.formatrc` files apply level by level (see
-    Config::Scanner::levelFiles()), then the FormatConfig of the command line.
+    The `.formatrc` files apply level by level (see Config::Scanner::levelFiles()),
+    then the FormatConfig of the command line.
 */
 
 /*!
@@ -218,8 +215,8 @@ static const char defaultWrapSpecifiersText[] = "argCount(0) > 1";
 static const char defaultWrapTernaryAtText[] = "cfg.wrapMax";
 
 /*!
-    Spells the default `[Structure] wrapConditionsOver` (see
-    FormatFileConfig): one operand per line once less than a fifth of
+    Spells the default `[Structure] wrapConditionsOver`
+    (see FormatFileConfig): one operand per line once less than a fifth of
     `wrapMax` is left on the line or the targeted range holds over two
     operands, else two.
 */
@@ -227,8 +224,8 @@ static const char defaultWrapConditionsOverText[] =
     "spaceRemaining < 20% || count(cfg.wrapConditionsPer) > 2 ? 1 : 2";
 
 /*!
-    Spells the default `[Structure] operatorPadding` (see
-    FormatFileConfig): a step for a call wrapped at the start of an
+    Spells the default `[Structure] operatorPadding`
+    (see FormatFileConfig): a step for a call wrapped at the start of an
     operator chain, and none where the line puts the operator in the middle.
 */
 static const char defaultOperatorPaddingText[] =
@@ -947,11 +944,11 @@ QRef<const Config::Schema > FormatFileConfig::schema()
 /*!
     Resolves @a program, which a setting @a key (`<section>.<key>`) compiled,
     at the place that @a context answers (see Config::Condition::resolve()),
-    into the value of the type that the setting takes, as its
-    matchers in the schema convert it (see Config::Schema::convert()):
-    whether a condition holds, the number a count gives, or the word a
-    choice picks. The context records whether resolution and conversion
-    passed; a missing term or an invalid result leaves its default to decide.
+    into the value of the type that the setting takes, as its matchers in
+    the schema convert it (see Config::Schema::convert()): whether a
+    condition holds, the number a count gives, or the word a choice picks.
+    The context records whether resolution and conversion passed;
+    a missing term or an invalid result leaves its default to decide.
 */
 QVariant FormatFileConfig::resolve(
         const QString & key,
@@ -1066,16 +1063,16 @@ QVariant FormatFileConfig::resolveSetting(
     }
     const Config::Key field = schema->key(key);
     const bool expression = schema->isExpression(key, text, context);
-    // Resolves non-expression values via literal
-    // matchers or direct schema cast.
+    // Resolves non-expression values via literal matchers or
+    // direct schema cast.
     if ( ! expression) {
         // Checks key matchers for a fast context-aware literal conversion.
         const int matchersCount = field.matchers.size();
         for (int i = 0; i < matchersCount; ++i) {
             const Config::Match matched =
                 field.matchers.at(i)->matchLiteral(text, context);
-            // Evaluates and marks resolved when
-            // matcher `i` accepts literal text.
+            // Evaluates and marks resolved when matcher `i`
+            // accepts literal text.
             if (matched.isValid) {
                 const QVariant literal =
                     field.matchers.at(i)->settingValue(
@@ -1250,8 +1247,8 @@ static bool readProgram(
 }
 
 /*!
-    Builds the default `[Structure] typedefSuper`, for a file whose
-    `.formatrc` files leave it unset.
+    Builds the default `[Structure] typedefSuper`, for a file whose `.formatrc`
+    files leave it unset.
 */
 QString FormatFileConfig::defaultTypedefSuper()
 {
@@ -1384,9 +1381,9 @@ static bool isConstant(const QStringList & program)
 }
 
 /*!
-    Builds the columns of @a value, a wrap column setting such as
-    `wrapBegin = 75 | 51`, in order (see Config::Numbers::parse()); its
-    schema keeps each one within the int range.
+    Builds the columns of @a value, a wrap column setting such as `wrapBegin = 75 | 51`,
+    in order (see Config::Numbers::parse()); its schema keeps each one
+    within the int range.
 */
 static QList<int > columnsOf(const QString & value)
 {
@@ -1585,9 +1582,9 @@ private:
 };
 
 /*!
-    Converts the validated values in @a parser to @a fileConfig. The
-    conditions handle a name that differs from a known one in case alone as
-    `[Code] nameMismatch` says (see Config::NameMismatch);
+    Converts the validated values in @a parser to @a fileConfig.
+    The conditions handle a name that differs from a known one in case
+    alone as `[Code] nameMismatch` says (see Config::NameMismatch);
     returns false, with @a error, for such a name under `critical`.
 */
 bool FormatFileConfig::fromParser(
@@ -1875,8 +1872,8 @@ private:
 
 /*!
     Resolves the `[Lint]` choice @a value into @a word, where `hasStd()`
-    and `hasCompiler()` answer from @a config,
-    as the setting @a key (`<section>.<key>`) converts it (see resolve());
+    and `hasCompiler()` answer from @a config, as the setting @a key
+    (`<section>.<key>`) converts it (see resolve());
     logs a choice that cannot pick one, naming that key, and returns false
     for such a choice.
 */
@@ -1973,8 +1970,8 @@ QStringList FormatFileConfig::compactChoices()
 }
 
 /*!
-    Builds the level that the `[Lint]` choice @a value picks (see
-    lintLevels()), where `hasStd()` and `hasCompiler()` answer from
+    Builds the level that the `[Lint]` choice @a value picks (see lintLevels()),
+    where `hasStd()` and `hasCompiler()` answer from
     @a config; a choice that cannot pick one is logged, and gives `warn`.
 */
 FormatFileConfig::LintLevel FormatFileConfig::lintLevel(

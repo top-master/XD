@@ -96,9 +96,9 @@ QList<int > classBodyTokens(
 /*!
     Reads, from the head of the class body whose `{` is at @a brace of
     @a document, whether it is a template and the names of its base classes
-    into @a members: each base's last name, without its namespace or class
-    qualifiers and without its template arguments (`QHash` of
-    `public QHash<K, V >`).
+    into @a members: each base's last name, without its namespace or
+    class qualifiers and without its template arguments
+    (`QHash` of `public QHash<K, V >`).
 */
 static void readClassHead(
         const FormatDocument *document,
@@ -446,10 +446,10 @@ int functionDeclarationStart(
                 break;
             }
         }
-        // Steps over the macros that lead the declaration (moc gives some of
-        // them tokens of their own): one that expands to a template head, and a
-        // statement-like macro call that ends its line (such as
-        // `Q_DECLARE_FLAGS(...)`, which takes no `;`).
+        // Steps over the macros that lead the declaration
+        // (moc gives some of them tokens of their own): one that expands
+        // to a template head, and a statement-like macro call that
+        // ends its line (such as `Q_DECLARE_FLAGS(...)`, which takes no `;`).
         while (start < body
             && isMacroName(document->lexem(start))
             && document->token(start + 1) != SCOPE

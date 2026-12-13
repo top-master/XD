@@ -15,8 +15,8 @@
 #include <QtCore/QString>
 
 /*!
-    Matches a QDoc or Doxygen topic command, a command
-    that names its symbol itself.
+    Matches a QDoc or Doxygen topic command, a command that names
+    its symbol itself.
 */
 Q_GLOBAL_STATIC_WITH_ARGS(
     QRegularExpression,
@@ -26,8 +26,8 @@ Q_GLOBAL_STATIC_WITH_ARGS(
 )
 
 /*!
-    Matches a field doc-comment that opens by saying
-    that the field stores a value.
+    Matches a field doc-comment that opens by saying that the
+    field stores a value.
 */
 Q_GLOBAL_STATIC_WITH_ARGS(
     QRegularExpression,
@@ -70,8 +70,8 @@ QString FormatDocPlacementRule::headerSource(const QString & path) const
 {
     const QFileInfo info(path);
     const QString suffix = info.suffix();
-    // Return empty immediately when the file does
-    // not have a C or C++ header suffix.
+    // Return empty immediately when the file does not have a C or
+    // C++ header suffix.
     if (suffix != QLL("h")
         && suffix != QLL("hh")
         && suffix != QLL("hpp")
@@ -81,8 +81,8 @@ QString FormatDocPlacementRule::headerSource(const QString & path) const
         return QString();
     }
     QString stem = info.completeBaseName();
-    // Strip private header `_p` suffixes before
-    // probing matching source filenames.
+    // Strip private header `_p` suffixes before probing
+    // matching source filenames.
     if (stem.endsWith(QLL("_p"))) {
         stem.chop(2);
     }
@@ -100,8 +100,8 @@ QString FormatDocPlacementRule::headerSource(const QString & path) const
         const QString candidate = info.dir().filePath(
             stem + QLatin1Char('.') + QString::fromLatin1(sources[i])
         );
-        // Return the first matching sibling translation-unit
-        // file that exists on disk.
+        // Return the first matching sibling translation-unit file
+        // that exists on disk.
         if (QFileInfo(candidate).isFile()) {
             return candidate;
         }
@@ -120,8 +120,8 @@ void FormatDocPlacementRule::runGroup(
     const FormatComment & first = document->comments().at(group.first());
     const int lastIndex = group.last();
     const FormatComment & last = document->comments().at(lastIndex);
-    // Trailing comments follow code rather than
-    // documenting the next declaration.
+    // Trailing comments follow code rather than documenting
+    // the next declaration.
     if (first.trailing) {
         return;
     }
@@ -157,8 +157,8 @@ void FormatDocPlacementRule::runGroup(
     // Tells a declaration (it ends with `;`) from a definition (with a body).
     bool isDeclaration = false;
     bool isField = false;
-    // Scan past parameter lists to see whether
-    // a semicolon precedes an opening brace.
+    // Scan past parameter lists to see whether a semicolon
+    // precedes an opening brace.
     const int symbolsCount = document->symbols().size();
     for (int i = next; i < symbolsCount; ++i) {
         const Token inner = document->token(i);
@@ -173,18 +173,18 @@ void FormatDocPlacementRule::runGroup(
             break;
         }
     }
-    // Distinguish fields from function declarations
-    // by stopping before parameters.
+    // Distinguish fields from function declarations by stopping
+    // before parameters.
     const int symbolsTotal = document->symbols().size();
     for (int i = next; i < symbolsTotal; ++i) {
         const Token inner = document->token(i);
-        // An opening parenthesis or brace marks
-        // a callable rather than a data field.
+        // An opening parenthesis or brace marks a callable rather
+        // than a data field.
         if (inner == LPAREN || inner == LBRACE) {
             break;
         }
-        // Treat semicolon, initializer `=`, or array
-        // brackets before `(` as a field.
+        // Treat semicolon, initializer `=`, or array brackets
+        // before `(` as a field.
         if (inner == SEMIC || inner == EQ || inner == LBRACK) {
             isField = true;
             break;
@@ -205,8 +205,8 @@ void FormatDocPlacementRule::runGroup(
         && token != ENUM
     ) {
         const QString source = this->headerSource(document->path());
-        // Report header member docs only when
-        // an out-of-line source file exists.
+        // Report header member docs only when an out-of-line
+        // source file exists.
         if ( ! source.isEmpty()) {
             document->report(
                 first.offset,
@@ -233,8 +233,8 @@ void FormatDocPlacementRule::runGroup(
         );
         return;
     }
-    // Remaining placement and opener checks apply
-    // solely to documentation comments.
+    // Remaining placement and opener checks apply solely to
+    // documentation comments.
     if ( ! first.isDoc()) {
         return;
     }
@@ -287,8 +287,8 @@ void FormatDocPlacementRule::runGroup(
 
     // Reports a field's doc-comment that describes a box of memory.
     const QString opener = QString::fromUtf8(head);
-    // Reject field docs opening with storage
-    // jargon, else check vague verb openers.
+    // Reject field docs opening with storage jargon, else check
+    // vague verb openers.
     if (isField
         && atDeclarationScope
         && boxOpenerPattern()->match(opener).hasMatch()

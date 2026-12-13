@@ -77,8 +77,8 @@ void FormatMarkBannerRule::runGroup(
         );
         return;
     }
-    // Strip trailing sentence punctuation before
-    // appending one normalized period.
+    // Strip trailing sentence punctuation before appending one
+    // normalized period.
     while (label.endsWith(QLatin1Char('.'))
         || label.endsWith(QLatin1Char(':'))
     ) {

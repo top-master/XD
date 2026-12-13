@@ -101,14 +101,13 @@ public:
         if (name == QLL("isNewClass")) {
             *value = isNewClass(m_document, m_brace);
         } else if (name == QLL("isNeeded")) {
-            // Reports whether qualified base references
-            // require `typedef super`.
+            // Reports whether qualified base references require `typedef super`.
             *value = isNeeded(m_document, m_brace, m_base);
         } else if (name == QLL("hasSuperTypedef")) {
             // Checks existing `super` typedef or predicts planned insertion.
             *value = superIsBase(m_document, m_brace, m_base);
-            // Predicts pending `super` typedef when
-            // editing isn't already there.
+            // Predicts pending `super` typedef when editing
+            // isn't already there.
             if ( ! *value && m_runConfig) {
                 *value = willHaveSuper(
                     m_document,
@@ -193,8 +192,8 @@ QStringList relatedFiles(
 }
 
 /*!
-    Reads and parses a related file, loading
-    config and line selection if requested.
+    Reads and parses a related file, loading config and line
+    selection if requested.
 */
 FormatDocument *readRelated(
         const QString &path,
@@ -271,8 +270,8 @@ FormatDocument *readRelated(
 }
 
 /*!
-    Matches qualified or unqualified base specifier
-    ending before `::` at `first`.
+    Matches qualified or unqualified base specifier ending
+    before `::` at `first`.
 */
 int matchBase(
         const FormatDocument *document,
@@ -538,8 +537,7 @@ static bool sameType(
 }
 
 /*!
-    Verifies that `brace` declares `typedef <base>
-    super;` or `using super = <base>;`.
+    Verifies that `brace` declares `typedef <base> super;` or `using super = <base>;`.
 */
 static bool superIsBase(
         const FormatDocument *document,
@@ -643,8 +641,8 @@ static QList<QByteArray > enclosingNames(
                     continue;
                 }
                 bool named = false;
-                // Appends nested namespace path parts
-                // between `namespace` and `{`.
+                // Appends nested namespace path parts between
+                // `namespace` and `{`.
                 for (++head; head < i; ++head) {
                     // Collects each identifier segment of `namespace A::B`.
                     if (document->token(head) == IDENTIFIER) {
@@ -746,8 +744,8 @@ static QByteArray qualifiedMemberOwner(
             || document->token(cursor) == GTGT
         ) {
             int depth = document->token(cursor) == GTGT ? 2 : 1;
-            // Decrements cursor leftward until matching
-            // `<` closes template args.
+            // Decrements cursor leftward until matching `<`
+            // closes template args.
             while (--cursor >= 0 && depth > 0) {
                 const Token kind = document->token(cursor);
                 depth += kind == RANGLE
@@ -896,8 +894,8 @@ QByteArray ownerOf(
 }
 
 /*!
-    Returns true when local `using`, `typedef`,
-    `class`, or template param hides `base`.
+    Returns true when local `using`, `typedef`, `class`, or template
+    param hides `base`.
 */
 bool isShadowed(
         const FormatDocument *document,
@@ -920,8 +918,7 @@ bool isShadowed(
         // Scans `template <...>` clauses ahead of `scope.body` for `name`.
         for (int i = head; i < scope.body; ++i) {
             const Token kind = document->token(i);
-            // Tracks template angle nesting and
-            // detects `class`/`typename Name`.
+            // Tracks template angle nesting and detects `class`/`typename Name`.
             if (kind == TEMPLATE && document->token(i + 1) == LANGLE) {
                 ++i;
                 templateDepth = 1;
@@ -941,8 +938,8 @@ bool isShadowed(
                     || document->lexem(i - 1) == "typename"
                 )
             ) {
-                // Reports shadowed once a template
-                // type parameter reuses `name`.
+                // Reports shadowed once a template type
+                // parameter reuses `name`.
                 return true;
             }
         }
@@ -979,8 +976,8 @@ bool isShadowed(
         }
         int depth = 0;
         int enclosing = -1;
-        // Checks whether that declaration sits
-        // in a brace scope wrapping `token`.
+        // Checks whether that declaration sits in a brace
+        // scope wrapping `token`.
         for (int before = i - 1; before >= start; --before) {
             const Token kind = document->token(before);
             // Tracks brace depth backward until finding enclosing `{`.
@@ -1004,8 +1001,8 @@ bool isShadowed(
 }
 
 /*!
-    Returns true if any method of `className`
-    qualifies members via `base` or `super`.
+    Returns true if any method of `className` qualifies members via
+    `base` or `super`.
 */
 static bool usesBase(
         const FormatDocument *document,
@@ -1169,8 +1166,8 @@ static bool willHaveSuper(
 }
 
 /*!
-    Checks `structure.replaceSuperSites` and
-    base-typedef availability at `token`.
+    Checks `structure.replaceSuperSites` and base-typedef
+    availability at `token`.
 */
 bool permitsSuperReference(
         const FormatDocument *owner,

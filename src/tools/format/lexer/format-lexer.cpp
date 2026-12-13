@@ -787,8 +787,8 @@ Symbols FormatLexer::tokenize(
     while (cur < end) {
         const char ch = *cur;
 
-        // Horizontal whitespace.
-        // Emits or skips contiguous spaces and tabs on the current line.
+        // Horizontal whitespace. Emits or skips contiguous spaces and
+        // tabs on the current line.
         if (isAsciiSpace(ch)) {
             const char *start = cur;
             // Consumes all adjacent spaces and tabs.
@@ -810,8 +810,8 @@ Symbols FormatLexer::tokenize(
             continue;
         }
 
-        // Line endings.
-        // Handles `\r`, `\n`, and `\r\n` and resets per-line lexer flags.
+        // Line endings. Handles `\r`, `\n`, and `\r\n` and resets
+        // per-line lexer flags.
         if (ch == '\r' || ch == '\n') {
             const char *start = cur;
             cur = scanLineEnding(cur, end);
@@ -852,8 +852,8 @@ Symbols FormatLexer::tokenize(
             }
         }
 
-        // Comments.
-        // Scans C++ `//...` line comments through the end of the line.
+        // Comments. Scans C++ `//...` line comments through
+        // the end of the line.
         if (style.supportsSlashLine
             && ch == '/'
             && cur + 1 < end
@@ -1028,8 +1028,8 @@ Symbols FormatLexer::tokenize(
         }
         expectIncludeHeader = false;
 
-        // Python / triple-quoted strings.
-        // Scans Python triple-quoted `"""..."""` or `'''...'''` literals.
+        // Python / triple-quoted strings. Scans Python triple-quoted
+        // `"""..."""` or `'''...'''` literals.
         if (style.supportsTripleDocstring && (ch == '"' || ch == '\'')) {
             int linesInside = 0;
             const int startLine = lineNum;
@@ -1057,8 +1057,8 @@ Symbols FormatLexer::tokenize(
             }
         }
 
-        // C++11 raw string literals.
-        // Scans C++ `R"delim(...)delim"` raw string literals across lines.
+        // C++11 raw string literals. Scans C++ `R"delim(...)delim"` raw
+        // string literals across lines.
         if (isCFamily && ch == 'R') {
             int linesInside = 0;
             const int startLine = lineNum;
@@ -1147,8 +1147,8 @@ Symbols FormatLexer::tokenize(
             continue;
         }
 
-        // Identifiers and C++/Qt keywords.
-        // Scans identifiers and maps C-family or directive keywords.
+        // Identifiers and C++/Qt keywords. Scans identifiers and maps
+        // C-family or directive keywords.
         if (isIdentStart(ch)) {
             const char *start = cur;
             ++cur;

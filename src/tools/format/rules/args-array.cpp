@@ -13,11 +13,11 @@
 
     Offers the arguments of a call that `[Replace.types]` turns to its call
     template, as `args`: each argument as the source writes it, with the
-    names of Config::ArrayObj, such as
-    `args[0]` and `args.join(", ")`. At any place, `args.lineCount` gives the
-    number of lines its arguments take once the tool has wrapped the list,
-    where a line that holds only the `(` or the `)`, with no argument on it,
-    gives no count (see FormatConditionContext::argumentLines()).
+    names of Config::ArrayObj, such as `args[0]` and `args.join(", ")`.
+    At any place, `args.lineCount` gives the number of lines its arguments
+    take once the tool has wrapped the list, where a line that holds only
+    the `(` or the `)`, with no argument on it, gives no count
+    (see FormatConditionContext::argumentLines()).
 */
 
 /*!

@@ -11,24 +11,22 @@
     @class FormatConditionObject
     @internal
 
-    Offers the names that the tool's settings may use in a condition (see
-    Config::Condition) at every place, each answered by the
-    FormatConditionContext of the place in question (see
-    Config::Object::context()):
+    Offers the names that the tool's settings may use in a condition
+    (see Config::Condition) at every place, each answered by the FormatConditionContext
+    of the place in question (see Config::Object::context()):
 
     * `argCount(<depth>)` and `argCount(<depth>, <argument>)`: the
-      arguments of the calls at that depth (see
-      FormatConditionContext::argumentCount());
+      arguments of the calls at that depth (see FormatConditionContext::argumentCount());
     * `chainContents(<index>)`: the width of the contents inside the
-      delimiters of the `<index>`-th chain segment (see
-      FormatConditionContext::chainContents());
+      delimiters of the `<index>`-th chain segment
+      (see FormatConditionContext::chainContents());
     * `spaceRemaining`: the share of `[Structure] wrapMax` that is left on
       the line, from 0 to 1, as a percent reads (`20%` is 0.2); hence
       `spaceRemaining * cfg.wrapMax` gives its columns;
     * `spaceUsed`: the share of `[Structure] wrapMax` that the line uses,
       1 less `spaceRemaining`, as in `spaceUsed > 40%`;
-    * `hasMoreArgs`: another argument follows the one in question;
-    * `isWrapping`: the argument in question gets a line of its own, since
+    * `hasMoreArgs`: another argument follows the one in question; `isWrapping`:
+    * the argument in question gets a line of its own, since
       the tool breaks its list;
     * `hasStd("<standard>")`: the project targets that C++ standard, such
       as `hasStd("C++11")` (see `[Lint] standards`);

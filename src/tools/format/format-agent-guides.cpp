@@ -15,10 +15,10 @@
 
 /*!
     Names the file that writeUsage() fills in from the `ai-start.md` asset,
-    the name an agent looks for its instructions under (see
-    FormatAgentGuides::usageName()). An agent reads a file of that name as
-    its instructions without being told to, and the file lives in the run's
-    own temporary folder, outside every repository.
+    the name an agent looks for its instructions under
+    (see FormatAgentGuides::usageName()). An agent reads a file of that
+    name as its instructions without being told to, and the file lives in
+    the run's own temporary folder, outside every repository.
 */
 static const char usageNameText[] = "AGENTS.md";
 
@@ -33,13 +33,13 @@ static const char folderPrefixText[] = "qt-format-";
     @internal
 
     Writes the prompt files that agent mode hands the agent, one per
-    request of a rule that has a template: the tool carries each template as
-    a resource (see templateName()), and fills in its placeholders at run
-    time: `{{file}}` (the file's path), `{{lines}}` (`<line>` or
-    `<line>-<last line>`), and `{{columnLimit}}` (see FormatIssue). A
-    template may also hold a block per target, from a `{{#<target>}}` line
-    to a `{{/<target>}}` line, of which the file keeps only the request's
-    target (see targetOf()); hence the wrap rules share one template.
+    request of a rule that has a template: the tool carries each template
+    as a resource (see templateName()), and fills in its placeholders at
+    run time: `{{file}}` (the file's path), `{{lines}}`
+    (`<line>` or `<line>-<last line>`), and `{{columnLimit}}` (see FormatIssue).
+    A template may also hold a block per target, from a `{{#<target>}}`
+    line to a `{{/<target>}}` line, of which the file keeps only the
+    request's target (see targetOf()); hence the wrap rules share one template.
 
     The files go into a folder of the system's temporary folder named after
     the tool's process id, `qt-format-<pid>` (see folderPrefix()), which
@@ -361,9 +361,10 @@ void FormatAgentGuides::removeLeftovers() const
 
 /*!
     Tells whether the guides write a file named @a name into their folder:
-    the usage instructions (see usageName()), the lock and the files the lock
-    keeps beside it (`.lock`, `.lock.<suffix>`), or a prompt file,
-    `<rule>-<number>.md`, of a rule that has a template (see templateName()).
+    the usage instructions (see usageName()), the lock and the files the
+    lock keeps beside it (`.lock`, `.lock.<suffix>`), or a prompt file,
+    `<rule>-<number>.md`, of a rule that has a template
+    (see templateName()).
 */
 bool FormatAgentGuides::isOwnFile(const QString & name)
 {

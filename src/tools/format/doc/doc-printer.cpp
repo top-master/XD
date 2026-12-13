@@ -397,8 +397,8 @@ void breakParentGroup(QVector<const DocNode * > & groupStack)
     // Propagates broken state to innermost non-conditional parent group.
     if ( ! groupStack.isEmpty()) {
         const DocNode *parent = groupStack.last();
-        // Marks plain flat parent groups broken;
-        // conditional groups manage self.
+        // Marks plain flat parent groups broken; conditional
+        // groups manage self.
         if (parent->expandedStates.isEmpty()
             && parent->breakState == DocNode::BreakNone
         ) {
@@ -481,8 +481,8 @@ void DocPrinter::propagateBreaks(const DocNode *root)
             continue;
         }
 
-        // Propagates break immediately to nearest
-        // enclosing group on `BreakParent`.
+        // Propagates break immediately to nearest enclosing
+        // group on `BreakParent`.
         if (node->kind == DocNode::BreakParent) {
             breakParentGroup(groupStack);
             continue;
@@ -657,8 +657,8 @@ QByteArray DocPrinter::print(
                     ModeFlat,
                     doc->contents
                 );
-                // Uses flat mode when unbroken and
-                // `fits` passes remaining width.
+                // Uses flat mode when unbroken and `fits`
+                // passes remaining width.
                 if (doc->breakState == DocNode::BreakNone
                     && fits(
                         flatCandidate,

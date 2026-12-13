@@ -195,8 +195,8 @@ QSet<int > FormatConditionLayout::forcedOperators(
             )
             && m_document->match(k) > k
         ) {
-            // Pushes a nested bracket scope and
-            // resets its comma argument index.
+            // Pushes a nested bracket scope and resets its
+            // comma argument index.
             brackets << k;
             arguments << 0;
         } else if ((token == RPAREN
@@ -302,12 +302,12 @@ static int conditionRank(Token token)
     the `)` at @a close, which holds no `&&` or `||` of its own: broken
     before each of its loosest operators outside of its nested brackets
     (see conditionRank()). An early comparison keeps its right operand's
-    tighter operators as the break when those lines fit. Each such line sits
-    two steps (8 spaces) past the keyword's line, one for the condition's
-    parentheses and one as the operand of an operator that does not chain
-    conditions, and the `)` on a line of its own, at the keyword's indent.
-    Builds an empty text for a condition with a brace in it, or one
-    without any such operator.
+    tighter operators as the break when those lines fit.
+    Each such line sits two steps (8 spaces) past the keyword's line,
+    one for the condition's parentheses and one as the operand of an
+    operator that does not chain conditions, and the `)` on a line of its own,
+    at the keyword's indent. Builds an empty text for a condition with a
+    brace in it, or one without any such operator.
 
     ```
     // Before:
@@ -489,9 +489,9 @@ QList<QByteArray > FormatConditionLayout::layoutHead(
 }
 
 /*!
-    Builds the indexes of the `&&` and `||` tokens of the group that the `(`
-    at @a open opens and the `)` at @a close closes, outside
-    of the groups nested in it.
+    Builds the indexes of the `&&` and `||` tokens of the group that the
+    `(` at @a open opens and the `)` at @a close closes, outside of the
+    groups nested in it.
 */
 QList<int > FormatConditionLayout::operators(
         int open,
@@ -518,8 +518,8 @@ QList<int > FormatConditionLayout::operators(
 }
 
 /*!
-    Builds the layout of the group from the `(` at @a open to
-    the `)` at @a close, whose `(` stands at @a column of a line indented by
+    Builds the layout of the group from the `(` at @a open to the `)` at
+    @a close, whose `(` stands at @a column of a line indented by
     @a indent; @a isCondition tells that the group is a whole condition,
     whose `)` closes on a line of its own; @a trailing counts the columns
     that follow the group's `)` on its line, the `)` of the groups it ends.
@@ -562,8 +562,8 @@ QByteArray FormatConditionLayout::group(
         int effOpen = open;
         int effClose = close;
         unwrapConditionGroup(m_document, *this, &effOpen, &effClose);
-        // Proceeds when the unwrapped inner group
-        // actually contains `&&` / `||`.
+        // Proceeds when the unwrapped inner group actually
+        // contains `&&` / `||`.
         if (effOpen > open
             && ! this->operators(effOpen, effClose).isEmpty()
         ) {
@@ -685,8 +685,8 @@ QByteArray FormatConditionLayout::group(
 
         // Lays out a nested group, after the `!` signs in front of it.
         int start = first;
-        // Advances past leading `!` operators around
-        // a nested parenthesized group.
+        // Advances past leading `!` operators around a nested
+        // parenthesized group.
         while (start < last && m_document->token(start) == NOT) {
             ++start;
         }
@@ -776,12 +776,12 @@ QByteArray FormatConditionLayout::group(
 
 /*!
     Builds the text of the operand from the token @a first up to @a last,
-    at @a column of a line indented by @a indent: as the file
-    spells it, unless it holds a conditional expression that passes the wrap
-    column, which then breaks (see ternaryLines()), or a comparison that
-    passes `[Structure] wrapMax`, which then breaks before its `==` or such
-    (see comparisonLines()). @a isComplex is set for a parenthesized
-    operand, and for one that takes more than one line.
+    at @a column of a line indented by @a indent: as the file spells it,
+    unless it holds a conditional expression that passes the wrap column,
+    which then breaks (see ternaryLines()), or a comparison that passes
+    `[Structure] wrapMax`, which then breaks before its `==` or such
+    (see comparisonLines()). @a isComplex is set for a parenthesized operand,
+    and for one that takes more than one line.
 */
 QByteArray FormatConditionLayout::atom(
         int first,
@@ -794,8 +794,8 @@ QByteArray FormatConditionLayout::atom(
     const QByteArray text = sourceText(m_document, first, last);
     const bool isParenthesized = m_document->token(first) == LPAREN
         && m_document->match(first) == last;
-    // Marks parenthesized operands complex so
-    // the enclosing group closes cleanly.
+    // Marks parenthesized operands complex so the enclosing
+    // group closes cleanly.
     if (isParenthesized) {
         *isComplex = true;
     }
@@ -804,8 +804,8 @@ QByteArray FormatConditionLayout::atom(
     int question = -1;
     int colon = -1;
     const int offset = m_document->symbols().at(first).from;
-    // Returns the source text unchanged when
-    // the whole operand fits `wrapColumn`.
+    // Returns the source text unchanged when the whole operand
+    // fits `wrapColumn`.
     if (column + textWidth(text) <= wrapColumn(m_document, offset)) {
         return text;
     }
@@ -854,8 +854,8 @@ QByteArray FormatConditionLayout::atom(
                 0
             );
             const int split = right.indexOf('\n');
-            // Uses the wrapped right side when the
-            // head before `\n` fits `wrapMax`.
+            // Uses the wrapped right side when the head before
+            // `\n` fits `wrapMax`.
             if (split >= 0
                 && column + textWidth(head) + textWidth(right.left(split))
                     <= wrapMaxAt(m_document, offset)
@@ -945,16 +945,17 @@ static int headRank(Token token)
 /*!
     Builds the lines of the head of a conditional expression, the tokens
     @a first up to @a last, written from @a column of a line
-    indented by @a indent: one line when it fits @a wrap, else broken at the
-    loosest operators that headRank() ranks, from @a tier on, outside of its
-    brackets (see loosestOperators()), and at its comparisons last (see
-    comparisonLines()). It breaks before each `||` or `&&`, and after an
-    `=` when the head holds a single one that stands at or past
-    `[Structure] wrapArgsAt` (see reachesWrapArgsAt()); an `=` before it
-    stays, and its comparison breaks instead, unless that comparison cannot
-    break. Each later part goes one step past @a indent and breaks the same
-    way, at a later tier. A comparison on the statement's own line
-    (@a startsStatement) breaks two steps in, past the one step of the `?`.
+    indented by @a indent: one line when it fits @a wrap, else broken at
+    the loosest operators that headRank() ranks, from @a tier on, outside
+    of its brackets (see loosestOperators()), and at its comparisons last
+    (see comparisonLines()). It breaks before each `||` or `&&`, and
+    after an `=` when the head holds a single one that stands at or
+    past `[Structure] wrapArgsAt` (see reachesWrapArgsAt());
+    an `=` before it stays, and its comparison breaks instead, unless that
+    comparison cannot break. Each later part goes one step past @a indent
+    and breaks the same way, at a later tier. A comparison on the
+    statement's own line (@a startsStatement) breaks two steps in, past the
+    one step of the `?`.
 
     ```
     // Before (parenthesized comparison head before `?`):
@@ -1024,8 +1025,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
             ) {
                 token = m_document->match(token);
             } else if (kind == ANDAND || kind == OROR) {
-                // Breaks before `kind` once this line
-                // reaches the operand quota.
+                // Breaks before `kind` once this line reaches
+                // the operand quota.
                 if ( ! perLine || onLine >= limit) {
                     line += m_document->codeSlice(
                         start,
@@ -1132,8 +1133,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
             &found
         );
     }
-    // Falls back to expression group layout or
-    // comparison breaks without `&&`/`||`.
+    // Falls back to expression group layout or comparison breaks
+    // without `&&`/`||`.
     if (operators.isEmpty()) {
         // Lays out pure parenthesized heads via `FormatExpressionLayout`.
         if (m_document->token(first) == LPAREN
@@ -1205,8 +1206,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
             partLines.first().prepend(pad);
         }
         const Token kind = m_document->token(parts.at(p).first);
-        // Re-joins a short trailing `&&`/`||`
-        // operand when width and limit allow.
+        // Re-joins a short trailing `&&`/`||` operand when
+        // width and limit allow.
         if ( ! isFirst
             && (kind == ANDAND
                 || kind == OROR
@@ -1232,10 +1233,10 @@ QList<QByteArray > FormatConditionLayout::headLines(
 
 
 /*!
-    Tells whether the condition from the `(` at @a open of @a document to the
-    `)` at @a close, which spans several lines, has a line past
-    `[Structure] wrapMax`, and each of its operands sits on one line (see
-    operators()); people lay out a condition whose operand spans lines.
+    Tells whether the condition from the `(` at @a open of @a document to
+    the `)` at @a close, which spans several lines, has a line past `[Structure] wrapMax`,
+    and each of its operands sits on one line (see operators());
+    people lay out a condition whose operand spans lines.
 */
 bool isConditionSplitTooLong(
         const FormatDocument *document,

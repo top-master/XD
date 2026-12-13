@@ -25,8 +25,8 @@
 namespace FormatTypeMapping {
 
 /*!
-    Answers `args` for the call that a call template turns (see
-    FormatTemplateObject): its arguments, as written.
+    Answers `args` for the call that a call template turns
+    (see FormatTemplateObject): its arguments, as written.
 */
 class FormatCallTemplateContext : public FormatConditionContext
 {
@@ -713,8 +713,8 @@ static bool literalValues(
 }
 
 /*!
-    Resolves what the member @a name of @a object gives with @a values, at the
-    place @a context stands for. Builds an invalid value if it
+    Resolves what the member @a name of @a object gives with @a values,
+    at the place @a context stands for. Builds an invalid value if it
     has no result there.
 */
 static QVariant resolveMember(
@@ -814,17 +814,18 @@ static bool stepsText(
 
 /*!
     Fills the call template @a pattern with @a arguments, the call's own,
-    which it reaches as `args`, a name of the global scope (see
-    FormatTemplateObject and FormatArgsArray): `args[0]`, `args[1]`, and so
-    on stand for one argument as written, and `args.<name>` or
-    `args.<name>(<literals>)` for what that member of `args` answers, such
-    as `args.join("<separator>")` for all of them, joined by the separator
-    (each literal a C++ string literal or a whole number). Any other name of
-    the scopes whose answer is an object leads on the same way, once a step
-    follows it. `$1`, `$2`, and so on are short for `args[0]`, `args[1]`,
-    and so on; `$*` and `$@`, outside double quotes, for `args.join(", ")`;
-    and `$$` stands for a `$`. Returns false for an argument the call lacks,
-    or a member the object does not offer.
+    which it reaches as `args`, a name of the global scope
+    (see FormatTemplateObject and FormatArgsArray): `args[0]`, `args[1]`,
+    and so on stand for one argument as written, and `args.<name>` or
+    `args.<name>(<literals>)` for what that member of `args` answers,
+    such as `args.join("<separator>")` for all of them, joined by the separator
+    (each literal a C++ string literal or a whole number).
+    Any other name of the scopes whose answer is an object leads on the
+    same way, once a step follows it. `$1`, `$2`, and so on are short for
+    `args[0]`, `args[1]`, and so on; `$*` and `$@`, outside double quotes,
+    for `args.join(", ")`; and `$$` stands for a `$`.
+    Returns false for an argument the call lacks, or a member the
+    object does not offer.
 */
 static bool fillTemplate(
         const QString & pattern,
@@ -1056,8 +1057,8 @@ bool replacement(
         }
         value = resolved.toString();
         const QRegExp placeholder(QString(QLL("%L?[0-9]{1,2}")));
-        // Expands `%1`-style positional placeholders
-        // when the template uses any.
+        // Expands `%1`-style positional placeholders when the
+        // template uses any.
         if (placeholder.indexIn(mappings.at(m).second) >= 0) {
             QString filledPositions;
             // Reports missing arguments when positional expansion fails.

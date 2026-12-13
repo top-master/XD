@@ -134,8 +134,7 @@ public:
         ) {
             this->setTokenSpan(unit, firstTok, lastTok);
         } else {
-            // Covers empty or whole-file containers
-            // across `[0, m_text.size())`.
+            // Covers empty or whole-file containers across `[0, m_text.size())`.
             unit->setSpan(0, m_text.size(), -1, -1);
         }
 
@@ -558,8 +557,8 @@ private:
         int k = startTok + 1;
         QByteArray className;
         int parenDepth = 0;
-        // Inspects the header tokens to capture
-        // `className` and find `{` or `;`.
+        // Inspects the header tokens to capture `className`
+        // and find `{` or `;`.
         while (k <= limitTok) {
             const Token t = this->tokenAt(k);
             // Bails out on unnested `(` (function returning elaborated type).
@@ -592,8 +591,8 @@ private:
                 if (t == EQ && key != ENUM) {
                     return Q_NULLPTR;
                 }
-                // Captures the declared tag name right
-                // before `:`, `{`, `;`, final.
+                // Captures the declared tag name right before
+                // `:`, `{`, `;`, final.
                 if (className.isEmpty()
                     && t == IDENTIFIER
                     && (this->tokenAt(k + 1) == COLON
@@ -867,8 +866,8 @@ private:
                     }
                     ++k;
                 }
-                // Parses as `FunctionDecl` outside blocks
-                // when `{` or `;` ends it.
+                // Parses as `FunctionDecl` outside blocks when
+                // `{` or `;` ends it.
                 if ( ! insideBlock
                     && k <= limitTok
                     && (this->tokenAt(k) == LBRACE
@@ -922,8 +921,8 @@ private:
             }
         }
 
-        // Parses comma-separated parameters.
-        // Splits parameter declarations inside `(...)` when non-empty.
+        // Parses comma-separated parameters. Splits parameter declarations
+        // inside `(...)` when non-empty.
         if (parenClose - parenOpen > 1) {
             this->parseCommaItems(
                 parenOpen + 1,
@@ -1455,8 +1454,8 @@ private:
             } else if (t == RPAREN || t == RBRACK || t == RBRACE) {
                 // Stops before an unmatched closing delimiter of an outer node.
                 if (depth == 0) {
-                    // Excludes the outer delimiter itself
-                    // when content came before.
+                    // Excludes the outer delimiter itself when
+                    // content came before.
                     if (endTok > startTok) {
                         --endTok;
                     }
@@ -1563,8 +1562,8 @@ private:
             int firstTok,
             int lastTok)
     {
-        // Finds lowest-precedence top-level operator
-        // (assignment, binary, or ternary).
+        // Finds lowest-precedence top-level operator (assignment,
+        // binary, or ternary).
         int lowestOpTok = -1;
         int lowestPrec = 999;
         int questionTok = -1;

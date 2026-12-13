@@ -143,8 +143,8 @@ void locateAstNeighborhood(
 
         // Fills missing immediate siblings around `nextEnclosing` and descends.
         if (nextEnclosing) {
-            // Looks up immediate left or right neighbors
-            // if binary search skipped.
+            // Looks up immediate left or right neighbors if
+            // binary search skipped.
             if (preceding == Q_NULLPTR || following == Q_NULLPTR) {
                 const int idx = kids.indexOf(nextEnclosing);
                 // Uses left sibling of `nextEnclosing` when not yet resolved.

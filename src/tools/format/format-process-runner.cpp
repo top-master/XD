@@ -253,8 +253,8 @@ QStringList FormatProcessRunner::workerArguments() const
 /*!
     Writes @a result as lines a parent's decode() reads back: a `file` line,
     then one `issue` line per issue (`error` for one that `isError` marks)
-    and one `request` line per request, and
-    last an `end` line that tells the result is complete (see decodeEnd());
+    and one `request` line per request, and last an `end` line that
+    tells the result is complete (see decodeEnd());
     each field is separated by a tab, and each text is in percent-encoding.
 
     ```text

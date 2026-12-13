@@ -15,10 +15,10 @@
     message. The lines move with the edits that later rules make above them,
     and `endLine` with the ones they make inside the range.
 
-    A request may also name the column its lines must keep within
-    (`columnLimit`, 0 for none), which the agent's prompt file states (see
-    FormatAgentGuides). An issue that `isError` marks prints to the error
-    output, as a setting such as `[Lint] byRefVariable = error` asks.
+    A request may also name the column its lines must keep within (`columnLimit`,
+    0 for none), which the agent's prompt file states (see FormatAgentGuides).
+    An issue that `isError` marks prints to the error output, as a setting
+    such as `[Lint] byRefVariable = error` asks.
 */
 class FormatIssue
 {

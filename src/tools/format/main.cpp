@@ -918,8 +918,8 @@ int main(
     // Hands the agent the usage instructions of agent mode before any other
     // line, since they say how to handle each line.
     FormatAgentGuides guides;
-    // Writes agent instructions once from the
-    // coordinator process in `--ai` mode.
+    // Writes agent instructions once from the coordinator
+    // process in `--ai` mode.
     if (parser.isSet(agentOption) && ! parser.isSet(workerOption)) {
         const QString usage = guides.writeUsage();
         // Prints the usage guide location immediately when write succeeded.

@@ -15,20 +15,20 @@
     @internal
 
     Offers `args` to the call templates of `[Replace.types]`: the arguments
-    of the call that a template turns, as a FormatArgsArray, which a template
-    reaches on with `args[<index>]`
-    or `args.<name>(...)`. FormatConditionContext::registerObjects() adds it
-    to the global scope of Config::Scopes once, as the tool starts. The
-    `isLiteral()` slot checks a call argument for string literals.
+    of the call that a template turns, as a FormatArgsArray, which a
+    template reaches on with `args[<index>]` or `args.<name>(...)`.
+    FormatConditionContext::registerObjects() adds it to the global scope
+    of Config::Scopes once, as the tool starts. The `isLiteral()` slot
+    checks a call argument for string literals.
 */
 
 /*!
-    Builds the arguments of the call that the template in question turns; at
-    any other place, an empty list, whose `lineCount` still answers for the
-    list the tool lays out there. A condition that compiles does not ask this
-    name, hence the list is not built to find its members: the compile walks
-    `FormatArgsArray` through the slot's return type instead (see
-    ExpressionCompiler::call()), and the name always answers for the
+    Builds the arguments of the call that the template in question turns;
+    at any other place, an empty list, whose `lineCount` still answers for
+    the list the tool lays out there. A condition that compiles does not
+    ask this name, hence the list is not built to find its members: the
+    compile walks `FormatArgsArray` through the slot's return type instead
+    (see ExpressionCompiler::call()), and the name always answers for the
     place it is asked at.
 */
 FormatArgsArray *FormatTemplateObject::args() const
