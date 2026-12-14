@@ -7534,7 +7534,7 @@ void tst_FormatRules::testRules_shouldRewriteFile()
     const QString path = dir.path() + QLatin1Char('/') + file;
     const FormatResult result = qMove(this->formatWith(rules, input, path));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
 
     // Formats the result again, which changes nothing.
     const FormatResult again = qMove(this->formatWith(
