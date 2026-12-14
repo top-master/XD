@@ -22,7 +22,7 @@
 **
 ****************************************************************************/
 
-#include "qtestexpectation.h"
+#include "./qtestexpectation.h"
 
 
 QT_BEGIN_NAMESPACE
@@ -100,8 +100,10 @@ ExpectationBase::~ExpectationBase() Q_DECL_NOEXCEPT_EXPR(false)
 
 // Hands a matcher its call arguments (this class is QExpectMatcherBase's friend,
 // so it can drive the private prepare that keeps args/argCount const).
-void ExpectationBase::internalPrepare(QExpectMatcherBase *matcher,
-                                      const QVariant *args) const
+void ExpectationBase::internalPrepare(
+        QExpectMatcherBase *matcher,
+        const QVariant *args
+    ) const
 {
     matcher->prepare(args);
 }
@@ -124,7 +126,7 @@ QExpectMatcherBase::~QExpectMatcherBase()
 void QExpectMatcherBase::prepare(const QVariant *argsArg)
 {
     // Only this setter mutates the const members.
-    const_cast<const QVariant *&>(args) = argsArg;
+    const_cast<const QVariant *& >(args) = argsArg;
 
     // A subclass may preset argCount; -1 means it did not, so derive it from the
     // args, where the last valid one determines the count (argsArg is the fixed
@@ -132,17 +134,19 @@ void QExpectMatcherBase::prepare(const QVariant *argsArg)
     if (argCount == -1) {
         int derived = 0;
         for (int i = 0; i < 9; ++i) {
-            if (argsArg[i].isValid())
+            if (argsArg[i].isValid()) {
                 derived = i + 1;
+            }
         }
-        const_cast<int &>(argCount) = derived;
+        const_cast<int & >(argCount) = derived;
     }
 }
 
 bool QExpectMatcherBase::requireArgCount(int count)
 {
-    if (argCount == count)
+    if (argCount == count) {
         return true;
+    }
     reportFail(QStringLiteral("wrong argument count (expected ")
                + QString::number(count) + QStringLiteral(", got ")
                + QString::number(argCount) + QStringLiteral(")"));
@@ -172,7 +176,9 @@ void QTest::ExpectationBase::throwIfPending()
 
     if ( ! customMessage.isNull()) {
         QLL twoLineFades(QT_NEW_LINE QT_NEW_LINE);
-        msg.reserve(customMessage.size() + twoLineFades.size() + message.size());
+        msg.reserve(
+            customMessage.size() + twoLineFades.size() + message.size()
+        );
         msg += customMessage;
         msg += twoLineFades;
         msg += message;
@@ -210,10 +216,11 @@ void QTest::ExpectationBase::throwIfPending()
 
 QStringLiteralStatic(MSG_SEARCH, " to contain")
 
-void MessagesBase::fail(const QString &briefMessage,
-                        const QString &expectedLabel, const QString &expectedInfoArg,
-                        const QString &actualLabel, const QString &actualInfoArg,
-                        const QString &expectationDetails)
+void MessagesBase::fail(
+        const QString &briefMessage,
+        const QString &expectedLabel, const QString &expectedInfoArg,
+        const QString &actualLabel, const QString &actualInfoArg,
+        const QString &expectationDetails)
 {
     // Allows input override without spamming QString construction in each call-site.
     QString expectedInfo = expectedInfoArg;
@@ -266,9 +273,10 @@ void QTest::MessagesBase::fail(const QString &message)
 
     QLL lineFade(QT_NEW_LINE);
     m_context->pendingMessage.reserve(
-            m_context->pendingMessage.size()
-                + message.size()
-                + lineFade.size());
+        m_context->pendingMessage.size()
+            + message.size()
+            + lineFade.size()
+    );
     m_context->pendingMessage += message;
     m_context->pendingMessage += lineFade;
 }
@@ -281,12 +289,18 @@ QStringLiteralStatic(MSG_ELLIPSIS, "...")
 /// actual value, replacing each removed run with a placeholder message.
 /// Does nothing when both skip flags are off, when no match is found, or
 /// when the shorter side is entirely matched (nothing left to compare).
-void QTest::MessagesBase::skipMatchingLines(QString *expectedInfo, QString *actualInfo) const
+void QTest::MessagesBase::skipMatchingLines(
+        QString *expectedInfo,
+        QString *actualInfo
+    ) const
 {
     Q_ASSERT(expectedInfo && actualInfo);
 
-    if ( ! m_context->skipMatchingPrefix && ! m_context->skipMatchingSuffix)
+    if ( ! m_context->skipMatchingPrefix
+        && ! m_context->skipMatchingSuffix
+    ) {
         return;
+    }
 
     QStringList expectedLines = expectedInfo->split(QChar::LineFeed);
     QStringList actualLines   = actualInfo->split(QChar::LineFeed);
@@ -299,7 +313,8 @@ void QTest::MessagesBase::skipMatchingLines(QString *expectedInfo, QString *actu
     int prefixCount = 0;
     if (m_context->skipMatchingPrefix) {
         while (prefixCount < shorterCount
-               && expectedLines[prefixCount] == actualLines[prefixCount]) {
+            && expectedLines[prefixCount] == actualLines[prefixCount]
+        ) {
             ++prefixCount;
         }
     }
@@ -311,8 +326,9 @@ void QTest::MessagesBase::skipMatchingLines(QString *expectedInfo, QString *actu
     int suffixCount = 0;
     if (m_context->skipMatchingSuffix) {
         while (suffixCount < maxSuffixCount
-               && expectedLines[expectedCount - 1 - suffixCount]
-                      == actualLines[actualCount - 1 - suffixCount]) {
+            && expectedLines[expectedCount - 1 - suffixCount]
+                == actualLines[actualCount - 1 - suffixCount]
+        ) {
             ++suffixCount;
         }
     }
@@ -320,8 +336,9 @@ void QTest::MessagesBase::skipMatchingLines(QString *expectedInfo, QString *actu
     // Skip only when a real middle remains; otherwise the shorter list would
     // collapse to just the placeholder message.
     const bool hasMiddle = prefixCount + suffixCount < shorterCount;
-    if ( ! hasMiddle || (prefixCount == 0 && suffixCount == 0))
+    if ( ! hasMiddle || (prefixCount == 0 && suffixCount == 0)) {
         return;
+    }
 
     if (prefixCount > m_context->skipMatchingPrefix) {
         expectedLines.erase(expectedLines.begin(),
