@@ -1381,8 +1381,7 @@ void present()
             .insert(
                 theExtremelyLongComparisonValueForAlphaExtraLonger == "x" ? a
                                                                           : b
-            )
-            .insert(value())
+            ).insert(value())
     );
     emitText(
         "case-b",
@@ -1390,8 +1389,7 @@ void present()
             .insert(
                 theExtremelyLongComparisonValueForBetaWithExtraCharacters == "x"
                     ? Text("a") : Text("b")
-            )
-            .insert(value())
+            ).insert(value())
     );
     emitText(
         "case-c",
@@ -1400,8 +1398,7 @@ void present()
                 theExtremelyLongComparisonValueForGammaWithExtraChars == "x"
                     ? Text("an invented long positive branch for this case")
                     : Text("an invented long negative branch for this case")
-            )
-            .insert(value())
+            ).insert(value())
     );
     emitText(
         "multi",
@@ -1411,8 +1408,7 @@ void present()
                 other == "z" ? Text("y") : Text("n"),
                 comparisonIdentifierForThirdVeryLong == "r" ? Text("p")
                                                             : Text("q")
-            )
-            .insert(value())
+            ).insert(value())
     );
 }
 

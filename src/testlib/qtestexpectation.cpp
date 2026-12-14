@@ -219,7 +219,7 @@ void MessagesBase::fail(const QString &briefMessage,
     QString expectedInfo = expectedInfoArg;
     QString actualInfo = actualInfoArg;
 
-    // Remvoes already maching lines from both expected and actual value.
+    // Removes lines that already match from both expected and actual value.
     if ( ! expectedLabel.contains(MSG_SEARCH)) {
         skipMatchingLines(&expectedInfo, &actualInfo);
     }

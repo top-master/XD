@@ -70,7 +70,7 @@ wrapExtendsForKeywords = 20
 wrapEmptyLimit = 8
 # Soft means treat `),` as `)` instead of strictly wrapping.
 wrapComma = soft
-#wrapDot = soft
+#wrapDot = hard
 target = long
 docTagSign = @
 

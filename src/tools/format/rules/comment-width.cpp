@@ -287,11 +287,14 @@ QStringList FormatCommentWidthRule::wrap(
             const bool wordComma = before == QLatin1Char(',')
                 && (i < 2 || rest.at(i - 2) != QLatin1Char(')'))
                 && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;
-            // A `.` of a name such as `section.key` carries no space after
-            // it, hence no sentence dot reaches here.
+            // A `.` reaches here only when a space follows it, hence it
+            // ends a sentence, also after a `)` that closes code or a `"`
+            // that ends a quoted word. A dot of a name such as
+            // `section.key`, or of code such as `"text".equals(...)`,
+            // carries no space after it, and a run of dots such as `...`
+            // ends no sentence.
             const bool sentenceDot = before == QLatin1Char('.')
-                && i >= 2
-                && rest.at(i - 2).isLetterOrNumber();
+                && (i < 2 || rest.at(i - 2) != QLatin1Char('.'));
             // `soft` treats a sentence's `.` like a word's `,`, `hard` like
             // the other punctuation, and `always` ends the line after it.
             int window = 25;

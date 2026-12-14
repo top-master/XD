@@ -4311,6 +4311,15 @@ void tst_FormatRules::testCommentWidth_shouldWrap_data()
             "// First clause of a fairly long note ends. And more\n"
                 "// words follow here.\n"
         );
+    QTest::newRow("dot after a sentence, soft, short of the wrap column")
+        << QString(QLL("[Comments]\nwrapMax = 60\nwrapDot = soft\ntarget = any\n"))
+        << QByteArray(
+            "// The first sentence of this note ends. And more words follow to fill the line.\n"
+        )
+        << QByteArray(
+            "// The first sentence of this note ends. And more words\n"
+                "// follow to fill the line.\n"
+        );
     QTest::newRow("dot after a sentence, always, past the other punctuation window")
         << QString(QLL("[Comments]\nwrapMax = 80\nwrapDot = always\ntarget = any\n"))
         << QByteArray(
@@ -6688,21 +6697,11 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            &context\n"
                 "        )\n"
                 "        .toString();\n"
-                "    const QString alt = fileConfig.resolveCached(\n"
-                "        QString(QLL(\"structure.typedefSuper\")),\n"
-                "        fileConfig.typedefSuperProgram,\n"
-                "        &context\n"
-                "    ).toString();\n"
                 "}\n")
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
                 "bool f()\n{\n"
                 "    const QString choice = fileConfig.resolveCached(\n"
-                "        QString(QLL(\"structure.typedefSuper\")),\n"
-                "        fileConfig.typedefSuperProgram,\n"
-                "        &context\n"
-                "    ).toString();\n"
-                "    const QString alt = fileConfig.resolveCached(\n"
                 "        QString(QLL(\"structure.typedefSuper\")),\n"
                 "        fileConfig.typedefSuperProgram,\n"
                 "        &context\n"
