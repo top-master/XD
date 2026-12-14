@@ -847,7 +847,7 @@ FormatSchema::FormatSchema()
     comments.addKey(
         QString(QLL("wrapDot")),
         QStringList() << QString(QLL("soft")) << QString(QLL("hard"))
-                      << QString(QLL("always")),
+            << QString(QLL("always")),
         QString(QLL("hard"))
     );
     comments.addKey(

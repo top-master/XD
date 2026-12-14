@@ -2476,10 +2476,16 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                 && m_document->token(op - 1) == RPAREN
                 && previousOpen >= operators.first()
                 && this->isListOpen(previousOpen);
+            // A member whose call takes no argument reads as part of the
+            // closing line it follows, such as `).trimmed();` next to an
+            // argument list broken over lines.
+            const bool bareCall = isCall
+                && m_document->match(op + 2) == op + 3;
             // Tries joining non-logical operators onto closing
             // lines or subchains.
             if (((afterClosingLine
                         && ( ! followsCall
+                            || bareCall
                             || (isMemberChain
                                 && ! builderChain
                             )

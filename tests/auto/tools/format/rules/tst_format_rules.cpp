@@ -244,13 +244,13 @@ void tst_FormatRules::testRuleCache_shouldIsolateDocumentsAndRules()
     FormatDocument second(QByteArray("int two;\n"));
     Formatter formatter;
     const QList<const FormatRule * > rules = formatter.rules();
-    QVERIFY(rules.size() >= 2);
+    qExpect(rules.size() >= 2)->toBeTruthy();
     first.setRuleCache(rules.at(0), QByteArray("choice"), QVariant(7));
-    QCOMPARE(first.ruleCache(rules.at(0), QByteArray("choice")).toInt(), 7);
-    QVERIFY( ! first.ruleCache(rules.at(1), QByteArray("choice")).isValid());
-    QVERIFY( ! second.ruleCache(rules.at(0), QByteArray("choice")).isValid());
+    qExpect(first.ruleCache(rules.at(0), QByteArray("choice")).toInt())->toEqual(7);
+    qExpect(first.ruleCache(rules.at(1), QByteArray("choice")).isValid())->toBeFalsy();
+    qExpect(second.ruleCache(rules.at(0), QByteArray("choice")).isValid())->toBeFalsy();
     first.setConfig(FormatFileConfig());
-    QVERIFY( ! first.ruleCache(rules.at(0), QByteArray("choice")).isValid());
+    qExpect(first.ruleCache(rules.at(0), QByteArray("choice")).isValid())->toBeFalsy();
 }
 
 void tst_FormatRules::testConfigDirectives_shouldReadCommentForms()
@@ -273,24 +273,27 @@ void tst_FormatRules::testConfigDirectives_shouldReadCommentForms()
     FormatDocument document(text);
     const QList<FormatConfigDirective > directives =
         configDirectives(&document);
-    QCOMPARE(directives.size(), 6);
-    QCOMPARE(int(directives.at(0).kind), int(FormatConfigDirective::Add));
-    QCOMPARE(directives.at(0).lines.text(), QByteArray("structure.wrapMax=70"));
-    QCOMPARE(int(directives.at(1).kind), int(FormatConfigDirective::Begin));
-    QCOMPARE(
-        directives.at(1).lines.text(),
+    qExpect(directives.size())->toEqual(6);
+    qExpect(int(directives.at(0).kind))->toEqual(int(FormatConfigDirective::Add));
+    qExpect(directives.at(0).lines.text())->toEqual(QByteArray("structure.wrapMax=70"));
+    qExpect(int(directives.at(1).kind))->toEqual(int(FormatConfigDirective::Begin));
+    qExpect(
+        directives.at(1).lines.text()
+    )->toEqual(
         QByteArray("[Structure]\nwrapMax = 50")
     );
-    QCOMPARE(directives.at(2).lines.text(), QByteArray("structure.target=any"));
-    QCOMPARE(
-        directives.at(3).lines.text(),
+    qExpect(directives.at(2).lines.text())->toEqual(QByteArray("structure.target=any"));
+    qExpect(
+        directives.at(3).lines.text()
+    )->toEqual(
         QByteArray("structure.wrapBegin=45")
     );
-    QCOMPARE(
-        directives.at(4).lines.text(),
+    qExpect(
+        directives.at(4).lines.text()
+    )->toEqual(
         QByteArray("[Structure]\nwrapMax = 55")
     );
-    QCOMPARE(int(directives.at(5).kind), int(FormatConfigDirective::End));
+    qExpect(int(directives.at(5).kind))->toEqual(int(FormatConfigDirective::End));
 }
 
 void tst_FormatRules::testInlineSettings_shouldFollowNestedRegions()
@@ -310,27 +313,31 @@ void tst_FormatRules::testInlineSettings_shouldFollowNestedRegions()
     );
     FormatDocument document(text);
     QString error;
-    QVERIFY2(
-        document.setInlineConfiguration(FormatConfig(), &error),
+    qExpect(
+        document.setInlineConfiguration(FormatConfig(), &error)
+    )->withContext(
         qPrintable(error)
-    );
-    QCOMPARE(document.configAt(text.indexOf("int before")).wrapMax, 80);
-    QCOMPARE(document.configAt(text.indexOf("int outside")).wrapMax, 70);
-    QCOMPARE(document.configAt(text.indexOf("int inside")).wrapMax, 50);
-    QCOMPARE(document.configAt(text.indexOf("int after")).wrapMax, 70);
-    QCOMPARE(
-        document.configAt(text.indexOf("int after")).wrapBegin.first(),
+    )->toBeTruthy();
+    qExpect(document.configAt(text.indexOf("int before")).wrapMax)->toEqual(80);
+    qExpect(document.configAt(text.indexOf("int outside")).wrapMax)->toEqual(70);
+    qExpect(document.configAt(text.indexOf("int inside")).wrapMax)->toEqual(50);
+    qExpect(document.configAt(text.indexOf("int after")).wrapMax)->toEqual(70);
+    qExpect(
+        document.configAt(text.indexOf("int after")).wrapBegin.first()
+    )->toEqual(
         40
     );
-    QCOMPARE(document.configAt(text.indexOf("int unclosed")).wrapMax, 70);
+    qExpect(document.configAt(text.indexOf("int unclosed")).wrapMax)->toEqual(70);
     document.resetTextAndAnalyze("int inserted;\n" + text, true);
-    QVERIFY(document.inlineConfigurationError().isEmpty());
-    QCOMPARE(
-        document.configAt(document.text().indexOf("int inside")).wrapMax,
+    qExpect(document.inlineConfigurationError().isEmpty())->toBeTruthy();
+    qExpect(
+        document.configAt(document.text().indexOf("int inside")).wrapMax
+    )->toEqual(
         50
     );
-    QCOMPARE(
-        document.configAt(document.text().indexOf("int after")).wrapMax,
+    qExpect(
+        document.configAt(document.text().indexOf("int after")).wrapMax
+    )->toEqual(
         70
     );
 }
@@ -351,12 +358,16 @@ void tst_FormatRules::testInlineSettings_shouldApplyAtRuleLocation()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text, QByteArray(
-        "int first = (one\n    + two);\n"
-        "// Format rule: structure.target=any\n"
-        "int second = (three + four);\n"
-    ));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(
+        result.text
+    )->toEqual(
+        QByteArray(
+               "int first = (one\n    + two);\n"
+               "// Format rule: structure.target=any\n"
+               "int second = (three + four);\n"
+           )
+    );
 }
 
 void tst_FormatRules::testInlineSettings_shouldWarnAboutUnmatchedMarkers()
@@ -371,11 +382,13 @@ void tst_FormatRules::testInlineSettings_shouldWarnAboutUnmatchedMarkers()
     config.checks << QLL("line-join");
     const FormatResult ordinary =
         formatter.format(text, QString(), QStringList(), config);
-    QVERIFY(ordinary.error.isEmpty());
-    QCOMPARE(ordinary.warnings.size(), 1);
-    QVERIFY(ordinary.warnings.first()
-        .message
-        .contains(QLL("Format rule end.")));
+    qExpect(ordinary.error.isEmpty())->toBeTruthy();
+    qExpect(ordinary.warnings.size())->toEqual(1);
+    qExpect(
+        ordinary.warnings.first()
+                .message
+                .contains(QLL("Format rule end."))
+    )->toBeTruthy();
     config.verbose = true;
     const FormatResult verbose = formatter.format(
         text,
@@ -383,10 +396,11 @@ void tst_FormatRules::testInlineSettings_shouldWarnAboutUnmatchedMarkers()
         QStringList(),
         config
     );
-    QVERIFY(verbose.error.isEmpty());
-    QCOMPARE(verbose.warnings.size(), 2);
-    QCOMPARE(
-        verbose.warnings.last().message,
+    qExpect(verbose.error.isEmpty())->toBeTruthy();
+    qExpect(verbose.warnings.size())->toEqual(2);
+    qExpect(
+        verbose.warnings.last().message
+    )->toEqual(
         QString(QLL("#: format warning: consider replacing \"Format rule begin:\" with "
             "\"Format rule:\" at line 2 (since it has no \"Format rule end.\" comment)."))
     );
@@ -407,16 +421,16 @@ void tst_FormatRules::testInlineSettings_shouldWrapOnlyInConfiguredRegion()
         QString(),
         QStringList(), config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text.count(call), 1);
-    QVERIFY(result.text.contains("    sendValues(\n"));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text.count(call))->toEqual(1);
+    qExpect(result.text.contains("    sendValues(\n"))->toBeTruthy();
     const FormatResult again = formatter.format(
         result.text,
         QString(),
         QStringList(), config
     );
-    QVERIFY2(again.error.isEmpty(), qPrintable(again.error));
-    QCOMPARE(again.text, result.text);
+    qExpect(again.error.isEmpty())->withContext(qPrintable(again.error))->toBeTruthy();
+    qExpect(again.text)->toEqual(result.text);
 }
 
 void tst_FormatRules::testInlineSettings_shouldIsolateConcurrentFiles()
@@ -425,31 +439,31 @@ void tst_FormatRules::testInlineSettings_shouldIsolateConcurrentFiles()
     QSKIP("This build has no thread runner.");
 #else
     QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    QVERIFY(QDir(dir.path()).mkpath(QLL("first")));
-    QVERIFY(QDir(dir.path()).mkpath(QLL("second")));
+    qExpect(dir.isValid())->toBeTruthy();
+    qExpect(QDir(dir.path()).mkpath(QLL("first")))->toBeTruthy();
+    qExpect(QDir(dir.path()).mkpath(QLL("second")))->toBeTruthy();
     const QString firstPath = dir.path() + QLL("/first/source.cpp");
     const QString secondPath = dir.path() + QLL("/second/source.cpp");
     QFile firstConfig(dir.path() + QLL("/first/.formatrc"));
-    QVERIFY(firstConfig.open(QIODevice::WriteOnly));
-    QVERIFY(firstConfig.write("[Structure]\ntarget = long\n") > 0);
+    qExpect(firstConfig.open(QIODevice::WriteOnly))->toBeTruthy();
+    qExpect(firstConfig.write("[Structure]\ntarget = long\n") > 0)->toBeTruthy();
     firstConfig.close();
     QFile secondConfig(dir.path() + QLL("/second/.formatrc"));
-    QVERIFY(secondConfig.open(QIODevice::WriteOnly));
-    QVERIFY(secondConfig.write("[Structure]\ntarget = any\n") > 0);
+    qExpect(secondConfig.open(QIODevice::WriteOnly))->toBeTruthy();
+    qExpect(secondConfig.write("[Structure]\ntarget = any\n") > 0)->toBeTruthy();
     secondConfig.close();
     const QByteArray code("int result = (first\n    + second);\n");
     QFile first(firstPath);
-    QVERIFY(first.open(QIODevice::WriteOnly));
-    QVERIFY(
+    qExpect(first.open(QIODevice::WriteOnly))->toBeTruthy();
+    qExpect(
         first.write("// Format rule: structure.target=any\n" + code) > 0
-    );
+    )->toBeTruthy();
     first.close();
     QFile second(secondPath);
-    QVERIFY(second.open(QIODevice::WriteOnly));
-    QVERIFY(
+    qExpect(second.open(QIODevice::WriteOnly))->toBeTruthy();
+    qExpect(
         second.write("// Format rule: structure.target=long\n" + code) > 0
-    );
+    )->toBeTruthy();
     second.close();
     Formatter formatter;
     FormatOptions options;
@@ -458,14 +472,14 @@ void tst_FormatRules::testInlineSettings_shouldIsolateConcurrentFiles()
     options.jobs = 2;
     QScopedPointer<FormatRunner > runner(
             FormatRunner::create(QLL("thread"), &formatter, options));
-    QVERIFY( ! runner.isNull());
+    qExpect(runner.isNull())->toBeFalsy();
     const QList<FormatFileResult > results =
         runner->run(QStringList() << firstPath << secondPath);
-    QCOMPARE(results.size(), 2);
-    QVERIFY(results.at(0).error.isEmpty());
-    QVERIFY(results.at(1).error.isEmpty());
-    QVERIFY(results.at(0).changed);
-    QVERIFY( ! results.at(1).changed);
+    qExpect(results.size())->toEqual(2);
+    qExpect(results.at(0).error.isEmpty())->toBeTruthy();
+    qExpect(results.at(1).error.isEmpty())->toBeTruthy();
+    qExpect(results.at(0).changed)->toBeTruthy();
+    qExpect(results.at(1).changed)->toBeFalsy();
 #endif
 }
 
@@ -487,11 +501,12 @@ void tst_FormatRules::testInlineWarnings_shouldRoundTripThroughWorker()
     for (int i = 0; i < lines.size(); ++i) {
         FormatProcessRunner::decode(lines.at(i), &decoded);
     }
-    QCOMPARE(decoded.size(), 1);
-    QCOMPARE(decoded.first().warnings.size(), 1);
-    QCOMPARE(decoded.first().warnings.first().line, 3);
-    QCOMPARE(
-        decoded.first().warnings.first().message,
+    qExpect(decoded.size())->toEqual(1);
+    qExpect(decoded.first().warnings.size())->toEqual(1);
+    qExpect(decoded.first().warnings.first().line)->toEqual(3);
+    qExpect(
+        decoded.first().warnings.first().message
+    )->toEqual(
         source.warnings.first().message
     );
 #endif
@@ -513,10 +528,10 @@ void tst_FormatRules::testInlineSettings_shouldPreserveAdjacentCommentFormatting
         QString(),
         QStringList(), config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QVERIFY(result.text.contains("// Ordinary sentence.\n"));
-    QVERIFY(result.text.contains("// Format rule: structure.wrapMax=70\n"));
-    QVERIFY(result.text.contains("// Another sentence.\n"));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text.contains("// Ordinary sentence.\n"))->toBeTruthy();
+    qExpect(result.text.contains("// Format rule: structure.wrapMax=70\n"))->toBeTruthy();
+    qExpect(result.text.contains("// Another sentence.\n"))->toBeTruthy();
 }
 
 void tst_FormatRules::testInlineSettings_shouldRespectSelectedLines()
@@ -531,10 +546,10 @@ void tst_FormatRules::testInlineSettings_shouldRespectSelectedLines()
     const FormatResult result = formatter.format(
         text, QString(), QStringList() << QLL("5,5"), config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text.count(call), 1);
-    QVERIFY(result.text.contains("    sendValues(\n"));
-    QVERIFY(result.text.contains("// Format rule: structure.wrapMax=40\n"));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text.count(call))->toEqual(1);
+    qExpect(result.text.contains("    sendValues(\n"))->toBeTruthy();
+    qExpect(result.text.contains("// Format rule: structure.wrapMax=40\n"))->toBeTruthy();
 }
 
 void tst_FormatRules::testFormatterAliases_shouldApplyScopesAndWhitespace()
@@ -559,27 +574,30 @@ void tst_FormatRules::testFormatterAliases_shouldApplyScopesAndWhitespace()
     );
     FormatDocument document(text);
     QString error;
-    QVERIFY2(
-        document.setInlineConfiguration(FormatConfig(), &error),
+    qExpect(
+        document.setInlineConfiguration(FormatConfig(), &error)
+    )->withContext(
         qPrintable(error)
-    );
-    QCOMPARE(document.configAt(text.indexOf("int before")).wrapMax, 80);
-    QCOMPARE(document.configAt(text.indexOf("int permanent")).wrapMax, 66);
-    QCOMPARE(document.configAt(text.indexOf("int pushed")).wrapMax, 50);
-    QCOMPARE(document.configAt(text.indexOf("int popped")).wrapMax, 66);
-    QCOMPARE(document.configAt(text.indexOf("int begun")).wrapMax, 40);
-    QCOMPARE(document.configAt(text.indexOf("int ended")).wrapMax, 66);
-    QCOMPARE(
-        document.configAt(text.indexOf("int quoted")).refSuffix.text,
+    )->toBeTruthy();
+    qExpect(document.configAt(text.indexOf("int before")).wrapMax)->toEqual(80);
+    qExpect(document.configAt(text.indexOf("int permanent")).wrapMax)->toEqual(66);
+    qExpect(document.configAt(text.indexOf("int pushed")).wrapMax)->toEqual(50);
+    qExpect(document.configAt(text.indexOf("int popped")).wrapMax)->toEqual(66);
+    qExpect(document.configAt(text.indexOf("int begun")).wrapMax)->toEqual(40);
+    qExpect(document.configAt(text.indexOf("int ended")).wrapMax)->toEqual(66);
+    qExpect(
+        document.configAt(text.indexOf("int quoted")).refSuffix.text
+    )->toEqual(
         QByteArray("  ")
     );
-    QCOMPARE(
-        document.configAt(text.indexOf("int fenced")).wrapBegin.first(),
+    qExpect(
+        document.configAt(text.indexOf("int fenced")).wrapBegin.first()
+    )->toEqual(
         41
     );
     Config::Lines quoted;
     quoted.appendCompact("sample.name = \"left  \\\"  right\"");
-    QCOMPARE(quoted.text(), QByteArray("sample.name=\"left  \\\"  right\""));
+    qExpect(quoted.text())->toEqual(QByteArray("sample.name=\"left  \\\"  right\""));
 }
 
 void tst_FormatRules::testFormatterAliases_shouldProtectDisabledText()
@@ -610,8 +628,8 @@ void tst_FormatRules::testFormatterAliases_shouldProtectDisabledText()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QVERIFY(result.warnings.isEmpty());
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.warnings.isEmpty())->toBeTruthy();
     FormatConfig verboseConfig = config;
     verboseConfig.verbose = true;
     const FormatResult verbose = formatter.format(
@@ -620,29 +638,31 @@ void tst_FormatRules::testFormatterAliases_shouldProtectDisabledText()
         QStringList(),
         verboseConfig
     );
-    QVERIFY2(verbose.error.isEmpty(), qPrintable(verbose.error));
-    QCOMPARE(verbose.text, result.text);
-    QCOMPARE(verbose.warnings.size(), 3);
-    QCOMPARE(verbose.warnings.at(0).line, 8);
-    QCOMPARE(verbose.warnings.at(1).line, 9);
-    QCOMPARE(verbose.warnings.at(2).line, 10);
-    QVERIFY(verbose.warnings.at(0).message.contains(QLL("applied")));
-    QVERIFY(verbose.warnings.at(1).message.contains(QLL("applied")));
-    QVERIFY(verbose.warnings.at(2).message.contains(QLL("applied")));
-    QVERIFY(result.text.contains("// stays lowercase.\n"));
-    QVERIFY(result.text.contains("int first = (one\n    + two);"));
-    QVERIFY(result.text.contains("// @formatter: structure.target=any\n"));
-    QVERIFY(result.text.contains("// Changes lowercase.\n"));
-    QVERIFY(result.text.contains("int second = (three + four);"));
+    qExpect(verbose.error.isEmpty())->withContext(qPrintable(verbose.error))->toBeTruthy();
+    qExpect(verbose.text)->toEqual(result.text);
+    qExpect(verbose.warnings.size())->toEqual(3);
+    qExpect(verbose.warnings.at(0).line)->toEqual(8);
+    qExpect(verbose.warnings.at(1).line)->toEqual(9);
+    qExpect(verbose.warnings.at(2).line)->toEqual(10);
+    qExpect(verbose.warnings.at(0).message.contains(QLL("applied")))->toBeTruthy();
+    qExpect(verbose.warnings.at(1).message.contains(QLL("applied")))->toBeTruthy();
+    qExpect(verbose.warnings.at(2).message.contains(QLL("applied")))->toBeTruthy();
+    qExpect(result.text.contains("// stays lowercase.\n"))->toBeTruthy();
+    qExpect(result.text.contains("int first = (one\n    + two);"))->toBeTruthy();
+    qExpect(result.text.contains("// @formatter: structure.target=any\n"))->toBeTruthy();
+    qExpect(result.text.contains("// Changes lowercase.\n"))->toBeTruthy();
+    qExpect(result.text.contains("int second = (three + four);"))->toBeTruthy();
     FormatDocument document(text);
-    QVERIFY2(
-        document.setInlineConfiguration(FormatConfig(), &error),
+    qExpect(
+        document.setInlineConfiguration(FormatConfig(), &error)
+    )->withContext(
         qPrintable(error)
-    );
-    QCOMPARE(document.configAt(text.indexOf("int second")).wrapMax, 50);
-    QCOMPARE(document.configAt(text.indexOf("int after")).wrapMax, 80);
-    QCOMPARE(
-        document.configAt(text.indexOf("int after")).wrapBegin.first(),
+    )->toBeTruthy();
+    qExpect(document.configAt(text.indexOf("int second")).wrapMax)->toEqual(50);
+    qExpect(document.configAt(text.indexOf("int after")).wrapMax)->toEqual(80);
+    qExpect(
+        document.configAt(text.indexOf("int after")).wrapBegin.first()
+    )->toEqual(
         35
     );
     const FormatResult again = formatter.format(
@@ -651,8 +671,8 @@ void tst_FormatRules::testFormatterAliases_shouldProtectDisabledText()
         QStringList(),
         config
     );
-    QVERIFY2(again.error.isEmpty(), qPrintable(again.error));
-    QCOMPARE(again.text, result.text);
+    qExpect(again.error.isEmpty())->withContext(qPrintable(again.error))->toBeTruthy();
+    qExpect(again.text)->toEqual(result.text);
 }
 
 void tst_FormatRules::testFormatterAliases_shouldDisableThroughEndOfFile()
@@ -667,8 +687,8 @@ void tst_FormatRules::testFormatterAliases_shouldDisableThroughEndOfFile()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text, text);
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text)->toEqual(text);
 }
 
 void tst_FormatRules::testFormatterAliases_shouldSuppressReportsWhileOff()
@@ -688,9 +708,9 @@ void tst_FormatRules::testFormatterAliases_shouldSuppressReportsWhileOff()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.issues.size(), 1);
-    QCOMPARE(result.issues.first().line, 4);
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.issues.size())->toEqual(1);
+    qExpect(result.issues.first().line)->toEqual(4);
 }
 
 void tst_FormatRules::testFormatterAliases_shouldWarnForInvalidCommand()
@@ -705,12 +725,12 @@ void tst_FormatRules::testFormatterAliases_shouldWarnForInvalidCommand()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text, text);
-    QCOMPARE(result.warnings.size(), 1);
-    QCOMPARE(result.warnings.first().line, 1);
-    QVERIFY(result.warnings.first().message.contains(QLL("invalid config")));
-    QVERIFY(result.warnings.first().message.contains(QLL("@formatter: off")));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text)->toEqual(text);
+    qExpect(result.warnings.size())->toEqual(1);
+    qExpect(result.warnings.first().line)->toEqual(1);
+    qExpect(result.warnings.first().message.contains(QLL("invalid config")))->toBeTruthy();
+    qExpect(result.warnings.first().message.contains(QLL("@formatter: off")))->toBeTruthy();
 }
 
 void tst_FormatRules::testFormatterAliases_shouldReportAfterInlineEnable()
@@ -729,9 +749,9 @@ void tst_FormatRules::testFormatterAliases_shouldReportAfterInlineEnable()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.issues.size(), 1);
-    QCOMPARE(result.issues.first().line, 2);
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.issues.size())->toEqual(1);
+    qExpect(result.issues.first().line)->toEqual(2);
 }
 
 void tst_FormatRules::testFormatterAliases_shouldFormatAfterInlineEnable()
@@ -750,87 +770,98 @@ void tst_FormatRules::testFormatterAliases_shouldFormatAfterInlineEnable()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QVERIFY(result.text.contains("/* @formatter: on */ int value = (first + second);"));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(
+        result.text.contains("/* @formatter: on */ int value = (first + second);")
+    )->toBeTruthy();
 }
 
 void tst_FormatRules::testSettings_shouldReadInlineIni()
 {
     Config::Parser parser(FormatFileConfig::schema());
     QString error;
-    QVERIFY2(
-        parser.readData("[Structure]\ntarget = any\n", QLL("inline"), &error),
+    qExpect(
+        parser.readData("[Structure]\ntarget = any\n", QLL("inline"), &error)
+    )->withContext(
         qPrintable(error)
-    );
-    QCOMPARE(parser.value(QLL("structure.target")), QString(QLL("any")));
-    QVERIFY( ! parser.readData(
-        "[Structure]\ntarget = invalid\n",
-        QLL("inline"),
-        &error
-    ));
-    QVERIFY(error.startsWith(QLL("inline:")));
+    )->toBeTruthy();
+    qExpect(parser.value(QLL("structure.target")))->toEqual(QString(QLL("any")));
+    qExpect(
+        parser.readData(
+               "[Structure]\ntarget = invalid\n",
+               QLL("inline"),
+               &error
+           )
+    )->toBeFalsy();
+    qExpect(error.startsWith(QLL("inline:")))->toBeTruthy();
     Config::Parser defaults(FormatFileConfig::schema());
     Config::LayeredParser inlineParser(defaults);
-    QVERIFY(inlineParser.addLines(
-        Config::Lines() << "[Structure]" << "target = any"
-            << "wrapMax = 90",
-            QLL("inline"),
-            &error
-    ));
-    QVERIFY(inlineParser.addLines(
-        Config::Lines() << "structure.wrapMax=60",
-        QLL("inline"),
-        &error
-    ));
+    qExpect(
+        inlineParser.addLines(
+                Config::Lines() << "[Structure]" << "target = any"
+                    << "wrapMax = 90",
+                    QLL("inline"),
+                    &error
+            )
+    )->toBeTruthy();
+    qExpect(
+        inlineParser.addLines(
+                Config::Lines() << "structure.wrapMax=60",
+                QLL("inline"),
+                &error
+            )
+    )->toBeTruthy();
     FormatFileConfig settings;
-    QVERIFY(readSettings(inlineParser, &settings));
-    QCOMPARE(settings.codeTarget, FormatFileConfig::CodeTargetAny);
-    QCOMPARE(settings.wrapMax, 60);
+    qExpect(readSettings(inlineParser, &settings))->toBeTruthy();
+    qExpect(settings.codeTarget)->toEqual(FormatFileConfig::CodeTargetAny);
+    qExpect(settings.wrapMax)->toEqual(60);
 
     Config::Parser base(FormatFileConfig::schema());
     Config::LayeredParser layers(base);
     const QString origin(QLL("inline"));
-    QVERIFY(
+    qExpect(
         layers.addLines(
             Config::Lines() << "structure.wrapMax=90",
             origin,
             &error
         )
-    );
-    QVERIFY(layers.pushLines(Config::Lines() << "[Structure]" << "wrapMax = 50",
-                             origin, &error));
-    QVERIFY(
+    )->toBeTruthy();
+    qExpect(
+        layers.pushLines(Config::Lines() << "[Structure]" << "wrapMax = 50",
+                                     origin, &error)
+    )->toBeTruthy();
+    qExpect(
         layers.addLines(
             Config::Lines() << "structure.wrapMax=70",
             origin,
             &error
         )
-    );
+    )->toBeTruthy();
 
     // A permanent line comes after the open scope; hence it changes that
     // scope's layer too.
-    QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("70")));
-    QVERIFY(
+    qExpect(layers.value(QLL("structure.wrapMax")))->toEqual(QString(QLL("70")));
+    qExpect(
         layers.pushLines(
             Config::Lines() << "structure.wrapMax=40",
             origin,
             &error
         )
-    );
-    QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("40")));
-    QVERIFY(
-        ! layers.pushLines(
-            Config::Lines() << "structure.wrapMax=bad",
-            origin,
-            &error
-        )
-    );
-    QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("40")));
-    QVERIFY(layers.popLines(&error));
-    QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("70")));
-    QVERIFY(layers.popLines(&error));
-    QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("70")));
-    QVERIFY( ! layers.popLines(&error));
+    )->toBeTruthy();
+    qExpect(layers.value(QLL("structure.wrapMax")))->toEqual(QString(QLL("40")));
+    qExpect(
+        layers.pushLines(
+                   Config::Lines() << "structure.wrapMax=bad",
+                   origin,
+                   &error
+               )
+    )->toBeFalsy();
+    qExpect(layers.value(QLL("structure.wrapMax")))->toEqual(QString(QLL("40")));
+    qExpect(layers.popLines(&error))->toBeTruthy();
+    qExpect(layers.value(QLL("structure.wrapMax")))->toEqual(QString(QLL("70")));
+    qExpect(layers.popLines(&error))->toBeTruthy();
+    qExpect(layers.value(QLL("structure.wrapMax")))->toEqual(QString(QLL("70")));
+    qExpect(layers.popLines(&error))->toBeFalsy();
 }
 
 void tst_FormatRules::testLayeredParser_shouldReadIndentedIni()
@@ -840,8 +871,12 @@ void tst_FormatRules::testLayeredParser_shouldReadIndentedIni()
     QString error;
     const Config::Lines lines = Config::Lines()
         << " " << "  [Structure]" << "wrapMax = 66";
-    QVERIFY2(layers.addLines(lines, QLL("inline"), &error), qPrintable(error));
-    QCOMPARE(layers.value(QLL("structure.wrapMax")), QString(QLL("66")));
+    qExpect(
+        layers.addLines(lines, QLL("inline"), &error)
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(layers.value(QLL("structure.wrapMax")))->toEqual(QString(QLL("66")));
 }
 
 /// Tokenizes `text` the way the formatter does, with comment tokens only
@@ -1064,7 +1099,7 @@ void tst_FormatRules::testTokenize_shouldEmitCommentsWhenKept()
     const QList<QByteArray > expected = QList<QByteArray >()
         << "// one" << "/* two\n */"
         << "// three";
-    QCOMPARE(comments, expected);
+    qExpect(comments)->toEqual(expected);
 }
 
 void tst_FormatRules::testTokenize_shouldKeepRawStringWhole()
@@ -1077,15 +1112,18 @@ void tst_FormatRules::testTokenize_shouldKeepRawStringWhole()
         const Symbol & symbol = symbols.at(i);
         if (symbol.token == STRING_LITERAL) {
             ++literals;
-            QCOMPARE(text.mid(symbol.from, symbol.len),
-                     QByteArray("R\"tag(a\"b,\n())tag\""));
+            qExpect(
+                text.mid(symbol.from, symbol.len)
+            )->toEqual(
+                QByteArray("R\"tag(a\"b,\n())tag\"")
+            );
         }
         if (symbol.lexem() == "next") {
             nextLine = symbol.lineNum;
         }
     }
-    QCOMPARE(literals, 1);
-    QCOMPARE(nextLine, 3);
+    qExpect(literals)->toEqual(1);
+    qExpect(nextLine)->toEqual(3);
 }
 
 void tst_FormatRules::testDocPrinter_shouldWrapAndAlignGroups()
@@ -1104,15 +1142,17 @@ void tst_FormatRules::testDocPrinter_shouldWrapAndAlignGroups()
 
     DocPrinter::Options wide;
     wide.printWidth = 40;
-    QCOMPARE(
-        DocPrinter::print(call, wide),
+    qExpect(
+        DocPrinter::print(call, wide)
+    )->toEqual(
         QByteArray("call(firstArg, secondArg);")
     );
 
     DocPrinter::Options narrow;
     narrow.printWidth = 20;
-    QCOMPARE(
-        DocPrinter::print(call, narrow),
+    qExpect(
+        DocPrinter::print(call, narrow)
+    )->toEqual(
         QByteArray("call(\n    firstArg,\n    secondArg\n);")
     );
 }
@@ -1126,7 +1166,7 @@ void tst_FormatRules::testDocPrinter_shouldFlushLineSuffixBeforeNewline()
         doc.text(";"),
         doc.hardline()
     );
-    QCOMPARE(DocPrinter::print(tree), QByteArray("int x = 1; // note\n"));
+    qExpect(DocPrinter::print(tree))->toEqual(QByteArray("int x = 1; // note\n"));
 }
 
 void tst_FormatRules::testDocPrinter_shouldPackFillAndConditionalGroups()
@@ -1142,7 +1182,7 @@ void tst_FormatRules::testDocPrinter_shouldPackFillAndConditionalGroups()
 
     DocPrinter::Options opts;
     opts.printWidth = 11;
-    QCOMPARE(DocPrinter::print(filled, opts), QByteArray("alpha beta\ngamma"));
+    qExpect(DocPrinter::print(filled, opts))->toEqual(QByteArray("alpha beta\ngamma"));
 
     QVector<const DocNode * > states;
     states.append(doc.text("oneLineVeryLongCall()"));
@@ -1151,7 +1191,7 @@ void tst_FormatRules::testDocPrinter_shouldPackFillAndConditionalGroups()
     );
     const DocNode *cond = doc.conditionalGroup(states);
     opts.printWidth = 15;
-    QCOMPARE(DocPrinter::print(cond, opts), QByteArray("splitLine(\n)"));
+    qExpect(DocPrinter::print(cond, opts))->toEqual(QByteArray("splitLine(\n)"));
 }
 
 void tst_FormatRules::testDocPrinter_shouldPreserveVerbatimSpan()
@@ -1161,8 +1201,9 @@ void tst_FormatRules::testDocPrinter_shouldPreserveVerbatimSpan()
         doc.verbatim("  // kept as-is\n  int   x=1;"),
         doc.indent(doc.concat(doc.hardline(), doc.text("int y = 2;")))
     );
-    QCOMPARE(
-        DocPrinter::print(tree),
+    qExpect(
+        DocPrinter::print(tree)
+    )->toEqual(
         QByteArray("  // kept as-is\n  int   x=1;\n    int y = 2;")
     );
 }
@@ -1185,17 +1226,17 @@ void tst_FormatRules::testAstParser_shouldBuildSyntaxTreeAndAttachComments()
     FormatDocument doc(code, QString(QLL("widget.cpp")));
     AstArena arena;
     const AstParseResult ast = doc.buildAst(&arena);
-    QVERIFY(ast.root != Q_NULLPTR);
-    QCOMPARE(ast.root->children.size(), 1);
+    qExpect(ast.root != Q_NULLPTR)->toBeTruthy();
+    qExpect(ast.root->children.size())->toEqual(1);
 
     const AstNode *ns = ast.root->children.at(0);
-    QCOMPARE(ns->kind, AstNode::NamespaceDecl);
-    QCOMPARE(ns->name, QByteArray("Demo"));
-    QCOMPARE(ast.comments.size(), 4);
-    QCOMPARE(ast.comments.at(0)->placement, AstComment::Leading);
-    QCOMPARE(ast.comments.at(0)->followingNode, ns);
-    QCOMPARE(ast.comments.at(3)->placement, AstComment::Trailing);
-    QVERIFY(ast.comments.at(3)->trailingHint);
+    qExpect(ns->kind)->toEqual(AstNode::NamespaceDecl);
+    qExpect(ns->name)->toEqual(QByteArray("Demo"));
+    qExpect(ast.comments.size())->toEqual(4);
+    qExpect(ast.comments.at(0)->placement)->toEqual(AstComment::Leading);
+    qExpect(ast.comments.at(0)->followingNode)->toEqual(ns);
+    qExpect(ast.comments.at(3)->placement)->toEqual(AstComment::Trailing);
+    qExpect(ast.comments.at(3)->trailingHint)->toBeTruthy();
 }
 
 void tst_FormatRules::testAstPrinter_shouldFormatAstAndPreserveCommentsAndRanges()
@@ -1224,9 +1265,9 @@ void tst_FormatRules::testAstPrinter_shouldFormatAstAndPreserveCommentsAndRanges
     const QByteArray printed = AstPrinter::print(
         ast.root, doc.text(), doc.symbols(), doc.lineStarts(), doc.config()
     );
-    QVERIFY(printed.contains("// Preserved banner."));
-    QVERIFY(printed.contains("// Namespace `App`."));
-    QVERIFY(printed.contains("if (ready) {"));
+    qExpect(printed.contains("// Preserved banner."))->toBeTruthy();
+    qExpect(printed.contains("// Namespace `App`."))->toBeTruthy();
+    qExpect(printed.contains("if (ready) {"))->toBeTruthy();
 }
 
 void tst_FormatRules::testAst_shouldScanMultiLanguageComments()
@@ -1239,9 +1280,9 @@ void tst_FormatRules::testAst_shouldScanMultiLanguageComments()
     const QList<FormatComment > pyComments = FormatLexer::scanComments(
         py, FormatLanguage::Python
     );
-    QCOMPARE(pyComments.size(), 2);
-    QCOMPARE(pyComments.at(0).kind, FormatComment::BlockDoc);
-    QCOMPARE(pyComments.at(1).kind, FormatComment::Line);
+    qExpect(pyComments.size())->toEqual(2);
+    qExpect(pyComments.at(0).kind)->toEqual(FormatComment::BlockDoc);
+    qExpect(pyComments.at(1).kind)->toEqual(FormatComment::Line);
 
     const QByteArray sh =
         "#!/bin/sh\n"
@@ -1250,8 +1291,8 @@ void tst_FormatRules::testAst_shouldScanMultiLanguageComments()
     const QList<FormatComment > shComments = FormatLexer::scanComments(
         sh, FormatLanguage::Shell
     );
-    QCOMPARE(shComments.size(), 2);
-    QCOMPARE(shComments.at(1).kind, FormatComment::Line);
+    qExpect(shComments.size())->toEqual(2);
+    qExpect(shComments.at(1).kind)->toEqual(FormatComment::Line);
 }
 
 void tst_FormatRules::testComments_shouldTellEachKind_data()
@@ -1308,7 +1349,7 @@ void tst_FormatRules::testSymbols_shouldLeaveOutCommentsAndWhitespace()
         const Symbol & symbol = document.symbols().at(i);
         lexems << text.mid(symbol.from, symbol.len);
     }
-    QCOMPARE(lexems, QList<QByteArray >() << "int" << "a" << ";");
+    qExpect(lexems)->toEqual(QList<QByteArray >() << "int" << "a" << ";");
 }
 
 void tst_FormatRules::testReplace_shouldDropEditOutsideRanges()
@@ -1329,9 +1370,9 @@ void tst_FormatRules::testReplace_shouldDropEditOutsideRanges()
         QStringList() << QString(QLL("4,4")),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QVERIFY(result.text.contains("if( ! x)\n        return;"));
-    QVERIFY(result.text.contains("int a=1;"));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text.contains("if( ! x)\n        return;"))->toBeTruthy();
+    qExpect(result.text.contains("int a=1;"))->toBeTruthy();
 }
 
 void tst_FormatRules::testReplace_shouldDropOverlappingEdit()
@@ -1359,9 +1400,9 @@ void tst_FormatRules::testReplace_shouldDropOverlappingEdit()
         QStringList(),
         config
     );
-    QVERIFY2(pyResult.error.isEmpty(), qPrintable(pyResult.error));
-    QVERIFY(pyResult.text.startsWith("#!/usr/bin/env python3\n"));
-    QVERIFY(pyResult.text.contains("# Normalize this note."));
+    qExpect(pyResult.error.isEmpty())->withContext(qPrintable(pyResult.error))->toBeTruthy();
+    qExpect(pyResult.text.startsWith("#!/usr/bin/env python3\n"))->toBeTruthy();
+    qExpect(pyResult.text.contains("# Normalize this note."))->toBeTruthy();
 }
 
 void tst_FormatRules::testReplace_shouldQueueBothEditsOrNeither()
@@ -1389,7 +1430,7 @@ void tst_FormatRules::testReplace_shouldQueueBothEditsOrNeither()
         src, QString(QLL("sample.cpp")),
         QStringList() << QString(QLL("3,4")), config
     );
-    QVERIFY(whole.text.contains("if (ok) {\n        run();\n    }"));
+    qExpect(whole.text.contains("if (ok) {\n        run();\n    }"))->toBeTruthy();
 }
 
 void tst_FormatRules::testApplyEdits_shouldMoveRangesAndIssues()
@@ -1411,13 +1452,15 @@ void tst_FormatRules::testApplyEdits_shouldMoveRangesAndIssues()
         QString(QLL("on return"))
     );
     const int offset = document.comments().at(0).offset;
-    QVERIFY(document.promoteTrailingComment(
-        offset, document.comments().at(0).length,
-        document.lineStart(1), "// Promoted.\n"
-    ));
-    QCOMPARE(document.issues().at(0).line, 6);
-    QVERIFY(document.isLineSelected(6));
-    QVERIFY( ! document.isLineSelected(5));
+    qExpect(
+        document.promoteTrailingComment(
+                offset, document.comments().at(0).length,
+                document.lineStart(1), "// Promoted.\n"
+            )
+    )->toBeTruthy();
+    qExpect(document.issues().at(0).line)->toEqual(6);
+    qExpect(document.isLineSelected(6))->toBeTruthy();
+    qExpect(document.isLineSelected(5))->toBeFalsy();
 }
 
 void tst_FormatRules::testResolve_shouldFollowGitBlame_data()
@@ -1471,7 +1514,7 @@ void tst_FormatRules::testResolve_shouldFollowGitBlame()
     qExpect(FormatLineSpec::resolveAll(specs, lines, &resolved, &error))
         ->toBeTruthy();
     qExpect(error)->toBeEmpty();
-    QCOMPARE(resolved, ranges);
+    qExpect(resolved)->toEqual(ranges);
 }
 
 void tst_FormatRules::testFormat_shouldKeepTextWithoutRules()
@@ -3554,15 +3597,15 @@ void tst_FormatRules::testFix_shouldRewrite()
 
     // Formats the result again, which changes nothing.
     const FormatResult again = qMove(this->formatWith(rule, result.text));
-    QCOMPARE(again.text, output);
+    qExpect(again.text)->toEqual(output);
 }
 
 void tst_FormatRules::testReplaceTypes_shouldReadConditionalMapping()
 {
     QTemporaryDir dir;
-    QVERIFY(dir.isValid());
+    qExpect(dir.isValid())->toBeTruthy();
     QFile configFile(dir.path() + QLL("/.formatrc"));
-    QVERIFY(configFile.open(QIODevice::WriteOnly));
+    qExpect(configFile.open(QIODevice::WriteOnly))->toBeTruthy();
     const QByteArray config(
         "[Replace.types]\n"
         "::Wrap = isLiteral($1) ? \"::Result(%1)\" : null\n"
@@ -3571,13 +3614,18 @@ void tst_FormatRules::testReplaceTypes_shouldReadConditionalMapping()
     );
     Config::Parser parser(FormatFileConfig::schema());
     QString parseError;
-    QVERIFY2(parser.readData(config, QLL("inline"), &parseError),
-             qPrintable(parseError));
-    QVERIFY( ! parser.readData(
-        "[Replace.types]\n::Broken($1) = isLiteral($1) ? \"ok\" :\n",
-        QLL("inline"), &parseError
-    ));
-    QCOMPARE(configFile.write(config), qint64(config.size()));
+    qExpect(
+        parser.readData(config, QLL("inline"), &parseError)
+    )->withContext(
+        qPrintable(parseError)
+    )->toBeTruthy();
+    qExpect(
+        parser.readData(
+               "[Replace.types]\n::Broken($1) = isLiteral($1) ? \"ok\" :\n",
+               QLL("inline"), &parseError
+           )
+    )->toBeFalsy();
+    qExpect(configFile.write(config))->toEqual(qint64(config.size()));
     configFile.close();
 
     Formatter formatter;
@@ -3598,19 +3646,23 @@ void tst_FormatRules::testReplaceTypes_shouldReadConditionalMapping()
     const FormatResult result = formatter.format(
         input, dir.path() + QLL("/source.cpp"), QStringList(), settings
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text, QByteArray(
-        "auto a = Result(\"text\") + Wrap(variable);\n"
-        "auto b = Wrap(R\"tag(raw)tag\") + Result(\"a\" \"b\");\n"
-        "auto c = Wrap(/*before*/ \"x\" /*after*/);\n"
-        "auto d = Result(\"a\\\"b\");\n"
-        "auto e = Arity() + Arity(\"a\", n);\n"
-        "auto f = Wrap(R\"tag(a\"b,())tag\");\n"
-        "auto g = Result(\"a\");\n"
-        "auto h = Result(\"a\" + \"b\") + Result(\"a\" \"b\");\n"
-        "auto i = Result(\"%1\");\n"
-        "auto j = Result(\"same\") + Result(\"same\");\n"
-    ));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(
+        result.text
+    )->toEqual(
+        QByteArray(
+               "auto a = Result(\"text\") + Wrap(variable);\n"
+               "auto b = Wrap(R\"tag(raw)tag\") + Result(\"a\" \"b\");\n"
+               "auto c = Wrap(/*before*/ \"x\" /*after*/);\n"
+               "auto d = Result(\"a\\\"b\");\n"
+               "auto e = Arity() + Arity(\"a\", n);\n"
+               "auto f = Wrap(R\"tag(a\"b,())tag\");\n"
+               "auto g = Result(\"a\");\n"
+               "auto h = Result(\"a\" + \"b\") + Result(\"a\" \"b\");\n"
+               "auto i = Result(\"%1\");\n"
+               "auto j = Result(\"same\") + Result(\"same\");\n"
+           )
+    );
 }
 
 void tst_FormatRules::testReport_shouldFlagLines_data()
@@ -3807,7 +3859,7 @@ void tst_FormatRules::testReport_shouldFlagLines()
     QFETCH(IssueLines, lines);
     const FormatResult result = qMove(this->formatWith(rule, input));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(this->issueLines(result, rule), lines);
+    qExpect(this->issueLines(result, rule))->toEqual(lines);
 }
 
 void tst_FormatRules::testRelativeInclude_shouldPinSiblingHeader()
@@ -3826,8 +3878,9 @@ void tst_FormatRules::testRelativeInclude_shouldPinSiblingHeader()
             dir.path() + QLL("/a.cpp")
         )
     );
-    QCOMPARE(
-        result.text,
+    qExpect(
+        result.text
+    )->toEqual(
         QByteArray("#include \"./sibling.h\"\n#include \"./sibling.h\"\n"
             "#include \"missing.h\"\n#include <QtCore/QList>\n")
     );
@@ -3849,8 +3902,9 @@ void tst_FormatRules::testDocPlacement_shouldMoveHeaderDocsToSource()
             dir.path() + QLL("/widget_p.h")
         )
     );
-    QCOMPARE(
-        this->issueLines(result, QString(QLL("doc-placement"))),
+    qExpect(
+        this->issueLines(result, QString(QLL("doc-placement")))
+    )->toEqual(
         IssueLines() << 4
     );
     qExpect(result.issues.at(0).message)->toContain(QString(QLL("widget.cpp")));
@@ -3872,15 +3926,19 @@ void tst_FormatRules::testNoLambda_shouldFlagEveryLambdaInXdTree()
             dir.path() + QLL("/src/a.cpp")
         )
     );
-    QCOMPARE(this->issueLines(inXd, QString(QLL("no-lambda"))), IssueLines()
-        << 3
+    qExpect(
+        this->issueLines(inXd, QString(QLL("no-lambda")))
+    )->toEqual(
+        IssueLines()
+               << 3
     );
     const FormatResult outside = qMove(this->formatWith(
         QString(QLL("no-lambda")),
         input
     ));
-    QCOMPARE(
-        this->issueLines(outside, QString(QLL("no-lambda"))),
+    qExpect(
+        this->issueLines(outside, QString(QLL("no-lambda")))
+    )->toEqual(
         IssueLines()
     );
 }
@@ -3925,7 +3983,7 @@ void tst_FormatRules::testAllRules_shouldKeepCleanCode()
             "}\n";
     const FormatResult result = qMove(this->formatWith(QString(), input));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, input);
+    qExpect(result.text)->toEqual(input);
     QStringList issues;
     for (int i = 0; i < result.issues.size(); ++i) {
         issues << QString(QLL("%1: %2: %3")).arg(result.issues.at(i).line).arg(
@@ -3933,7 +3991,7 @@ void tst_FormatRules::testAllRules_shouldKeepCleanCode()
             result.issues.at(i).message
         );
     }
-    QCOMPARE(issues, QStringList());
+    qExpect(issues)->toEqual(QStringList());
 }
 
 /// Runs every rule over comments with no content, in each place a comment
@@ -3950,7 +4008,7 @@ void tst_FormatRules::testAllRules_shouldSurviveEmptyComments()
         QString(),
         result.text
     ));
-    QCOMPARE(again.text, result.text);
+    qExpect(again.text)->toEqual(result.text);
 }
 
 /// Builds a project folder for the settings tests: a `.git` folder that
@@ -4094,7 +4152,7 @@ void tst_FormatRules::testReferenceSpace_shouldFollowSettings()
         )
     );
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
 }
 
 void tst_FormatRules::testCommentWidth_shouldWrap_data()
@@ -4357,13 +4415,13 @@ void tst_FormatRules::testCommentWidth_shouldWrap()
         path
     ));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
     const FormatResult again = qMove(this->formatWith(
         QString(QLL("comment-width")),
         result.text,
         path
     ));
-    QCOMPARE(again.text, output);
+    qExpect(again.text)->toEqual(output);
 }
 
 /// A command whose arguments run to the end of its line, such as `@fn` or
@@ -4388,9 +4446,9 @@ void tst_FormatRules::testCommentWidth_shouldNotReportLineCommands()
         )
     );
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, input);
-    QCOMPARE(result.issues.size(), 1);
-    QCOMPARE(result.issues.first().line, 5);
+    qExpect(result.text)->toEqual(input);
+    qExpect(result.issues.size())->toEqual(1);
+    qExpect(result.issues.first().line)->toEqual(5);
 }
 
 /// Hands each file to one batch alone, in the order the readings added it,
@@ -4443,44 +4501,48 @@ void tst_FormatRules::testSettings_shouldReadWrapColumns()
     choice = Config::Choice::resolve(
         FormatFileConfig().typedefSuper, &conditionContext
     ).toString();
-    QVERIFY(conditionContext.lastResolvePassed());
-    QCOMPARE(choice, QString(QLL("never")));
-    QCOMPARE(conditionContext.calls, 0);
+    qExpect(conditionContext.lastResolvePassed())->toBeTruthy();
+    qExpect(choice)->toEqual(QString(QLL("never")));
+    qExpect(conditionContext.calls)->toEqual(0);
     conditionContext.isNew = true;
     choice = Config::Choice::resolve(
         FormatFileConfig().typedefSuper, &conditionContext
     ).toString();
-    QVERIFY(conditionContext.lastResolvePassed());
-    QCOMPARE(choice, QString(QLL("always")));
-    QCOMPARE(conditionContext.calls, 1);
+    qExpect(conditionContext.lastResolvePassed())->toBeTruthy();
+    qExpect(choice)->toEqual(QString(QLL("always")));
+    qExpect(conditionContext.calls)->toEqual(1);
     conditionContext.calls = 0;
     choice = Config::Choice::resolve(
         QString(QLL("is_new_class( ) && is_needed() ? if-needed : never")),
         &conditionContext
     ).toString();
-    QVERIFY(conditionContext.lastResolvePassed());
-    QCOMPARE(choice, QString(QLL("if-needed")));
-    QCOMPARE(conditionContext.calls, 1);
+    qExpect(conditionContext.lastResolvePassed())->toBeTruthy();
+    qExpect(choice)->toEqual(QString(QLL("if-needed")));
+    qExpect(conditionContext.calls)->toEqual(1);
     Config::Parser choiceParser(FormatFileConfig::schema());
-    QVERIFY(choiceParser.assign(
-        QString(QLL("structure.typedefSuper=(isNewClass() ? "
-            "(isNeeded() ? always : if-needed) : never)")),
-        &error
-    ));
-    QVERIFY( ! choiceParser.assign(
-        QString(QLL("structure.typedefSuper=isNewClass() "
-            "? unrecognized : never")),
-        &error
-    ));
+    qExpect(
+        choiceParser.assign(
+                QString(QLL("structure.typedefSuper=(isNewClass() ? "
+                    "(isNeeded() ? always : if-needed) : never)")),
+                &error
+            )
+    )->toBeTruthy();
+    qExpect(
+        choiceParser.assign(
+               QString(QLL("structure.typedefSuper=isNewClass() "
+                   "? unrecognized : never")),
+               &error
+           )
+    )->toBeFalsy();
     qExpect(FormatFileConfig::load(
         dir.path() + QLL("/a.cpp"),
         FormatConfig(),
         &settings,
         &error
     ))->toBeTruthy();
-    QCOMPARE(settings.commentWrapBegin, QList<int >() << 75 << 51);
+    qExpect(settings.commentWrapBegin)->toEqual(QList<int >() << 75 << 51);
     qExpect(settings.commentWrapMax)->toEqual(90);
-    QCOMPARE(settings.wrapBegin, QList<int >() << 75);
+    qExpect(settings.wrapBegin)->toEqual(QList<int >() << 75);
     qExpect(settings.wrapMax)->toEqual(80);
     qExpect(settings.wrapExtendsForKeywords)->toEqual(10);
     qExpect(settings.wrapEmptyLimit)->toEqual(4);
@@ -4489,71 +4551,82 @@ void tst_FormatRules::testSettings_shouldReadWrapColumns()
     qExpect(int(settings.commentTarget))
         ->toEqual(int(FormatFileConfig::CommentTargetAny));
     const FormatFileConfig defaults;
-    QVERIFY(defaults.acceptsFile(QString(QLL("widget.h++"))));
-    QVERIFY(defaults.acceptsFile(QString(QLL("widget.c++"))));
-    QVERIFY( ! defaults.acceptsFile(QString(QLL("widget.txt"))));
+    qExpect(defaults.acceptsFile(QString(QLL("widget.h++"))))->toBeTruthy();
+    qExpect(defaults.acceptsFile(QString(QLL("widget.c++"))))->toBeTruthy();
+    qExpect(defaults.acceptsFile(QString(QLL("widget.txt"))))->toBeFalsy();
     Config::Parser extensionParser(FormatFileConfig::schema());
-    QVERIFY(extensionParser.assign(
-        QString(QLL("general.extensions=[h++, objc]")),
-        &error
-    ));
+    qExpect(
+        extensionParser.assign(
+                QString(QLL("general.extensions=[h++, objc]")),
+                &error
+            )
+    )->toBeTruthy();
     FormatFileConfig customExtensions;
-    QVERIFY(readSettings(extensionParser, &customExtensions));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.h++"))));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.objc"))));
-    QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
+    qExpect(readSettings(extensionParser, &customExtensions))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.h++"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.objc"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.cpp"))))->toBeFalsy();
     const QString extensionPath = dir.path() + QLL("/extension-settings.ini");
     QFile extensionFile(extensionPath);
-    QVERIFY(extensionFile.open(QIODevice::WriteOnly));
+    qExpect(extensionFile.open(QIODevice::WriteOnly))->toBeTruthy();
     const QByteArray extensionConfig("[General]\nextensions = [h++, objc]\n");
-    QCOMPARE(
-        extensionFile.write(extensionConfig),
+    qExpect(
+        extensionFile.write(extensionConfig)
+    )->toEqual(
         qint64(extensionConfig.size())
     );
     extensionFile.close();
     Config::Parser extensionFileParser(FormatFileConfig::schema());
-    QVERIFY2(
-        extensionFileParser.readFile(extensionPath, &error),
+    qExpect(
+        extensionFileParser.readFile(extensionPath, &error)
+    )->withContext(
         qPrintable(error)
-    );
-    QVERIFY(readSettings(extensionFileParser, &customExtensions));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.objc"))));
-    QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
-    QVERIFY(extensionFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    )->toBeTruthy();
+    qExpect(readSettings(extensionFileParser, &customExtensions))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.objc"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.cpp"))))->toBeFalsy();
+    qExpect(extensionFile.open(QIODevice::WriteOnly | QIODevice::Truncate))->toBeTruthy();
     const QByteArray regexConfig("[General]\nextensions = /[.](hpp|cc)$/\n");
-    QCOMPARE(extensionFile.write(regexConfig), qint64(regexConfig.size()));
+    qExpect(extensionFile.write(regexConfig))->toEqual(qint64(regexConfig.size()));
     extensionFile.close();
     Config::Parser regexFileParser(FormatFileConfig::schema());
-    QVERIFY2(
-        regexFileParser.readFile(extensionPath, &error),
+    qExpect(
+        regexFileParser.readFile(extensionPath, &error)
+    )->withContext(
         qPrintable(error)
-    );
-    QVERIFY(readSettings(regexFileParser, &customExtensions));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.hpp"))));
-    QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widgetXhpp"))));
-    QVERIFY(extensionParser.assign(
-        QString(QLL("general.extensions=/\\.(hpp|cc)$/")),
-        &error
-    ));
-    QVERIFY(readSettings(extensionParser, &customExtensions));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.hpp"))));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.cc"))));
-    QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
-    QVERIFY(extensionParser.assign(
-        QString(QLL("general.extensions=frag, hh")),
-        &error
-    ));
-    QVERIFY(readSettings(extensionParser, &customExtensions));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.frag"))));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.hh"))));
-    QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
-    QVERIFY(extensionParser.assign(
-        QString(QLL("general.extensions=^(hh|frag)$")),
-        &error
-    ));
-    QVERIFY(readSettings(extensionParser, &customExtensions));
-    QVERIFY(customExtensions.acceptsFile(QString(QLL("widget.frag"))));
-    QVERIFY( ! customExtensions.acceptsFile(QString(QLL("widget.cpp"))));
+    )->toBeTruthy();
+    qExpect(readSettings(regexFileParser, &customExtensions))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.hpp"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widgetXhpp"))))->toBeFalsy();
+    qExpect(
+        extensionParser.assign(
+                QString(QLL("general.extensions=/\\.(hpp|cc)$/")),
+                &error
+            )
+    )->toBeTruthy();
+    qExpect(readSettings(extensionParser, &customExtensions))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.hpp"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.cc"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.cpp"))))->toBeFalsy();
+    qExpect(
+        extensionParser.assign(
+                QString(QLL("general.extensions=frag, hh")),
+                &error
+            )
+    )->toBeTruthy();
+    qExpect(readSettings(extensionParser, &customExtensions))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.frag"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.hh"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.cpp"))))->toBeFalsy();
+    qExpect(
+        extensionParser.assign(
+                QString(QLL("general.extensions=^(hh|frag)$")),
+                &error
+            )
+    )->toBeTruthy();
+    qExpect(readSettings(extensionParser, &customExtensions))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.frag"))))->toBeTruthy();
+    qExpect(customExtensions.acceptsFile(QString(QLL("widget.cpp"))))->toBeFalsy();
     qExpect(defaults.wrapBegin)->toEqual(QList<int >() << 75);
     qExpect(defaults.wrapMax)->toEqual(80);
     qExpect(defaults.commentWrapBegin)->toEqual(QList<int >() << 75);
@@ -4587,11 +4660,15 @@ void tst_FormatRules::testWrapMistakes_shouldTakeItsValues()
     QString error;
     const QStringList words = FormatFileConfig::wrapMistakesWords();
     QStringList program;
-    QVERIFY2(compileConditionForTest(
-        QString(QLL("is(array) ? average : never")),
-        FormatScopeConditions::names(), &program, &error,
-        Config::NameMismatchWarn, Q_NULLPTR, &words
-    ), qPrintable(error));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("is(array) ? average : never")),
+                FormatScopeConditions::names(), &program, &error,
+                Config::NameMismatchWarn, Q_NULLPTR, &words
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
     qExpect(FormatFileConfig().wrapMistakes)->toEqual(program);
     writeProject(
         dir,
@@ -4606,11 +4683,15 @@ void tst_FormatRules::testWrapMistakes_shouldTakeItsValues()
         &settings,
         &error
     ))->toBeTruthy();
-    QVERIFY2(compileConditionForTest(
-        QString(QLL("is(call) ? cfg.joinArgs : never")),
-        FormatScopeConditions::names(), &program, &error,
-        Config::NameMismatchWarn, Q_NULLPTR, &words
-    ), qPrintable(error));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("is(call) ? cfg.joinArgs : never")),
+                FormatScopeConditions::names(), &program, &error,
+                Config::NameMismatchWarn, Q_NULLPTR, &words
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
     qExpect(settings.wrapMistakes)->toEqual(program);
     writeProject(dir, QStringList() << QString(QLL(".formatrc"))
         << QString(QLL("[Structure]\nwrapMistakes = sometimes\n"))
@@ -4630,7 +4711,7 @@ void tst_FormatRules::testWrapMistakes_shouldTakeItsValues()
 void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
 {
     QTemporaryDir dir;
-    QVERIFY(dir.isValid());
+    qExpect(dir.isValid())->toBeTruthy();
     const QString headerPath = dir.path() + QLL("/sapling.h");
     const QString sourcePath = dir.path() + QLL("/sapling.c++");
     const QByteArray header("class Sapling : public Rootstock\n{\npublic:\n"
@@ -4638,12 +4719,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
     const QByteArray source(
             "void Sapling::grow()\n{\n    Rootstock::grow();\n}\n");
     QFile headerFile(headerPath);
-    QVERIFY(headerFile.open(QIODevice::WriteOnly));
-    QCOMPARE(headerFile.write(header), qint64(header.size()));
+    qExpect(headerFile.open(QIODevice::WriteOnly))->toBeTruthy();
+    qExpect(headerFile.write(header))->toEqual(qint64(header.size()));
     headerFile.close();
     QFile sourceFile(sourcePath);
-    QVERIFY(sourceFile.open(QIODevice::WriteOnly));
-    QCOMPARE(sourceFile.write(source), qint64(source.size()));
+    qExpect(sourceFile.open(QIODevice::WriteOnly))->toBeTruthy();
+    qExpect(sourceFile.write(source))->toEqual(qint64(source.size()));
     sourceFile.close();
 
     Formatter formatter;
@@ -4655,49 +4736,51 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
         QStringList(),
         config
     );
-    QCOMPARE(existing.text, header);
+    qExpect(existing.text)->toEqual(header);
     config.scheduledFiles << headerPath << sourcePath;
     config.fileLineSpecs.insert(headerPath, QStringList() << QLL("1,5"));
     config.fileLineSpecs.insert(sourcePath, QStringList() << QLL("1,4"));
     const FormatResult formattedHeader = formatter.format(
         header, headerPath, config.fileLineSpecs.value(headerPath), config
     );
-    QVERIFY2(
-        formattedHeader.error.isEmpty(),
+    qExpect(
+        formattedHeader.error.isEmpty()
+    )->withContext(
         qPrintable(formattedHeader.error)
-    );
-    QVERIFY(formattedHeader.text.contains("typedef Rootstock super;"));
+    )->toBeTruthy();
+    qExpect(formattedHeader.text.contains("typedef Rootstock super;"))->toBeTruthy();
     const FormatResult formattedSource = formatter.format(
         source, sourcePath, config.fileLineSpecs.value(sourcePath), config
     );
-    QVERIFY2(
-        formattedSource.error.isEmpty(),
+    qExpect(
+        formattedSource.error.isEmpty()
+    )->withContext(
         qPrintable(formattedSource.error)
-    );
-    QVERIFY(formattedSource.text.contains("super::grow();"));
+    )->toBeTruthy();
+    qExpect(formattedSource.text.contains("super::grow();"))->toBeTruthy();
     const FormatResult entireSource = formatter.format(
         source,
         sourcePath,
         QStringList(),
         config
     );
-    QVERIFY(entireSource.text.contains("super::grow();"));
+    qExpect(entireSource.text.contains("super::grow();"))->toBeTruthy();
 
     config.scheduledFiles.removeAll(headerPath);
     const FormatResult withoutHeader = formatter.format(
         source, sourcePath, config.fileLineSpecs.value(sourcePath), config
     );
-    QCOMPARE(withoutHeader.text, source);
+    qExpect(withoutHeader.text)->toEqual(source);
     config.scheduledFiles << headerPath;
     config.assignments << QString(QLL("structure.typedefSuper=never"));
     const FormatResult disabledHeader = formatter.format(
         header, headerPath, config.fileLineSpecs.value(headerPath), config
     );
-    QCOMPARE(disabledHeader.text, header);
+    qExpect(disabledHeader.text)->toEqual(header);
     const FormatResult disabledSource = formatter.format(
         source, sourcePath, config.fileLineSpecs.value(sourcePath), config
     );
-    QCOMPARE(disabledSource.text, source);
+    qExpect(disabledSource.text)->toEqual(source);
     config.assignments.clear();
     config.assignments << QString(QLL("structure.typedefSuper=if-needed"));
     const QStringList sourceRanges = config.fileLineSpecs.take(sourcePath);
@@ -4708,14 +4791,14 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
         QStringList(),
         config
     );
-    QVERIFY(neededHeader.text.contains("typedef Rootstock super;"));
+    qExpect(neededHeader.text.contains("typedef Rootstock super;"))->toBeTruthy();
     config.lineSpecs.clear();
     config.fileLineSpecs.insert(sourcePath, sourceRanges);
     config.assignments << QString(QLL("structure.replaceSuperSites=false"));
     const FormatResult preservedSource = formatter.format(
         source, sourcePath, config.fileLineSpecs.value(sourcePath), config
     );
-    QCOMPARE(preservedSource.text, source);
+    qExpect(preservedSource.text)->toEqual(source);
     config.assignments.clear();
     config.assignments << QString(QLL("structure.typedefSuper=never"));
     const QByteArray existingHeader("class Sapling : public Rootstock\n{\n"
@@ -4727,9 +4810,9 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
         QStringList(),
         config
     );
-    QCOMPARE(retainedHeader.text, existingHeader);
-    QVERIFY(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
-    QCOMPARE(headerFile.write(existingHeader), qint64(existingHeader.size()));
+    qExpect(retainedHeader.text)->toEqual(existingHeader);
+    qExpect(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate))->toBeTruthy();
+    qExpect(headerFile.write(existingHeader))->toEqual(qint64(existingHeader.size()));
     headerFile.close();
     config.fileLineSpecs[headerPath] = QStringList() << QLL("100,");
     config.assignments.clear();
@@ -4740,12 +4823,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
         QStringList(),
         config
     );
-    QVERIFY(existingAlias.text.contains("super::grow();"));
-    QVERIFY(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    qExpect(existingAlias.text.contains("super::grow();"))->toBeTruthy();
+    qExpect(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate))->toBeTruthy();
     const QByteArray otherBase("class Sapling : public Rootstock\n{\n"
                                "    typedef Flowerpot super;\npublic:\n"
                                "    void grow();\n};\n");
-    QCOMPARE(headerFile.write(otherBase), qint64(otherBase.size()));
+    qExpect(headerFile.write(otherBase))->toEqual(qint64(otherBase.size()));
     headerFile.close();
     const FormatResult differentAlias = formatter.format(
         source,
@@ -4753,12 +4836,12 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
         QStringList(),
         config
     );
-    QCOMPARE(differentAlias.text, source);
-    QVERIFY(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    qExpect(differentAlias.text)->toEqual(source);
+    qExpect(headerFile.open(QIODevice::WriteOnly | QIODevice::Truncate))->toBeTruthy();
     const QByteArray disabledInline(
         "// @formatter: structure.typedefSuper=never\n" + header
     );
-    QCOMPARE(headerFile.write(disabledInline), qint64(disabledInline.size()));
+    qExpect(headerFile.write(disabledInline))->toEqual(qint64(disabledInline.size()));
     headerFile.close();
     config.fileLineSpecs[headerPath] = QStringList() << QLL("1,6");
     config.assignments << QString(QLL("structure.typedefSuper=always"));
@@ -4768,10 +4851,10 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
         QStringList(),
         config
     );
-    QCOMPARE(inlineDisabled.text, source);
-    QVERIFY(sourceFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    qExpect(inlineDisabled.text)->toEqual(source);
+    qExpect(sourceFile.open(QIODevice::WriteOnly | QIODevice::Truncate))->toBeTruthy();
     const QByteArray noBaseUse("void Sapling::grow()\n{\n    tend();\n}\n");
-    QCOMPARE(sourceFile.write(noBaseUse), qint64(noBaseUse.size()));
+    qExpect(sourceFile.write(noBaseUse))->toEqual(qint64(noBaseUse.size()));
     sourceFile.close();
     config.assignments.clear();
     config.assignments << QString(QLL("structure.typedefSuper=if-needed"));
@@ -4781,7 +4864,7 @@ void tst_FormatRules::testSuperTypedef_shouldFollowPairedFiles()
         QStringList(),
         config
     );
-    QCOMPARE(unneededHeader.text, header);
+    qExpect(unneededHeader.text)->toEqual(header);
 }
 
 void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
@@ -4810,15 +4893,15 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text, expected);
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text)->toEqual(expected);
     const FormatResult again = formatter.format(
         result.text,
         QString(),
         QStringList(),
         config
     );
-    QCOMPARE(again.text, expected);
+    qExpect(again.text)->toEqual(expected);
     const QByteArray shadowed(
         "class Elm : public Tree\n{\n    typedef Tree super;\npublic:\n"
         "    using Tree::water;\n    using Tree::prune;\n"
@@ -4839,7 +4922,7 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         QStringList(),
         config
     );
-    QCOMPARE(guarded.text, shadowedExpected);
+    qExpect(guarded.text)->toEqual(shadowedExpected);
     const QByteArray templated(
         "template<class Item>\nclass Parcel : public Shelf<Item>\n{\n"
         "    typedef Shelf<Item> super;\npublic:\n"
@@ -4856,7 +4939,7 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         QStringList(),
         config
     );
-    QCOMPARE(templateResult.text, templatedExpected);
+    qExpect(templateResult.text)->toEqual(templatedExpected);
     const QByteArray namespaced(
         "namespace east {\nclass Leaf : public TreeA\n{\n    typedef TreeA super;\n"
         "    void grow() { TreeA::grow(); }\n};\n}\n"
@@ -4875,14 +4958,14 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         QStringList(),
         config
     );
-    QCOMPARE(namespaceResult.text, namespacedExpected);
+    qExpect(namespaceResult.text)->toEqual(namespacedExpected);
     QTemporaryDir dir;
-    QVERIFY(dir.isValid());
+    qExpect(dir.isValid())->toBeTruthy();
     const QString headerPath = dir.path() + QLL("/foliage.h");
     const QString sourcePath = dir.path() + QLL("/foliage.cpp");
     QFile headerFile(headerPath);
-    QVERIFY(headerFile.open(QIODevice::WriteOnly));
-    QCOMPARE(headerFile.write(namespaced), qint64(namespaced.size()));
+    qExpect(headerFile.open(QIODevice::WriteOnly))->toBeTruthy();
+    qExpect(headerFile.write(namespaced))->toEqual(qint64(namespaced.size()));
     headerFile.close();
     const QByteArray outline(
             "void west::Leaf::grow()\n{\n    TreeB::grow();\n}\n");
@@ -4894,15 +4977,15 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
         QStringList(),
         config
     );
-    QCOMPARE(outlineResult.text, outlineExpected);
+    qExpect(outlineResult.text)->toEqual(outlineExpected);
     const QString reedHeader = dir.path() + QLL("/reed.h");
     QFile reedFile(reedHeader);
-    QVERIFY(reedFile.open(QIODevice::WriteOnly));
+    qExpect(reedFile.open(QIODevice::WriteOnly))->toBeTruthy();
     const QByteArray reedDeclaration(
         "class Reed : public Grass\n{\n    typedef Grass super;\npublic:\n"
         "    Grass::Value count(Grass::Value);\n};\n"
     );
-    QCOMPARE(reedFile.write(reedDeclaration), qint64(reedDeclaration.size()));
+    qExpect(reedFile.write(reedDeclaration))->toEqual(qint64(reedDeclaration.size()));
     reedFile.close();
     const QByteArray signature(
         "Grass::Value Reed::count(Grass::Value value)\n{\n"
@@ -4915,14 +4998,15 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
     const FormatResult signatureResult = formatter.format(
         signature, dir.path() + QLL("/reed.cpp"), QStringList(), config
     );
-    QCOMPARE(signatureResult.text, signatureExpected);
-    QVERIFY(reedFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    qExpect(signatureResult.text)->toEqual(signatureExpected);
+    qExpect(reedFile.open(QIODevice::WriteOnly | QIODevice::Truncate))->toBeTruthy();
     const QByteArray constructorDeclaration(
         "class Reed : public Grass\n{\n    typedef Grass super;\npublic:\n"
         "    Reed();\n    int size;\n};\n"
     );
-    QCOMPARE(
-        reedFile.write(constructorDeclaration),
+    qExpect(
+        reedFile.write(constructorDeclaration)
+    )->toEqual(
         qint64(constructorDeclaration.size())
     );
     reedFile.close();
@@ -4935,7 +5019,7 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
     const FormatResult constructorResult = formatter.format(
         constructor, dir.path() + QLL("/reed.cpp"), QStringList(), config
     );
-    QCOMPARE(constructorResult.text, constructorExpected);
+    qExpect(constructorResult.text)->toEqual(constructorExpected);
     const QByteArray bracedConstructor(
         "Reed::Reed() : size{Grass::initial()}\n{\n    Grass::grow();\n}\n"
     );
@@ -4945,7 +5029,7 @@ void tst_FormatRules::testSuperTypedef_shouldHandleQualifiedBases()
     const FormatResult bracedResult = formatter.format(
         bracedConstructor, dir.path() + QLL("/reed.cpp"), QStringList(), config
     );
-    QCOMPARE(bracedResult.text, bracedExpected);
+    qExpect(bracedResult.text)->toEqual(bracedExpected);
 }
 
 void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
@@ -4958,7 +5042,7 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
     for (int kind = 0; kind < kinds.size(); ++kind) {
         for (int reverse = 0; reverse < 2; ++reverse) {
             QTemporaryDir dir;
-            QVERIFY(dir.isValid());
+            qExpect(dir.isValid())->toBeTruthy();
             const QString headerPath = dir.path() + QLL("/birch.h");
             const QString sourcePath = dir.path() + QLL("/birch.mm");
             const QByteArray header("class Birch : public Tree\n{\npublic:\n"
@@ -4966,12 +5050,12 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
             const QByteArray source(
                     "void Birch::grow()\n{\n    Tree::grow();\n}\n");
             QFile headerFile(headerPath);
-            QVERIFY(headerFile.open(QIODevice::WriteOnly));
-            QCOMPARE(headerFile.write(header), qint64(header.size()));
+            qExpect(headerFile.open(QIODevice::WriteOnly))->toBeTruthy();
+            qExpect(headerFile.write(header))->toEqual(qint64(header.size()));
             headerFile.close();
             QFile sourceFile(sourcePath);
-            QVERIFY(sourceFile.open(QIODevice::WriteOnly));
-            QCOMPARE(sourceFile.write(source), qint64(source.size()));
+            qExpect(sourceFile.open(QIODevice::WriteOnly))->toBeTruthy();
+            qExpect(sourceFile.write(source))->toEqual(qint64(source.size()));
             sourceFile.close();
             Formatter formatter;
             FormatOptions options;
@@ -4983,20 +5067,21 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
                 &formatter,
                 options
             ));
-            QVERIFY(runner);
+            qExpect(runner)->toBeTruthy();
             const QString earlierPath = dir.path() + QLL("/earlier.cpp");
             QFile earlierFile(earlierPath);
-            QVERIFY(earlierFile.open(QIODevice::WriteOnly));
-            QVERIFY(earlierFile.write("int sentinel;\n") > 0);
+            qExpect(earlierFile.open(QIODevice::WriteOnly))->toBeTruthy();
+            qExpect(earlierFile.write("int sentinel;\n") > 0)->toBeTruthy();
             earlierFile.close();
             const QList<FormatFileResult > earlier = runner->run(
                 QStringList() << earlierPath
             );
-            QCOMPARE(earlier.size(), 1);
-            QVERIFY2(
-                earlier.first().error.isEmpty(),
+            qExpect(earlier.size())->toEqual(1);
+            qExpect(
+                earlier.first().error.isEmpty()
+            )->withContext(
                 qPrintable(earlier.first().error)
-            );
+            )->toBeTruthy();
             QStringList files;
             if (reverse) {
                 files << sourcePath << headerPath;
@@ -5004,19 +5089,21 @@ void tst_FormatRules::testSuperTypedef_shouldUseStableRunnerInputs()
                 files << headerPath << sourcePath;
             }
             const QList<FormatFileResult > results = runner->run(files);
-            QCOMPARE(results.size(), 2);
-            QVERIFY2(
-                results.at(0).error.isEmpty(),
+            qExpect(results.size())->toEqual(2);
+            qExpect(
+                results.at(0).error.isEmpty()
+            )->withContext(
                 qPrintable(results.at(0).error)
-            );
-            QVERIFY2(
-                results.at(1).error.isEmpty(),
+            )->toBeTruthy();
+            qExpect(
+                results.at(1).error.isEmpty()
+            )->withContext(
                 qPrintable(results.at(1).error)
-            );
-            QVERIFY(headerFile.open(QIODevice::ReadOnly));
-            QVERIFY(headerFile.readAll().contains("typedef Tree super;"));
-            QVERIFY(sourceFile.open(QIODevice::ReadOnly));
-            QVERIFY(sourceFile.readAll().contains("super::grow();"));
+            )->toBeTruthy();
+            qExpect(headerFile.open(QIODevice::ReadOnly))->toBeTruthy();
+            qExpect(headerFile.readAll().contains("typedef Tree super;"))->toBeTruthy();
+            qExpect(sourceFile.open(QIODevice::ReadOnly))->toBeTruthy();
+            qExpect(sourceFile.readAll().contains("super::grow();"))->toBeTruthy();
         }
     }
 }
@@ -5041,14 +5128,14 @@ void tst_FormatRules::testSuperTypedef_shouldFindRelatedExtensions()
     config.assignments << QString(QLL("structure.typedefSuper=if-needed"));
     for (int i = 0; i < extensions.size(); ++i) {
         QTemporaryDir dir;
-        QVERIFY(dir.isValid());
+        qExpect(dir.isValid())->toBeTruthy();
         const QString headerPath = dir.path() + QLL("/fern.hh");
         const QString sourcePath = dir.path()
             + QLL("/fern.")
             + extensions.at(i);
         QFile sourceFile(sourcePath);
-        QVERIFY(sourceFile.open(QIODevice::WriteOnly));
-        QCOMPARE(sourceFile.write(source), qint64(source.size()));
+        qExpect(sourceFile.open(QIODevice::WriteOnly))->toBeTruthy();
+        qExpect(sourceFile.write(source))->toEqual(qint64(source.size()));
         sourceFile.close();
         const FormatResult result = formatter.format(
             header,
@@ -5056,11 +5143,12 @@ void tst_FormatRules::testSuperTypedef_shouldFindRelatedExtensions()
             QStringList(),
             config
         );
-        QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-        QVERIFY2(
-            result.text.contains("typedef Frond super;"),
+        qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+        qExpect(
+            result.text.contains("typedef Frond super;")
+        )->withContext(
             qPrintable(extensions.at(i))
-        );
+        )->toBeTruthy();
     }
 }
 
@@ -5130,7 +5218,7 @@ void tst_FormatRules::testAgentMode_shouldAskForDocAccessChains()
         config,
         true
     ));
-    QCOMPARE(result.text, input);
+    qExpect(result.text)->toEqual(input);
     qExpect(result.requests.size())->toEqual(1);
     qExpect(result.requests.at(0).line)->toEqual(1);
     qExpect(result.requests.at(0).message)
@@ -5422,9 +5510,9 @@ void tst_FormatRules::testSettings_shouldInheritStructureInComments()
     const QString path = dir.path() + QLL("/sub/a.cpp");
     qExpect(FormatFileConfig::load(path, FormatConfig(), &settings, &error))
         ->toBeTruthy();
-    QCOMPARE(settings.wrapBegin, QList<int >() << 70);
+    qExpect(settings.wrapBegin)->toEqual(QList<int >() << 70);
     qExpect(settings.wrapMax)->toEqual(100);
-    QCOMPARE(settings.commentWrapBegin, QList<int >() << 70);
+    qExpect(settings.commentWrapBegin)->toEqual(QList<int >() << 70);
     qExpect(settings.commentWrapMax)->toEqual(100);
     writeProject(dir, QStringList() << QString(QLL("sub/.formatrc"))
         << QString(QLL("[Comments]\nwrapMax = 90\n"))
@@ -5433,7 +5521,7 @@ void tst_FormatRules::testSettings_shouldInheritStructureInComments()
         ->toBeTruthy();
     qExpect(settings.wrapMax)->toEqual(100);
     qExpect(settings.commentWrapMax)->toEqual(90);
-    QCOMPARE(settings.commentWrapBegin, QList<int >() << 70);
+    qExpect(settings.commentWrapBegin)->toEqual(QList<int >() << 70);
 }
 
 /// Builds the condition sample of the wrap tests around the conditional
@@ -7542,7 +7630,7 @@ void tst_FormatRules::testRules_shouldRewriteFile()
         result.text,
         path
     ));
-    QCOMPARE(again.text, output);
+    qExpect(again.text)->toEqual(output);
 }
 
 /// Builds the file of the `thisMode` tests: a base class `B`, then a class
@@ -7653,13 +7741,13 @@ void tst_FormatRules::testThisMode_shouldFollowSettings()
         path
     ));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
     const FormatResult again = qMove(this->formatWith(
         QString(QLL("outline-this")),
         result.text,
         path
     ));
-    QCOMPARE(again.text, output);
+    qExpect(again.text)->toEqual(output);
 }
 
 void tst_FormatRules::testThisMode_shouldDefaultToBaseExistingAndHeaderOutline()
@@ -7729,7 +7817,7 @@ void tst_FormatRules::testThisMode_shouldReachMembersInBlocks()
         )
     );
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
 }
 
 /// Builds the index of the `occurrence`-th symbol (counting from 0) of
@@ -7846,15 +7934,17 @@ void tst_FormatRules::testScopeConditions_shouldTreatALambdaBodyAsAScope()
     const int used = symbolIndex(document, "used");
     const int created = symbolIndex(document, "created");
     // A lambda body in a function is a scope of its own, holding its lines.
-    QCOMPARE(
-        document.braceScope(used - 1),
+    qExpect(
+        document.braceScope(used - 1)
+    )->toEqual(
         FormatDocument::FunctionScope
     );
-    QCOMPARE(document.scopeOf(used), FormatDocument::FunctionScope);
+    qExpect(document.scopeOf(used))->toEqual(FormatDocument::FunctionScope);
     qExpect(document.enclosingFunctionBody(used))->toEqual(body);
     // A lambda body at the file's own scope is the function body there.
-    QCOMPARE(
-        document.braceScope(created - 1),
+    qExpect(
+        document.braceScope(created - 1)
+    )->toEqual(
         FormatDocument::FunctionScope
     );
     qExpect(document.enclosingFunctionBody(created))->toEqual(created - 1);
@@ -7883,8 +7973,8 @@ void tst_FormatRules::testScopeConditions_shouldKeepLambdaBodiesOnTheirLines()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text, text);
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text)->toEqual(text);
 }
 
 /// Asks for the same layout to keep the lines of a lambda's body that sits in
@@ -7919,8 +8009,8 @@ void tst_FormatRules::testScopeConditions_shouldKeepALambdaBodyInAList()
         QStringList(),
         config
     );
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
-    QCOMPARE(result.text, joined);
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
+    qExpect(result.text)->toEqual(joined);
 }
 
 /// Asks for a condition whose term misses a value, such as `is()` of an
@@ -7976,29 +8066,33 @@ void tst_FormatRules::testScopeConditions_shouldTellTargetKinds()
     const int call = symbolIndex(document, "ready") + 1;
     const int array = symbolIndex(document, "1") - 1;
     bool value = false;
-    QVERIFY(conditions.targetIs(condition, QString(QLL("condition")), &value));
-    QVERIFY(value);
-    QVERIFY(conditions.targetIs(condition, QString(QLL("call")), &value));
-    QVERIFY( ! value);
-    QVERIFY(conditions.targetIs(call, QString(QLL("Call")), &value));
-    QVERIFY(value);
-    QVERIFY(conditions.targetIs(call, QString(QLL("condition")), &value));
-    QVERIFY( ! value);
-    QVERIFY(conditions.targetIs(array, QString(QLL("array")), &value));
-    QVERIFY(value);
-    QVERIFY(conditions.targetIs(array, QString(QLL("condition")), &value));
-    QVERIFY( ! value);
-    QVERIFY( ! conditions.targetIs(call, QString(QLL("other")), &value));
+    qExpect(conditions.targetIs(condition, QString(QLL("condition")), &value))->toBeTruthy();
+    qExpect(value)->toBeTruthy();
+    qExpect(conditions.targetIs(condition, QString(QLL("call")), &value))->toBeTruthy();
+    qExpect(value)->toBeFalsy();
+    qExpect(conditions.targetIs(call, QString(QLL("Call")), &value))->toBeTruthy();
+    qExpect(value)->toBeTruthy();
+    qExpect(conditions.targetIs(call, QString(QLL("condition")), &value))->toBeTruthy();
+    qExpect(value)->toBeFalsy();
+    qExpect(conditions.targetIs(array, QString(QLL("array")), &value))->toBeTruthy();
+    qExpect(value)->toBeTruthy();
+    qExpect(conditions.targetIs(array, QString(QLL("condition")), &value))->toBeTruthy();
+    qExpect(value)->toBeFalsy();
+    qExpect(conditions.targetIs(call, QString(QLL("other")), &value))->toBeFalsy();
 
     QStringList program;
     QString error;
-    QVERIFY2(compileConditionForTest(
-        QString(QLL("is(condition)")), FormatScopeConditions::names(),
-        &program, &error
-    ), qPrintable(error));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("is(condition)")), FormatScopeConditions::names(),
+                &program, &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
     const QString key = QString(QLL("structure.wrapArgsAt"));
-    QVERIFY(conditions.holds(key, program, condition));
-    QVERIFY( ! conditions.holds(key, program, call));
+    qExpect(conditions.holds(key, program, condition))->toBeTruthy();
+    qExpect(conditions.holds(key, program, call))->toBeFalsy();
 }
 
 /// A plain count decides by the count alone, whatever space the caller
@@ -8017,34 +8111,42 @@ void tst_FormatRules::testScopeConditions_shouldCountOverWithGivenSpace()
     config.wrapConditionsOver = 2;
     config.wrapConditionsOverCondition.clear();
     document.setConfig(config);
-    QVERIFY(conditions.argsOver(call, 3, 0));
-    QVERIFY(conditions.argsOver(call, 3, 100));
-    QVERIFY( ! conditions.argsOver(call, 2, 0));
-    QVERIFY(conditions.conditionsOver(condition, 3, 100));
-    QVERIFY( ! conditions.conditionsOver(condition, 2, 0));
+    qExpect(conditions.argsOver(call, 3, 0))->toBeTruthy();
+    qExpect(conditions.argsOver(call, 3, 100))->toBeTruthy();
+    qExpect(conditions.argsOver(call, 2, 0))->toBeFalsy();
+    qExpect(conditions.conditionsOver(condition, 3, 100))->toBeTruthy();
+    qExpect(conditions.conditionsOver(condition, 2, 0))->toBeFalsy();
 
     QString error;
-    QVERIFY2(compileConditionForTest(
-        QString(QLL("spaceRemaining < 30%")), FormatScopeConditions::names(),
-        &config.wrapArgsOverCondition, &error
-    ), qPrintable(error));
-    QVERIFY2(compileConditionForTest(
-        QString(QLL("spaceRemaining < 30%")), FormatScopeConditions::names(),
-        &config.wrapConditionsOverCondition, &error
-    ), qPrintable(error));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("spaceRemaining < 30%")), FormatScopeConditions::names(),
+                &config.wrapArgsOverCondition, &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("spaceRemaining < 30%")), FormatScopeConditions::names(),
+                &config.wrapConditionsOverCondition, &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
     document.setConfig(config);
-    QVERIFY(conditions.argsOver(call, 1, 20));
-    QVERIFY( ! conditions.argsOver(call, 9, 40));
-    QVERIFY(conditions.conditionsOver(condition, 1, 20));
-    QVERIFY( ! conditions.conditionsOver(condition, 9, 40));
+    qExpect(conditions.argsOver(call, 1, 20))->toBeTruthy();
+    qExpect(conditions.argsOver(call, 9, 40))->toBeFalsy();
+    qExpect(conditions.conditionsOver(condition, 1, 20))->toBeTruthy();
+    qExpect(conditions.conditionsOver(condition, 9, 40))->toBeFalsy();
 }
 
 void tst_FormatRules::testLayoutHelpers_shouldRecognizeClosingBracketCombinations()
 {
-    QVERIFY(isClosingLine(QByteArray("    )] }\t")));
-    QVERIFY(isClosingLine(QByteArray("  ])}")));
-    QVERIFY( ! isClosingLine(QByteArray("  ]).field")));
-    QVERIFY( ! isClosingLine(QByteArray("   ")));
+    qExpect(isClosingLine(QByteArray("    )] }\t")))->toBeTruthy();
+    qExpect(isClosingLine(QByteArray("  ])}")))->toBeTruthy();
+    qExpect(isClosingLine(QByteArray("  ]).field")))->toBeFalsy();
+    qExpect(isClosingLine(QByteArray("   ")))->toBeFalsy();
 }
 
 /// A count past the int range stands for the largest int, more than any
@@ -8054,121 +8156,170 @@ void tst_FormatRules::testCountSettings_shouldTakeAnyQint64()
     Config::Parser parser(FormatFileConfig::schema());
     FormatFileConfig config;
     QString error;
-    QVERIFY2(parser.readData(
-        "[Structure]\njoinArgs=200\nwrapConditionsOver=1 < 2 ? 300 : 1\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.joinArgs, 200);
-    QCOMPARE(config.wrapConditionsOver, 300);
-    QVERIFY(config.wrapConditionsOverCondition.isEmpty());
-    QVERIFY2(parser.readData(
-        "[Structure]\njoinArgs=5000000000\n", QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.joinArgs, std::numeric_limits<int >::max());
+    qExpect(
+        parser.readData(
+                "[Structure]\njoinArgs=200\nwrapConditionsOver=1 < 2 ? 300 : 1\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.joinArgs)->toEqual(200);
+    qExpect(config.wrapConditionsOver)->toEqual(300);
+    qExpect(config.wrapConditionsOverCondition.isEmpty())->toBeTruthy();
+    qExpect(
+        parser.readData(
+                "[Structure]\njoinArgs=5000000000\n", QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.joinArgs)->toEqual(std::numeric_limits<int >::max());
 }
 
 void tst_FormatRules::testLayoutConfig_shouldResolveConditionAndSubchainOptions()
 {
     Config::Parser parser(FormatFileConfig::schema());
     FormatFileConfig config;
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.wrapConditionsOver, 1);
-    QVERIFY( ! config.wrapConditionsOverCondition.isEmpty());
-    QCOMPARE(config.wrapConditionsPer, QString(QLL("pair-bundle")));
-    QVERIFY( ! config.wrapSignatureAt.isEmpty());
-    QVERIFY(config.compilers.isEmpty());
-    QCOMPARE(config.inlineOverride, QString(QLL("override")));
-    QCOMPARE(config.wrapSubChain, QString(QLL("always")));
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.wrapConditionsOver)->toEqual(1);
+    qExpect(config.wrapConditionsOverCondition.isEmpty())->toBeFalsy();
+    qExpect(config.wrapConditionsPer)->toEqual(QString(QLL("pair-bundle")));
+    qExpect(config.wrapSignatureAt.isEmpty())->toBeFalsy();
+    qExpect(config.compilers.isEmpty())->toBeTruthy();
+    qExpect(config.inlineOverride)->toEqual(QString(QLL("override")));
+    qExpect(config.wrapSubChain)->toEqual(QString(QLL("always")));
     QString error;
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapArgsOver=5\nwrapSubChain=wrap-end\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.wrapArgsOver, 5);
-    QVERIFY( ! config.wrapConditionsOverCondition.isEmpty());
-    QCOMPARE(config.wrapSubChain, QString(QLL("wrap-end")));
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapConditionsOver=4\n", QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.wrapConditionsOver, 4);
-    QVERIFY(config.wrapConditionsOverCondition.isEmpty());
-    QVERIFY2(
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapArgsOver=5\nwrapSubChain=wrap-end\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.wrapArgsOver)->toEqual(5);
+    qExpect(config.wrapConditionsOverCondition.isEmpty())->toBeFalsy();
+    qExpect(config.wrapSubChain)->toEqual(QString(QLL("wrap-end")));
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapConditionsOver=4\n", QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.wrapConditionsOver)->toEqual(4);
+    qExpect(config.wrapConditionsOverCondition.isEmpty())->toBeTruthy();
+    qExpect(
         parser.readData(
             "[Structure]\nwrapConditionsOver=argCount(0) > 2 && spaceRemaining <= 20%\n",
             QLL("inline"), &error
-        ),
+        )
+    )->withContext(
         qPrintable(error)
-    );
-    QVERIFY(readSettings(parser, &config));
-    QVERIFY( ! config.wrapConditionsOverCondition.isEmpty());
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapConditionsPer=pair-root\n", QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.wrapConditionsPer, QString(QLL("pair-root")));
-    QVERIFY( ! parser.readData(
-        "[Structure]\nwrapConditionsPer=pairs\n", QLL("inline"), &error
-    ));
-    QVERIFY2(
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.wrapConditionsOverCondition.isEmpty())->toBeFalsy();
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapConditionsPer=pair-root\n", QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.wrapConditionsPer)->toEqual(QString(QLL("pair-root")));
+    qExpect(
+        parser.readData(
+               "[Structure]\nwrapConditionsPer=pairs\n", QLL("inline"), &error
+           )
+    )->toBeFalsy();
+    qExpect(
         parser.readData(
             "[Code]\ncompilers = [win32-msvc2010, linux-g++]\n"
                 "[Lint]\nbyRefVariable = hasCompiler(\"WIN32-MSVC2010\") ? \"error\" : ignore\n",
             QLL("inline"),
             &error
-        ),
+        )
+    )->withContext(
         qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(
+        config.compilers
+    )->toEqual(
+        QStringList() << QString(QLL("win32-msvc2010"))
+                    << QString(QLL("linux-g++"))
     );
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.compilers, QStringList() << QString(QLL("win32-msvc2010"))
-             << QString(QLL("linux-g++")));
-    QCOMPARE(config.byRefVariable, FormatFileConfig::LintError);
-    QVERIFY2(parser.readData(
-        "[Lint]\ninlineOverride = hasCompiler(\"win32-msvc2010\")"
-        " ? \"Q_DECL_OVERRIDE_IL\" : \"override\"\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.inlineOverride, QString(QLL("Q_DECL_OVERRIDE_IL")));
-    QVERIFY2(parser.readData(
-        "[Lint]\ninlineOverride =\n", QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QVERIFY(config.inlineOverride.isEmpty());
-    QVERIFY( ! parser.readData(
-        "[Structure]\nwrapSubChain=unknown\n", QLL("inline"), &error
-    ));
-    QVERIFY2(parser.readData(
-        "[Structure]\njoinChain=always\n", QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.joinChain, FormatFileConfig::CompactAlways);
-    QVERIFY2(parser.readData(
-        "[Structure]\njoinChain=never\n", QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
-    QCOMPARE(config.joinChain, FormatFileConfig::CompactNever);
-    QVERIFY2(
+    qExpect(config.byRefVariable)->toEqual(FormatFileConfig::LintError);
+    qExpect(
+        parser.readData(
+                "[Lint]\ninlineOverride = hasCompiler(\"win32-msvc2010\")"
+                " ? \"Q_DECL_OVERRIDE_IL\" : \"override\"\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.inlineOverride)->toEqual(QString(QLL("Q_DECL_OVERRIDE_IL")));
+    qExpect(
+        parser.readData(
+                "[Lint]\ninlineOverride =\n", QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.inlineOverride.isEmpty())->toBeTruthy();
+    qExpect(
+        parser.readData(
+               "[Structure]\nwrapSubChain=unknown\n", QLL("inline"), &error
+           )
+    )->toBeFalsy();
+    qExpect(
+        parser.readData(
+                "[Structure]\njoinChain=always\n", QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.joinChain)->toEqual(FormatFileConfig::CompactAlways);
+    qExpect(
+        parser.readData(
+                "[Structure]\njoinChain=never\n", QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.joinChain)->toEqual(FormatFileConfig::CompactNever);
+    qExpect(
         parser.readData(
             "[Structure]\njoinChain = chainContents(1) < 10 && ! isChainComplex ? always : never\n",
             QLL("inline"), &error
-        ),
+        )
+    )->withContext(
         qPrintable(error)
-    );
-    QVERIFY(readSettings(parser, &config));
-    QVERIFY( ! config.joinChainCondition.isEmpty());
-    QVERIFY( ! parser.readData(
-        "[Structure]\njoinChain=unknown\n", QLL("inline"), &error
-    ));
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.joinChainCondition.isEmpty())->toBeFalsy();
+    qExpect(
+        parser.readData(
+               "[Structure]\njoinChain=unknown\n", QLL("inline"), &error
+           )
+    )->toBeFalsy();
     Config::Schema schema;
     const QStringList schemaNames = QStringList()
         << QString(QLL("ready"))
         << QString(QLL("safe"));
     schema.setNames(schemaNames);
-    QCOMPARE(schema.context()->names(), schemaNames);
+    qExpect(schema.context()->names())->toEqual(schemaNames);
 }
 
 void tst_FormatRules::testScopeConditions_shouldCountConditionOperands()
@@ -8180,44 +8331,48 @@ void tst_FormatRules::testScopeConditions_shouldCountConditionOperands()
     const int call = symbolIndex(document, "matches") + 1;
     const int nested = symbolIndex(document, "valid") - 1;
     FormatScopeConditions conditions(&document);
-    QCOMPARE(conditions.argumentCount(open, 0), 3);
-    QCOMPARE(conditions.argumentCount(open, 1, 2), 2);
-    QCOMPARE(conditions.argumentCount(call, -1), 3);
-    QCOMPARE(conditions.conditionArgumentCount(nested, 0), 2);
-    QCOMPARE(conditions.conditionArgumentCount(nested, -1), 3);
+    qExpect(conditions.argumentCount(open, 0))->toEqual(3);
+    qExpect(conditions.argumentCount(open, 1, 2))->toEqual(2);
+    qExpect(conditions.argumentCount(call, -1))->toEqual(3);
+    qExpect(conditions.conditionArgumentCount(nested, 0))->toEqual(2);
+    qExpect(conditions.conditionArgumentCount(nested, -1))->toEqual(3);
     const FormatDocument ternary(
         "void check() { if (available && ready ? inspect() : retry && safe) {} }\n"
     );
     FormatScopeConditions ternaryConditions(&ternary);
-    QCOMPARE(
+    qExpect(
         ternaryConditions.conditionArgumentCount(
             symbolIndex(ternary, "if") + 1,
             0
-        ),
+        )
+    )->toEqual(
         1
     );
     const FormatDocument loop(
         "void work() { while (available() || retriesRemain()) { advance(); } }\n"
     );
     FormatScopeConditions loopConditions(&loop);
-    QCOMPARE(
+    qExpect(
         loopConditions.conditionArgumentCount(
             symbolIndex(loop, "while") + 1,
             0
-        ),
+        )
+    )->toEqual(
         2
     );
     FormatFileConfig config;
     QString error;
-    QVERIFY(compileConditionForTest(
-        QString(QLL("argCount(0) > 2 && spaceRemaining <= 20%")),
-        FormatScopeConditions::names(), &config.wrapConditionsOverCondition,
-        &error
-    ));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("argCount(0) > 2 && spaceRemaining <= 20%")),
+                FormatScopeConditions::names(), &config.wrapConditionsOverCondition,
+                &error
+            )
+    )->toBeTruthy();
     document.setConfig(config);
-    QVERIFY(conditions.conditionsOver(open, 3, 20));
-    QVERIFY( ! conditions.conditionsOver(open, 3, 21));
-    QVERIFY( ! conditions.conditionsOver(nested, 2, 20));
+    qExpect(conditions.conditionsOver(open, 3, 20))->toBeTruthy();
+    qExpect(conditions.conditionsOver(open, 3, 21))->toBeFalsy();
+    qExpect(conditions.conditionsOver(nested, 2, 20))->toBeFalsy();
 }
 
 /// Asks `wrapConditionsOver` for the limit of a range: the default gives two
@@ -8239,39 +8394,47 @@ void tst_FormatRules::testScopeConditions_shouldLimitConditionRanges()
     FormatScopeConditions conditions(&document);
 
     // New default: > 2 conditions in pair-bundle limits to 1 even at 20% left.
-    QCOMPARE(conditions.conditionsLimit(openThree, 3, 20), 1);
-    QCOMPARE(conditions.conditionsLimit(openThree, 3, 19), 1);
-    QCOMPARE(conditions.conditionsLimit(openTwo, 2, 20), 2);
-    QCOMPARE(conditions.conditionsLimit(openTwo, 2, 19), 1);
-    QCOMPARE(conditions.conditionsLimit(openBundle, 3, 50), 1);
+    qExpect(conditions.conditionsLimit(openThree, 3, 20))->toEqual(1);
+    qExpect(conditions.conditionsLimit(openThree, 3, 19))->toEqual(1);
+    qExpect(conditions.conditionsLimit(openTwo, 2, 20))->toEqual(2);
+    qExpect(conditions.conditionsLimit(openTwo, 2, 19))->toEqual(1);
+    qExpect(conditions.conditionsLimit(openBundle, 3, 50))->toEqual(1);
 
     // Explicit legacy condition: `spaceRemaining < 20% ? 1 : 2`.
     Config::Parser legacyParser(FormatFileConfig::schema());
     FormatFileConfig legacyConfig;
     QString error;
-    QVERIFY2(legacyParser.readData(
-        "[Structure]\nwrapConditionsOver=spaceRemaining < 20% ? 1 : 2\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(legacyParser, &legacyConfig));
+    qExpect(
+        legacyParser.readData(
+                "[Structure]\nwrapConditionsOver=spaceRemaining < 20% ? 1 : 2\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(legacyParser, &legacyConfig))->toBeTruthy();
     document.setConfig(legacyConfig);
-    QCOMPARE(conditions.conditionsLimit(openThree, 3, 20), 2);
-    QCOMPARE(conditions.conditionsLimit(openThree, 3, 19), 1);
+    qExpect(conditions.conditionsLimit(openThree, 3, 20))->toEqual(2);
+    qExpect(conditions.conditionsLimit(openThree, 3, 19))->toEqual(1);
 
     FormatFileConfig config;
     const QSharedPointer<Config::Scopes::Scope > scope =
         FormatConditionContext::pushCountScope();
-    QVERIFY2(compileConditionForTest(
-        QString(QLL("value > 2")), FormatScopeConditions::names(),
-        &config.wrapConditionsOverCondition, &error
-    ), qPrintable(error));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("value > 2")), FormatScopeConditions::names(),
+                &config.wrapConditionsOverCondition, &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
     document.setConfig(config);
-    QCOMPARE(conditions.conditionsLimit(openThree, 3, 50), 1);
-    QCOMPARE(conditions.conditionsLimit(openThree, 2, 50), 0);
+    qExpect(conditions.conditionsLimit(openThree, 3, 50))->toEqual(1);
+    qExpect(conditions.conditionsLimit(openThree, 2, 50))->toEqual(0);
     config.wrapConditionsOverCondition.clear();
     config.wrapConditionsOver = 3;
     document.setConfig(config);
-    QCOMPARE(conditions.conditionsLimit(openThree, 3, 50), 3);
+    qExpect(conditions.conditionsLimit(openThree, 3, 50))->toEqual(3);
 }
 
 /// Breaks a signature past 87.5% of the share `wrapArgsAt` gives at its `(`
@@ -8288,43 +8451,55 @@ void tst_FormatRules::testScopeConditions_shouldPlaceSignaturesByWrapArgsAt()
         QString(QLL("structure.wrapSignatureAt")));
     Config::Parser parser(FormatFileConfig::schema());
     FormatFileConfig config;
-    QVERIFY(readSettings(parser, &config));
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
     const QString key = QString(QLL("structure.wrapSignatureAt"));
-    QVERIFY(conditions.holds(
-        key,
-        config.wrapSignatureAt,
-        open,
-        36,
-        fallback
-    ));
-    QVERIFY( ! conditions.holds(
-        key,
-        config.wrapSignatureAt,
-        open,
-        34,
-        fallback
-    ));
+    qExpect(
+        conditions.holds(
+                key,
+                config.wrapSignatureAt,
+                open,
+                36,
+                fallback
+            )
+    )->toBeTruthy();
+    qExpect(
+        conditions.holds(
+               key,
+               config.wrapSignatureAt,
+               open,
+               34,
+               fallback
+           )
+    )->toBeFalsy();
     QString error;
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapArgsAt=spaceUsed > 80%\n", QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapArgsAt=spaceUsed > 80%\n", QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
-    QVERIFY(conditions.holds(
-        key,
-        config.wrapSignatureAt,
-        open,
-        71,
-        fallback
-    ));
-    QVERIFY( ! conditions.holds(
-        key,
-        config.wrapSignatureAt,
-        open,
-        69,
-        fallback
-    ));
+    qExpect(
+        conditions.holds(
+                key,
+                config.wrapSignatureAt,
+                open,
+                71,
+                fallback
+            )
+    )->toBeTruthy();
+    qExpect(
+        conditions.holds(
+               key,
+               config.wrapSignatureAt,
+               open,
+               69,
+               fallback
+           )
+    )->toBeFalsy();
 }
 
 /// Reads another `[Structure]` setting through `cfg`: a setting follows
@@ -8342,70 +8517,100 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     QString error;
 
     // Follows `wrapArgsOver`, then a share of `wrapMax`.
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapArgsOver=4\nwrapConditionsOver=cfg.wrapArgsOver\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapArgsOver=4\nwrapConditionsOver=cfg.wrapArgsOver\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
-    QCOMPARE(conditions.conditionsLimit(open, 3, 50), 4);
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapMax=100\nwrapConditionsOver=cfg.wrapMax / 50\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(conditions.conditionsLimit(open, 3, 50))->toEqual(4);
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapMax=100\nwrapConditionsOver=cfg.wrapMax / 50\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
-    QCOMPARE(conditions.conditionsLimit(open, 3, 50), 2);
+    qExpect(conditions.conditionsLimit(open, 3, 50))->toEqual(2);
 
     // A setting that reaches itself gets the setting's number, 1.
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapConditionsOver=cfg.wrapConditionsOver + 1\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapConditionsOver=cfg.wrapConditionsOver + 1\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
-    QCOMPARE(conditions.conditionsLimit(open, 3, 50), 1);
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapArgsOver=cfg.wrapConditionsOver\n"
-        "wrapConditionsOver=cfg.wrapArgsOver\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(conditions.conditionsLimit(open, 3, 50))->toEqual(1);
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapArgsOver=cfg.wrapConditionsOver\n"
+                "wrapConditionsOver=cfg.wrapArgsOver\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
-    QCOMPARE(conditions.conditionsLimit(open, 3, 50), 1);
+    qExpect(conditions.conditionsLimit(open, 3, 50))->toEqual(1);
 
     // A padding condition reads the operator placement at the current place.
-    QVERIFY2(parser.readData(
-        "[Structure]\noperatorPlacement=middle\n"
-        "operatorPadding=cfg.operatorPlacement == \"middle\" ? 0 : 1\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(
+        parser.readData(
+                "[Structure]\noperatorPlacement=middle\n"
+                "operatorPadding=cfg.operatorPlacement == \"middle\" ? 0 : 1\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
     qExpect(conditions.operatorPadding(open))->toEqual(0);
-    QVERIFY2(parser.readData(
-        "[Structure]\noperatorPlacement=start\n"
-        "operatorPadding=cfg.operatorPlacement == \"middle\" ? 0 : 1\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(
+        parser.readData(
+                "[Structure]\noperatorPlacement=start\n"
+                "operatorPadding=cfg.operatorPlacement == \"middle\" ? 0 : 1\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
     qExpect(conditions.operatorPadding(open))->toEqual(1);
 
     // A schema key is available to cfg without a tool-maintained key list.
-    QVERIFY2(parser.readData(
-        "[Structure]\nwrapBegin=60\nwrapConditionsOver=cfg.wrapBegin / 20\n",
-        QLL("inline"), &error
-    ), qPrintable(error));
-    QVERIFY(readSettings(parser, &config));
+    qExpect(
+        parser.readData(
+                "[Structure]\nwrapBegin=60\nwrapConditionsOver=cfg.wrapBegin / 20\n",
+                QLL("inline"), &error
+            )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
     qExpect(conditions.conditionsLimit(open, 3, 50))->toEqual(3);
 
     // A key that `cfg` lacks is no condition.
-    QVERIFY( ! parser.readData(
-        "[Structure]\nwrapConditionsOver=cfg.missing\n", QLL("inline"),
-        &error
-    ));
+    qExpect(
+        parser.readData(
+               "[Structure]\nwrapConditionsOver=cfg.missing\n", QLL("inline"),
+               &error
+           )
+    )->toBeFalsy();
 }
 
 /// Lets only a count setting's condition say `value`: a condition compiles
@@ -8414,22 +8619,30 @@ void tst_FormatRules::testScopeConditions_shouldOfferValueToCountSettingsOnly()
 {
     QStringList program;
     QString error;
-    QVERIFY( ! compileConditionForTest(
-        QString(QLL("value > 1")), FormatScopeConditions::names(),
-        &program, &error
-    ));
+    qExpect(
+        compileConditionForTest(
+               QString(QLL("value > 1")), FormatScopeConditions::names(),
+               &program, &error
+           )
+    )->toBeFalsy();
     {
         const QSharedPointer<Config::Scopes::Scope > scope =
             FormatConditionContext::pushCountScope();
-        QVERIFY2(compileConditionForTest(
-            QString(QLL("value > 1")), FormatScopeConditions::names(),
-            &program, &error
-        ), qPrintable(error));
+        qExpect(
+            compileConditionForTest(
+                        QString(QLL("value > 1")), FormatScopeConditions::names(),
+                        &program, &error
+                    )
+        )->withContext(
+            qPrintable(error)
+        )->toBeTruthy();
     }
-    QVERIFY( ! compileConditionForTest(
-        QString(QLL("value > 1")), FormatScopeConditions::names(),
-        &program, &error
-    ));
+    qExpect(
+        compileConditionForTest(
+               QString(QLL("value > 1")), FormatScopeConditions::names(),
+               &program, &error
+           )
+    )->toBeFalsy();
 }
 
 void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
@@ -8442,10 +8655,12 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     QStringList lazyProgram;
     QString lazyError;
     bool lazyOk = false;
-    QVERIFY(compileConditionForTest(
-        QString(QLL("false && value > 0")), QStringList(),
-        &lazyProgram, &lazyError
-    ));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("false && value > 0")), QStringList(),
+                &lazyProgram, &lazyError
+            )
+    )->toBeTruthy();
     testResolvedValue = Config::Condition::resolve(
         lazyProgram,
         QSet<QString >(),
@@ -8453,13 +8668,15 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     );
     lazyOk = testContext.lastResolvePassed()
         && testResolvedValue.type() == QVariant::Double;
-    QVERIFY( ! (lazyOk && testResolvedValue.toBool()));
-    QVERIFY(lazyOk);
+    qExpect((lazyOk && testResolvedValue.toBool()))->toBeFalsy();
+    qExpect(lazyOk)->toBeTruthy();
     const QStringList predicates = QStringList() << QString(QLL("isAvailable"));
-    QVERIFY(compileConditionForTest(
-        QString(QLL("false && isAvailable()")), predicates,
-        &lazyProgram, &lazyError
-    ));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("false && isAvailable()")), predicates,
+                &lazyProgram, &lazyError
+            )
+    )->toBeTruthy();
     testResolvedValue = Config::Condition::resolve(
         lazyProgram,
         QSet<QString >(),
@@ -8467,12 +8684,14 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     );
     lazyOk = testContext.lastResolvePassed()
         && testResolvedValue.type() == QVariant::Double;
-    QVERIFY( ! (lazyOk && testResolvedValue.toBool()));
-    QVERIFY(lazyOk);
-    QVERIFY(compileConditionForTest(
-        QString(QLL("true || value > 0")), QStringList(),
-        &lazyProgram, &lazyError
-    ));
+    qExpect((lazyOk && testResolvedValue.toBool()))->toBeFalsy();
+    qExpect(lazyOk)->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("true || value > 0")), QStringList(),
+                &lazyProgram, &lazyError
+            )
+    )->toBeTruthy();
     testResolvedValue = Config::Condition::resolve(
         lazyProgram,
         QSet<QString >(),
@@ -8480,8 +8699,8 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     );
     lazyOk = testContext.lastResolvePassed()
         && testResolvedValue.type() == QVariant::Double;
-    QVERIFY(lazyOk && testResolvedValue.toBool());
-    QVERIFY(lazyOk);
+    qExpect(lazyOk && testResolvedValue.toBool())->toBeTruthy();
+    qExpect(lazyOk)->toBeTruthy();
     FormatDocument document(
         "void declareThing(int first, int second, int third, int fourth);\n"
             "void work() { outer(inner(one, nested(x, y)), second(empty(), last(1, 2, 3)), plain, fourth); }\n",
@@ -8491,14 +8710,14 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     const int inner = symbolIndex(document, "inner") + 1;
     const int declaration = symbolIndex(document, "declareThing") + 1;
     FormatScopeConditions conditions(&document);
-    QCOMPARE(conditions.argumentCount(outer, 0), 4);
-    QCOMPARE(conditions.argumentCount(inner, -1), 4);
-    QCOMPARE(conditions.argumentCount(inner, -2), -1);
-    QCOMPARE(conditions.argumentCount(outer, 1, 1), 2);
-    QCOMPARE(conditions.argumentCount(outer, 1, 2), 2);
-    QCOMPARE(conditions.argumentCount(outer, 1, 0), 4);
-    QCOMPARE(conditions.argumentCount(outer, 2, 0), 5);
-    QCOMPARE(conditions.argumentCount(outer, 3, 0), -1);
+    qExpect(conditions.argumentCount(outer, 0))->toEqual(4);
+    qExpect(conditions.argumentCount(inner, -1))->toEqual(4);
+    qExpect(conditions.argumentCount(inner, -2))->toEqual(-1);
+    qExpect(conditions.argumentCount(outer, 1, 1))->toEqual(2);
+    qExpect(conditions.argumentCount(outer, 1, 2))->toEqual(2);
+    qExpect(conditions.argumentCount(outer, 1, 0))->toEqual(4);
+    qExpect(conditions.argumentCount(outer, 2, 0))->toEqual(5);
+    qExpect(conditions.argumentCount(outer, 3, 0))->toEqual(-1);
     const FormatDocument deepDocument(
         "void sample() { root(one, two, third(child(grand(last(1, 2))))); }\n",
         QString(QLL("deep.cpp"))
@@ -8506,83 +8725,107 @@ void tst_FormatRules::testScopeConditions_shouldEvaluateArgumentExpressions()
     FormatScopeConditions deep(&deepDocument);
     const int root = symbolIndex(deepDocument, "root") + 1;
     const int last = symbolIndex(deepDocument, "last") + 1;
-    QCOMPARE(deep.argumentCount(root, 1, 3), 1);
-    QCOMPARE(deep.argumentCount(root, 4, 3), 2);
-    QCOMPARE(deep.argumentCount(root, 5, 3), -1);
-    QCOMPARE(deep.argumentCount(last, -4), 3);
-    QCOMPARE(deep.argumentCount(last, -5), -1);
-    QVERIFY(conditions.holding(declaration)
-        .contains(QString(QLL("is-signature"))));
-    QVERIFY( ! conditions.holding(outer).contains(QString(QLL("is-signature"))));
+    qExpect(deep.argumentCount(root, 1, 3))->toEqual(1);
+    qExpect(deep.argumentCount(root, 4, 3))->toEqual(2);
+    qExpect(deep.argumentCount(root, 5, 3))->toEqual(-1);
+    qExpect(deep.argumentCount(last, -4))->toEqual(3);
+    qExpect(deep.argumentCount(last, -5))->toEqual(-1);
+    qExpect(
+        conditions.holding(declaration)
+                .contains(QString(QLL("is-signature")))
+    )->toBeTruthy();
+    qExpect(conditions.holding(outer).contains(QString(QLL("is-signature"))))->toBeFalsy();
 
     FormatFileConfig settings;
     QString error;
-    QVERIFY(compileConditionForTest(
-        QString(QLL("argCount(0) > 3 && (space_remaining <= 18.75% || is_signature)")),
-        FormatScopeConditions::names(),
-        &settings.wrapArgsOverCondition,
-        &error
-    ));
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("argCount(0) > 3 && (space_remaining <= 18.75% || is_signature)")),
+                FormatScopeConditions::names(),
+                &settings.wrapArgsOverCondition,
+                &error
+            )
+    )->toBeTruthy();
     document.setConfig(settings);
-    QVERIFY(conditions.argsOver(outer, 4, 18.75));
-    QVERIFY(conditions.argsOver(outer, 4, -2));
-    QVERIFY( ! conditions.argsOver(outer, 4, 18.76));
-    QVERIFY( ! conditions.argsOver(inner, 2, 10));
-    QVERIFY(conditions.argsOver(declaration, 4, 90));
-    QVERIFY(compileConditionForTest(
-        QString(QLL("argCount(-1) == 4 && argCount(1, 2) - 1 == 1")),
-        FormatScopeConditions::names(),
-        &settings.wrapArgsOverCondition,
-        &error
-    ));
+    qExpect(conditions.argsOver(outer, 4, 18.75))->toBeTruthy();
+    qExpect(conditions.argsOver(outer, 4, -2))->toBeTruthy();
+    qExpect(conditions.argsOver(outer, 4, 18.76))->toBeFalsy();
+    qExpect(conditions.argsOver(inner, 2, 10))->toBeFalsy();
+    qExpect(conditions.argsOver(declaration, 4, 90))->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("argCount(-1) == 4 && argCount(1, 2) - 1 == 1")),
+                FormatScopeConditions::names(),
+                &settings.wrapArgsOverCondition,
+                &error
+            )
+    )->toBeTruthy();
     document.setConfig(settings);
-    QVERIFY(conditions.argsOver(inner, 2, 0));
-    QVERIFY(conditions.holds(
-        QString(QLL("structure.wrapArgsOver")),
-        settings.wrapArgsOverCondition,
-        inner
-    ));
-    QCOMPARE(conditions.argumentCount(
-        symbolIndex(document, "empty") + 1,
+    qExpect(conditions.argsOver(inner, 2, 0))->toBeTruthy();
+    qExpect(
+        conditions.holds(
+                QString(QLL("structure.wrapArgsOver")),
+                settings.wrapArgsOverCondition,
+                inner
+            )
+    )->toBeTruthy();
+    qExpect(
+        conditions.argumentCount(
+                symbolIndex(document, "empty") + 1,
+                0
+            )
+    )->toEqual(
         0
-    ), 0);
-    QCOMPARE(conditions.argumentCount(outer, 1, 3), -1);
+    );
+    qExpect(conditions.argumentCount(outer, 1, 3))->toEqual(-1);
     const int definition = symbolIndex(document, "work") + 1;
-    QVERIFY(conditions.holding(definition)
-        .contains(QString(QLL("is-signature"))));
-    QVERIFY(compileConditionForTest(
-        QString(QLL("value - 1 == 3 && isSignature")),
-        FormatScopeConditions::names(),
-        &settings.wrapArgsOverCondition,
-        &error
-    ));
+    qExpect(
+        conditions.holding(definition)
+                .contains(QString(QLL("is-signature")))
+    )->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("value - 1 == 3 && isSignature")),
+                FormatScopeConditions::names(),
+                &settings.wrapArgsOverCondition,
+                &error
+            )
+    )->toBeTruthy();
     document.setConfig(settings);
-    QVERIFY(conditions.argsOver(declaration, 4, 70));
-    QVERIFY(compileConditionForTest(
-        QString(QLL("argCount(0) > 3 && spaceUsed > 40%")),
-        FormatScopeConditions::names(),
-        &settings.wrapArgsOverCondition,
-        &error
-    ));
+    qExpect(conditions.argsOver(declaration, 4, 70))->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+                QString(QLL("argCount(0) > 3 && spaceUsed > 40%")),
+                FormatScopeConditions::names(),
+                &settings.wrapArgsOverCondition,
+                &error
+            )
+    )->toBeTruthy();
     const QStringList fallback = QStringList() << QString(QLL("never"));
-    QVERIFY( ! conditions.holds(
-        QString(QLL("structure.wrapArgsOver")),
-        settings.wrapArgsOverCondition,
-        outer,
-        40,
-        fallback
-    ));
-    QVERIFY(conditions.holds(
-        QString(QLL("structure.wrapArgsOver")),
-        settings.wrapArgsOverCondition,
-        outer,
-        41,
-        fallback
-    ));
-    QVERIFY( ! compileConditionForTest(
-        QString(QLL("space-remaining < 20%")), FormatScopeConditions::names(),
-        &settings.wrapArgsOverCondition, &error
-    ));
+    qExpect(
+        conditions.holds(
+               QString(QLL("structure.wrapArgsOver")),
+               settings.wrapArgsOverCondition,
+               outer,
+               40,
+               fallback
+           )
+    )->toBeFalsy();
+    qExpect(
+        conditions.holds(
+                QString(QLL("structure.wrapArgsOver")),
+                settings.wrapArgsOverCondition,
+                outer,
+                41,
+                fallback
+            )
+    )->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+               QString(QLL("space-remaining < 20%")), FormatScopeConditions::names(),
+               &settings.wrapArgsOverCondition, &error
+           )
+    )->toBeFalsy();
 }
 
 /// Builds a function body that calls `run` with two arguments over two
@@ -8672,13 +8915,13 @@ void tst_FormatRules::testArgsWrap_shouldFollowSettings()
     const QString rule = QString(QLL("args-wrap"));
     const FormatResult result = qMove(this->formatWith(rule, input, path));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
     const FormatResult again = qMove(this->formatWith(
         rule,
         result.text,
         path
     ));
-    QCOMPARE(again.text, output);
+    qExpect(again.text)->toEqual(output);
 }
 
 /// Builds a function body that calls `computeTheTotalOfAllValues` with five
@@ -8755,13 +8998,13 @@ void tst_FormatRules::testArgsWrap_shouldJoinArgs()
     const QString rule = QString(QLL("args-wrap"));
     const FormatResult result = qMove(this->formatWith(rule, input, path));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
     const FormatResult again = qMove(this->formatWith(
         rule,
         result.text,
         path
     ));
-    QCOMPARE(again.text, output);
+    qExpect(again.text)->toEqual(output);
 }
 
 /// Builds a file whose `f()` holds @p body as its lines.
@@ -8894,12 +9137,12 @@ void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote()
     QFETCH(QByteArray, text);
     const FormatResult result = qMove(this->formatWith(QString(), text));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, text);
+    qExpect(result.text)->toEqual(text);
     const FormatResult again = qMove(this->formatWith(
         QString(),
         result.text
     ));
-    QCOMPARE(again.text, text);
+    qExpect(again.text)->toEqual(text);
 }
 
 void tst_FormatRules::testDocTagSign_shouldPickSign_data()
@@ -8972,7 +9215,7 @@ void tst_FormatRules::testDocTagSign_shouldPickSign()
         config
     ));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
 }
 
 void tst_FormatRules::testWrapChainAt_shouldKeepLeadingOperators_data()
@@ -9041,7 +9284,7 @@ void tst_FormatRules::testWrapChainAt_shouldKeepLeadingOperators()
     const QString path = dir.path() + QLL("/a.cpp");
     const FormatResult result = qMove(this->formatWith(rule, input, path));
     qExpect(result.error)->toBeEmpty();
-    QCOMPARE(result.text, output);
+    qExpect(result.text)->toEqual(output);
 }
 
 /// Reads a fenced configuration up to `marker`, without its final newline.
@@ -9096,40 +9339,41 @@ void tst_FormatRules::testFixtures_shouldMatchAfter_data()
     QTest::addColumn<QStringList >("lineSpecs");
     const QString path = QFINDTESTDATA("testFixtures/before.cpp");
     const QString afterPath = QFINDTESTDATA("testFixtures/after.cpp");
-    QVERIFY2( ! path.isEmpty(), "before.cpp is missing");
-    QVERIFY2( ! afterPath.isEmpty(), "after.cpp is missing");
+    qExpect(! path.isEmpty())->withContext("before.cpp is missing")->toBeTruthy();
+    qExpect(! afterPath.isEmpty())->withContext("after.cpp is missing")->toBeTruthy();
     QFile file(path);
     QFile afterFile(afterPath);
-    QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(path));
-    QVERIFY2(afterFile.open(QIODevice::ReadOnly), qPrintable(afterPath));
+    qExpect(file.open(QIODevice::ReadOnly))->withContext(qPrintable(path))->toBeTruthy();
+    qExpect(afterFile.open(QIODevice::ReadOnly))->withContext(qPrintable(afterPath))->toBeTruthy();
     const QByteArray header("// Copyright (C) 2015 The XD Company Ltd.\n"
                             "// SPDX-License-Identifier: Apache-2.0\n\n");
-    QCOMPARE(file.read(header.size()), header);
-    QCOMPARE(afterFile.read(header.size()), header);
+    qExpect(file.read(header.size()))->toEqual(header);
+    qExpect(afterFile.read(header.size()))->toEqual(header);
     QByteArray configuration;
     while ( ! file.atEnd()) {
         const QList<QByteArray > fields = file.readLine().trimmed().split('\t');
-        QCOMPARE(fields.size(), 5);
-        QCOMPARE(fields.at(0), QByteArray("// CASE"));
+        qExpect(fields.size())->toEqual(5);
+        qExpect(fields.at(0))->toEqual(QByteArray("// CASE"));
         // Keeps a case's settings from reaching the case that follows it.
         configuration.clear();
         const qint64 position = file.pos();
         if (file.readLine() == "// @formatter:\n") {
-            QCOMPARE(file.readLine(), QByteArray("// ```\n"));
+            qExpect(file.readLine())->toEqual(QByteArray("// ```\n"));
             QByteArray block;
-            QVERIFY(readFixtureBlock(&file, "// ```\n", &block));
+            qExpect(readFixtureBlock(&file, "// ```\n", &block))->toBeTruthy();
             configuration = "// @formatter:\n// ```\n" + block + "\n// ```";
         } else {
-            QVERIFY(file.seek(position));
+            qExpect(file.seek(position))->toBeTruthy();
         }
-        QCOMPARE(
-            afterFile.readLine(),
+        qExpect(
+            afterFile.readLine()
+        )->toEqual(
             QByteArray("// CASE\t") + fields.at(1) + '\n'
         );
         QByteArray input;
         QByteArray output;
-        QVERIFY(readFixturePart(&file, &input));
-        QVERIFY(readFixturePart(&afterFile, &output));
+        qExpect(readFixturePart(&file, &input))->toBeTruthy();
+        qExpect(readFixturePart(&afterFile, &output))->toBeTruthy();
         if ( ! configuration.isEmpty()) {
             input.prepend(configuration + '\n');
             output.prepend(configuration + '\n');
@@ -9150,7 +9394,7 @@ void tst_FormatRules::testFixtures_shouldMatchAfter_data()
             << rules
             << lineSpecs;
     }
-    QVERIFY(afterFile.atEnd());
+    qExpect(afterFile.atEnd())->toBeTruthy();
 }
 
 /// Formats each consolidated case with its selected rules and lines.
@@ -9178,7 +9422,7 @@ void tst_FormatRules::testFixtures_shouldMatchAfter()
         lineSpecs,
         config
     ));
-    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    qExpect(result.error.isEmpty())->withContext(qPrintable(result.error))->toBeTruthy();
     qExpect(QString::fromUtf8(result.text))
         ->toEqual(QString::fromUtf8(expected));
     if (name == QLL("member-chain-long-literal.cpp")
@@ -9216,8 +9460,8 @@ void tst_FormatRules::testFixtures_shouldMatchAfter()
         const FormatResult again = qMove(formatter.format(
             result.text, path, lineSpecs, config
         ));
-        QVERIFY2(again.error.isEmpty(), qPrintable(again.error));
-        QCOMPARE(again.text, result.text);
+        qExpect(again.error.isEmpty())->withContext(qPrintable(again.error))->toBeTruthy();
+        qExpect(again.text)->toEqual(result.text);
     }
 }
 
@@ -9244,32 +9488,40 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     const QList<AttachedComment > attached = attachComments(
         &document, start, end - start, firstToken, lastToken - firstToken
     );
-    QCOMPARE(attached.size(), 1);
-    QCOMPARE(attached.at(0).placement, AttachedComment::EndOfLine);
-    QCOMPARE(attached.at(0).role, AttachedComment::Trailing);
+    qExpect(attached.size())->toEqual(1);
+    qExpect(attached.at(0).placement)->toEqual(AttachedComment::EndOfLine);
+    qExpect(attached.at(0).role)->toEqual(AttachedComment::Trailing);
 
-    QVERIFY( ! document.hasProtectedCommentBetween(start, end));
-    QCOMPARE(
-        document.codeSlice(start, end),
+    qExpect(document.hasProtectedCommentBetween(start, end))->toBeFalsy();
+    qExpect(
+        document.codeSlice(start, end)
+    )->toEqual(
         QByteArray("call(first, \n  second);\n")
     );
-    QCOMPARE(sourceText(&document, firstToken, lastToken - 1),
-             QByteArray("call(first, \n  second);"));
-    QCOMPARE(restoreCommentsInReplacement(
-        &document, start, end - start,
-        "call(\n    first,\n    second\n);\n"
-    ),
-             QByteArray("call(\n    first, // Keep.\n    second\n);\n"));
+    qExpect(
+        sourceText(&document, firstToken, lastToken - 1)
+    )->toEqual(
+        QByteArray("call(first, \n  second);")
+    );
+    qExpect(
+        restoreCommentsInReplacement(
+                &document, start, end - start,
+                "call(\n    first,\n    second\n);\n"
+            )
+    )->toEqual(
+        QByteArray("call(\n    first, // Keep.\n    second\n);\n")
+    );
 
     const QByteArray repeated("call(x /* Keep. */ + x);\n");
     FormatDocument changed(repeated);
-    QCOMPARE(
+    qExpect(
         restoreCommentsInReplacement(
             &changed,
             0,
             repeated.size(),
             "call(y + x);\n"
-        ),
+        )
+    )->toEqual(
         QByteArray("call(y /* Keep. */ + x);\n")
     );
 
@@ -9278,37 +9530,45 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     const QList<AttachedComment > leadingAttached = attachComments(
         &arguments, 0, leading.size(), 0, arguments.symbols().size()
     );
-    QCOMPARE(leadingAttached.size(), 1);
-    QCOMPARE(leadingAttached.at(0).placement, AttachedComment::Inline);
-    QCOMPARE(leadingAttached.at(0).role, AttachedComment::Leading);
-    QCOMPARE(restoreCommentsInReplacement(
-        &arguments, 0, leading.size(),
-        "call(\n    first,\n    second\n);\n"
-    ),
-             QByteArray("call(\n    first,\n    /* Next. */ second\n);\n"));
+    qExpect(leadingAttached.size())->toEqual(1);
+    qExpect(leadingAttached.at(0).placement)->toEqual(AttachedComment::Inline);
+    qExpect(leadingAttached.at(0).role)->toEqual(AttachedComment::Leading);
+    qExpect(
+        restoreCommentsInReplacement(
+                &arguments, 0, leading.size(),
+                "call(\n    first,\n    second\n);\n"
+            )
+    )->toEqual(
+        QByteArray("call(\n    first,\n    /* Next. */ second\n);\n")
+    );
 
     const QByteArray mixed("before();\r\ncall(first, // Keep.\n second);\n");
     FormatDocument endings(mixed);
     const int call = mixed.indexOf("call");
-    QCOMPARE(restoreCommentsInReplacement(
-        &endings, call, mixed.size() - call,
-        "call(\n    first,\n    second\n);\n"
-    ),
-             QByteArray("call(\n    first, // Keep.\n    second\n);\n"));
+    qExpect(
+        restoreCommentsInReplacement(
+                &endings, call, mixed.size() - call,
+                "call(\n    first,\n    second\n);\n"
+            )
+    )->toEqual(
+        QByteArray("call(\n    first, // Keep.\n    second\n);\n")
+    );
 
     const QByteArray windows("call(first, // Keep.\r\n second);\r\n");
     FormatDocument carriageReturns(windows);
-    QCOMPARE(
+    qExpect(
         restoreCommentsInReplacement(
             &carriageReturns, 0, windows.size(),
             "call(\r\n    first,\r\n    second\r\n);\r\n"
-        ),
+        )
+    )->toEqual(
         QByteArray("call(\r\n    first, // Keep.\r\n    second\r\n);\r\n")
     );
 
     FormatDocument tokens("int/* Type. */value;\n");
-    QCOMPARE(
-        tokens.codeSlice(0, tokens.text().size()),
+    qExpect(
+        tokens.codeSlice(0, tokens.text().size())
+    )->toEqual(
         QByteArray("int value;\n")
     );
 
@@ -9319,10 +9579,11 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
         const QByteArray onlyComment = commentLines.at(line);
         for (int begin = 0; begin <= 4; begin += 4) {
             FormatDocument standalone(onlyComment);
-            QCOMPARE(
+            qExpect(
                 restoreCommentsInReplacement(
                     &standalone, begin, onlyComment.size() - begin, QByteArray()
-                ),
+                )
+            )->toEqual(
                 onlyComment.mid(begin)
             );
         }
@@ -9331,20 +9592,26 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     FormatDocument trailingNewline(boundary);
     {
         const int newline = boundary.indexOf('\n');
-        QCOMPARE(restoreCommentsInReplacement(
-            &trailingNewline, 4, newline - 4, QByteArray()
-        ),
-                 QByteArray("// Note.\r"));
+        qExpect(
+            restoreCommentsInReplacement(
+                        &trailingNewline, 4, newline - 4, QByteArray()
+                    )
+        )->toEqual(
+            QByteArray("// Note.\r")
+        );
     }
 
     const QByteArray blockBoundary("    /* Note. */  \r\nint value;\r\n");
     FormatDocument trailingBlockNewline(blockBoundary);
     {
         const int newline = blockBoundary.indexOf('\n');
-        QCOMPARE(restoreCommentsInReplacement(
-            &trailingBlockNewline, 4, newline - 4, QByteArray()
-        ),
-                 QByteArray("/* Note. */\r"));
+        qExpect(
+            restoreCommentsInReplacement(
+                        &trailingBlockNewline, 4, newline - 4, QByteArray()
+                    )
+        )->toEqual(
+            QByteArray("/* Note. */\r")
+        );
     }
 
     const QList<QByteArray > trailingBlocks = QList<QByteArray >()
@@ -9357,10 +9624,13 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
             ? sample.size() - (sample.endsWith("\r\n") ? 2 : 1)
             : sample.size();
         FormatDocument trailingInlineBlock(sample);
-        QCOMPARE(restoreCommentsInReplacement(
-            &trailingInlineBlock, 0, endPos, "next();"
-        ),
-                 QByteArray("next(); /* Note. */"));
+        qExpect(
+            restoreCommentsInReplacement(
+                        &trailingInlineBlock, 0, endPos, "next();"
+                    )
+        )->toEqual(
+            QByteArray("next(); /* Note. */")
+        );
     }
 
     const QByteArray gapText("call(first, // Keep.\n    second);\n");
@@ -9368,8 +9638,11 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     {
         const int from = gapText.indexOf(',') + 1;
         const int to = gapText.indexOf("second");
-        QCOMPARE(restoreCommentsInReplacement(&gap, from, to - from, " "),
-                 gapText.mid(from, to - from));
+        qExpect(
+            restoreCommentsInReplacement(&gap, from, to - from, " ")
+        )->toEqual(
+            gapText.mid(from, to - from)
+        );
     }
 
     const QByteArray ownLineText("call();\n    // Own line.\nnext();\n");
@@ -9377,7 +9650,7 @@ void tst_FormatRules::testComments_shouldAttachAndPreserveOnReplace()
     const QList<AttachedComment > ownAttached = attachComments(
         &ownLine, 0, ownLineText.size(), 0, ownLine.symbols().size()
     );
-    QCOMPARE(ownAttached.size(), 1);
-    QCOMPARE(ownAttached.at(0).placement, AttachedComment::OwnLine);
-    QCOMPARE(ownAttached.at(0).role, AttachedComment::Leading);
+    qExpect(ownAttached.size())->toEqual(1);
+    qExpect(ownAttached.at(0).placement)->toEqual(AttachedComment::OwnLine);
+    qExpect(ownAttached.at(0).role)->toEqual(AttachedComment::Leading);
 }

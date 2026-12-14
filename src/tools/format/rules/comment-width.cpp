@@ -297,7 +297,8 @@ QStringList FormatCommentWidthRule::wrap(
             int window = 25;
             if (wordComma
                 || (sentenceDot
-                    && fileConfig.wrapDot == FormatFileConfig::WrapDotSoft)
+                    && fileConfig.wrapDot == FormatFileConfig::WrapDotSoft
+                )
             ) {
                 window = fileConfig.wrapEmptyLimit;
             } else if (sentenceDot

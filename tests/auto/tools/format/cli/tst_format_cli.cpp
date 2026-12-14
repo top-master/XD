@@ -442,8 +442,11 @@ void tst_FormatCli::testDirOption_shouldFormatNamedIgnoredFolder()
     const QStringList arguments = QStringList() << QString(QLL("--worker"))
         << folder + QLL("/");
     qExpect(this->run(arguments, &out, &err))->toEqual(0);
-    QCOMPARE(this->workerFiles(out), QStringList()
-        << folder + QLL("/lib/e.cpp")
+    qExpect(
+        this->workerFiles(out)
+    )->toEqual(
+        QStringList()
+               << folder + QLL("/lib/e.cpp")
     );
 }
 
@@ -481,7 +484,7 @@ void tst_FormatCli::testHeadless_shouldFormatIgnoredFileSilently()
         << QString(QLL("--worker")) << file;
     qExpect(this->run(arguments, &out, &err))->toEqual(0);
     qExpect(err)->toBeEmpty();
-    QCOMPARE(this->workerFiles(out), QStringList() << file);
+    qExpect(this->workerFiles(out))->toEqual(QStringList() << file);
 }
 
 void tst_FormatCli::testFormatrc_shouldRejectUnknownValue()
@@ -854,8 +857,8 @@ void tst_FormatCli::testThisMode_shouldLeaveOwnMembersOfSourceBare()
     {
         QFile sourceFile(kernel + QLL("qhostinfo.cpp"));
         QFile headerFile(kernel + QLL("qhostinfo_p.h"));
-        QVERIFY(sourceFile.open(QIODevice::ReadOnly));
-        QVERIFY(headerFile.open(QIODevice::ReadOnly));
+        qExpect(sourceFile.open(QIODevice::ReadOnly))->toBeTruthy();
+        qExpect(headerFile.open(QIODevice::ReadOnly))->toBeTruthy();
         source = sourceFile.readAll();
         header = headerFile.readAll();
     }
@@ -1008,20 +1011,26 @@ void tst_FormatCli::testGit_shouldFormatChangedLinesOnly()
     ) {
         QSKIP("This machine has no git to run.");
     }
-    QVERIFY(this->runGit(root, QStringList()
-        << QString(QLL("add"))
-        << QString(QLL("."))
-    ));
-    QVERIFY(this->runGit(root, QStringList()
-        << QString(QLL("commit")) << QString(QLL("-q"))
-        << QString(QLL("-m")) << QString(QLL("one"))
-    ));
+    qExpect(
+        this->runGit(root, QStringList()
+                << QString(QLL("add"))
+                << QString(QLL("."))
+            )
+    )->toBeTruthy();
+    qExpect(
+        this->runGit(root, QStringList()
+                << QString(QLL("commit")) << QString(QLL("-q"))
+                << QString(QLL("-m")) << QString(QLL("one"))
+            )
+    )->toBeTruthy();
     this->writeFile(folder + QLL("/a.cpp"),
         "void f()\n{\n    if (a) b();\n}\n\nvoid g()\n{\n    if (c) e();\n}\n");
-    QVERIFY(this->runGit(root, QStringList()
-        << QString(QLL("commit")) << QString(QLL("-q"))
-        << QString(QLL("-a")) << QString(QLL("-m")) << QString(QLL("two"))
-    ));
+    qExpect(
+        this->runGit(root, QStringList()
+                << QString(QLL("commit")) << QString(QLL("-q"))
+                << QString(QLL("-a")) << QString(QLL("-m")) << QString(QLL("two"))
+            )
+    )->toBeTruthy();
     QByteArray out;
     QByteArray err;
     const QStringList arguments = QStringList() << QString(QLL("--rules=control-braces"))
@@ -1066,21 +1075,27 @@ void tst_FormatCli::testGit_shouldRunTheGivenGitCommand()
     ) {
         QSKIP("This machine has no git to run.");
     }
-    QVERIFY(this->runGit(root, QStringList()
-        << QString(QLL("add"))
-        << QString(QLL("."))
-    ));
-    QVERIFY(this->runGit(root, QStringList()
-        << QString(QLL("commit")) << QString(QLL("-q"))
-        << QString(QLL("-m")) << QString(QLL("one"))
-    ));
+    qExpect(
+        this->runGit(root, QStringList()
+                << QString(QLL("add"))
+                << QString(QLL("."))
+            )
+    )->toBeTruthy();
+    qExpect(
+        this->runGit(root, QStringList()
+                << QString(QLL("commit")) << QString(QLL("-q"))
+                << QString(QLL("-m")) << QString(QLL("one"))
+            )
+    )->toBeTruthy();
     this->writeFile(folder + QLL("/a.cpp"),
         "void f()\n{\n    if (a) b();\n}\n\nvoid g()\n{\n    if (c) e();\n}\n");
     if (stage) {
-        QVERIFY(this->runGit(root, QStringList()
-            << QString(QLL("add"))
-            << QString(QLL("."))
-        ));
+        qExpect(
+            this->runGit(root, QStringList()
+                        << QString(QLL("add"))
+                        << QString(QLL("."))
+                    )
+        )->toBeTruthy();
     }
     QByteArray out;
     QByteArray err;
