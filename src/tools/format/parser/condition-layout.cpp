@@ -1031,8 +1031,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
                     line += m_document->codeSlice(
                         start,
                         m_document->symbols().at(token).from
-                    )
-                        .trimmed();
+                    ).trimmed();
                     lines << line;
                     line = QByteArray(
                         indent + continuationIndent(0) * (depth + 1),

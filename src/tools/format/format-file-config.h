@@ -108,10 +108,12 @@ public:
     QVariant resolveCached(
             const QString & key,
             const QStringList & program,
-            const Config::Evaluator::Context *context) const;
+            const Config::Evaluator::Context *context
+        ) const;
     QVariant resolveSetting(
             const QString & key,
-            const Config::Evaluator::Context *context) const;
+            const Config::Evaluator::Context *context
+        ) const;
     bool hasExpression(const QString & key) const;
     static QString defaultTypedefSuper();
     static QString defaultReplaceSuperSites();
@@ -199,7 +201,8 @@ private:
     const QStringList *compiledProgram(const QString & key) const;
     void keepProgram(
             const QString & key,
-            const QStringList & program) const;
+            const QStringList & program
+        ) const;
 
     mutable Config::Cache m_cache;
     /// Remembers the kind of each setting that the settings give it, which

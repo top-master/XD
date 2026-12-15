@@ -6,6 +6,7 @@
 #include "./config-condition.h"
 #include "./config-escape.h"
 #include "./config-numbers.h"
+#include "./config-object.h"
 #include "./config-regexp.h"
 #include "./config-scanner.h"
 
@@ -1135,6 +1136,8 @@ Config::Match Config::Parser::matchValue(
         const QString & value
     ) const
 {
+    const QString section = this->m_schema->sectionOf(key.name).name();
+    const Config::CfgSectionScope sectionScope(section);
     Config::Match out;
     const QString resolved = key.aliases.value(value.toLower(), value);
     QString head;

@@ -5,6 +5,7 @@
 #include "./config-cache.h"
 #include "./config-condition.h"
 #include "./config-numbers.h"
+#include "./config-object.h"
 #include "./config-regexp.h"
 
 #include <QtCore/QThreadStorage>
@@ -171,6 +172,8 @@ QStringList Config::Schema::compile(
     ) const
 {
     Q_ASSERT(context);
+    const QString section = this->sectionOf(found.name).name();
+    const CfgSectionScope sectionScope(section);
     // Fail compilation immediately for settings marked literal-only.
     if ( ! found.allowsCode()) {
         context->m_lastCompile = CompileRes();
@@ -213,6 +216,8 @@ QVariant Config::Schema::eval(
     ) const
 {
     Q_ASSERT(context);
+    const QString section = this->sectionOf(name).name();
+    const CfgSectionScope sectionScope(section);
     const QStringList program = this->compile(name, text, context);
     // Record compile failure on the context and abort evaluation.
     if ( ! context->lastCompiled()) {
@@ -232,6 +237,8 @@ QVariant Config::Schema::reference(
         const Evaluator::Context *context
     ) const
 {
+    const QString section = this->sectionOf(name).name();
+    const CfgSectionScope sectionScope(section);
     // Evaluate non-threshold keys directly instead
     // of probing percentage cutoffs.
     if ( ! this->key(name).referenceThreshold) {
@@ -280,6 +287,8 @@ QVariant Config::Schema::resolve(
     ) const
 {
     Q_ASSERT(context);
+    const QString section = this->sectionOf(name).name();
+    const CfgSectionScope sectionScope(section);
     const Config::Key found = this->key(name);
     // Reject resolution requests for keys missing from the registered schema.
     if (found.isNull()) {

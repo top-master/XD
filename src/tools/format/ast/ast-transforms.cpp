@@ -17,6 +17,7 @@
 #include "../parser/type-mapping.h"
 
 #include "config-condition.h"
+#include "config-object.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
@@ -275,8 +276,7 @@ QList<QByteArray > commentedSignatureLines(
         const int column = document->codeSlice(
             document->lineStart(document->symbolLine(paren)),
             document->symbols().at(name).from
-        )
-            .size();
+        ).size();
         // Splits the leading `prefix` at `column` when the name sits mid-line.
         if (column > 0
             && column < result.first().size()
@@ -1114,7 +1114,8 @@ void collectLineJoin(
                             chainLast,
                             chainOperators)
                         && ! isClosingLine(source->codeLineText(
-                            source->symbolEndLine(cursor)))
+                            source->symbolEndLine(cursor)
+                        ))
                     ) {
                         break;
                     }
@@ -1605,6 +1606,7 @@ void collectReplaceTypes(
         QStringList *program = &(programs[config.replaceTypesTarget]);
         // Compiles the cached `replace.types.target` filter expression once.
         if (program->isEmpty()) {
+            Config::CfgSectionScope sectionScope(QLL("Replace.types"));
             Config::Evaluator::MismatchScope scope(
                 &context,
                 Config::NameMismatchIgnore
@@ -6204,8 +6206,7 @@ void collectContinuationIndentAndExpandBodies(
             QList<QByteArray > lines = source->codeSlice(
                 source->symbolEnd(open),
                 source->symbols().at(index).from
-            )
-                .split('\n');
+            ).split('\n');
             const QByteArray first = lines.takeFirst().trimmed();
             // Restores leading indent on the closing line
             // unless it becomes blank.

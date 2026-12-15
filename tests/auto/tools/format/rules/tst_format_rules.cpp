@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "config-condition.h"
+#include "config-object.h"
 #include "config-scanner.h"
 #include "config-scopes.h"
 #include "config-choice.h"
@@ -37,8 +38,10 @@ static bool compileConditionForTest(
         const QString & text, const QStringList & names, QStringList *program,
         QString *error,
         Config::NameMismatch mismatch = Config::NameMismatchWarn,
-        bool *mismatched = Q_NULLPTR, const QStringList *words = Q_NULLPTR)
+        bool *mismatched = Q_NULLPTR, const QStringList *words = Q_NULLPTR,
+        const QString & section = QString())
 {
+    const Config::CfgSectionScope sectionScope(section);
     const Config::Evaluator::CompileContext context(
         names,
         words,
@@ -217,6 +220,7 @@ private slots:
     void testScopeConditions_shouldCountConditionOperands();
     void testScopeConditions_shouldLimitConditionRanges();
     void testScopeConditions_shouldReadSettingsThroughCfg();
+    void testScopeConditions_shouldReadCfgFromCallSiteSection();
     void testScopeConditions_shouldPlaceSignaturesByWrapArgsAt();
     void testLayoutConfig_shouldResolveConditionAndSubchainOptions();
     void testCountSettings_shouldTakeAnyQint64();
@@ -4869,7 +4873,8 @@ void tst_FormatRules::testWrapMistakes_shouldTakeItsValues()
         compileConditionForTest(
             QString(QLL("is(call) ? cfg.joinArgs : never")),
             FormatScopeConditions::names(), &program, &error,
-            Config::NameMismatchWarn, Q_NULLPTR, &words
+            Config::NameMismatchWarn, Q_NULLPTR, &words,
+            QString(QLL("Structure"))
         )
     )->withContext(
         qPrintable(error)
@@ -8957,7 +8962,9 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     qExpect(
         compileConditionForTest(
             QString(QLL("cfg.wrapSignatureStyle == \"wrap\"")),
-            FormatScopeConditions::names(), &wrapProgram, &error
+            FormatScopeConditions::names(), &wrapProgram, &error,
+            Config::NameMismatchWarn, Q_NULLPTR, Q_NULLPTR,
+            QString(QLL("Structure"))
         )
     )->withContext(
         qPrintable(error)
@@ -8965,7 +8972,9 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     qExpect(
         compileConditionForTest(
             QString(QLL("cfg.wrapSignatureStyle == \"compact\"")),
-            FormatScopeConditions::names(), &compactProgram, &error
+            FormatScopeConditions::names(), &compactProgram, &error,
+            Config::NameMismatchWarn, Q_NULLPTR, Q_NULLPTR,
+            QString(QLL("Structure"))
         )
     )->withContext(
         qPrintable(error)
@@ -8973,7 +8982,9 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     qExpect(
         compileConditionForTest(
             QString(QLL("cfg.wrapSignatureStyle == \"open\"")),
-            FormatScopeConditions::names(), &openProgram, &error
+            FormatScopeConditions::names(), &openProgram, &error,
+            Config::NameMismatchWarn, Q_NULLPTR, Q_NULLPTR,
+            QString(QLL("Structure"))
         )
     )->withContext(
         qPrintable(error)
@@ -9037,6 +9048,76 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
                "[Structure]\nwrapConditionsOver=cfg.missing\n", QLL("inline"),
                &error
            )
+    )->toBeFalsy();
+}
+
+/// Reads `cfg.<key>` from the section of the setting that calls it, and
+/// `cfg.<section>.<key>` from the section it names.
+void tst_FormatRules::testScopeConditions_shouldReadCfgFromCallSiteSection()
+{
+    Config::Parser parser(FormatFileConfig::schema());
+    FormatFileConfig config;
+    QString error;
+
+    // `[Comments] wrapMax` reads `[Comments] wrapBegin`, not `[Structure]`'s.
+    qExpect(
+        parser.readData(
+            "[Structure]\nwrapBegin=60\n"
+            "[Comments]\nwrapBegin=50\nwrapMax=cfg.wrapBegin + 10\n",
+            QLL("inline"), &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.commentWrapMax)->toEqual(60);
+
+    // `cfg.structure.<key>` reads the named section from `[Comments]`.
+    qExpect(
+        parser.readData(
+            "[Structure]\nwrapBegin=60\n"
+            "[Comments]\nwrapBegin=50\nwrapMax=cfg.structure.wrapBegin + 20\n",
+            QLL("inline"), &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.commentWrapMax)->toEqual(80);
+
+    // `cfg.comments.<key>` reads `[Comments]` from `[Structure]`.
+    qExpect(
+        parser.readData(
+            "[Structure]\nwrapTernaryAt=cfg.comments.wrapMax\n"
+            "[Comments]\nwrapMax=73\n",
+            QLL("inline"), &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.wrapTernaryAt)->toEqual(73);
+
+    // A section name with a `.` in it, such as `[Replace.types]`, works too.
+    qExpect(
+        parser.readData(
+            "[Structure]\n"
+            "wrapTernaryAt=cfg.replace.types.action == \"report\" ? 55 : 66\n"
+            "[Replace.types]\naction=report\n",
+            QLL("inline"), &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(parser, &config))->toBeTruthy();
+    qExpect(config.wrapTernaryAt)->toEqual(55);
+
+    // A section that the schema does not list is no condition.
+    qExpect(
+        parser.readData(
+            "[Structure]\nwrapTernaryAt=cfg.missing.wrapBegin\n",
+            QLL("inline"), &error
+        )
     )->toBeFalsy();
 }
 

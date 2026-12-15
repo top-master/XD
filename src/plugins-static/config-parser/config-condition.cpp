@@ -1165,7 +1165,7 @@ bool ExpressionCompiler::call(const QString &name)
     `<=`, `>`, `>=`, `==` and `!=`, the slots and properties of the objects
     a tool adds to a scope (see Scopes::global() and Scopes::push()), each
     of which may lead on with a `.` to a member of the object it answers,
-    such as `cfg.wrapMax`, and a
+    such as `cfg.wrapMax` or `cfg.comments.wrapMax`, and a
     choice `<condition> ? <then> : <else>`, whose number value() builds. A
     member may answer a share as a text such as `35%`, which reads as 0.35,
     hence `spaceUsed > cfg.wrapArgsAt * 0.875` compares with 87.5% of that

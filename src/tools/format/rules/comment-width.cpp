@@ -80,9 +80,9 @@ static FormatFileConfig commentSettingsAt(
             : config.wrapDot == FormatFileConfig::WrapDotSoft
                 ? QLL("soft") : QLL("hard"))
     ).toString();
-    config.wrapDot = dot == QLL("always") ? FormatFileConfig::WrapDotAlways
-        : dot == QLL("soft") ? FormatFileConfig::WrapDotSoft
-                             : FormatFileConfig::WrapDotHard;
+    config.wrapDot = dot == QLL("always")
+        ? FormatFileConfig::WrapDotAlways : dot == QLL("soft")
+            ? FormatFileConfig::WrapDotSoft : FormatFileConfig::WrapDotHard;
     const QString target = settingValueAt(
         document,
         offset,
@@ -93,9 +93,9 @@ static FormatFileConfig commentSettingsAt(
                 ? QLL("none") : QLL("long"))
     ).toString();
     config.commentTarget = target == QLL("any")
-        ? FormatFileConfig::CommentTargetAny
-        : target == QLL("none") ? FormatFileConfig::CommentTargetNone
-                                 : FormatFileConfig::CommentTargetLong;
+        ? FormatFileConfig::CommentTargetAny : target == QLL("none")
+            ? FormatFileConfig::CommentTargetNone
+            : FormatFileConfig::CommentTargetLong;
     return config;
 }
 
@@ -296,8 +296,8 @@ QStringList FormatCommentWidthRule::wrap(
             // `section.key`, or of code such as `"text".equals(...)`,
             // carries no space after it, and a run of dots such as `...`
             // ends no sentence.
-            const bool sentenceDot = before == QLatin1Char('.')
-                && (i < 2 || rest.at(i - 2) != QLatin1Char('.'));
+            const bool sentenceDot = before == QLatin1Char('.') && (i < 2
+                || rest.at(i - 2) != QLatin1Char('.'));
             // `soft` treats a sentence's `.` like a word's `,`, `hard` like
             // the other punctuation, and `always` ends the line after it.
             int window = 25;

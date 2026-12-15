@@ -322,8 +322,7 @@ private:
             const QByteArray header = m_source.mid(
                 node->startOffset,
                 m_symbols.at(node->openToken).from - node->startOffset
-            )
-                .trimmed();
+            ).trimmed();
             const DocNode *inner = node->body->children.isEmpty()
                 ? this->printDanglingComments(node->body)
                 : this->buildSequence(node->body->children, node->body);
@@ -342,16 +341,14 @@ private:
                 const QByteArray raw = m_source.mid(
                     node->startOffset,
                     node->endOffset - node->startOffset
-                )
-                    .trimmed();
+                ).trimmed();
                 return m_arena->text(raw);
             }
             const int bodyFrom = m_symbols.at(node->body->firstToken).from;
             const QByteArray header = m_source.mid(
                 node->startOffset,
                 bodyFrom - node->startOffset
-            )
-                .trimmed();
+            ).trimmed();
             return m_arena->concat(
                 m_arena->text(header),
                 m_arena->hardline(),
@@ -373,8 +370,7 @@ private:
             const QByteArray prefix = m_source.mid(
                 node->startOffset,
                 innerFrom - node->startOffset
-            )
-                .trimmed();
+            ).trimmed();
             return m_arena->concat(
                 m_arena->text(prefix),
                 m_arena->hardline(),

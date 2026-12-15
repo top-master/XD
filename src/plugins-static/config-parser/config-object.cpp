@@ -60,6 +60,7 @@ public:
 */
 Q_GLOBAL_STATIC(QThreadStorage<CurrentContext >, currentContexts)
 Q_GLOBAL_STATIC(QThreadStorage<QSet<QString > >, settingsInProgress)
+Q_GLOBAL_STATIC(QThreadStorage<QString >, cfgSections)
 
 } // namespace
 
@@ -118,19 +119,108 @@ const Config::Evaluator::Context *Config::Object::setContext(
 }
 
 /*!
-    Builds a settings object whose properties come from @a schema.
+    Builds a settings object whose properties come from @a schema, for the
+    section @a section, or the call-site section when @a section is empty.
 */
-Config::CfgObject::CfgObject(const QRef<const Config::Schema > & schema)
-    : m_schema(schema), m_section(QLL("structure"))
+Config::CfgObject::CfgObject(
+        const QRef<const Config::Schema > & schema,
+        const QString & section,
+        QObject * parent)
+    : Config::Object(parent), m_schema(schema), m_section(section)
 {
+}
+
+/*!
+    Gives the section that `cfg.<key>` reads in this thread, such as
+    `Comments` or `Structure`.
+*/
+QString Config::CfgObject::section()
+{
+    return cfgSections()->localData();
+}
+
+/*!
+    Sets @a section as the one `cfg.<key>` reads in this thread, and gives
+    the one it gave before; CfgSectionScope sets it around each expression
+    compile and resolve, and puts the earlier one back after it.
+*/
+QString Config::CfgObject::setSection(const QString & section)
+{
+    QThreadStorage<QString > *storage = cfgSections();
+    const QString previous = storage->localData();
+    storage->setLocalData(section);
+    return previous;
+}
+
+/*!
+    Tells whether @a path is a section of @a schema, or the start of one,
+    such as `replace` for `[Replace.types]`.
+*/
+bool Config::CfgObject::isSectionPath(const QString & path) const
+{
+    if ( ! m_schema || path.isEmpty()) {
+        return false;
+    }
+    const QString lower = path.toLower();
+    const QString prefix = lower + QLatin1Char('.');
+    const QList<Config::Section > &sections = m_schema->sections();
+    const int sectionsCount = sections.size();
+    for (int i = 0; i < sectionsCount; ++i) {
+        const QString name = sections.at(i).name().toLower();
+        if (name == lower || name.startsWith(prefix)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*!
+    Gives the child settings object of the section @a path, such as
+    `comments` or `replace.types`, which this object owns from then on.
+*/
+QObject *Config::CfgObject::childSection(const QString & path) const
+{
+    QObject *child = m_children.value(path, Q_NULLPTR);
+    if ( ! child) {
+        child = new Config::CfgObject(
+            m_schema,
+            path,
+            const_cast<CfgObject * >(this)
+        );
+        m_children.insert(path, child);
+    }
+    return child;
+}
+
+/*!
+    Builds the full setting name of @a name in the section this object
+    reads: its own section, or the section that section() gives for the
+    root, such as `comments.wrapMax`.
+*/
+QString Config::CfgObject::keyName(const QString & name) const
+{
+    const QString lower = name.toLower();
+    const QString current = m_section.isEmpty()
+        ? CfgObject::section().toLower() : m_section;
+    if (current.isEmpty()) {
+        return QString();
+    }
+    return current + QLatin1Char('.') + lower;
 }
 
 bool Config::CfgObject::hasDynamicValue(const QByteArray & name) const
 {
-    return m_schema
-        && ! m_schema->key(
-            m_section + QLatin1Char('.') + QString::fromLatin1(name)
-        ).isNull();
+    if ( ! m_schema) {
+        return false;
+    }
+    const QString lower = QString::fromLatin1(name).toLower();
+    const QString keyName = this->keyName(lower);
+    if ( ! keyName.isEmpty() && ! m_schema->key(keyName).isNull()) {
+        return true;
+    }
+    const QString sectionPath = m_section.isEmpty()
+        ? lower : m_section + QLatin1Char('.') + lower;
+    return this->isSectionPath(sectionPath);
 }
 
 /*!
@@ -157,18 +247,32 @@ static QVariant settingValue(
 */
 QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
 {
+    if ( ! m_schema) {
+        return QVariant();
+    }
+    const QString lower = QString::fromLatin1(name).toLower();
+    const QString keyName = this->keyName(lower);
+    const Config::Key key = keyName.isEmpty()
+        ? Config::Key() : m_schema->key(keyName);
+    // A name that is no key may name a child section object.
+    if (key.isNull()) {
+        const QString sectionPath = m_section.isEmpty()
+            ? lower : m_section + QLatin1Char('.') + lower;
+        if (this->isSectionPath(sectionPath)) {
+            return QVariant::fromValue<QObject * >(
+                this->childSection(sectionPath)
+            );
+        }
+        return QVariant();
+    }
     // Keeps the value cachable while the setting it names reads no place,
     // which its own resolution marks (see `Config::Cache::skip()`).
     const Config::Evaluator::Context *place = this->context();
     const Config::Settings *settings = place ? place->settings() : Q_NULLPTR;
-    // Require both active settings and schema metadata to resolve properties.
-    if ( ! settings || ! m_schema) {
+    // Require active settings to resolve a setting's value.
+    if ( ! settings) {
         return QVariant();
     }
-    const QString keyName = m_section
-        + QLatin1Char('.')
-        + QString::fromLatin1(name).toLower();
-    const Config::Key key = m_schema->key(keyName);
     const QString value = settings->value(m_schema, keyName);
     QSet<QString > *active = &(settingsInProgress()->localData());
     // Break circular self-references while resolving

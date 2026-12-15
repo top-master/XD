@@ -1104,8 +1104,7 @@ bool wantsTypedef(
         QString(QLL("structure.typedefSuper")),
         fileConfig.typedefSuperProgram,
         &context
-    )
-        .toString();
+    ).toString();
     return choice == QLL("always") || (choice == QLL("if-needed")
         && isNeeded(document, brace, base));
 }

@@ -477,10 +477,14 @@ wrapSpecifiers = {
   call's arguments count toward their ranges; their line breaks come from
   the rules that wrap arguments.
 
-  Any condition of the tool may read another `[Structure]` setting as
-  `cfg.<key>`. The keys come from the schema, and each gives the value at
-  that place. A threshold such as `wrapChainAt`, `wrapArgsAt`, or
-  `wrapSignatureAt` gives the percent past which it holds.
+  Any condition of the tool may read another setting as `cfg.<key>`, from
+  the section of the setting that the condition belongs to. For example,
+  `[Comments] wrapMax = cfg.wrapBegin + 10` reads `[Comments] wrapBegin`.
+  `cfg.<section>.<key>` reads a key of another section, such as
+  `cfg.comments.wrapMax` or `cfg.replace.types.target`. The keys come from
+  the schema, and each gives the value at that place. A threshold such as
+  `wrapChainAt`, `wrapArgsAt`, or `wrapSignatureAt` gives the percent past
+  which it holds.
   Hence
   `wrapConditionsOver = cfg.wrapArgsOver` follows `wrapArgsOver`. A setting
   that reaches itself through `cfg` misses that value, just like a name

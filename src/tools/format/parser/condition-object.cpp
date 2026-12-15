@@ -36,8 +36,10 @@
     * `is(<kind>)`: the list at the place is of that kind: `array`, a brace
       initializer list; `call`, a call's arguments; or `condition`, the
       condition of an `if` or a `while` (see FormatScopeConditions::targetIs());
-    * `cfg.<key>`: the value that the `[Structure]` setting `<key>` gives
-      at the place, such as `cfg.wrapArgsOver` (see Config::CfgObject).
+    * `cfg.<key>`: the value that setting `<key>` of the condition's own
+      section gives at the place, such as `cfg.wrapArgsOver`; and
+      `cfg.<section>.<key>` gives the setting of another section, such as
+      `cfg.comments.wrapMax` (see Config::CfgObject).
 
     FormatConditionContext::registerObjects() adds it to the global scope of
     Config::Scopes once, as the tool starts. A name the place cannot answer

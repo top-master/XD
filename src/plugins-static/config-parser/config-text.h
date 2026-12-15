@@ -28,7 +28,8 @@ public:
     explicit inline Text(const QString & value) : m_value(value) {}
     inline virtual ~Text() {}
 
-    virtual int compare(const QString & other) const;
+    inline virtual int compare(const QString & other) const
+    { return m_value.compare(other); }
     inline QString value() const { return m_value; }
     inline QString toString() const { return m_value; }
     inline operator QString() const { return m_value; }
@@ -48,16 +49,27 @@ class AliasedText : public Text
 {
 public:
 
-    AliasedText(
+    inline AliasedText(
             const QString & value,
-            const QHash<QString, QString > & aliases);
+            const QHash<QString, QString > & aliases)
+        : Text(value), m_aliases(aliases) {}
     inline virtual ~AliasedText() {}
 
-    int compare(const QString & other) const Q_DECL_OVERRIDE;
+    inline int compare(const QString & other) const Q_DECL_OVERRIDE_IL
+    {
+        return this->canonical(this->value()).compare(
+            this->canonical(other),
+            Qt::CaseInsensitive
+        );
+    }
 
 private:
 
-    QString canonical(const QString & word) const;
+    inline QString canonical(const QString & word) const
+    {
+        const QString trimmed = word.trimmed();
+        return m_aliases.value(trimmed.toLower(), trimmed);
+    }
 
     QHash<QString, QString > m_aliases;
 };

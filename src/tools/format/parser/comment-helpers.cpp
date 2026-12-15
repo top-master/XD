@@ -532,8 +532,7 @@ bool isClosingLabel(
         .mid(
             document->lineStart(line),
             comment.offset - document->lineStart(line)
-        )
-        .trimmed();
+        ).trimmed();
     // Recognizes trailing `#else` and `#endif` conditional labels.
     if (code.startsWith('#')) {
         const QByteArray directive = code.mid(1).trimmed();

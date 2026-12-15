@@ -12,6 +12,7 @@
 #include "config-choice.h"
 #include "config-code.h"
 #include "config-condition.h"
+#include "config-object.h"
 #include "config-scopes.h"
 #include "config-name.h"
 #include "config-numbers.h"
@@ -220,8 +221,7 @@ static const char defaultWrapChainAtText[] = "spaceUsed > 40%";
     file that uses the `wrap` signature style, and never in a header, which
     uses `compact`.
 */
-static const char defaultWrapSignatureAtText[] =
-    "! is-header || cfg.wrapSignatureStyle == \"wrap\""
+static const char defaultWrapSignatureAtText[] = "! is-header || cfg.wrapSignatureStyle == \"wrap\""
     " ? (spaceUsed > cfg.wrapArgsAt * 0.875)"
     " : (spaceUsed > cfg.wrapMax)";
 
@@ -1250,8 +1250,10 @@ static bool compileCondition(
         QStringList *program,
         Config::NameMismatch mismatch = Config::NameMismatchWarn,
         QString *error = Q_NULLPTR,
-        const QStringList *words = Q_NULLPTR)
+        const QStringList *words = Q_NULLPTR,
+        const QString & section = QString())
 {
+    const Config::CfgSectionScope sectionScope(section);
     const Config::Evaluator::CompileContext context(
         FormatScopeConditions::names(),
         words,
@@ -1303,7 +1305,14 @@ static bool readProgram(
         *program = defaultProgram;
         return true;
     }
-    return compileCondition(value, program, mismatch, error, words);
+    return compileCondition(
+        value,
+        program,
+        mismatch,
+        error,
+        words,
+        parser.schema().sectionOf(key).name()
+    );
 }
 
 /*!
@@ -1364,11 +1373,10 @@ bool FormatFileConfig::readConfig(
             config.pathAssignments.constBegin();
         for (; it != config.pathAssignments.constEnd(); ++it) {
             const QString & scope = it.key();
-            const bool within = target == scope
-                || target.startsWith(
-                    scope + (scope.endsWith(QLatin1Char('/'))
-                        ? QString() : QString(QLatin1Char('/')))
-                );
+            const bool within = target == scope || target.startsWith(
+                scope + (scope.endsWith(QLatin1Char('/'))
+                    ? QString() : QString(QLatin1Char('/')))
+            );
             if (within && scope.size() > best.size()) {
                 best = scope;
             }
@@ -1640,8 +1648,10 @@ static bool checkCondition(
         const QStringList & names,
         const QString & defaultValue,
         Config::NameMismatch mismatch,
-        QString *error)
+        QString *error,
+        const QString & section)
 {
+    const Config::CfgSectionScope sectionScope(section);
     const Config::Evaluator::CompileContext context(
         names,
         Q_NULLPTR,
@@ -1732,7 +1742,16 @@ bool FormatFileConfig::fromParser(
         &superChoices,
         mismatch
     );
-    Config::Condition::compile(fileConfig->typedefSuper, &superContext);
+    const QString structureSection = parser.schema()
+        .sectionOf(QString(QLL("structure.typedefSuper")))
+        .name();
+    {
+        const Config::CfgSectionScope sectionScope(structureSection);
+        Config::Condition::compile(
+            fileConfig->typedefSuper,
+            &superContext
+        );
+    }
     // Rejects or resets `typedefSuper` on case mismatch before final compile.
     if ( ! superContext.lastCompiled() && superContext.mismatched()) {
         // Aborts loading on `typedefSuper` mismatch in `critical` mode.
@@ -1749,27 +1768,36 @@ bool FormatFileConfig::fromParser(
             superNames,
             FormatFileConfig::defaultReplaceSuperSites(),
             mismatch,
-            error)
+            error,
+            structureSection)
         || ! checkCondition(
             &fileConfig->replaceTypesTarget,
             FormatReplaceTypesContext().names(),
             parser.schema().key(QString(QLL("replace.types.target")))
                 .defaultValue,
             mismatch,
-            error)
+            error,
+            parser.schema().sectionOf(QString(QLL("replace.types.target")))
+                .name())
     ) {
         return false;
     }
     superContext.setMismatchMode(Config::NameMismatchIgnore);
-    fileConfig->typedefSuperProgram = Config::Condition::compile(
-        fileConfig->typedefSuper,
-        &superContext
-    );
+    {
+        const Config::CfgSectionScope sectionScope(structureSection);
+        fileConfig->typedefSuperProgram = Config::Condition::compile(
+            fileConfig->typedefSuper,
+            &superContext
+        );
+    }
     const Config::Evaluator::CompileContext sitesContext(superNames);
-    fileConfig->replaceSuperSitesProgram = Config::Condition::compile(
-        fileConfig->replaceSuperSites,
-        &sitesContext
-    );
+    {
+        const Config::CfgSectionScope sectionScope(structureSection);
+        fileConfig->replaceSuperSitesProgram = Config::Condition::compile(
+            fileConfig->replaceSuperSites,
+            &sitesContext
+        );
+    }
     fileConfig->replaceTypesAction = parser.value(
         QString(QLL("replace.types.action"))
     );
@@ -1860,11 +1888,13 @@ bool FormatFileConfig::fromParser(
     fileConfig->wrapComma = parser.value(QString(QLL("comments.wrapComma")))
             == QLL("hard") ? WrapCommaHard : WrapCommaSoft;
     const QString wrapDot = parser.value(QString(QLL("comments.wrapDot")));
-    fileConfig->wrapDot = wrapDot == QLL("always") ? WrapDotAlways
-        : wrapDot == QLL("soft") ? WrapDotSoft : WrapDotHard;
+    fileConfig->wrapDot = wrapDot == QLL("always")
+        ? WrapDotAlways : wrapDot == QLL("soft")
+            ? WrapDotSoft : WrapDotHard;
     const QString target = parser.value(QString(QLL("comments.target")));
-    fileConfig->commentTarget = target == QLL("any") ? CommentTargetAny
-        : target == QLL("none") ? CommentTargetNone : CommentTargetLong;
+    fileConfig->commentTarget = target == QLL("any")
+        ? CommentTargetAny : target == QLL("none")
+            ? CommentTargetNone : CommentTargetLong;
     fileConfig->codeTarget = parser.value(QString(QLL("structure.target")))
             == QLL("any") ? CodeTargetAny : CodeTargetLong;
     fileConfig->compact = parser.rawValue(QString(QLL("structure.compact")))

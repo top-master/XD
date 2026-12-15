@@ -121,10 +121,26 @@ static QStringList logicalPaths(const QStringList & paths)
 
 /// Names the command line options that take a value, without their dashes.
 static const char * const valueOptionNames[] = {
-    "L", "range", "git", "dir", "rules", "c", "config",
-    "config-file", "config-add", "j", "jobs", "runner",
-    "I", "i", "p", "project", "specs", "qmake",
-    "path-config", "snapshot-manifest"
+    "L",
+    "range",
+    "git",
+    "dir",
+    "rules",
+    "c",
+    "config",
+    "config-file",
+    "config-add",
+    "j",
+    "jobs",
+    "runner",
+    "I",
+    "i",
+    "p",
+    "project",
+    "specs",
+    "qmake",
+    "path-config",
+    "snapshot-manifest"
 };
 
 /*!
@@ -133,9 +149,7 @@ static const char * const valueOptionNames[] = {
 */
 static bool optionTakesValue(const QString & name)
 {
-    const int count = int(
-        sizeof(valueOptionNames) / sizeof(valueOptionNames[0])
-    );
+    const int count = int(sizeof(valueOptionNames) / sizeof(valueOptionNames[0]));
     for (int i = 0; i < count; ++i) {
         if (name == QLatin1String(valueOptionNames[i])) {
             return true;
@@ -203,8 +217,8 @@ static void readCommentTargetOptions(
             continue;
         }
         if (index < positionalCount) {
-            perPath->append(assignment.isEmpty()
-                ? QStringList() : QStringList() << assignment);
+            perPath->append(assignment.isEmpty() ? QStringList()
+                                                 : QStringList() << assignment);
             ++index;
         }
     }

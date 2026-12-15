@@ -246,9 +246,7 @@ QStringList FormatProcessRunner::workerArguments() const
     QHash<QString, QStringList >::const_iterator scoped =
         config.pathAssignments.constBegin();
     for (; scoped != config.pathAssignments.constEnd(); ++scoped) {
-        const QString path = QString::fromLatin1(
-            scoped.key().toUtf8().toHex()
-        );
+        const QString path = QString::fromLatin1(scoped.key().toUtf8().toHex());
         const QStringList & settings = scoped.value();
         const int settingsCount = settings.size();
         for (int i = 0; i < settingsCount; ++i) {
