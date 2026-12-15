@@ -7,6 +7,7 @@
 #include "./config-schema.h"
 #include "./config-condition.h"
 #include "./config-settings.h"
+#include "./config-text.h"
 #include "./config-cache.h"
 
 #include <QtCore/qfunction.h>
@@ -133,6 +134,25 @@ bool Config::CfgObject::hasDynamicValue(const QByteArray & name) const
 }
 
 /*!
+    Wraps @a value, which setting @a key resolved to, in a Config::Text that
+    counts the key's aliases equal to their word when @a value is a text and
+    @a key takes aliases; any other value stays as it is.
+*/
+static QVariant settingValue(
+        const Config::Key &key,
+        const QVariant &value)
+{
+    if (key.aliases.isEmpty() || value.type() != QVariant::String) {
+        return value;
+    }
+    return QVariant::fromValue(
+        QSharedPointer<Config::Text >(
+            new Config::AliasedText(value.toString(), key.aliases)
+        )
+    );
+}
+
+/*!
     Resolves @a name from the effective settings of the current place.
 */
 QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
@@ -160,7 +180,10 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
     Q_DEFER { active->remove(keyName); };
     // Resolve reference-threshold keys through the schema reference evaluator.
     if (key.referenceThreshold && key.allowsCode()) {
-        return m_schema->reference(keyName, value, place);
+        return settingValue(
+            key,
+            m_schema->reference(keyName, value, place)
+        );
     }
     // Try literal matchers and schema conversion
     // when the setting holds no code.
@@ -199,19 +222,19 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
                     ) {
                         return converted.toDouble();
                     }
-                    return converted;
+                    return settingValue(key, converted);
                 }
-                return resolved;
+                return settingValue(key, resolved);
             }
         }
         const QVariant literal = m_schema->convert(keyName, value);
         // Fall back to direct schema conversion
         // for unkeyed open literal settings.
         if (literal.isValid()) {
-            return literal;
+            return settingValue(key, literal);
         }
     }
-    return m_schema->reference(keyName, value, place);
+    return settingValue(key, m_schema->reference(keyName, value, place));
 }
 
 /*!

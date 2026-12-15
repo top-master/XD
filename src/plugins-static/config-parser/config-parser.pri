@@ -25,6 +25,7 @@ PLUGIN_HEADERS = \
     config-scopes.h \
     config-section.h \
     config-settings.h \
+    config-text.h \
     config-types.h \
     config-value-matcher.h \
     config-word.h
@@ -47,6 +48,7 @@ PLUGIN_SOURCES = \
     config-schema.cpp \
     config-scopes.cpp \
     config-section.cpp \
+    config-text.cpp \
     config-types.cpp \
     config-value-matcher.cpp \
     config-word.cpp

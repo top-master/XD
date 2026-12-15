@@ -6,6 +6,7 @@
 #include "./config-cache.h"
 #include "./config-escape.h"
 #include "./config-scopes.h"
+#include "./config-text.h"
 #include "./config-types.h"
 
 
@@ -1766,7 +1767,28 @@ public:
     bool isNull;
     bool isBool;
     QString text;
+    /// The text as the Config::Text a setting gave it, whose compare()
+    /// counts its aliases equal; null for a text of any other source.
+    QSharedPointer<Config::Text > textStyle;
 };
+
+/*!
+    Tells how the text operand @a left stands to @a right: the compare() of
+    the Config::Text either carries, when one does, else the binary compare
+    of their texts.
+*/
+static int compareTexts(
+        const Operand &left,
+        const Operand &right)
+{
+    if (left.textStyle) {
+        return left.textStyle->compare(right.text);
+    }
+    if (right.textStyle) {
+        return -right.textStyle->compare(left.text);
+    }
+    return QString::compare(left.text, right.text);
+}
 
 /*!
     Builds into @a result the number @a operand starts with; returns false
@@ -1871,7 +1893,7 @@ bool Operand::equals(const Operand & other) const
     ) {
         return number == otherNumber;
     }
-    return this->isText && other.isText && this->text == other.text;
+    return this->isText && other.isText && compareTexts(*this, other) == 0;
 }
 
 /*!
@@ -2034,7 +2056,20 @@ bool calculate(
             }
             // Push string return values as text
             // operands, else coerce to number.
-            if (called.type() == QVariant::String) {
+            if (called.userType()
+                    == qMetaTypeId<QSharedPointer<Config::Text > >()
+            ) {
+                const QSharedPointer<Config::Text > style =
+                    called.value<QSharedPointer<Config::Text > >();
+                if ( ! style) {
+                    return false;
+                }
+                Operand styled;
+                styled.isText = true;
+                styled.text = style->value();
+                styled.textStyle = style;
+                stack << styled;
+            } else if (called.type() == QVariant::String) {
                 stack << Operand(called.toString());
             } else {
                 bool valid = false;
@@ -2163,7 +2198,7 @@ bool calculate(
                 && left.isText
                 && right.isText;
             const int order = textComparison
-                ? QString::compare(left.text, right.text) : 0;
+                ? compareTexts(left, right) : 0;
             // Require numeric conversion unless comparing two text strings.
             if ( ! textComparison
                 && ( ! operandNumber(left, &left.number)
