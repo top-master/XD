@@ -349,17 +349,37 @@ wrapSpecifiers = {
   which start on the next line where it holds once the line passes
   `wrapMax` (see `param-wrap` under "Laying out code" below). The other
   `wrapArgs` keys, such as `wrapArgsOver`, apply there as for a call. The
-  default is `spaceUsed > cfg.wrapArgsAt * 0.875`: past 87.5% of the share
-  `wrapArgsAt` gives at that place, hence past `35%` (column 29 on) while
-  `wrapArgsAt` is `spaceUsed > 40%`. A condition may read
-  `cfg.wrapChainAt`, `cfg.wrapArgsAt`, and `cfg.wrapSignatureAt` as such a
-  percent, the `spaceUsed` past which the key holds at the place.
+  default follows `wrapSignatureStyle`:
+
+  ```
+  [Structure]
+  wrapSignatureAt = { ! is-header || cfg.wrapSignatureStyle == "wrap"
+      ? (spaceUsed > cfg.wrapArgsAt * 0.875)
+      : (spaceUsed > cfg.wrapMax)
+  }
+  ```
+
+  Hence past 87.5% of the share `wrapArgsAt` gives at that place, that is
+  past `35%` (column 29 on) while `wrapArgsAt` is `spaceUsed > 40%` in a
+  file that uses the `wrap` signature style, and never in a header, which
+  uses `compact`. A condition may read `cfg.wrapChainAt`, `cfg.wrapArgsAt`,
+  and `cfg.wrapSignatureAt` as such a percent, the `spaceUsed` past which
+  the key holds at the place.
+- `wrapSignatureStyle` (in `[Structure]`): how a signature that breaks lays
+  out its parameters: `compact` aligns them under the `(`, with the `)`
+  after the last one, and `wrap` starts them on the next line, one step past
+  the head of the signature. `open` and `expand` name `wrap`; `pad`,
+  `close`, `closed`, and `collapse` name `compact`. An alias compares equal
+  to the word it names, hence `wrapSignatureStyle = open` holds
+  `cfg.wrapSignatureStyle == "wrap"`. A condition picks it per file; the
+  default is `is-header ? compact : wrap`.
 - `wrapSpecifiers` (in `[Structure]`): `true` puts the `)` of a signature
   whose parameters broke over lines, and the words after it, such as
   `const` or `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the
   head of the signature; `false` leaves them at the last parameter. The
-  default is `argCount(0) > 1`, hence a broken list of more than one
-  parameter; a condition may pick the signatures, as
+  default is `cfg.wrapSignatureStyle == "wrap" && argCount(0) > 1`, hence a
+  broken list of more than one parameter in the `wrap` style, and never in
+  the `compact` one; a condition may pick the signatures, as
   `is-definition && args.lineCount > 4 ? true : is-declaration ? false : true`
   does. The condition is asked right after the parameters are wrapped, hence
   `args.lineCount` counts the lines the arguments take as laid out, not the

@@ -2074,7 +2074,7 @@ void tst_FormatRules::testFix_shouldRewrite_data()
             "void Widget::reloadEverythingNow(const QString & name, int id, const QObject *receiver);\n"
         )
         << QByteArray(
-            "void Widget::reloadEverythingNow(\n        const QString & name, int id, const QObject *receiver);\n"
+            "void Widget::reloadEverythingNow(const QString & name,\n                                 int id,\n                                 const QObject *receiver);\n"
         );
     QTest::newRow("param-wrap operator")
         << QString(QLL("param-wrap"))
@@ -2090,7 +2090,7 @@ void tst_FormatRules::testFix_shouldRewrite_data()
             "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(const QString & name, int id) const;\n};\n"
         )
         << QByteArray(
-            "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(\n            const QString & name, int id\n        ) const;\n};\n"
+            "class A\n{\npublic:\n    QSharedPointer<DocumentRepositoryEntry > operator()(const QString & name,\n                                                        int id) const;\n};\n"
         );
     QTest::newRow("param-wrap conversion operator")
         << QString(QLL("param-wrap"))
@@ -2098,7 +2098,7 @@ void tst_FormatRules::testFix_shouldRewrite_data()
             "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(int id, int count) const;\n"
         )
         << QByteArray(
-            "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(\n        int id, int count\n    ) const;\n"
+            "DocumentRepositoryEntryHandle::operator QSharedPointer<DocumentRepositoryEntry >(\n        int id, int count) const;\n"
         );
     QTest::newRow("param-wrap init list")
         << QString(QLL("param-wrap"))
@@ -2511,9 +2511,8 @@ void tst_FormatRules::testFix_shouldRewrite_data()
                 "                                 const QObject *receiver, const char *member);\n"
         )
         << QByteArray(
-            "void Widget::reloadEverythingNow(\n"
-                "        const QString & name, int id,\n"
-                "        const QObject *receiver, const char *member);\n"
+            "void Widget::reloadEverythingNow(const QString & name, int id,\n"
+                "                                 const QObject *receiver, const char *member);\n"
         );
     QTest::newRow("param-wrap breaks a misplaced line group list at its (")
         << QString(QLL("param-wrap"))
@@ -8667,12 +8666,15 @@ void tst_FormatRules::testScopeConditions_shouldLimitConditionRanges()
 }
 
 /// Breaks a signature past 87.5% of the share `wrapArgsAt` gives at its `(`
-/// by default (35% for the default `spaceUsed > 40%`), and follows
-/// `wrapArgsAt` when a `.formatrc` changes it.
+/// by default (35% for the default `spaceUsed > 40%`) in a file that uses
+/// the `wrap` signature style, and follows `wrapArgsAt` when a `.formatrc`
+/// changes it; a header uses `compact`, where it never holds until a
+/// `.formatrc` picks `wrap` through a style or one of its aliases.
 void tst_FormatRules::testScopeConditions_shouldPlaceSignaturesByWrapArgsAt()
 {
     FormatDocument document(
-        "static bool isReady(const Item *item, int first, int last);\n"
+        "static bool isReady(const Item *item, int first, int last);\n",
+        QString(QLL("a.cpp"))
     );
     const int open = symbolIndex(document, "isReady") + 1;
     FormatScopeConditions conditions(&document);
@@ -8726,6 +8728,84 @@ void tst_FormatRules::testScopeConditions_shouldPlaceSignaturesByWrapArgsAt()
             config.wrapSignatureAt,
             open,
             69,
+            fallback
+        )
+    )->toBeFalsy();
+
+    // A header uses `compact` by default, where it never holds.
+    FormatDocument header(
+        "static bool isReady(const Item *item, int first, int last);\n",
+        QString(QLL("a.h"))
+    );
+    FormatScopeConditions headerConditions(&header);
+    Config::Parser headerParser(FormatFileConfig::schema());
+    FormatFileConfig headerConfig;
+    qExpect(readSettings(headerParser, &headerConfig))->toBeTruthy();
+    header.setConfig(headerConfig);
+    qExpect(
+        headerConditions.holds(
+            key,
+            headerConfig.wrapSignatureAt,
+            open,
+            50,
+            fallback
+        )
+    )->toBeFalsy();
+    // The `open` alias names `wrap`, hence a header that picks it breaks
+    // past the share `wrapArgsAt` gives, as a source file does.
+    qExpect(
+        headerParser.readData(
+            "[Structure]\nwrapSignatureStyle=open\n", QLL("inline"), &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(headerParser, &headerConfig))->toBeTruthy();
+    header.setConfig(headerConfig);
+    qExpect(
+        headerConditions.holds(
+            key,
+            headerConfig.wrapSignatureAt,
+            open,
+            36,
+            fallback
+        )
+    )->toBeTruthy();
+    qExpect(
+        headerConditions.holds(
+            key,
+            headerConfig.wrapSignatureAt,
+            open,
+            34,
+            fallback
+        )
+    )->toBeFalsy();
+    // The `collapse` alias names `compact`, hence the header goes back to
+    // never breaking after its `(`.
+    qExpect(
+        headerParser.readData(
+            "[Structure]\nwrapSignatureStyle=collapse\n", QLL("inline"), &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(readSettings(headerParser, &headerConfig))->toBeTruthy();
+    header.setConfig(headerConfig);
+    qExpect(
+        headerConditions.holds(
+            key,
+            headerConfig.wrapSignatureAt,
+            open,
+            50,
+            fallback
+        )
+    )->toBeFalsy();
+    qExpect(
+        headerConditions.holds(
+            key,
+            headerConfig.wrapSignatureAt,
+            open,
+            36,
             fallback
         )
     )->toBeFalsy();
@@ -8832,6 +8912,88 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     qExpect(readSettings(parser, &config))->toBeTruthy();
     document.setConfig(config);
     qExpect(conditions.conditionsLimit(open, 3, 50))->toEqual(3);
+
+    // An alias of a choice word compares equal to the word it names, and to
+    // an alias of that word, and differs from the other word.
+    QStringList wrapProgram;
+    QStringList compactProgram;
+    QStringList openProgram;
+    qExpect(
+        compileConditionForTest(
+            QString(QLL("cfg.wrapSignatureStyle == \"wrap\"")),
+            FormatScopeConditions::names(), &wrapProgram, &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+            QString(QLL("cfg.wrapSignatureStyle == \"compact\"")),
+            FormatScopeConditions::names(), &compactProgram, &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+            QString(QLL("cfg.wrapSignatureStyle == \"open\"")),
+            FormatScopeConditions::names(), &openProgram, &error
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
+    const QString boolKey = QString(QLL("structure.bodyBraces"));
+    qExpect(conditions.holds(boolKey, wrapProgram, open))->toBeFalsy();
+    qExpect(conditions.holds(boolKey, compactProgram, open))->toBeTruthy();
+    const QStringList wrapAliases = QStringList()
+        << QString(QLL("wrap")) << QString(QLL("open"))
+        << QString(QLL("expand"));
+    const int wrapAliasesCount = wrapAliases.size();
+    for (int i = 0; i < wrapAliasesCount; ++i) {
+        const QString alias = wrapAliases.at(i);
+        qExpect(
+            parser.readData(
+                QByteArray("[Structure]\nwrapSignatureStyle=")
+                    + alias.toLatin1() + "\n",
+                QLL("inline"),
+                &error
+            )
+        )->withContext(
+            qPrintable(error)
+        )->toBeTruthy();
+        qExpect(readSettings(parser, &config))->toBeTruthy();
+        document.setConfig(config);
+        qExpect(conditions.holds(boolKey, wrapProgram, open))
+            ->withContext(qPrintable(alias))->toBeTruthy();
+        qExpect(conditions.holds(boolKey, compactProgram, open))
+            ->withContext(qPrintable(alias))->toBeFalsy();
+        qExpect(conditions.holds(boolKey, openProgram, open))
+            ->withContext(qPrintable(alias))->toBeTruthy();
+    }
+    const QStringList compactAliases = QStringList()
+        << QString(QLL("compact")) << QString(QLL("pad"))
+        << QString(QLL("close")) << QString(QLL("closed"))
+        << QString(QLL("collapse"));
+    const int compactAliasesCount = compactAliases.size();
+    for (int i = 0; i < compactAliasesCount; ++i) {
+        const QString alias = compactAliases.at(i);
+        qExpect(
+            parser.readData(
+                QByteArray("[Structure]\nwrapSignatureStyle=")
+                    + alias.toLatin1() + "\n",
+                QLL("inline"),
+                &error
+            )
+        )->withContext(
+            qPrintable(error)
+        )->toBeTruthy();
+        qExpect(readSettings(parser, &config))->toBeTruthy();
+        document.setConfig(config);
+        qExpect(conditions.holds(boolKey, compactProgram, open))
+            ->withContext(qPrintable(alias))->toBeTruthy();
+        qExpect(conditions.holds(boolKey, wrapProgram, open))
+            ->withContext(qPrintable(alias))->toBeFalsy();
+    }
 
     // A key that `cfg` lacks is no condition.
     qExpect(

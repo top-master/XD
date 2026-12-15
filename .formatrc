@@ -46,9 +46,18 @@ typedefSuper = isNewClass() && isNeeded() ? always : never
 replaceSuperSites = isNewClass() && hasSuperTypedef()
 wrapBegin = 75
 wrapMax = 80
+wrapTernaryAt = cfg.wrapMax
+wrapTernaryCondition = false
+joinTernary = true
+padding = "    "
 wrapChainAt = spaceUsed > 40%
 wrapArgsAt = spaceUsed > 40%
-wrapSignatureAt = spaceUsed > cfg.wrapArgsAt * 0.875
+wrapSignatureAt = { ! is-header || cfg.wrapSignatureStyle == "wrap"
+    ? (spaceUsed > cfg.wrapArgsAt * 0.875)
+    : (spaceUsed > cfg.wrapMax)
+}
+wrapSignatureStyle = is-header ? compact : wrap
+wrapSpecifiers = cfg.wrapSignatureStyle == "wrap" && argCount(0) > 1
 # wrapArgsOver = 3
 wrapConditionsOver = spaceRemaining < 20% || count(cfg.wrapConditionsPer) > 2 ? 1 : 2
 wrapConditionsPer = pair-bundle

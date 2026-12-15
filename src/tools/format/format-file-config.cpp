@@ -99,13 +99,26 @@
       list of a declaration or definition (a function, a method, or a
       constructor), which past `wrapMax` starts on the next line where it holds
       (see FormatExpressionLayout); the other `wrapArgs` keys still apply there.
-      `spaceUsed > cfg.wrapArgsAt * 0.875` without a `.formatrc`: past
-      87.5% of the share `wrapArgsAt` gives at the place;
+      `! is-header || cfg.wrapSignatureStyle == "wrap"
+      ? (spaceUsed > cfg.wrapArgsAt * 0.875) : (spaceUsed > cfg.wrapMax)`
+      without a `.formatrc`: past 87.5% of the share `wrapArgsAt` gives at the
+      place in a file that uses the `wrap` signature style, and never in a
+      header, which uses `compact`;
+    * `wrapSignatureStyle` (`[Structure]`): how a signature that breaks lays
+      out its parameters: `compact` aligns them under the `(`, with the `)`
+      after the last one, and `wrap` starts them on the next line, one step
+      past the head; `open` and `expand` name `wrap`, while `pad`, `close`,
+      `closed`, and `collapse` name `compact`. A condition picks it per file,
+      hence `is-header ? compact : wrap` without a `.formatrc`. The aliases
+      compare equal to the word they name, as `open == "wrap"`;
     * `wrapSpecifiers` (`[Structure]`): `true` puts the `)` of a signature
       that broke over lines, and the words after it, such as `const` or
       `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the head,
       and `false` leaves them at the last parameter
-      (see FormatExpressionLayout); `argCount(0) > 1` without a `.formatrc`;
+      (see FormatExpressionLayout); `cfg.wrapSignatureStyle == "wrap"
+      && argCount(0) > 1` without a `.formatrc`, hence a signature of more
+      than one parameter in the `wrap` style, and never in the `compact`
+      one;
     * `wrapArgsOver` (`[Structure]`): how many arguments, or parameters, a
       list holds at most before it may always break, whatever `wrapArgsAt` says
       (see FormatExpressionLayout). A condition can instead decide per
@@ -201,17 +214,31 @@ static const char defaultWrapChainAtText[] = "spaceUsed > 40%";
 
 /*!
     Spells the default `[Structure] wrapSignatureAt` (see FormatFileConfig):
-    past 87.5% of the share `[Structure] wrapArgsAt` gives at the place.
+    past 87.5% of the share `[Structure] wrapArgsAt` gives at the place in a
+    file that uses the `wrap` signature style, and never in a header, which
+    uses `compact`.
 */
 static const char defaultWrapSignatureAtText[] =
-    "spaceUsed > cfg.wrapArgsAt * 0.875";
+    "! is-header || cfg.wrapSignatureStyle == \"wrap\""
+    " ? (spaceUsed > cfg.wrapArgsAt * 0.875)"
+    " : (spaceUsed > cfg.wrapMax)";
+
+/*!
+    Spells the default `[Structure] wrapSignatureStyle` (see FormatFileConfig):
+    a header aligns the parameters under the `(`, while any other file starts
+    them on a line of their own.
+*/
+static const char defaultWrapSignatureStyleText[] =
+    "is-header ? compact : wrap";
 
 /*!
     Spells the default `[Structure] wrapSpecifiers` (see FormatFileConfig):
-    a signature that broke over lines puts its `)` and the words after it
-    on a line of their own once it holds more than one parameter.
+    a signature that broke over lines in the `wrap` style puts its `)` and
+    the words after it on a line of their own once it holds more than one
+    parameter; the `compact` style leaves them at the last parameter.
 */
-static const char defaultWrapSpecifiersText[] = "argCount(0) > 1";
+static const char defaultWrapSpecifiersText[] =
+    "cfg.wrapSignatureStyle == \"wrap\" && argCount(0) > 1";
 
 /*!
     Spells the default `[Structure] wrapTernaryAt` (see FormatFileConfig):
@@ -723,6 +750,25 @@ FormatSchema::FormatSchema()
         QHash<QString, QString >(),
         Q_NULLPTR,
         true
+    );
+    QHash<QString, QString > signatureStyles;
+    signatureStyles.insert(QString(QLL("open")), QString(QLL("wrap")));
+    signatureStyles.insert(QString(QLL("expand")), QString(QLL("wrap")));
+    signatureStyles.insert(QString(QLL("pad")), QString(QLL("compact")));
+    signatureStyles.insert(QString(QLL("close")), QString(QLL("compact")));
+    signatureStyles.insert(
+        QString(QLL("closed")),
+        QString(QLL("compact"))
+    );
+    signatureStyles.insert(
+        QString(QLL("collapse")),
+        QString(QLL("compact"))
+    );
+    structure.addKey(
+        QString(QLL("wrapSignatureStyle")),
+        QStringList() << QString(QLL("wrap")) << QString(QLL("compact")),
+        Config::Code(defaultWrapSignatureStyleText),
+        signatureStyles
     );
     structure.addKey(
         QString(QLL("wrapSpecifiers")),
