@@ -88,11 +88,14 @@ static FormatFileConfig commentSettingsAt(
         offset,
         QString(QLL("comments.target")),
         QString(config.commentTarget == FormatFileConfig::CommentTargetAny
-            ? QLL("any") : QLL("long"))
+            ? QLL("any")
+            : config.commentTarget == FormatFileConfig::CommentTargetNone
+                ? QLL("none") : QLL("long"))
     ).toString();
     config.commentTarget = target == QLL("any")
         ? FormatFileConfig::CommentTargetAny
-        : FormatFileConfig::CommentTargetLong;
+        : target == QLL("none") ? FormatFileConfig::CommentTargetNone
+                                 : FormatFileConfig::CommentTargetLong;
     return config;
 }
 

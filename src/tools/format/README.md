@@ -70,7 +70,13 @@ format --list-rules
   files.
 - `--any-comment`: wraps again every comment paragraph that leaves room
   unused, not only the ones past `wrapMax`; the same as
-  `-c comments.target=any` (see "Wrapping comments" below).
+  `-c comments.target=any`, for the paths named after it until the next
+  comment option (see "Wrapping comments" below).
+- `--no-comment`, `--no-comments`: turns off every comment change: every
+  comment rule leaves every comment as it is; the same as
+  `-c comments.target=none`, for the paths named after it until the next
+  comment option. Order wins: `--no-comments first/ --any-comment second/`
+  sets `none` for `first/` and `any` for `second/`.
 - `--any-code`: lays the code out anew: it joins the lines of each
   expression, and the layout rules then break again whatever passes
   `wrapMax`; the same as `-c structure.target=any` (see "Laying out code"
@@ -269,7 +275,9 @@ wrapSpecifiers = {
   not, since no space follows it.
 - `target` (in `[Comments]`): `long` (the default) wraps again only a comment
   paragraph with a line past `wrapMax`; `any` also wraps one whose lines leave
-  room unused (see "Wrapping comments" below). `--any-comment` sets `any`.
+  room unused; `none` turns off every comment rule (see "Wrapping comments"
+  below). `--any-comment` sets `any`; `--no-comment` and `--no-comments` set
+  `none`.
 - `docTagSign` (in `[Comments]`): the sign that a new doc-comment writes its
   commands with (`@p`, `@class`, or `\a`, `\class`): `@` (the default), or a
   backslash. In a `.formatrc`, write the backslash as `backslash`, since the
@@ -670,7 +678,8 @@ its first line on. With `target = any` (or `--any-comment`), so is one with a
 line that ends `wrapEmptyLimit` columns or more short of the wrap column while
 the next line's first word would fit on it; the default, `target = long`,
 leaves such a paragraph as it is, so that a diff touches only the comments
-that are too long. Each line breaks at the space nearest the wrap column
+that are too long. With `target = none` (or `--no-comment`, `--no-comments`),
+no comment rule changes a comment. Each line breaks at the space nearest the wrap column
 (`wrapBegin`) that follows a `,`, `;`, `)`, or `.`, or that comes before a
 `(`, within 25 columns before the wrap column (for a word's `,`, see
 `wrapComma`) and not past `wrapMax`. Else a word that points to what follows

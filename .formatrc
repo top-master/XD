@@ -80,6 +80,7 @@ wrapEmptyLimit = 8
 # Soft means treat `),` as `)` instead of strictly wrapping.
 wrapComma = soft
 #wrapDot = hard
+# `none` turns off every comment rule; `any` wraps every paragraph anew.
 target = long
 docTagSign = @
 

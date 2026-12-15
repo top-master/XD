@@ -241,6 +241,21 @@ QStringList FormatProcessRunner::workerArguments() const
     for (int i = 0; i < assignmentsCount; ++i) {
         arguments << QString(QLL("--config")) << config.assignments.at(i);
     }
+    // Forwards each path-scoped setting, with the path written in hex so
+    // that the colon before the setting never splits a path.
+    QHash<QString, QStringList >::const_iterator scoped =
+        config.pathAssignments.constBegin();
+    for (; scoped != config.pathAssignments.constEnd(); ++scoped) {
+        const QString path = QString::fromLatin1(
+            scoped.key().toUtf8().toHex()
+        );
+        const QStringList & settings = scoped.value();
+        const int settingsCount = settings.size();
+        for (int i = 0; i < settingsCount; ++i) {
+            arguments << QString(QLL("--path-config"))
+                << path + QLatin1Char(':') + settings.at(i);
+        }
+    }
     // Forwards each `-I` include search path to child workers.
     const int includePathsCount = config.includePaths.size();
     for (int i = 0; i < includePathsCount; ++i) {

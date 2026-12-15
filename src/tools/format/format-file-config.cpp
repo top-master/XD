@@ -18,6 +18,7 @@
 #include "config-regexp.h"
 #include "config-word.h"
 
+#include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
 #include <QtCore/qfunction.h>
@@ -69,10 +70,11 @@
       within `wrapEmptyLimit` columns only, and `always` wherever it stands
       before the column; a `.` of a name such as `section.key` counts not,
       since no space follows it;
-    * `target` (`[Comments]`): `long` (the default) rewraps only a comment
-      paragraph that has a line past the limit, and `any` also one whose
-      lines leave room unused (see FormatCommentWidthRule); the command line's
-      `--any-comment` sets `any`;
+    * `target` (`[Comments]`): `long` (the default) keeps every comment
+      paragraph whose lines fit, `any` also lays out anew one whose lines
+      leave room unused (see FormatCommentWidthRule), and `none` turns off
+      every comment rule; the command line's `--any-comment` sets `any`, and
+      `--no-comment` or `--no-comments` sets `none`;
     * `docTagSign` (`[Comments]`): the sign a new doc-comment writes its
       commands with, `@` (the default) or `\` (also spelled `at` and
       `backslash`), see FormatDocTagSignRule;
@@ -898,7 +900,8 @@ FormatSchema::FormatSchema()
     );
     comments.addKey(
         QString(QLL("target")),
-        QStringList() << QString(QLL("long")) << QString(QLL("any")),
+        QStringList() << QString(QLL("long")) << QString(QLL("any"))
+            << QString(QLL("none")),
         QString(QLL("long"))
     );
     QHash<QString, QString > signs;
@@ -1329,6 +1332,7 @@ QString FormatFileConfig::defaultReplaceSuperSites()
 bool FormatFileConfig::readConfig(
         Config::Parser *parser,
         const FormatConfig & config,
+        const QString & path,
         QString *error)
 {
     // Applies `--config-add` override files in command-line order.
@@ -1347,6 +1351,38 @@ bool FormatFileConfig::readConfig(
         if ( ! parser->assign(config.assignments.at(i), &reason)) {
             *error = QLL("-c ") + reason;
             return false;
+        }
+    }
+    // Applies the settings given for the longest command-line path that
+    // holds `path`, after the run's own settings.
+    if ( ! path.isEmpty() && ! config.pathAssignments.isEmpty()) {
+        const QString target = QDir::cleanPath(
+            QFileInfo(path).absoluteFilePath()
+        );
+        QString best;
+        QHash<QString, QStringList >::const_iterator it =
+            config.pathAssignments.constBegin();
+        for (; it != config.pathAssignments.constEnd(); ++it) {
+            const QString & scope = it.key();
+            const bool within = target == scope
+                || target.startsWith(
+                    scope + (scope.endsWith(QLatin1Char('/'))
+                        ? QString() : QString(QLatin1Char('/')))
+                );
+            if (within && scope.size() > best.size()) {
+                best = scope;
+            }
+        }
+        if ( ! best.isEmpty()) {
+            const QStringList & scoped = config.pathAssignments.value(best);
+            const int scopedCount = scoped.size();
+            for (int i = 0; i < scopedCount; ++i) {
+                QString reason;
+                if ( ! parser->assign(scoped.at(i), &reason)) {
+                    *error = QLL("-c ") + reason;
+                    return false;
+                }
+            }
         }
     }
     return true;
@@ -1403,7 +1439,7 @@ bool FormatFileConfig::readParser(
         return false;
     }
     // Layers CLI `--config-add` and `-c` overrides over loaded file keys.
-    if ( ! FormatFileConfig::readConfig(parser, config, error)) {
+    if ( ! FormatFileConfig::readConfig(parser, config, path, error)) {
         return false;
     }
     return true;
@@ -1826,8 +1862,9 @@ bool FormatFileConfig::fromParser(
     const QString wrapDot = parser.value(QString(QLL("comments.wrapDot")));
     fileConfig->wrapDot = wrapDot == QLL("always") ? WrapDotAlways
         : wrapDot == QLL("soft") ? WrapDotSoft : WrapDotHard;
-    fileConfig->commentTarget = parser.value(QString(QLL("comments.target")))
-            == QLL("any") ? CommentTargetAny : CommentTargetLong;
+    const QString target = parser.value(QString(QLL("comments.target")));
+    fileConfig->commentTarget = target == QLL("any") ? CommentTargetAny
+        : target == QLL("none") ? CommentTargetNone : CommentTargetLong;
     fileConfig->codeTarget = parser.value(QString(QLL("structure.target")))
             == QLL("any") ? CodeTargetAny : CodeTargetLong;
     fileConfig->compact = parser.rawValue(QString(QLL("structure.compact")))

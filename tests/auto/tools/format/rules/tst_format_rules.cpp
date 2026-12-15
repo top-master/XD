@@ -171,6 +171,7 @@ private slots:
     void testAllRules_shouldKeepCleanCode();
     void testSettings_shouldReadFromRootDown();
     void testSettings_shouldReadWrapColumns();
+    void testCommentsTarget_shouldDisableEveryCommentRule();
     void testSuperTypedef_shouldFollowPairedFiles();
     void testWrapMistakes_shouldTakeItsValues();
     void testSuperTypedef_shouldHandleQualifiedBases();
@@ -4578,6 +4579,41 @@ void tst_FormatRules::testCommentWidth_shouldNotReportLineCommands()
     qExpect(result.text)->toEqual(input);
     qExpect(result.issues.size())->toEqual(1);
     qExpect(result.issues.first().line)->toEqual(5);
+}
+
+/// Reads `[Comments] target = none` and makes every comment rule leave
+/// every comment as it is.
+void tst_FormatRules::testCommentsTarget_shouldDisableEveryCommentRule()
+{
+    QTemporaryDir dir;
+    writeProject(
+        dir,
+        QStringList() << QString(QLL(".formatrc"))
+            << QString(QLL("[Comments]\ntarget = none\n"))
+    );
+    FormatFileConfig settings;
+    QString error;
+    qExpect(
+        FormatFileConfig::load(
+            dir.path() + QLL("/a.cpp"),
+            FormatConfig(),
+            &settings,
+            &error
+        )
+    )->withContext(qPrintable(error))->toBeTruthy();
+    qExpect(int(settings.commentTarget))
+        ->toEqual(int(FormatFileConfig::CommentTargetNone));
+    const QByteArray input(
+        "// lower case comment without a period and long enough to wrap past the limit "
+        "when it is all on one line.\n"
+        "int a;\n"
+    );
+    const FormatResult result = qMove(
+        this->formatWith(QString(), input, dir.path() + QLL("/a.cpp"))
+    );
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toEqual(input);
+    qExpect(result.issues.size())->toEqual(0);
 }
 
 /// Hands each file to one batch alone, in the order the readings added it,

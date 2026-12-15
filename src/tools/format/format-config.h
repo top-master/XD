@@ -22,6 +22,10 @@
       files, each overriding only the keys it sets;
     * `assignments` (`-c` and `--config`): `<section>.<key>=<value>`
       settings, read last;
+    * `pathAssignments`: settings read after `assignments` for the files
+      under a command-line path, keyed by that path's cleaned absolute
+      name; `--any-comment` and `--no-comments` fill it in command-line
+      order;
     * `includePaths` (`-I` and `-i`): the folders, besides a file's own,
       that hold the headers its quoted `#include`s name, the way a compiler
       searches them (see FormatDocument::findInclude());
@@ -40,6 +44,7 @@ public:
     QString file;
     QStringList adds;
     QStringList assignments;
+    QHash<QString, QStringList > pathAssignments;
     bool verbose;
     QStringList includePaths;
     QStringList scheduledFiles;

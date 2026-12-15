@@ -34,6 +34,12 @@ void FormatCommentRule::run(FormatDocument *document) const
         const QList<int > & group = groups.at(i);
         bool touchable = true;
         const int offset = document->comments().at(group.first()).offset;
+        // Skips every comment rule where `[Comments] target = none`.
+        if (document->configAt(offset).commentTarget
+                == FormatFileConfig::CommentTargetNone
+        ) {
+            continue;
+        }
         // Skip comment groups located inside aligned table sections.
         const int tablesCount = tables.size();
         for (int t = 0; t < tablesCount && touchable; ++t) {

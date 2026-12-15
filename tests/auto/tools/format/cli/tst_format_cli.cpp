@@ -68,6 +68,10 @@ private slots:
     void testThisMode_shouldLeaveOwnMembersOfSourceBare();
     void testSpecs_shouldFormatFilesOfEverySpec();
     void testAnyComment_shouldRewrapShortComments();
+    void testNoComment_shouldDisableCommentChanges_data();
+    void testNoComment_shouldDisableCommentChanges();
+    void testCommentOrder_shouldApplyToEachPath_data();
+    void testCommentOrder_shouldApplyToEachPath();
     void testAnyCode_shouldJoinBrokenLines();
     void testRewrite_shouldJoinCodeAndComments_data();
     void testRewrite_shouldJoinCodeAndComments();
@@ -344,8 +348,8 @@ void tst_FormatCli::testHelp_shouldListEveryOption()
         "--config <setting>", "--config-file <file>",
         "--config-add <file>", "--ai", "-I, -i <dir>",
         "--skip-ignored", "-p, --project <file>", "--specs <names>",
-        "--qmake <path>", "--any-comment", "--any-code",
-        "--rewrite, --anything", "--git <range>"
+        "--qmake <path>", "--any-comment", "--no-comment, --no-comments",
+        "--any-code", "--rewrite, --anything", "--git <range>"
     };
     for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
         qExpect(out)->toContain(QByteArray(options[i]));
@@ -1363,6 +1367,90 @@ void tst_FormatCli::testAnyComment_shouldRewrapShortComments()
     )->toEqual(1);
     qExpect(this->readFile(file))
         ->toEqual(QByteArray("// The tool waits for the server to answer each request in turn.\n"));
+    qExpect(err)->toBeEmpty();
+}
+
+/// Makes a row for each spelling of `--no-comment`.
+void tst_FormatCli::testNoComment_shouldDisableCommentChanges_data()
+{
+    QTest::addColumn<QString >("option");
+    QTest::newRow("no-comment") << QString(QLL("--no-comment"));
+    QTest::newRow("no-comments") << QString(QLL("--no-comments"));
+}
+
+/// Leaves comments without their case and period changes when `--no-comment`
+/// or its alias `--no-comments` is given.
+void tst_FormatCli::testNoComment_shouldDisableCommentChanges()
+{
+    QFETCH(QString, option);
+    this->writeFile(
+        QString(QLL("no-comment-run/.git/HEAD")),
+        "ref: refs/heads/main\n"
+    );
+    const QByteArray source = "// lower case comment without a dot\n";
+    const QString file = this->writeFile(
+        QString(QLL("no-comment-run/a.cpp")),
+        source
+    );
+    QByteArray out;
+    QByteArray err;
+    const QStringList arguments = QStringList()
+        << QString(QLL("--rules=comment-case,comment-period"))
+        << option << file;
+    qExpect(this->run(arguments, &out, &err))->toEqual(0);
+    qExpect(this->readFile(file))->toEqual(source);
+    qExpect(err)->toBeEmpty();
+}
+
+/// Makes a row for each order of the comment options over two folders.
+void tst_FormatCli::testCommentOrder_shouldApplyToEachPath_data()
+{
+    QTest::addColumn<QString >("firstOption");
+    QTest::addColumn<QString >("secondOption");
+    QTest::newRow("no then any")
+        << QString(QLL("--no-comments")) << QString(QLL("--any-comment"));
+    QTest::newRow("any then no")
+        << QString(QLL("--any-comment")) << QString(QLL("--no-comments"));
+}
+
+/// Applies each comment option to the folder named after it, so that the
+/// second one overrides `.formatrc` for its folder on its own.
+void tst_FormatCli::testCommentOrder_shouldApplyToEachPath()
+{
+    QFETCH(QString, firstOption);
+    QFETCH(QString, secondOption);
+    this->writeFile(
+        QString(QLL("comment-order/.git/HEAD")),
+        "ref: refs/heads/main\n"
+    );
+    const QByteArray source(
+        "// The tool waits for the server to answer\n// each request in turn.\n"
+    );
+    const QByteArray joined(
+        "// The tool waits for the server to answer each request in turn.\n"
+    );
+    const QString firstFile = this->writeFile(
+        QString(QLL("comment-order/first/a.cpp")),
+        source
+    );
+    const QString secondFile = this->writeFile(
+        QString(QLL("comment-order/second/a.cpp")),
+        source
+    );
+    const QString firstDir = QFileInfo(firstFile).absolutePath()
+        + QLatin1Char('/');
+    const QString secondDir = QFileInfo(secondFile).absolutePath()
+        + QLatin1Char('/');
+    QByteArray out;
+    QByteArray err;
+    const QStringList arguments = QStringList()
+        << QString(QLL("--rules=comment-width"))
+        << firstOption << firstDir << secondOption << secondDir;
+    qExpect(this->run(arguments, &out, &err))->toEqual(1);
+    qExpect(this->readFile(firstFile))
+        ->toEqual(firstOption == QLL("--any-comment") ? joined : source);
+    qExpect(this->readFile(secondFile))
+        ->toEqual(secondOption == QLL("--any-comment") ? joined : source);
     qExpect(err)->toBeEmpty();
 }
 

@@ -119,6 +119,104 @@ static QStringList logicalPaths(const QStringList & paths)
     return resolved;
 }
 
+/// Names the command line options that take a value, without their dashes.
+static const char * const valueOptionNames[] = {
+    "L", "range", "git", "dir", "rules", "c", "config",
+    "config-file", "config-add", "j", "jobs", "runner",
+    "I", "i", "p", "project", "specs", "qmake",
+    "path-config", "snapshot-manifest"
+};
+
+/*!
+    Tells whether the command line option @a name takes a value, so that the
+    scan in readCommentTargetOptions() skips that value as a path.
+*/
+static bool optionTakesValue(const QString & name)
+{
+    const int count = int(
+        sizeof(valueOptionNames) / sizeof(valueOptionNames[0])
+    );
+    for (int i = 0; i < count; ++i) {
+        if (name == QLatin1String(valueOptionNames[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*!
+    Collects the `comments.target` setting that the comment options of the
+    command line give each positional path: `--any-comment` (and `--rewrite`,
+    which includes it) sets `any`, `--no-comment` and its alias
+    `--no-comments` set `none`, and each one applies from where it stands to
+    the next such option. @a last receives the setting that stands at the
+    end, for the paths that are not positional arguments.
+*/
+static void readCommentTargetOptions(
+        int argc,
+        char *argv[],
+        int positionalCount,
+        QList<QStringList > *perPath,
+        QStringList *last)
+{
+    QString assignment;
+    int index = 0;
+    bool literal = false;
+    for (int i = 1; i < argc; ++i) {
+        const QString argument = QString::fromLocal8Bit(argv[i]);
+        if (literal) {
+            if (index < positionalCount) {
+                perPath->append(assignment.isEmpty()
+                    ? QStringList() : QStringList() << assignment);
+                ++index;
+            }
+            continue;
+        }
+        if (argument == QLL("--")) {
+            literal = true;
+            continue;
+        }
+        if (argument.startsWith(QLatin1Char('-')) && argument.size() > 1) {
+            const bool longForm = argument.startsWith(QLL("--"));
+            const int start = longForm ? 2 : 1;
+            const int equals = argument.indexOf(QLatin1Char('='), start);
+            const QString name = argument.mid(
+                start,
+                equals < 0 ? -1 : equals - start
+            );
+            if (name == QLL("any-comment")
+                || name == QLL("rewrite")
+                || name == QLL("anything")
+            ) {
+                assignment = QLL("comments.target=any");
+                continue;
+            }
+            if (name == QLL("no-comment")
+                || name == QLL("no-comments")
+            ) {
+                assignment = QLL("comments.target=none");
+                continue;
+            }
+            if (equals < 0 && optionTakesValue(name)) {
+                ++i;
+            }
+            continue;
+        }
+        if (index < positionalCount) {
+            perPath->append(assignment.isEmpty()
+                ? QStringList() : QStringList() << assignment);
+            ++index;
+        }
+    }
+    last->clear();
+    if ( ! assignment.isEmpty()) {
+        *last << assignment;
+    }
+    while (perPath->size() < positionalCount) {
+        perPath->append(QStringList());
+    }
+}
+
 class FileSelectionContext : public FormatConditionContext
 {
 public:
@@ -807,9 +905,18 @@ int main(
     QCommandLineOption anyCommentOption(
         QStringList() << QString(QLL("any-comment")),
         QString(QLL("Rewraps every comment that leaves room unused, not only the "
-            "ones past the limit; the same as -c comments.target=any."))
+            "ones past the limit; the same as -c comments.target=any, for the "
+            "paths named after it until the next comment option."))
     );
     parser.addOption(anyCommentOption);
+    QCommandLineOption noCommentOption(
+        QStringList() << QString(QLL("no-comment"))
+            << QString(QLL("no-comments")),
+        QString(QLL("Turns off every comment change; the same as "
+            "-c comments.target=none, for the paths named after it until the "
+            "next comment option."))
+    );
+    parser.addOption(noCommentOption);
     QCommandLineOption anyCodeOption(
         QStringList() << QString(QLL("any-code")),
         QString(QLL("Lays the code out anew, not keeping the line breaks it already "
@@ -902,6 +1009,12 @@ int main(
         QString(QLL("Prints the results for a parent format process (internal)."))
     );
     parser.addOption(workerOption);
+    QCommandLineOption pathConfigOption(
+        QStringList() << QString(QLL("path-config")),
+        QString(QLL("Applies <setting> to the files under the encoded path (internal).")),
+        QString(QLL("path-setting"))
+    );
+    parser.addOption(pathConfigOption);
     QCommandLineOption snapshotOption(
         QStringList() << QString(QLL("snapshot-manifest")),
         QString(QLL("Reads the parent formatting run's file snapshots (internal).")),
@@ -1073,13 +1186,34 @@ int main(
         }
         config.assignments << assignment;
     }
-    // Expands `--any-comment` or `--rewrite` to `comments.target=any`.
-    if (parser.isSet(anyCommentOption) || parser.isSet(rewriteOption)) {
-        config.assignments << QString(QLL("comments.target=any"));
-    }
+    // Sets the run's comment target from the last comment option on the line.
+    QList<QStringList > positionalCommentTargets;
+    QStringList lastCommentTarget;
+    readCommentTargetOptions(
+        argc,
+        argv,
+        parser.positionalArguments().size(),
+        &positionalCommentTargets,
+        &lastCommentTarget
+    );
+    config.assignments << lastCommentTarget;
     // Expands `--any-code` or `--rewrite` to `structure.target=any`.
     if (parser.isSet(anyCodeOption) || parser.isSet(rewriteOption)) {
         config.assignments << QString(QLL("structure.target=any"));
+    }
+    // Reads the path-scoped settings that a parent `--worker` process sent.
+    const QStringList pathConfigs = parser.values(pathConfigOption);
+    const int pathConfigsCount = pathConfigs.size();
+    for (int i = 0; i < pathConfigsCount; ++i) {
+        const QString entry = pathConfigs.at(i);
+        const int colon = entry.indexOf(QLatin1Char(':'));
+        if (colon <= 0) {
+            continue;
+        }
+        const QString path = QString::fromUtf8(
+            QByteArray::fromHex(entry.left(colon).toLatin1())
+        );
+        config.pathAssignments[path] << entry.mid(colon + 1);
     }
 
     // Checks the settings once, before any file is read.
@@ -1088,7 +1222,11 @@ int main(
     if (( ! config.file.isEmpty()
             && ! configCheck.readFile(config.file, &error)
         )
-        || ! FormatFileConfig::readConfig(&configCheck, config, &error)
+        || ! FormatFileConfig::readConfig(
+            &configCheck,
+            config,
+            QString(),
+            &error)
     ) {
         logger.logError(error);
         return ExitError;
@@ -1127,7 +1265,15 @@ int main(
                     .arg(QDir::fromNativeSeparators(path)));
                 return ExitError;
             }
-            folders << (dir.isEmpty() ? path : dir);
+            const QString folder = dir.isEmpty() ? path : dir;
+            folders << folder;
+            const QStringList & scoped = positionalCommentTargets.at(i);
+            if ( ! scoped.isEmpty()) {
+                config.pathAssignments.insert(
+                    QDir::cleanPath(QFileInfo(folder).absoluteFilePath()),
+                    scoped
+                );
+            }
             continue;
         }
         const QFileInfo info(path);
@@ -1138,6 +1284,13 @@ int main(
             return ExitError;
         }
         files.append(path);
+        const QStringList & scoped = positionalCommentTargets.at(i);
+        if ( ! scoped.isEmpty()) {
+            config.pathAssignments.insert(
+                QDir::cleanPath(QFileInfo(path).absoluteFilePath()),
+                scoped
+            );
+        }
         ignores.addExplicitPath(path);
     }
     QHash<QString, FormatFileConfig > sourceSettings;
