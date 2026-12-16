@@ -302,12 +302,16 @@ QByteArray FormatExpressionLayout::layout(
     const bool isBroken = m_document->symbolLine(first)
             != m_document->symbolEndLine(last);
     bool hasBrokenOperator = false;
-    // Checks whether any chain operator already starts a new line.
+    bool isComparisonChain = ! operators.isEmpty();
+    // Checks whether any chain operator already starts a new line, and
+    // whether the chain holds comparison operators only.
     const int operatorsCount = operators.size();
-    for (int i = 0; i < operatorsCount && ! hasBrokenOperator; ++i) {
+    for (int i = 0; i < operatorsCount; ++i) {
         const int op = operators.at(i);
-        hasBrokenOperator = m_document->symbolEndLine(op - 1)
-                < m_document->symbolLine(op);
+        hasBrokenOperator = hasBrokenOperator
+            || m_document->symbolEndLine(op - 1) < m_document->symbolLine(op);
+        isComparisonChain = isComparisonChain
+            && comparisonRank(m_document->token(op)) >= 0;
     }
     // A conditional keeps the column and the joining that its own options
     // give it, so the one-line return below leaves the work to its layout
@@ -340,6 +344,7 @@ QByteArray FormatExpressionLayout::layout(
         )
         && (operators.isEmpty()
             || ! hasBrokenOperator
+            || isComparisonChain
         )
     ) {
         return text;
@@ -757,18 +762,27 @@ QByteArray FormatExpressionLayout::layout(
                     >= valueBreaks.arguments
                 || movedBreaks.wraps;
             // A comparison break in place is preferred while the first line
-            // of the value fits after the `=`.
+            // of the value fits after the `=`, except when its left side does
+            // not fit there and the whole comparison fits below the `=` on
+            // one line: keeping the left side in one line comes first.
             const int valueFirstBreak = value.indexOf('\n');
             const bool firstLineFits = endColumn
                 + 1
                 + textWidth(valueFirstBreak < 0 ? value
                                                 : value.left(valueFirstBreak))
                     <= wrapMax;
+            const bool comparisonBelow = ! valueOperators.isEmpty()
+                && comparisonRank(m_document->token(valueOperators.first()))
+                        >= 0
+                && firstOperandOverflows
+                && ! moved.contains('\n')
+                && textWidth(belowPad) + textWidth(moved) + trailing <= wrapMax;
             const bool keepsPreferredBreaks = movedBreaks.logical
                     >= valueBreaks.logical
                 && movedBreaks.ternary >= valueBreaks.ternary
                 && ( ! firstLineFits
                     || movedBreaks.comparison >= valueBreaks.comparison
+                    || comparisonBelow
                 )
                 && keepsArguments;
             if ( ! valueHeadFits
@@ -1134,8 +1148,7 @@ QByteArray FormatExpressionLayout::layout(
                 || m_conditions->argsOver(open, items.size())
             );
         const bool chainHeadFits =
-            column + textWidth(this->oneLine(first, open))
-                <= wrap;
+            column + textWidth(this->oneLine(first, open)) <= wrap;
         const bool chainTailFits = operators.size() == 1 && this->fits(
             textWidth(this->pad()) + 4,
             this->oneLine(operators.last(), last),

@@ -4769,7 +4769,8 @@ void tst_FormatRules::testRequestedLayout_shouldFollowPreferences()
             "    // target = any\n"
             "    // ```\n"
             "    hugsGroup = (t == RPAREN\n"
-            "            || t == RBRACK)\n"
+            "            || t == RBRACK\n"
+            "        )\n"
             "        && openMatch >= 0\n"
             "        && source->symbolLine(openMatch) == headLine;\n" "}\n")
     );
@@ -6668,6 +6669,36 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                > line;\n"
                 "    }\n}\n"
         );
+    QTest::newRow("operator-wrap moves a long comparison below = on one line")
+        << QString(QLL("line-join,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        const bool chainHeadFits = column + textWidth(this->oneLine(first, open)) <= wrap;\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        const bool chainHeadFits =\n"
+                "            column + textWidth(this->oneLine(first, open)) <= wrap;\n"
+                "    }\n}\n");
+    QTest::newRow("operator-wrap unwraps a comparison that fits the previous line")
+        << QString(QLL("line-join,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        const bool chainHeadFits =\n"
+                "            column + textWidth(this->oneLine(first, open))\n"
+                "                <= wrap;\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n    if (ok) {\n"
+                "        const bool chainHeadFits =\n"
+                "            column + textWidth(this->oneLine(first, open)) <= wrap;\n"
+                "    }\n}\n");
     QTest::newRow("args-wrap breaks late single-arg wrapper call when inner call exceeds wrapBegin")
         << QString(QLL("line-join,operator-wrap,args-wrap"))
         << QString(QLL("a.cpp"))

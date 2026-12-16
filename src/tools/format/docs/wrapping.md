@@ -22,9 +22,12 @@ const bool leadsWithCall = m_document->token(operators.first() - 1)
 The comparison operator starts its line one step past the comparison's own
 step (see the comparison samples in `padding.md`). The layout records the
 comparison breaks it made (`BreakProfile` in `parser/expression-layout.cpp`)
-so that moving the value below the `=` never drops them: a move that would
-bring the comparison back onto one line is rejected while the first line
-fits after the `=`.
+so that moving the value below the `=` keeps them while the first line
+fits after the `=`. The comparison's left side goes on one line when it
+fits: when it does not fit on the `=` line but the whole comparison fits
+on one line below the `=`, the value moves below the `=`. A comparison
+line that fits on the line before it within `wrapMax` joins that line,
+whether or not the source already broke at its comparison operator.
 
 A comparison after a wrapped call or parenthesized operand breaks below the
 line that ends the operand, never on its closing bracket line. Its operator
