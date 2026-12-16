@@ -889,7 +889,8 @@ QByteArray ownerOf(
             member = i + 2;
         }
     }
-    return assignment && member >= 0
+    return assignment
+        && member >= 0
         ? qualifiedMemberOwner(document, member, token) : QByteArray();
 }
 

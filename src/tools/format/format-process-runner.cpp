@@ -153,8 +153,8 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
             if (finished) {
                 ended[i] = true;
                 --running;
-                const bool failed =
-                    process->exitStatus() != QProcess::NormalExit
+                const bool failed = process->exitStatus()
+                        != QProcess::NormalExit
                     || process->error() == QProcess::FailedToStart;
                 const QStringList & slice = slices.at(i);
                 // Marks unfinished files from exited worker `i` as done.

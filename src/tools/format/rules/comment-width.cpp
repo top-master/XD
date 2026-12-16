@@ -288,7 +288,8 @@ QStringList FormatCommentWidthRule::wrap(
             const bool beforeParenthesis = i + 1 < rest.size()
                 && rest.at(i + 1) == QLatin1Char('(');
             const bool wordComma = before == QLatin1Char(',')
-                && (i < 2 || rest.at(i - 2) != QLatin1Char(')'))
+                && (i < 2
+                    || rest.at(i - 2) != QLatin1Char(')'))
                 && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;
             // A `.` reaches here only when a space follows it, hence it
             // ends a sentence, also after a `)` that closes code or a `"`

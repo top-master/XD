@@ -277,7 +277,8 @@ bool FormatLineSpec::isFunctionLine(const QByteArray & line)
     }
     const char c = line.at(0);
     return (c >= 'a' && c <= 'z')
-        || (c >= 'A' && c <= 'Z')
+        || (c >= 'A'
+            && c <= 'Z')
         || c == '_'
         || c == '$';
 }
