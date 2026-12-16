@@ -134,10 +134,13 @@ private:
     mutable QSharedPointer<Programs > m_programs;
     /// Tells whether setNames() has built the schema's own names yet.
     mutable bool m_initialNames;
-    /// Guards `m_files`, which several threads read at once.
+    /// Guards `m_files` and `m_references`, which several threads read at once.
     mutable QReadWriteLock m_filesLock;
     /// The settings of the files that have been read, by absolute path.
     mutable QHash<QString, FileEntry > m_files;
+    /// Threshold references whose answer depends only on `spaceUsed`, by name
+    /// and compiled program.
+    mutable QHash<QString, QVariant > m_references;
 };
 
 } // Namespace `Config`.

@@ -229,6 +229,35 @@ QVariant Config::Schema::eval(
 }
 
 /*!
+    Tells whether @a program reads only `spaceUsed`/`spaceRemaining` from the
+    place; hence its threshold is the same at every place.
+*/
+static bool referenceThresholdIndependent(const QStringList &program)
+{
+    const int count = program.size();
+    for (int i = 0; i < count; ++i) {
+        const QString & item = program.at(i);
+        if (item.startsWith(QLL("r:"))) {
+            if ( ! item.startsWith(QLL("r:spaceUsed:"))
+                && ! item.startsWith(QLL("r:spaceRemaining:"))
+            ) {
+                return false;
+            }
+        } else if (item.startsWith(QLL("f:"))) {
+            return false;
+        } else if (item.startsWith(QLL("v:"))) {
+            const QString predicate = item.mid(2);
+            if (predicate != QLL("true") && predicate != QLL("false")
+                && predicate != QLL("yes") && predicate != QLL("no")
+            ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+/*!
     Resolves @a text when another setting references @a name at @a context.
 */
 QVariant Config::Schema::reference(
@@ -252,6 +281,19 @@ QVariant Config::Schema::reference(
     }
     const CacheScope scope(name);
     Q_UNUSED(scope);
+    const bool cacheable = referenceThresholdIndependent(program);
+    QString cacheKey;
+    if (cacheable) {
+        cacheKey = name + QLatin1Char('\n')
+            + program.join(QChar(0x1f));
+        QReadLocker lock(&m_filesLock);
+        const QHash<QString, QVariant >::const_iterator known =
+            m_references.constFind(cacheKey);
+        if (known != m_references.constEnd()) {
+            context->markResolved();
+            return *known;
+        }
+    }
     // Probe percentages 0..100 to locate the threshold transition boundary.
     for (int percent = 0; percent <= 100; ++percent) {
         const QVariant holds = context->resolveAtPercent(program, percent);
@@ -266,13 +308,23 @@ QVariant Config::Schema::reference(
         // threshold condition starts holding.
         if (holds.toBool()) {
             context->markResolved();
-            return QVariant(
+            const QVariant threshold(
                 QString(QString::number(percent - 1) + QLatin1Char('%'))
             );
+            if (cacheable) {
+                QWriteLocker lock(&m_filesLock);
+                m_references.insert(cacheKey, threshold);
+            }
+            return threshold;
         }
     }
     context->markResolved();
-    return QString(QLL("100%"));
+    const QVariant threshold(QString(QLL("100%")));
+    if (cacheable) {
+        QWriteLocker lock(&m_filesLock);
+        m_references.insert(cacheKey, threshold);
+    }
+    return threshold;
 }
 
 /*!

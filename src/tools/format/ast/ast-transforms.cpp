@@ -4125,8 +4125,7 @@ bool collectWrapArgumentsPass(
                                                : -1;
         const int headOffset = headKeyword >= 0
             ? source->symbols().at(headKeyword).from : from;
-        const bool hugsHead = compactAlwaysAt(source, headOffset)
-            && isCall
+        const bool hugsHead = isCall
             && isHeadLine
             && (source->token(headKeyword) == IF
                 || source->token(headKeyword) == WHILE
@@ -4134,8 +4133,8 @@ bool collectWrapArgumentsPass(
             && close + 1 == headClose
             && ! source->hasProtectedCommentBetween(
                 closeEnd,
-                source->symbols().at(headClose).from
-            );
+                source->symbols().at(headClose).from)
+            && compactAlwaysAt(source, headOffset);
         // Adds condition-operand continuation pad inside `if`/`while` heads.
         if (isHeadLine && ! hugsHead) {
             indent += 4;
@@ -4174,11 +4173,11 @@ bool collectWrapArgumentsPass(
             && afterClose != ARROW
             && ! source->hasCommentBetween(lastArgEnd, closeFrom);
         const bool orphanedClose = keepInlineCloser
-            && compactAlwaysAt(source, from)
             && closeLine > lastArgLine
             && (lastArgLine == line
                 || isCallInConditionChain(source, i)
-            );
+            )
+            && compactAlwaysAt(source, from);
         const bool hasMultipleOrChain = arguments.size() >= 2 || endsInChain;
         const bool argumentsBelow = source->symbolLine(arguments.first().first)
             > line;
@@ -4629,11 +4628,11 @@ void collectCloseConditions(
         const Token lastToken = source->token(last);
         bool hugsGroup = false;
         // Checks whether outer `)` hugs inner closers under `compact = always`.
-        if (compactAlwaysAt(source, start)
-            && (lastToken == RPAREN
+        if ((lastToken == RPAREN
                 || lastToken == RBRACK
             )
             && source->indentOf(closeLine) == indent
+            && compactAlwaysAt(source, start)
         ) {
             const int lastLine = source->symbolEndLine(last);
             const int groupFirst = source->firstSymbolOfLine(lastLine);
