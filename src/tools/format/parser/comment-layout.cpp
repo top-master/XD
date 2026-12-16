@@ -672,8 +672,8 @@ QByteArray restoreCommentsInReplacement(
 
             const bool ownLine = attachedEntry.placement
                     == AttachedComment::OwnLine;
-            const bool leadsInline = attachedEntry.placement
-                    == AttachedComment::Inline
+            const bool leadsInline =
+                attachedEntry.placement == AttachedComment::Inline
                 && attachedEntry.role == AttachedComment::Leading;
             // Preserves whitespace or tight open paren before inline leading.
             if (leadsInline && replacement.isEmpty()) {
@@ -730,8 +730,7 @@ QByteArray restoreCommentsInReplacement(
             }
             const bool needsNewline = followingContent
                 || newline >= 0
-                || (lineEnd < original.size()
-                    && original.at(lineEnd) == '\n');
+                || (lineEnd < original.size() && original.at(lineEnd) == '\n');
             // Terminates line or `OwnLine` comments or pads inline block text.
             if ((comment.isLine()
                     || ownLine

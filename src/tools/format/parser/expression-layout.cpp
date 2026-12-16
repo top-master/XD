@@ -565,8 +565,7 @@ QByteArray FormatExpressionLayout::layout(
                 && (previousOpen == assignment + 1
                     || (previousOpen > assignment + 1
                         && right.isListOpen(previousOpen)));
-            keepsChainedCall = (followsCall
-                || firstLine.contains('('))
+            keepsChainedCall = (followsCall || firstLine.contains('('))
                 && endColumn + 1 + textWidth(firstLine) <= wrap;
         }
 
@@ -2539,8 +2538,7 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                 );
                 QByteArray operand;
                 const int open = this->operandCall(op + 1, operandLast);
-                const int operandLimit = ! member
-                    && operators.size() > 1
+                const int operandLimit = ! member && operators.size() > 1
                     ? wrapColumn(m_document, offset) : wrapMax;
                 // Keeps one line when allowed, else wraps list
                 // call or expression.
@@ -3023,11 +3021,9 @@ QByteArray FormatExpressionLayout::listLines(
                     ));
             }
             const bool isLastGroup = at + size == items.size();
-            const QByteArray comma = isLastGroup
-                && ! hasTrailingComma
+            const QByteArray comma = isLastGroup && ! hasTrailingComma
                 ? QByteArray() : QByteArray(",");
-            const QByteArray tail = isLastGroup
-                && ! hasTrailingComma
+            const QByteArray tail = isLastGroup && ! hasTrailingComma
                 ? layout.suffix : comma;
             // Breaks the group down to per-item wrapping when
             // the line overflows.

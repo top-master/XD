@@ -660,8 +660,7 @@ QByteArray FormatConditionLayout::group(
                 : 0;
             const bool joins = ! forced.contains(ops.at(k - 1))
                 && ! endsLine
-                && (limit == 0
-                    || onLine < limit)
+                && (limit == 0 || onLine < limit)
                 && ! isClosingLine(text.mid(text.lastIndexOf('\n') + 1))
                 && currentWidth
                     + op.size()
@@ -696,6 +695,7 @@ QByteArray FormatConditionLayout::group(
         // nested group that breaks takes one more step, so that its
         // operators stand apart from those of the group around it.
         const QList<int > nestedOps = m_document->token(start) == LPAREN
+            
             && m_document->match(start) == last
             ? this->operators(start, last) : QList<int >();
         const bool isNested = ! nestedOps.isEmpty();

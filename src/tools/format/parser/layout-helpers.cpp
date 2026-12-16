@@ -2553,8 +2553,7 @@ void braceStatementBody(
     }
     const QByteArray indent = document->indentOf(document->symbolLine(keyword));
     const bool joins = (after == ELSE
-        || (after == WHILE
-            && document->token(keyword) == DO))
+        || (after == WHILE && document->token(keyword) == DO))
         && ! document->hasProtectedCommentBetween(
             document->symbolEnd(end),
             document->symbols().at(end + 1).from)

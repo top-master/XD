@@ -421,8 +421,7 @@ static QStringList gitDiffArguments(const QString & range)
     ) {
         words.first() += QLL("...HEAD");
     }
-    const QString command = isCommand
-        && ! words.isEmpty()
+    const QString command = isCommand && ! words.isEmpty()
         ? words.takeFirst() : QString(QLL("diff"));
     return QStringList() << QString(QLL("-c"))
         << QString(QLL("core.quotePath=false"))
