@@ -59,6 +59,11 @@ int precedingChainOperator(
         int next,
         bool respectPlacement = true);
 bool isClosingLine(const QByteArray & text);
+bool closingBracketIndent(
+        const FormatDocument *document,
+        int firstClose,
+        QByteArray *indent,
+        int *lastClose = Q_NULLPTR);
 int comparisonRank(Token token);
 bool closesEarlierLine(
         const FormatDocument *document,

@@ -263,7 +263,7 @@ static bool chainSegmentContentWidth(
     const Token closer = segLast >= segFirst ? document->token(segLast)
                                              : NOTOKEN;
     // Measures the one-line text inside matched `(...)`, `[...]`, or `{...}`.
-    if (closer == RPAREN || closer == RBRACK || closer == RBRACE) {
+    if (isClosingBracket(closer)) {
         const int segOpen = document->match(segLast);
         // Extracts width between delimiters when `segOpen` belongs to segment.
         if (segOpen >= segFirst) {
@@ -589,20 +589,14 @@ static bool isRootConditionToken(
     }
     const Token current = document->token(token);
     // Treats control statement keywords themselves as root condition sites.
-    if (current == IF
-        || current == WHILE
-        || current == FOR
-        || current == SWITCH
+    if (isControlKeyword(current)
     ) {
         return true;
     }
     // Treats the opening `(` immediately following a control keyword as root.
     if (token > 0 && current == LPAREN) {
         const Token before = document->token(token - 1);
-        return before == IF
-            || before == WHILE
-            || before == FOR
-            || before == SWITCH;
+        return isControlKeyword(before);
     }
     return false;
 }
@@ -619,7 +613,7 @@ static bool hasTernaryInSpan(
         // Jumps past nested bracketed groups to inspect only operand level.
         if (token == LPAREN || token == LBRACK || token == LBRACE) {
             ++depth;
-        } else if (token == RPAREN || token == RBRACK || token == RBRACE) {
+        } else if (isClosingBracket(token)) {
             // Decrements nesting depth when leaving a grouped sub-expression.
             --depth;
         } else if (depth == 0 && token == QUESTION) {
@@ -663,13 +657,11 @@ static bool isComplexConditionGroup(
         // Tracks nested bracket depth inside the condition group.
         if (current == LPAREN || current == LBRACK || current == LBRACE) {
             ++depth;
-        } else if (current == RPAREN
-            || current == RBRACK
-            || current == RBRACE
+        } else if (isClosingBracket(current)
         ) {
             // Decrements bracket depth on matching closer tokens.
             --depth;
-        } else if (depth == 0 && (current == ANDAND || current == OROR)) {
+        } else if (depth == 0 && (isLogicalOperator(current))) {
             // Records each top-level logical boundary in `logicalOps`.
             logicalOps << i;
         }
@@ -1152,7 +1144,7 @@ static QList<QPair<int, int > > targetItems(
                 open + 1,
                 close - 1
             );
-        } else if (token == ANDAND || token == OROR) {
+        } else if (isLogicalOperator(token)) {
             // Ends the previous boolean operand before `&&` or `||`.
             items << qMakePair(first, i - 1);
             first = i + 1;
@@ -1256,7 +1248,7 @@ static int scanConditionBundleCount(
             }
         }
         // Decrements depth on closing brackets or stops at the outer close.
-        if (token == RPAREN || token == RBRACK || token == RBRACE) {
+        if (isClosingBracket(token)) {
             // Stops counting once the enclosing condition delimiter closes.
             if (depth == 0) {
                 break;
@@ -1275,7 +1267,7 @@ static int scanConditionBundleCount(
             break;
         }
         // Increments the operand count for each `&&` or `||` seen.
-        if (token == ANDAND || token == OROR) {
+        if (isLogicalOperator(token)) {
             ++operands;
         }
     }

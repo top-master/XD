@@ -57,7 +57,7 @@ wrapSignatureAt = { ! is-header || cfg.wrapSignatureStyle == "wrap"
     ? (spaceUsed > cfg.wrapArgsAt * 0.875)
     : (spaceUsed > cfg.wrapMax)
 }
-#wrapSignatureStyle = is-header ? compact : wrap
+#wrapSignatureStyle = is-header ? keep-as-is : wrap
 wrapSpecifiers = cfg.wrapSignatureStyle == "wrap" && argCount(0) > 1
 # wrapArgsOver = 3
 wrapConditionsOver = spaceRemaining < 20% || count(cfg.wrapConditionsPer) > 2 ? 1 : 2

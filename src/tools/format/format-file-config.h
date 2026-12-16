@@ -23,7 +23,7 @@ class FormatFileConfig
 public:
 
     enum WrapComma { WrapCommaSoft, WrapCommaHard };
-    enum WrapDot { WrapDotSoft, WrapDotHard, WrapDotAlways };
+    enum WrapDot { WrapDotSoft, WrapDotHard, WrapDotAlways, WrapDotKeep };
     enum CommentTarget {
         CommentTargetLong,
         CommentTargetAny,
@@ -57,6 +57,9 @@ public:
             ->programFor(QString::fromLatin1("structure.wrapSpecifiers"));
         wrapConditionsOverCondition = FormatFileConfig::schema()
             ->programFor(QString::fromLatin1("structure.wrapConditionsOver"));
+        unwrapCode = true;
+        unwrapCodeCondition = FormatFileConfig::schema()
+            ->programFor(QString::fromLatin1("comments.unwrapCode"));
         bodyBraces << QString::fromLatin1("always");
         wrapMistakes = FormatFileConfig::schema()
             ->programFor(QString::fromLatin1("structure.wrapMistakes"));
@@ -92,6 +95,7 @@ public:
     static LintLevel lintLevel(
             const QString & value,
             const FormatFileConfig & config);
+    static WrapDot wrapDotOf(const QString & value);
     static QString inlineMarker(
             const QString & value,
             const FormatFileConfig & config);
@@ -165,6 +169,8 @@ public:
     int wrapEmptyLimit;
     WrapComma wrapComma;
     WrapDot wrapDot;
+    bool unwrapCode;
+    QStringList unwrapCodeCondition;
     CommentTarget commentTarget;
     CodeTarget codeTarget;
     QStringList wrapMistakes;

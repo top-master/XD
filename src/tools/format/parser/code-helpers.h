@@ -36,6 +36,9 @@ int lambdaBody(
         const FormatDocument *document,
         int bracket);
 bool isLeadingOperator(Token token);
+bool isLogicalOperator(Token token);
+bool isClosingBracket(Token token);
+bool isControlKeyword(Token token);
 bool isAssignmentOperator(Token token);
 bool isOperandEnd(Token token);
 bool isMemberAccess(Token token);

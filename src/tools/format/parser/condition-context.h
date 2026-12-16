@@ -60,6 +60,46 @@ public:
     static QSharedPointer<Config::Scopes::Scope > pushCountScope();
 };
 
+class FormatOffsetContext : public FormatConditionContext
+{
+    typedef FormatConditionContext super;
+public:
+
+    FormatOffsetContext(
+            const FormatDocument *document,
+            int offset,
+            int token = -1,
+            qreal columns = -1);
+
+    QStringList onNames() const Q_DECL_OVERRIDE;
+    const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE;
+    bool predicate(
+            const QString & name,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
+    bool argumentCount(
+            int depth,
+            int argument,
+            qreal *count
+        ) const Q_DECL_OVERRIDE;
+    bool conditionCount(
+            const QString & per,
+            qreal *count
+        ) const Q_DECL_OVERRIDE;
+    bool value(qreal *count) const Q_DECL_OVERRIDE;
+    bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE;
+    bool isTarget(
+            const QString & kind,
+            bool *value
+        ) const Q_DECL_OVERRIDE;
+
+protected:
+    const FormatDocument *m_document;
+    int m_offset;
+    int m_token;
+    qreal m_columns;
+};
+
 class FormatReplaceTypesContext : public FormatConditionContext
 {
     typedef FormatConditionContext super;

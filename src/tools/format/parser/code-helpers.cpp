@@ -226,6 +226,21 @@ bool isLeadingOperator(Token token)
         || token == NE;
 }
 
+bool isLogicalOperator(Token token)
+{
+    return token == ANDAND || token == OROR;
+}
+
+bool isClosingBracket(Token token)
+{
+    return token == RPAREN || token == RBRACK || token == RBRACE;
+}
+
+bool isControlKeyword(Token token)
+{
+    return token == IF || token == WHILE || token == FOR || token == SWITCH;
+}
+
 /*!
     Tells whether @a token assigns a value, including a compound assignment.
 */

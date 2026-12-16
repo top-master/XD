@@ -271,8 +271,21 @@ wrapSpecifiers = {
   a line breaks after it within 25 columns of the wrap column. `soft` counts
   it as a word's `,`: a line breaks after it within `wrapEmptyLimit` columns
   only. `always` breaks after it wherever it stands before that column, hence
-  each sentence ends a line. A `.` of a name such as `section.key` counts
-  not, since no space follows it.
+  each sentence ends a line. `keep-as-is`, or its alias `keep`, keeps an
+  existing line break after the `.`, and adds none where the line was
+  unbroken before. A `.` of a name such as `section.key` counts not, since
+  no space follows it.
+- `unwrapCode` (in `[Comments]`): whether a multiline inline code span in a
+  comment may unwrap into one line. When it may not, the span becomes a
+  fenced code block that keeps its original lines. The condition is
+  evaluated with `spaceUsed` equal to the width in columns that the
+  unwrapped line would use; `false` and `off` turn unwrapping off, and `true`
+  and `on` turn it on. The default is
+  `spaceUsed <= cfg.structure.wrapBegin`.
+  ```
+  [Comments]
+  unwrapCode = off
+  ```
 - `target` (in `[Comments]`): `long` (the default) wraps again only a comment
   paragraph with a line past `wrapMax`; `any` also wraps one whose lines leave
   room unused; `none` turns off every comment rule (see "Wrapping comments"
@@ -370,17 +383,20 @@ wrapSpecifiers = {
   Hence past 87.5% of the share `wrapArgsAt` gives at that place, that is
   past `35%` (column 29 on) while `wrapArgsAt` is `spaceUsed > 40%` in a
   file that uses the `wrap` signature style, and never in a header, which
-  uses `compact`. A condition may read `cfg.wrapChainAt`, `cfg.wrapArgsAt`,
+  uses `keep-as-is`. A condition may read `cfg.wrapChainAt`, `cfg.wrapArgsAt`,
   and `cfg.wrapSignatureAt` as such a percent, the `spaceUsed` past which
   the key holds at the place.
 - `wrapSignatureStyle` (in `[Structure]`): how a signature that breaks lays
   out its parameters: `compact` aligns them under the `(`, with the `)`
   after the last one, and `wrap` starts them on the next line, one step past
-  the head of the signature. `open` and `expand` name `wrap`; `pad`,
-  `close`, `closed`, and `collapse` name `compact`. An alias compares equal
-  to the word it names, hence `wrapSignatureStyle = open` holds
-  `cfg.wrapSignatureStyle == "wrap"`. A condition picks it per file; the
-  default is `is-header ? compact : wrap`.
+  the head of the signature. `keep-as-is`, or its alias `keep`, keeps an
+  existing break after the `(` in the `wrap` style, else aligns them under
+  the `(` in the `compact` style, and adds no break where there was none.
+  `open` and `expand` name `wrap`; `pad`, `close`, `closed`, and `collapse`
+  name `compact`. An alias compares equal to the word it names, hence
+  `wrapSignatureStyle = open` holds `cfg.wrapSignatureStyle == "wrap"`. A
+  condition picks it per file; the default is
+  `is-header ? keep-as-is : wrap`.
 - `wrapSpecifiers` (in `[Structure]`): `true` puts the `)` of a signature
   whose parameters broke over lines, and the words after it, such as
   `const` or `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the

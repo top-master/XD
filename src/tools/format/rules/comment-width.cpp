@@ -5,13 +5,173 @@
 
 #include "../format-document.h"
 #include "../parser/comment-helpers.h"
+#include "../parser/condition-context.h"
 #include "../parser/layout-helpers.h"
+#include "../format-file-config.h"
 
 #include "config-numbers.h"
 
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QVector>
+
+/*!
+    Tells whether the unwrapped paragraph with @a columns columns may leave
+    its multiline inline code spans as inline code (see FormatFileConfig
+    `[Comments] unwrapCode`).
+*/
+static bool allowsUnwrapCode(
+        const FormatDocument *document,
+        int offset,
+        const FormatFileConfig &config,
+        qreal columns)
+{
+    if (config.unwrapCodeCondition.isEmpty()) {
+        return config.unwrapCode;
+    }
+    const FormatOffsetContext context(document, offset, -1, columns);
+    const QVariant resolved = FormatFileConfig::resolve(
+        QString(QLL("comments.unwrapCode")),
+        config.unwrapCodeCondition,
+        &context
+    );
+    return resolved.isValid() ? resolved.toBool() : config.unwrapCode;
+}
+
+/*!
+    Tells whether the @a count lines from @a first cross a line break while
+    inside a single-backtick inline code span.
+*/
+static bool hasMultilineInlineCode(
+        const QList<FormatCommentLine > &lines,
+        int first,
+        int count)
+{
+    bool inCode = false;
+    for (int k = 0; k < count; ++k) {
+        inCode ^= (lines.at(first + k).text.count('`') % 2) == 1;
+        if (inCode && k + 1 < count) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static QByteArray linePrefixAt(
+        const FormatDocument *document,
+        int offset)
+{
+    const int lineStart = document->lineStart(document->lineOf(offset));
+    return document->text().mid(lineStart, offset - lineStart);
+}
+
+static void appendPart(QString &target, const QString &part)
+{
+    const bool hyphenated = target.size() >= 2
+        && target.endsWith(QLatin1Char('-'))
+        && target.at(target.size() - 2).isLetter()
+        && ! part.isEmpty()
+        && part.at(0).isLetter();
+    if ( ! target.isEmpty() && ! hyphenated) {
+        target += QLatin1Char(' ');
+    }
+    target += part;
+}
+
+/*!
+    Builds the replacement for the @a count lines from @a first with every
+    multiline inline code span fenced by triple backticks, keeping the
+    original code lines; prose around the fences is wrapped at @a column.
+*/
+static QByteArray fencedInlineCode(
+        const FormatDocument *document,
+        const QList<FormatCommentLine > &lines,
+        int first,
+        int count,
+        const QByteArray &nextPrefix,
+        int column,
+        const FormatFileConfig &fileConfig,
+        const QByteArray &newline)
+{
+    QVector<QByteArray > out;
+    QByteArray prosePrefix;
+    QString prose;
+    const int nextWidth = QString::fromUtf8(nextPrefix).size();
+    auto flushProse = [&]() {
+        if (prose.isEmpty()) {
+            return;
+        }
+        const int firstWidth = QString::fromUtf8(prosePrefix).size();
+        const QStringList wrapped = FormatCommentWidthRule::wrap(
+            prose,
+            firstWidth,
+            nextWidth,
+            column,
+            fileConfig
+        );
+        for (int i = 0; i < wrapped.size(); ++i) {
+            out << (i == 0 ? prosePrefix : nextPrefix)
+                + wrapped.at(i).toUtf8();
+        }
+        prose.clear();
+    };
+    auto addProse = [&](const QByteArray &prefix, const QByteArray &text) {
+        if (text.isEmpty()) {
+            return;
+        }
+        if (prose.isEmpty()) {
+            prosePrefix = prefix;
+        }
+        appendPart(prose, QString::fromUtf8(text));
+    };
+    bool inCode = false;
+    for (int k = 0; k < count; ++k) {
+        const FormatCommentLine &entry = lines.at(first + k);
+        const QByteArray prefix = linePrefixAt(document, entry.offset);
+        const QByteArray text = entry.text;
+        const int tick = text.indexOf('`');
+        if ( ! inCode) {
+            if (tick < 0 || (text.count('`') % 2) == 0) {
+                addProse(prefix, text);
+                continue;
+            }
+            flushProse();
+            addProse(prefix, text.left(tick).trimmed());
+            flushProse();
+            out << prefix + "```";
+            const QByteArray content = text.mid(tick + 1);
+            if ( ! content.isEmpty()) {
+                out << prefix + content;
+            }
+            inCode = true;
+        } else {
+            if (tick < 0) {
+                out << prefix + text;
+                continue;
+            }
+            const QByteArray content = text.left(tick);
+            if ( ! content.isEmpty()) {
+                out << prefix + content;
+            }
+            out << prefix + "```";
+            addProse(prefix, text.mid(tick + 1).trimmed());
+            inCode = false;
+        }
+    }
+    flushProse();
+    QByteArray result;
+    if ( ! out.isEmpty()) {
+        const QByteArray firstPrefix = linePrefixAt(
+            document,
+            lines.at(first).offset
+        );
+        result = out.first().mid(firstPrefix.size());
+        for (int i = 1; i < out.size(); ++i) {
+            result += newline + out.at(i);
+        }
+    }
+    return result;
+}
 
 /*!
     Builds the comment settings at @a offset in @a document.
@@ -77,12 +237,12 @@ static FormatFileConfig commentSettingsAt(
         QString(QLL("comments.wrapDot")),
         QString(config.wrapDot == FormatFileConfig::WrapDotAlways
             ? QLL("always")
-            : config.wrapDot == FormatFileConfig::WrapDotSoft
-                ? QLL("soft") : QLL("hard"))
+            : config.wrapDot == FormatFileConfig::WrapDotKeep
+                ? QLL("keep-as-is")
+                : config.wrapDot == FormatFileConfig::WrapDotSoft
+                    ? QLL("soft") : QLL("hard"))
     ).toString();
-    config.wrapDot = dot == QLL("always")
-        ? FormatFileConfig::WrapDotAlways : dot == QLL("soft")
-            ? FormatFileConfig::WrapDotSoft : FormatFileConfig::WrapDotHard;
+    config.wrapDot = FormatFileConfig::wrapDotOf(dot);
     const QString target = settingValueAt(
         document,
         offset,
@@ -296,8 +456,10 @@ QStringList FormatCommentWidthRule::wrap(
             // `section.key`, or of code such as `"text".equals(...)`,
             // carries no space after it, and a run of dots such as `...`
             // ends no sentence.
-            const bool sentenceDot = before == QLatin1Char('.') && (i < 2
-                || rest.at(i - 2) != QLatin1Char('.'));
+            const bool sentenceDot = fileConfig.wrapDot
+                    != FormatFileConfig::WrapDotKeep
+                && before == QLatin1Char('.')
+                && (i < 2 || rest.at(i - 2) != QLatin1Char('.'));
             // `soft` treats a sentence's `.` like a word's `,`, `hard` like
             // the other punctuation, and `always` ends the line after it.
             int window = 25;
@@ -345,6 +507,13 @@ QStringList FormatCommentWidthRule::wrap(
         int at = punctuation >= 0 ? punctuation : pointing >= 0
             ? pointing : plainBefore >= 0
                 ? plainBefore : plainAfter;
+        // `wrapDot = always` keeps the break after a sentence's `.` even
+        // when the prefix before it is short.
+        const bool atSentenceDot = fileConfig.wrapDot
+                == FormatFileConfig::WrapDotAlways
+            && at > 0 && at < rest.size()
+            && rest.at(at - 1) == QLatin1Char('.')
+            && (at < 2 || rest.at(at - 2) != QLatin1Char('.'));
 
         // Gives a word too long for any line (such as a long code keyword)
         // a line of its own.
@@ -367,7 +536,7 @@ QStringList FormatCommentWidthRule::wrap(
 
         // Keeps a line of 17 characters or fewer from standing alone, when
         // the next word fits on it.
-        if (at < rest.size() && at <= 17) {
+        if (at < rest.size() && at <= 17 && ! atSentenceDot) {
             const int next = nextSpace(rest, at);
             const QString word = rest.mid(at + 1, next - at - 1);
             const int room = limit + (isCodeWord(word)
@@ -638,29 +807,73 @@ bool FormatCommentWidthRule::rewrap(
         return false;
     }
 
+    const int start = document->lineStart(firstLine);
+    const QByteArray firstPrefixBytes = document->text().mid(
+        start,
+        lines.at(first).offset - start
+    );
+    const int firstWidth = QString::fromUtf8(firstPrefixBytes).size();
+    const int nextWidth = QString::fromUtf8(nextPrefix).size();
+    const QByteArray newline =
+        document->text().mid(document->lineEnd(firstLine) - 1, 2).startsWith('\r')
+        ? QByteArray("\r\n") : QByteArray("\n");
+    const int from = lines.at(first).offset;
+    const int to = lines.at(first + count - 1).offset
+        + lines.at(first + count - 1).text.size();
+
     // Joins the paragraph's text into one line; a word that a hyphen split
     // over two lines joins whole.
     QString text;
-    // Concatenate paragraph lines while rejoining words broken
-    // at trailing hyphens.
     for (int k = 0; k < count; ++k) {
-        const QString part = QString::fromUtf8(lines.at(first + k).text);
-        const bool hyphenated = text.size() >= 2
-            && text.endsWith(QLatin1Char('-'))
-            && text.at(text.size() - 2).isLetter()
-            && ! part.isEmpty()
-            && part.at(0).isLetter();
-        // Insert a space between unhyphenated adjacent paragraph segments.
-        if ( ! text.isEmpty() && ! hyphenated) {
-            text += QLatin1Char(' ');
-        }
-        text += part;
+        appendPart(text, QString::fromUtf8(lines.at(first + k).text));
     }
-    const int start = document->lineStart(firstLine);
-    const int firstWidth = QString::fromUtf8(
-        document->text().mid(start, lines.at(first).offset - start)
-    ).size();
-    const int nextWidth = QString::fromUtf8(nextPrefix).size();
+
+    // Keeps multiline inline code as a fenced block when unwrapping it would
+    // pass the `[Comments] unwrapCode` condition.
+    if (hasMultilineInlineCode(lines, first, count)
+        && ! allowsUnwrapCode(
+            document,
+            from,
+            fileConfig,
+            qreal(firstWidth + text.size()))
+    ) {
+        const int fenceColumn = qMin(
+            fileConfig.commentWrapBegin.first(),
+            fileConfig.commentWrapMax
+        );
+        const QByteArray replacement = fencedInlineCode(
+            document,
+            lines,
+            first,
+            count,
+            nextPrefix,
+            fenceColumn,
+            fileConfig,
+            newline
+        );
+        if (document->text().mid(from, to - from) == replacement) {
+            return false;
+        }
+        return document->rewriteCommentSpan(from, to - from, replacement);
+    }
+
+    // With `wrapDot = keep-as-is`, only existing sentence-dot line breaks
+    // separate the paragraph into independently wrapped segments.
+    QVector<QString > segments;
+    if (fileConfig.wrapDot == FormatFileConfig::WrapDotKeep) {
+        QString current;
+        for (int k = 0; k < count; ++k) {
+            const QByteArray &raw = lines.at(first + k).text;
+            appendPart(current, QString::fromUtf8(raw));
+            if (raw.endsWith('.') && ! raw.endsWith("..") && k + 1 < count) {
+                segments << current;
+                current.clear();
+            }
+        }
+        segments << current;
+    } else {
+        segments << text;
+    }
 
     // Wraps it at each column in turn, until the last line of a run fills
     // half of its width.
@@ -671,13 +884,16 @@ bool FormatCommentWidthRule::rewrap(
     const int columnsCount = columns.size();
     for (int c = 0; c < columnsCount; ++c) {
         const int column = qMin(columns.at(c), fileConfig.commentWrapMax);
-        const QStringList wrapped = FormatCommentWidthRule::wrap(
-            text,
-            firstWidth,
-            nextWidth,
-            column,
-            fileConfig
-        );
+        QStringList wrapped;
+        for (int s = 0; s < segments.size(); ++s) {
+            wrapped += FormatCommentWidthRule::wrap(
+                segments.at(s),
+                s == 0 ? firstWidth : nextWidth,
+                nextWidth,
+                column,
+                fileConfig
+            );
+        }
         const int room = column - (wrapped.size() == 1 ? firstWidth
                                                        : nextWidth);
         const double fill = room > 0 ? double(wrapped.last().size()) / room : 1;
@@ -694,9 +910,6 @@ bool FormatCommentWidthRule::rewrap(
     }
 
     // Writes the lines, unless they are the ones there already.
-    const QByteArray newline =
-        document->text().mid(document->lineEnd(firstLine) - 1, 2).startsWith('\r')
-        ? QByteArray("\r\n") : QByteArray("\n");
     QByteArray replacement;
     // Rebuild the wrapped paragraph using the original prefix and line ending.
     const int bestCount = best.size();
@@ -708,9 +921,6 @@ bool FormatCommentWidthRule::rewrap(
         }
         replacement += best.at(k).toUtf8();
     }
-    const int from = lines.at(first).offset;
-    const int to = lines.at(first + count - 1).offset
-        + lines.at(first + count - 1).text.size();
     // Skip scheduling an edit when rewrapping reproduced the
     // exact source bytes.
     if (document->text().mid(from, to - from) == replacement) {

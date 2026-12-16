@@ -69,8 +69,17 @@
     * `wrapDot` (`[Comments]`): `hard` (the default) breaks a line after a
       sentence's `.` within the 25 columns of the other punctuation, `soft`
       within `wrapEmptyLimit` columns only, and `always` wherever it stands
-      before the column; a `.` of a name such as `section.key` counts not,
+      before the column; `keep-as-is`, or its alias `keep`, keeps an
+      existing line break after the `.` and adds none where the line was
+      unbroken before; a `.` of a name such as `section.key` counts not,
       since no space follows it;
+    * `unwrapCode` (`[Comments]`): whether a multiline inline code span in a
+      comment may unwrap into one line; when it may not, the span becomes a
+      fenced code block that keeps its original lines. The condition is
+      evaluated with `spaceUsed` equal to the width in columns that the
+      unwrapped line would use; `false` and `off` turn unwrapping off, and
+      `true` and `on` turn it on. `spaceUsed <= cfg.structure.wrapBegin`
+      without a `.formatrc`;
     * `target` (`[Comments]`): `long` (the default) keeps every comment
       paragraph whose lines fit, `any` also lays out anew one whose lines
       leave room unused (see FormatCommentWidthRule), and `none` turns off
@@ -106,14 +115,17 @@
       ? (spaceUsed > cfg.wrapArgsAt * 0.875) : (spaceUsed > cfg.wrapMax)`
       without a `.formatrc`: past 87.5% of the share `wrapArgsAt` gives at the
       place in a file that uses the `wrap` signature style, and never in a
-      header, which uses `compact`;
+      header, which uses `keep-as-is`;
     * `wrapSignatureStyle` (`[Structure]`): how a signature that breaks lays
       out its parameters: `compact` aligns them under the `(`, with the `)`
       after the last one, and `wrap` starts them on the next line, one step
-      past the head; `open` and `expand` name `wrap`, while `pad`, `close`,
+      past the head; `keep-as-is`, or its alias `keep`, keeps an existing
+      break after the `(` in the `wrap` style, else aligns the parameters
+      under the `(` in the `compact` style, and does not add a break where
+      there was none; `open` and `expand` name `wrap`, while `pad`, `close`,
       `closed`, and `collapse` name `compact`. A condition picks it per file,
-      hence `is-header ? compact : wrap` without a `.formatrc`. The aliases
-      compare equal to the word they name, as `open == "wrap"`;
+      hence `is-header ? keep-as-is : wrap` without a `.formatrc`. The
+      aliases compare equal to the word they name, as `open == "wrap"`;
     * `wrapSpecifiers` (`[Structure]`): `true` puts the `)` of a signature
       that broke over lines, and the words after it, such as `const` or
       `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the head,
@@ -227,11 +239,19 @@ static const char defaultWrapSignatureAtText[] = "! is-header || cfg.wrapSignatu
 
 /*!
     Spells the default `[Structure] wrapSignatureStyle` (see FormatFileConfig):
-    a header aligns the parameters under the `(`, while any other file starts
-    them on a line of their own.
+    a header keeps the signature breaks it has, while any other file starts
+    its broken parameters on a line of their own.
 */
 static const char defaultWrapSignatureStyleText[] =
-    "is-header ? compact : wrap";
+    "is-header ? \"keep-as-is\" : wrap";
+
+/*!
+    Spells the default `[Comments] unwrapCode` (see FormatFileConfig):
+    a multiline inline code span may unwrap while the unwrapped line would
+    end within `[Structure] wrapBegin`.
+*/
+static const char defaultUnwrapCodeText[] =
+    "spaceUsed <= cfg.structure.wrapBegin";
 
 /*!
     Spells the default `[Structure] wrapSpecifiers` (see FormatFileConfig):
@@ -766,9 +786,14 @@ FormatSchema::FormatSchema()
         QString(QLL("collapse")),
         QString(QLL("compact"))
     );
+    signatureStyles.insert(
+        QString(QLL("keep")),
+        QString(QLL("keep-as-is"))
+    );
     structure.addKey(
         QString(QLL("wrapSignatureStyle")),
-        QStringList() << QString(QLL("wrap")) << QString(QLL("compact")),
+        QStringList() << QString(QLL("wrap")) << QString(QLL("compact"))
+            << QString(QLL("keep-as-is")),
         Config::Code(defaultWrapSignatureStyleText),
         signatureStyles
     );
@@ -892,11 +917,23 @@ FormatSchema::FormatSchema()
         QStringList() << QString(QLL("soft")) << QString(QLL("hard")),
         QString(QLL("soft"))
     );
+    QHash<QString, QString > dotAliases;
+    dotAliases.insert(QString(QLL("keep")), QString(QLL("keep-as-is")));
     comments.addKey(
         QString(QLL("wrapDot")),
         QStringList() << QString(QLL("soft")) << QString(QLL("hard"))
-            << QString(QLL("always")),
-        QString(QLL("hard"))
+            << QString(QLL("always")) << QString(QLL("keep-as-is")),
+        QString(QLL("hard")),
+        dotAliases
+    );
+    QHash<QString, QString > unwrapAliases;
+    unwrapAliases.insert(QString(QLL("on")), QString(QLL("true")));
+    unwrapAliases.insert(QString(QLL("off")), QString(QLL("false")));
+    comments.addKey(
+        QString(QLL("unwrapCode")),
+        Config::Matchers() << Config::Boolean::create(),
+        Config::Code(defaultUnwrapCodeText),
+        unwrapAliases
     );
     comments.addKey(
         QString(QLL("target")),
@@ -1672,6 +1709,18 @@ static bool checkCondition(
     return true;
 }
 
+FormatFileConfig::WrapDot FormatFileConfig::wrapDotOf(const QString & value)
+{
+    const QString word = value.trimmed().toLower();
+    if (word == QLL("always")) {
+        return WrapDotAlways;
+    }
+    if (word == QLL("keep-as-is") || word == QLL("keep")) {
+        return WrapDotKeep;
+    }
+    return word == QLL("soft") ? WrapDotSoft : WrapDotHard;
+}
+
 class FormatSettingsContext : public FormatConditionContext
 {
 public:
@@ -1887,10 +1936,31 @@ bool FormatFileConfig::fromParser(
         .toInt();
     fileConfig->wrapComma = parser.value(QString(QLL("comments.wrapComma")))
             == QLL("hard") ? WrapCommaHard : WrapCommaSoft;
-    const QString wrapDot = parser.value(QString(QLL("comments.wrapDot")));
-    fileConfig->wrapDot = wrapDot == QLL("always")
-        ? WrapDotAlways : wrapDot == QLL("soft")
-            ? WrapDotSoft : WrapDotHard;
+    fileConfig->wrapDot = FormatFileConfig::wrapDotOf(
+        parser.value(QString(QLL("comments.wrapDot")))
+    );
+    const QString unwrapCode = parser.rawValue(
+        QString(QLL("comments.unwrapCode"))
+    ).trimmed().toLower();
+    fileConfig->unwrapCode = true;
+    fileConfig->unwrapCodeCondition.clear();
+    const bool unwrapOff = unwrapCode == QLL("off")
+        || unwrapCode == QLL("false") || unwrapCode == QLL("no");
+    const bool unwrapOn = unwrapCode == QLL("on")
+        || unwrapCode == QLL("true") || unwrapCode == QLL("yes");
+    if (unwrapOff) {
+        fileConfig->unwrapCode = false;
+    } else if (unwrapOn) {
+        fileConfig->unwrapCode = true;
+    } else if ( ! readProgram(
+        parser,
+        QString(QLL("comments.unwrapCode")),
+        &fileConfig->unwrapCodeCondition,
+        mismatch,
+        error
+    )) {
+        return false;
+    }
     const QString target = parser.value(QString(QLL("comments.target")));
     fileConfig->commentTarget = target == QLL("any")
         ? CommentTargetAny : target == QLL("none")

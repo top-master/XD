@@ -14,6 +14,114 @@
 
 #include <QtCore/QMetaType>
 
+FormatOffsetContext::FormatOffsetContext(
+        const FormatDocument *document,
+        int offset,
+        int token,
+        qreal columns)
+    : m_document(document), m_offset(offset)
+    , m_token(token >= 0 ? token : document->symbolAfter(offset))
+    , m_columns(columns) {}
+
+QStringList FormatOffsetContext::onNames() const
+{
+    return FormatScopeConditions::names();
+}
+
+const FormatFileConfig *FormatOffsetContext::fileConfig() const
+{
+    return &m_document->configAt(m_offset);
+}
+
+bool FormatOffsetContext::predicate(
+        const QString & name,
+        bool *value
+    ) const
+{
+    Config::Cache::skip();
+    if (name == QLL("isNew")) {
+        *value = m_document->isLineSelected(m_document->lineOf(m_offset));
+        return true;
+    }
+    if (name == QLL("isHeader") || name == QLL("isNonHeader")) {
+        *value = m_document->isHeader() == (name == QLL("isHeader"));
+        return true;
+    }
+    if (name == QLL("always") || name == QLL("never")) {
+        *value = name == QLL("always");
+        return true;
+    }
+    if (m_token >= m_document->symbols().size()) {
+        return false;
+    }
+    FormatScopeConditions conditions(m_document);
+    return conditions.nameHolds(m_token, name, value);
+}
+
+static bool validToken(const FormatDocument *document, int token)
+{
+    return token >= 0 && token < document->symbols().size();
+}
+
+bool FormatOffsetContext::argumentCount(
+        int depth,
+        int argument,
+        qreal *count
+    ) const
+{
+    if ( ! validToken(m_document, m_token)) {
+        return false;
+    }
+    FormatScopeConditions conditions(m_document);
+    *count = conditions.argumentCount(m_token, depth, argument);
+    return true;
+}
+
+bool FormatOffsetContext::conditionCount(
+        const QString & per,
+        qreal *count
+    ) const
+{
+    if ( ! validToken(m_document, m_token)) {
+        return false;
+    }
+    return FormatScopeConditions(m_document).conditionCount(
+        m_token,
+        per,
+        Q_NULLPTR,
+        count
+    );
+}
+
+bool FormatOffsetContext::value(qreal *count) const
+{
+    return this->argumentCount(0, 0, count);
+}
+
+bool FormatOffsetContext::spaceRemaining(qreal *percent) const
+{
+    if (m_columns >= 0) {
+        *percent = 100.0 * (1.0 - m_columns);
+        return true;
+    }
+    if ( ! validToken(m_document, m_token)) {
+        return false;
+    }
+    *percent = FormatScopeConditions(m_document).spaceRemaining(m_token);
+    return true;
+}
+
+bool FormatOffsetContext::isTarget(
+        const QString & kind,
+        bool *value
+    ) const
+{
+    if ( ! validToken(m_document, m_token)) {
+        return false;
+    }
+    return FormatScopeConditions(m_document).targetIs(m_token, kind, value);
+}
+
 /*!
     Lists the predicates available to replacement conditions.
 */

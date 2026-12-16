@@ -211,7 +211,7 @@ QSet<int > FormatConditionLayout::forcedOperators(
         } else if (token == COMMA && ! brackets.isEmpty()) {
             // Advances the argument slot inside the innermost open bracket.
             ++arguments.last();
-        } else if (token == ANDAND || token == OROR) {
+        } else if (isLogicalOperator(token)) {
             // Maps each logical operator to its configured counting range.
             ConditionRange range(
                 open,
@@ -509,7 +509,7 @@ QList<int > FormatConditionLayout::operators(
             && m_document->match(k) > k
         ) {
             k = m_document->match(k);
-        } else if (token == ANDAND || token == OROR) {
+        } else if (isLogicalOperator(token)) {
             // Records a top-level `&&` or `||` at this group nesting depth.
             found << k;
         }
@@ -942,6 +942,19 @@ static int headRank(Token token)
     }
 }
 
+static bool hasLogicalOperator(
+        const FormatDocument *document,
+        int first,
+        int last)
+{
+    for (int k = first; k <= last; ++k) {
+        if (isLogicalOperator(document->token(k))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /*!
     Builds the lines of the head of a conditional expression, the tokens
     @a first up to @a last, written from @a column of a line
@@ -977,7 +990,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
         int indent,
         int wrap,
         int tier,
-        bool startsStatement
+        bool startsStatement,
+        bool forceSplit
     ) const
 {
     const QByteArray text = sourceText(m_document, first, last);
@@ -992,74 +1006,42 @@ QList<QByteArray > FormatConditionLayout::headLines(
             && m_document->match(token) > token
         ) {
             token = m_document->match(token);
-        } else if (kind == ANDAND || kind == OROR) {
-            // Counts an additional logical operand at this level.
+        } else if (isLogicalOperator(kind)) {
             ++operands;
         }
     }
     const int limit = m_conditions->conditionsLimit(first, operands);
-    // Splits the ternary head unconditionally when operand count exceeds limit.
-    if (operands > 1 && limit > 0 && operands > limit) {
-        const int offset = m_document->symbols().at(first).from;
-        const FormatFileConfig &config = m_document->configAt(offset);
-        const bool perLine = settingValueAt(
-            m_document,
-            offset,
-            QString(QLL("structure.wrapConditionsPer")),
-            config.wrapConditionsPer
-        ).toString()
-                == QLL("line");
-        QList<QByteArray > lines;
-        QByteArray line;
-        int start = m_document->symbols().at(first).from;
-        int depth = 0;
-        int onLine = perLine ? limit : 1;
-        // Walks head tokens and inserts breaks every `limit` operands.
-        for (int token = first; token <= last; ++token) {
-            const Token kind = m_document->token(token);
-            // Skips function call parens so their internal depth is ignored.
-            if (kind == LPAREN
-                && isFunctionCallParen(m_document, token)
-                && m_document->match(token) <= last
-                && m_document->match(token) > token
-            ) {
-                token = m_document->match(token);
-            } else if (kind == ANDAND || kind == OROR) {
-                // Breaks before `kind` once this line reaches
-                // the operand quota.
-                if ( ! perLine || onLine >= limit) {
-                    line += m_document->codeSlice(
-                        start,
-                        m_document->symbols().at(token).from
-                    ).trimmed();
-                    lines << line;
-                    line = QByteArray(
-                        indent + continuationIndent(0) * (depth + 1),
-                        ' '
-                    );
-                    start = m_document->symbols().at(token).from;
-                    onLine = 1;
-                } else {
-                    ++onLine;
-                }
-            } else if (kind == LPAREN) {
-                // Tracks grouping paren nesting for continuation indent.
-                ++depth;
-            } else if (kind == RPAREN && depth > 0) {
-                // Pops grouping paren depth when matching `)` is visited.
-                --depth;
-            }
+    const bool hasLogic = operands > 1;
+    const bool splitAll = (hasLogic && limit > 0 && operands > limit)
+        || (forceSplit && hasLogic);
+    const int step = continuationIndent(0);
+    const bool pureGroup = m_document->token(first) == LPAREN
+        && m_document->match(first) == last
+        && ! isFunctionCallParen(m_document, first);
+    // Splits a parenthesized condition itself when its limit forces breaks,
+    // one extra step in because its `(` stays open on the first line.
+    if (splitAll && pureGroup) {
+        QList<QByteArray > innerLines = this->headLines(
+            first + 1,
+            last - 1,
+            column + 1,
+            indent + step,
+            wrap,
+            0,
+            false,
+            true
+        );
+        if (innerLines.size() > 1) {
+            innerLines.first().prepend('(');
+            innerLines.last().append(')');
+            return innerLines;
         }
-        line += m_document->codeSlice(start, m_document->symbolEnd(last))
-            .trimmed();
-        lines << line;
-        return lines;
     }
-    // Returns one line directly when the unsplit head already fits `wrap`.
-    if (column + textWidth(text) <= wrap) {
+    // Returns one line directly when the unsplit head already fits `wrap`,
+    // unless the condition limit forces its operators onto separate lines.
+    if ( ! splitAll && column + textWidth(text) <= wrap) {
         return QList<QByteArray >() << text;
     }
-    const int step = continuationIndent(0);
     const int comparisonStep = startsStatement ? 2 * step : step;
 
     // Finds the operators to break at; an `=` counts only when it is the
@@ -1086,6 +1068,26 @@ QList<QByteArray > FormatConditionLayout::headLines(
             && m_document->token(rhsFirst) == LPAREN
             && m_document->match(rhsFirst) == last
         ) {
+            const QByteArray prefix = sourceText(
+                m_document,
+                first,
+                rhsFirst - 1
+            ).trimmed() + ' ';
+            QList<QByteArray > rhsLines = this->headLines(
+                rhsFirst,
+                last,
+                column + textWidth(prefix),
+                indent,
+                wrap,
+                0,
+                false,
+                splitAll
+            );
+            // Keeps the assignment head beside a parenthesized condition.
+            if (rhsLines.size() > 1) {
+                rhsLines.first().prepend(prefix);
+                return rhsLines;
+            }
             FormatExpressionLayout exprLayout(
                 m_document,
                 m_conditions,
@@ -1187,30 +1189,51 @@ QList<QByteArray > FormatConditionLayout::headLines(
     const int partIndent = textWidth(pad);
     QList<QByteArray > lines;
     int grouped = 0;
+    const bool logicalSplit = isLogicalOperator(
+        m_document->token(operators.first())
+    );
     // Formats each slice recursively and joins short logical slices when valid.
     const int partsCount = parts.size();
     for (int p = 0; p < partsCount; ++p) {
         const bool isFirst = p == 0;
-        QList<QByteArray > partLines = this->headLines(
-            parts.at(p).first,
-            parts.at(p).second,
-            isFirst ? column : partIndent,
-            isFirst ? indent : partIndent,
-            wrap,
-            found + 1,
-            isFirst && startsStatement
-        );
+        const int partFirst = parts.at(p).first;
+        const int partLast = parts.at(p).second;
+        QList<QByteArray > partLines;
+        // A logical break comes before a comparison break: keep an operand
+        // comparison whole while it fits `wrapMax` on its own line.
+        if (logicalSplit && ! hasLogicalOperator(m_document, partFirst, partLast)) {
+            const QByteArray partText = sourceText(
+                m_document,
+                partFirst,
+                partLast
+            );
+            const int partOffset = m_document->symbols().at(partFirst).from;
+            if (textWidth(partText) <= wrapMaxAt(m_document, partOffset)) {
+                partLines << partText;
+            }
+        }
+        if (partLines.isEmpty()) {
+            partLines = this->headLines(
+                partFirst,
+                partLast,
+                isFirst ? column : partIndent,
+                isFirst ? indent : partIndent,
+                wrap,
+                found + 1,
+                isFirst && startsStatement,
+                splitAll
+            );
+        }
         // Prepends continuation padding on every slice after the first.
         if ( ! isFirst) {
             partLines.first().prepend(pad);
         }
-        const Token kind = m_document->token(parts.at(p).first);
+        const Token kind = m_document->token(partFirst);
+        const bool logical = isLogicalOperator(kind);
         // Re-joins a short trailing `&&`/`||` operand when
         // width and limit allow.
         if ( ! isFirst
-            && (kind == ANDAND
-                || kind == OROR
-            )
+            && logical
             && ! lines.isEmpty()
             && grouped > 0
             && partLines.size() == 1
@@ -1224,7 +1247,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
             ++grouped;
             continue;
         }
-        grouped = ! isFirst && (kind == ANDAND || kind == OROR) ? 1 : 0;
+        grouped = ! isFirst && logical ? 1 : 0;
         lines << partLines;
     }
     return lines;

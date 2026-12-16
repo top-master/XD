@@ -87,7 +87,8 @@ private:
             int indent,
             int wrap,
             int tier,
-            bool startsStatement
+            bool startsStatement,
+            bool forceSplit = false
         ) const;
 
     const FormatDocument *m_document;

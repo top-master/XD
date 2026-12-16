@@ -11,114 +11,6 @@
 #include "./scope-conditions.h"
 #include "../format-file-config.h"
 
-class FormatOffsetContext : public FormatConditionContext
-{
-public:
-
-    inline FormatOffsetContext(
-            const FormatDocument *document,
-            int offset,
-            int token)
-        : m_document(document), m_offset(offset), m_token(token) {}
-
-    inline QStringList onNames() const Q_DECL_OVERRIDE_IL
-    { return FormatScopeConditions::names(); }
-
-    inline const FormatFileConfig *fileConfig() const Q_DECL_OVERRIDE_IL
-    { return &m_document->configAt(m_offset); }
-
-    inline bool predicate(
-            const QString & name,
-            bool *value
-        ) const Q_DECL_OVERRIDE_IL
-    {
-        Config::Cache::skip();
-        // Checks whether the byte offset belongs to a selected change line.
-        if (name == QLL("isNew")) {
-            *value = m_document->isLineSelected(m_document->lineOf(m_offset));
-            return true;
-        }
-        // Resolves header-vs-implementation predicates directly from document.
-        if (name == QLL("isHeader") || name == QLL("isNonHeader")) {
-            *value = m_document->isHeader() == (name == QLL("isHeader"));
-            return true;
-        }
-        // Evaluates constant `always` and `never` boolean literals directly.
-        if (name == QLL("always") || name == QLL("never")) {
-            *value = name == QLL("always");
-            return true;
-        }
-        // Rejects token-scoped predicates when `m_token` is past end of file.
-        if (m_token >= m_document->symbols().size()) {
-            return false;
-        }
-        FormatScopeConditions conditions(m_document);
-        return conditions.nameHolds(m_token, name, value);
-    }
-
-    inline bool argumentCount(
-            int depth,
-            int argument,
-            qreal *count
-        ) const Q_DECL_OVERRIDE_IL
-    {
-        // Guards `m_token` bounds before querying argument count metrics.
-        if (m_token >= m_document->symbols().size()) {
-            return false;
-        }
-        FormatScopeConditions conditions(m_document);
-        *count = conditions.argumentCount(m_token, depth, argument);
-        return true;
-    }
-
-    inline bool conditionCount(
-            const QString & per,
-            qreal *count
-        ) const Q_DECL_OVERRIDE_IL
-    {
-        // Guards `m_token` bounds before counting control condition terms.
-        if (m_token >= m_document->symbols().size()) {
-            return false;
-        }
-        FormatScopeConditions conditions(m_document);
-        return conditions.conditionCount(m_token, per, Q_NULLPTR, count);
-    }
-
-    inline bool value(qreal *count) const Q_DECL_OVERRIDE_IL
-    {
-        return this->argumentCount(0, 0, count);
-    }
-
-    inline bool spaceRemaining(qreal *percent) const Q_DECL_OVERRIDE_IL
-    {
-        // Guards `m_token` bounds before computing remaining line share.
-        if (m_token >= m_document->symbols().size()) {
-            return false;
-        }
-        FormatScopeConditions conditions(m_document);
-        *percent = conditions.spaceRemaining(m_token);
-        return true;
-    }
-
-    inline bool isTarget(
-            const QString & kind,
-            bool *value
-        ) const Q_DECL_OVERRIDE_IL
-    {
-        // Guards `m_token` bounds before querying target classification.
-        if (m_token >= m_document->symbols().size()) {
-            return false;
-        }
-        FormatScopeConditions conditions(m_document);
-        return conditions.targetIs(m_token, kind, value);
-    }
-
-private:
-    const FormatDocument *m_document;
-    int m_offset;
-    int m_token;
-};
-
 /*!
     Builds the column the code wrap rules break a line at: the first
     `[Structure] wrapBegin` column, never past `[Structure] wrapMax`; a line
@@ -481,7 +373,7 @@ int precedingChainOperator(
     const int rank = operatorPrecedence(token);
     const bool controlHead = isControlHead(document, next);
     const bool binary = rank > 0
-        && ! (controlHead && (token == ANDAND || token == OROR))
+        && ! (controlHead && (isLogicalOperator(token)))
         && operatorPrecedence(lead) == rank
         && ( ! respectPlacement
             || ! operatorsInMiddleAt(
@@ -519,6 +411,57 @@ bool isClosingLine(const QByteArray & text)
 }
 
 /*!
+    Builds the indent one step past the line that opened the outermost
+    bracket in the closing run on @a firstClose's line. Returns false for a
+    function-call closer, a control header closer, a brace closer, or an
+    unpaired bracket. Sets @a indent and optionally @a lastClose on success.
+*/
+bool closingBracketIndent(
+        const FormatDocument *document,
+        int firstClose,
+        QByteArray *indent,
+        int *lastClose)
+{
+    if (lastClose) {
+        *lastClose = firstClose;
+    }
+    if (firstClose < 0 || ! isClosingBracket(document->token(firstClose))) {
+        return false;
+    }
+    int last = firstClose;
+    const int line = document->symbolLine(firstClose);
+    const int symbolEnd = document->symbols().size();
+    // Follows the closing brackets that share the line to the outermost one.
+    while (last + 1 < symbolEnd
+        && document->symbolLine(last + 1) == line
+        && isClosingBracket(document->token(last + 1))
+    ) {
+        ++last;
+    }
+    if (lastClose) {
+        *lastClose = last;
+    }
+    const int open = document->match(last);
+    const Token closer = document->token(last);
+    if (open < 0 || closer == RBRACE) {
+        return false;
+    }
+    const bool control = open > 0
+        && (isControlKeyword(document->token(open - 1))
+            || controlKeywordFor(document, open) >= 0);
+    const bool callClose = closer == RPAREN
+        && isFunctionCallParen(document, open);
+    if (control || callClose) {
+        return false;
+    }
+    if (indent) {
+        *indent = document->indentOf(document->symbolLine(open))
+            + continuationPad(0);
+    }
+    return true;
+}
+
+/*!
     Tells whether the closing @a bracket of @a document opened on an earlier
     line than its own.
 */
@@ -528,7 +471,7 @@ bool closesEarlierLine(
 {
     const Token token = document->token(bracket);
     const int open = document->match(bracket);
-    return (token == RPAREN || token == RBRACK || token == RBRACE)
+    return (isClosingBracket(token))
         && open >= 0
         && document->symbolLine(open) < document->symbolLine(bracket);
 }
@@ -796,8 +739,7 @@ int templateClose(
         const Token token = document->token(i);
         // Aborts on operators or statement tokens proving `<` is relational.
         if (token == LPAREN
-            || token == ANDAND
-            || token == OROR
+            || isLogicalOperator(token)
             || token == QUESTION
             || token == SEMIC
         ) {
@@ -1266,8 +1208,7 @@ bool isDeclarationParen(
                     || tok == RPAREN
                     || tok == RETURN
                     || tok == EQ
-                    || tok == ANDAND
-                    || tok == OROR
+                    || isLogicalOperator(tok)
                     || tok == NOT
                     || tok == QUESTION
                     || tok == EQEQ
@@ -1482,8 +1423,7 @@ bool joinsClosingLine(
     const Token token = document->token(index);
     // Keeps logical and comparison operators on their own continuation lines.
     // A comparison breaks below the line that its head ends, never on it.
-    if (token == ANDAND
-        || token == OROR
+    if (isLogicalOperator(token)
         || comparisonRank(token) >= 0
     ) {
         return false;
@@ -1553,10 +1493,7 @@ bool joinsClosingLine(
     if (closer == RPAREN && open > 0) {
         const Token keyword = document->token(open - 1);
         // Rejects joining right after `if`, `while`, `for`, `switch`, `catch`.
-        if (keyword == IF
-            || keyword == WHILE
-            || keyword == FOR
-            || keyword == SWITCH
+        if (isControlKeyword(keyword)
             || keyword == CATCH
         ) {
             return false;
@@ -1779,7 +1716,7 @@ bool logicalBreakBeforeCall(
     while (op > lineFirst) {
         const Token token = document->token(op);
         // Stops upon locating the preceding logical operator on `line`.
-        if (token == ANDAND || token == OROR) {
+        if (isLogicalOperator(token)) {
             break;
         }
         // Jumps backward over closed call or subscript chains before `op`.
@@ -1807,11 +1744,7 @@ bool logicalBreakBeforeCall(
         --op;
     }
     // Requires `op` to be a strict `&&` or `||` after `lineFirst`.
-    if (op <= lineFirst
-        || (document->token(op) != ANDAND
-            && document->token(op) != OROR
-        )
-    ) {
+    if (op <= lineFirst || ! isLogicalOperator(document->token(op))) {
         return false;
     }
     const int from = document->symbolEnd(op - 1);
@@ -1970,7 +1903,7 @@ static int enclosingBracket(
     // Steps outward across the brackets that close before `token`.
     while (index >= 0) {
         const Token step = document->token(index);
-        if (step == RPAREN || step == RBRACK || step == RBRACE) {
+        if (isClosingBracket(step)) {
             const int open = document->match(index);
             if (open < 0 || open >= index) {
                 return -1;
@@ -2112,9 +2045,9 @@ bool isCallInConditionChain(
     while (left >= 0) {
         const Token tok = document->token(left);
         // Tracks logical operators, jumps nested groups, or stops at bounds.
-        if (tok == ANDAND || tok == OROR) {
+        if (isLogicalOperator(tok)) {
             leftHasLogical = true;
-        } else if (tok == RPAREN || tok == RBRACK || tok == RBRACE) {
+        } else if (isClosingBracket(tok)) {
             // Skips backward over balanced inner brackets to their opener.
             const int m = document->match(left);
             // Stops safely if bracket matching fails or regresses.
@@ -2146,7 +2079,7 @@ bool isCallInConditionChain(
     while (right < symbolsCount) {
         const Token tok = document->token(right);
         // Accepts immediately when a sibling `&&` or `||` follows the call.
-        if (tok == ANDAND || tok == OROR) {
+        if (isLogicalOperator(tok)) {
             rightHasLogical = true;
             break;
         }
@@ -2161,9 +2094,7 @@ bool isCallInConditionChain(
             continue;
         }
         // Stops scanning when hitting a delimiter ending the current chain.
-        if (tok == RPAREN
-            || tok == RBRACK
-            || tok == RBRACE
+        if (isClosingBracket(tok)
             || tok == SEMIC
             || tok == COMMA
             || tok == QUESTION
@@ -2201,10 +2132,7 @@ int controlKeywordFor(
         if (token == LPAREN) {
             const Token keyword = document->token(k - 1);
             // Recognizes `if`, `while`, `for`, and `switch` control heads.
-            if (keyword == IF
-                || keyword == WHILE
-                || keyword == FOR
-                || keyword == SWITCH
+            if (isControlKeyword(keyword)
             ) {
                 return k - 1;
             }

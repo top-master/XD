@@ -163,6 +163,7 @@ private slots:
     /// Rules.
     void testFix_shouldRewrite_data();
     void testFix_shouldRewrite();
+    void testRequestedLayout_shouldFollowPreferences();
     void testReplaceTypes_shouldReadConditionalMapping();
     void testNameMismatch_shouldFollowCodeSetting();
     void testByRefVariable_shouldFollowLintSetting();
@@ -4527,6 +4528,89 @@ void tst_FormatRules::testCommentWidth_shouldWrap_data()
         << QByteArray(
             "/*!\n    @fn bool Widget::render(const QString & name, const QSize & size, bool *rendered) const\n\n    Renders it.\n*/\n"
         );
+    QTest::newRow("multiline inline code unwraps within wrapBegin")
+        << QString(QLL("[Comments]\ntarget = any\n"))
+        << QByteArray("// See `alpha\n// beta` here.\n")
+        << QByteArray("// See `alpha beta` here.\n");
+    QTest::newRow("multiline inline code fences over wrapBegin") << QString(
+            QLL("[Comments]\ntarget = any\n"))
+        << QByteArray(
+            "    // Start `! is-header || cfg.wrapSignatureStyle == \"wrap\"\n"
+                "    // ? (spaceUsed > cfg.wrapArgsAt * 0.875) : (spaceUsed > cfg.wrapMax)`\n"
+                "    // without a `.formatrc`: past 87.5% of the share `wrapArgsAt` gives at\n"
+                "    // the place in a file that uses the `wrap` signature style, and never in a\n"
+                "    // header, which uses `compact`;\n")
+        << QByteArray(
+            "    // Start\n"
+                "    // ```\n"
+                "    // ! is-header || cfg.wrapSignatureStyle == \"wrap\"\n"
+                "    // ? (spaceUsed > cfg.wrapArgsAt * 0.875) : (spaceUsed > cfg.wrapMax)\n"
+                "    // ```\n"
+                "    // without a `.formatrc`: past 87.5% of the share `wrapArgsAt` gives at\n"
+                "    // the place in a file that uses the `wrap` signature style, and\n"
+                "    // never in a header, which uses `compact`;\n"
+        );
+    QTest::newRow("unwrapCode off fences") << QString(
+            QLL("[Comments]\ntarget = any\nunwrapCode = off\n"))
+        << QByteArray("// See `alpha\n// beta` here.\n")
+        << QByteArray(
+            "// See\n// ```\n// alpha\n// beta\n// ```\n// here.\n"
+        );
+    QTest::newRow("unwrapCode false fences") << QString(
+            QLL("[Comments]\ntarget = any\nunwrapCode = false\n"))
+        << QByteArray("// See `alpha\n// beta` here.\n")
+        << QByteArray(
+            "// See\n// ```\n// alpha\n// beta\n// ```\n// here.\n"
+        );
+    QTest::newRow("unwrapCode true unwraps") << QString(
+            QLL("[Comments]\ntarget = any\nunwrapCode = true\n"))
+        << QByteArray("// See `alpha\n// beta` here.\n")
+        << QByteArray(
+            "// See `alpha beta` here.\n"
+        );
+    QTest::newRow("wrapDot always breaks at line endings sentence dot")
+        << QString(QLL("[Comments]\nwrapMax = 60\nwrapDot = always\n"))
+        << QByteArray(
+            "    // Line endings. Handles `\\r`, `\\n`, and `\\r\\n` and resets per-line lexer flags.\n"
+        )
+        << QByteArray(
+            "    // Line endings.\n"
+                "    // Handles `\\r`, `\\n`, and `\\r\\n` and resets\n"
+                "    // per-line lexer flags.\n"
+        );
+    QTest::newRow("wrapDot always breaks at directives sentence dot")
+        << QString(QLL("[Comments]\nwrapMax = 60\nwrapDot = always\n"))
+        << QByteArray(
+            "        // Backslash-newline line continuation inside C-family code and directives. Skips line continuations in C-family sources while counting lines.\n"
+        )
+        << QByteArray(
+            "        // Backslash-newline line continuation inside\n"
+                "        // C-family code and directives.\n"
+                "        // Skips line continuations in C-family sources\n"
+                "        // while counting lines.\n"
+        );
+    QTest::newRow("wrapDot keep-as-is keeps sentence break") << QString(
+            QLL("[Comments]\ntarget = any\nwrapMax = 80\nwrapDot = keep-as-is\n")
+    )
+        << QByteArray("// First sentence.\n// Second sentence follows.\n")
+        << QByteArray("// First sentence.\n// Second sentence follows.\n");
+    QTest::newRow("wrapDot keep alias keeps sentence break") << QString(
+            QLL("[Comments]\ntarget = any\nwrapMax = 80\nwrapDot = keep\n")
+    )
+        << QByteArray("// First sentence.\n// Second sentence follows.\n")
+        << QByteArray(
+            "// First sentence.\n// Second sentence follows.\n"
+        );
+    QTest::newRow("wrapDot keep-as-is allows wrapping without dot break")
+        << QString(
+            QLL("[Comments]\ntarget = any\nwrapMax = 80\nwrapDot = keep-as-is\n")
+        )
+        << QByteArray(
+            "// The first sentence ends here. The second sentence is quite long and should wrap only at width not after the dot.\n"
+        )
+        << QByteArray(
+            "// The first sentence ends here. The second sentence is quite long and\n// should wrap only at width not after the dot.\n"
+        );
 }
 
 /// Wraps with the `.formatrc` of the row, and wraps the result again,
@@ -4561,6 +4645,198 @@ void tst_FormatRules::testCommentWidth_shouldWrap()
 /// A command whose arguments run to the end of its line, such as `@fn` or
 /// `\class`, takes no break; hence its long line counts as fitting, while
 /// a long line of plain text next to it is still reported.
+void tst_FormatRules::testRequestedLayout_shouldFollowPreferences()
+{
+    auto check = [this](
+            const QString & rules,
+            const QByteArray & input,
+            const QString & path,
+            const QByteArray & output
+        ) {
+        const FormatResult result = qMove(this->formatWith(
+            rules,
+            input,
+            path
+        ));
+        qExpect(result.error)->toBeEmpty();
+        qExpect(result.text)->toEqual(output);
+        const FormatResult again = qMove(
+            this->formatWith(rules, result.text, path)
+        );
+        qExpect(again.text)->toEqual(output);
+    };
+
+    // Logical breaks come before comparison breaks without `wrapConditionsOver`.
+    const QByteArray depthInput(
+        "// @formatter:\n"
+        "// ```\n"
+        "// [Structure]\n"
+        "// target = any\n"
+        "// wrapArgsAt = spaceUsed > 40%\n"
+        "// ```\n"
+        "void f()\n"
+        "{\n"
+        "    x = (source->symbolLine(outerQuestion) > headLine || source->symbolLine(outerColon) > headLine) ? 1 : 0;\n"
+        "}\n"
+    );
+    check(
+        QString(QLL("line-join,ternary-wrap,operator-wrap,continuation-indent")),
+        depthInput,
+        QString(QLL("a.cpp")),
+        QByteArray("// @formatter:\n"
+            "// ```\n"
+            "// [Structure]\n"
+            "// target = any\n"
+            "// wrapArgsAt = spaceUsed > 40%\n"
+            "// ```\n"
+            "void f()\n"
+            "{\n"
+            "    x = (source->symbolLine(outerQuestion) > headLine\n"
+            "        || source->symbolLine(outerColon) > headLine)\n"
+            "        ? 1 : 0;\n" "}\n")
+    );
+
+    // Logical splits keep both function-scope comparisons whole.
+    const QByteArray inFunctionInput(
+        "void f()\n"
+        "{\n"
+        "    if (a) {\n"
+        "        const bool inFunction = "
+            "source->scopeOf(i) == FormatDocument::FunctionScope || "
+            "source->scopeOf(i) == FormatDocument::BlockScope;\n"
+        "    }\n"
+        "}\n"
+    );
+    const QByteArray inFunctionOutput(
+        "void f()\n"
+        "{\n"
+        "    if (a) {\n"
+        "        const bool inFunction =\n"
+        "            source->scopeOf(i) == FormatDocument::FunctionScope\n"
+        "            || source->scopeOf(i) == FormatDocument::BlockScope;\n"
+        "    }\n"
+        "}\n"
+    );
+    check(
+        QString(QLL("line-join,operator-wrap,continuation-indent")),
+        inFunctionInput,
+        QString(QLL("a.cpp")),
+        inFunctionOutput
+    );
+    QByteArray inFunctionSetInput(
+        "// @formatter:\n"
+        "// ```\n"
+        "// [Structure]\n"
+        "// wrapConditionsOver = 1\n"
+        "// ```\n"
+    );
+    inFunctionSetInput += inFunctionInput;
+    QByteArray inFunctionSetOutput(
+        "// @formatter:\n"
+        "// ```\n"
+        "// [Structure]\n"
+        "// wrapConditionsOver = 1\n"
+        "// ```\n"
+    );
+    inFunctionSetOutput += inFunctionOutput;
+    check(
+        QString(QLL("line-join,operator-wrap,continuation-indent")),
+        inFunctionSetInput,
+        QString(QLL("a.cpp")),
+        inFunctionSetOutput
+    );
+
+    // An open group adds one step to a logical break after an assignment.
+    check(
+        QString(QLL("line-join,operator-wrap,continuation-indent")),
+        QByteArray("void f()\n"
+            "{\n"
+            "    // @formatter:\n"
+            "    // ```\n"
+            "    // [Structure]\n"
+            "    // wrapConditionsOver = 1\n"
+            "    // target = any\n"
+            "    // ```\n"
+            "    hugsGroup = (t == RPAREN || t == RBRACK) && openMatch >= 0 && source->symbolLine(openMatch) == headLine;\n"
+            "}\n"),
+        QString(QLL("a.cpp")),
+        QByteArray("void f()\n"
+            "{\n"
+            "    // @formatter:\n"
+            "    // ```\n"
+            "    // [Structure]\n"
+            "    // wrapConditionsOver = 1\n"
+            "    // target = any\n"
+            "    // ```\n"
+            "    hugsGroup = (t == RPAREN\n"
+            "            || t == RBRACK)\n"
+            "        && openMatch >= 0\n"
+            "        && source->symbolLine(openMatch) == headLine;\n" "}\n")
+    );
+
+    // Closing bracket chains indent by the outermost bracket they close.
+    check(
+        QString(QLL("continuation-indent")),
+        QByteArray("// @formatter:\n"
+            "// ```\n"
+            "// [Structure]\n"
+            "// target = any\n"
+            "// ```\n"
+            "void f()\n"
+            "{\n"
+            "    if (x) {\n"
+            "        const bool a = (callFunction(\n"
+            "            alphaLongName\n"
+            "        ))\n"
+            "            || other;\n"
+            "        const bool b = (array[(alpha\n"
+            "            && beta)\n"
+            "        ])\n"
+            "            || other;\n"
+            "    }\n" "}\n"),
+        QString(QLL("a.cpp")),
+        QByteArray("// @formatter:\n"
+            "// ```\n"
+            "// [Structure]\n"
+            "// target = any\n"
+            "// ```\n"
+            "void f()\n"
+            "{\n"
+            "    if (x) {\n"
+            "        const bool a = (callFunction(\n"
+            "            alphaLongName\n"
+            "            ))\n"
+            "            || other;\n"
+            "        const bool b = (array[(alpha\n"
+            "            && beta)\n"
+            "            ])\n"
+            "            || other;\n"
+            "    }\n" "}\n")
+    );
+
+    // The default signature style keeps a header as-is and wraps a source.
+    const QByteArray signature(
+        "void someFunctionWithLongName(int firstLongParameterName, int secondLongParameterName);\n"
+    );
+    QTemporaryDir signatureDir;
+    qExpect(signatureDir.isValid())->toBeTruthy();
+    writeProject(signatureDir, QStringList());
+    check(
+        QString(QLL("param-wrap")),
+        signature,
+        signatureDir.path() + QLL("/a.h"),
+        QByteArray("void someFunctionWithLongName(int firstLongParameterName,\n"
+            "                              int secondLongParameterName);\n")
+    );
+    check(
+        QString(QLL("param-wrap")),
+        signature,
+        signatureDir.path() + QLL("/a.cpp"),
+        QByteArray("void someFunctionWithLongName(\n"
+            "        int firstLongParameterName, int secondLongParameterName);\n")
+    );
+}
+
 void tst_FormatRules::testCommentWidth_shouldNotReportLineCommands()
 {
     QTemporaryDir dir;
@@ -6468,8 +6744,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
                 "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n                if (d) {\n                    if (e) {\n"
-                "                        int depth = (source->symbolLine(outerQuestion)\n"
-                "                                > headLine\n"
+                "                        int depth = (source->symbolLine(outerQuestion) > headLine\n"
                 "                            || source->symbolLine(outerColon) > headLine)\n"
                 "                            ? 1 : 0;\n"
                 "                    }\n                }\n            }\n        }\n    }\n}\n"
@@ -8959,6 +9234,7 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     QStringList wrapProgram;
     QStringList compactProgram;
     QStringList openProgram;
+    QStringList keepProgram;
     qExpect(
         compileConditionForTest(
             QString(QLL("cfg.wrapSignatureStyle == \"wrap\"")),
@@ -8989,9 +9265,20 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
     )->withContext(
         qPrintable(error)
     )->toBeTruthy();
+    qExpect(
+        compileConditionForTest(
+            QString(QLL("cfg.wrapSignatureStyle == \"keep-as-is\"")),
+            FormatScopeConditions::names(), &keepProgram, &error,
+            Config::NameMismatchWarn, Q_NULLPTR, Q_NULLPTR,
+            QString(QLL("Structure"))
+        )
+    )->withContext(
+        qPrintable(error)
+    )->toBeTruthy();
     const QString boolKey = QString(QLL("structure.bodyBraces"));
     qExpect(conditions.holds(boolKey, wrapProgram, open))->toBeFalsy();
-    qExpect(conditions.holds(boolKey, compactProgram, open))->toBeTruthy();
+    qExpect(conditions.holds(boolKey, compactProgram, open))->toBeFalsy();
+    qExpect(conditions.holds(boolKey, keepProgram, open))->toBeTruthy();
     const QStringList wrapAliases = QStringList()
         << QString(QLL("wrap")) << QString(QLL("open"))
         << QString(QLL("expand"));
@@ -9039,6 +9326,30 @@ void tst_FormatRules::testScopeConditions_shouldReadSettingsThroughCfg()
         qExpect(conditions.holds(boolKey, compactProgram, open))
             ->withContext(qPrintable(alias))->toBeTruthy();
         qExpect(conditions.holds(boolKey, wrapProgram, open))
+            ->withContext(qPrintable(alias))->toBeFalsy();
+    }
+    const QStringList keepAliases = QStringList()
+        << QString(QLL("keep-as-is")) << QString(QLL("keep"));
+    const int keepAliasesCount = keepAliases.size();
+    for (int i = 0; i < keepAliasesCount; ++i) {
+        const QString alias = keepAliases.at(i);
+        qExpect(
+            parser.readData(
+                QByteArray("[Structure]\nwrapSignatureStyle=")
+                    + alias.toLatin1() + "\n",
+                QLL("inline"),
+                &error
+            )
+        )->withContext(
+            qPrintable(error)
+        )->toBeTruthy();
+        qExpect(readSettings(parser, &config))->toBeTruthy();
+        document.setConfig(config);
+        qExpect(conditions.holds(boolKey, keepProgram, open))
+            ->withContext(qPrintable(alias))->toBeTruthy();
+        qExpect(conditions.holds(boolKey, wrapProgram, open))
+            ->withContext(qPrintable(alias))->toBeFalsy();
+        qExpect(conditions.holds(boolKey, compactProgram, open))
             ->withContext(qPrintable(alias))->toBeFalsy();
     }
 

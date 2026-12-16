@@ -672,9 +672,7 @@ static int memberOperandStart(
     for (;;) {
         const Token token = source->token(start);
         // A closing bracket ends the operand its opener begins.
-        if ((token == RPAREN
-                || token == RBRACK
-                || token == RBRACE
+        if ((isClosingBracket(token)
             )
             && start > 0
             && source->match(start) >= 0
@@ -837,9 +835,9 @@ static int conditionOperands(
         const Token token = document->token(k);
         if (token == LPAREN || token == LBRACK || token == LBRACE) {
             ++depth;
-        } else if (token == RPAREN || token == RBRACK || token == RBRACE) {
+        } else if (isClosingBracket(token)) {
             --depth;
-        } else if (depth == 0 && (token == ANDAND || token == OROR)) {
+        } else if (depth == 0 && (isLogicalOperator(token))) {
             ++operands;
         }
     }
@@ -862,7 +860,7 @@ static bool hasTernary(
         const Token token = document->token(k);
         if (token == LPAREN || token == LBRACK || token == LBRACE) {
             ++depth;
-        } else if (token == RPAREN || token == RBRACK || token == RBRACE) {
+        } else if (isClosingBracket(token)) {
             --depth;
         } else if (depth == 0 && token == QUESTION) {
             return true;
@@ -904,9 +902,7 @@ void collectLineJoin(
                 )
             ) {
                 brackets.append(limit);
-            } else if ((token == RPAREN
-                    || token == RBRACK
-                    || token == RBRACE
+            } else if ((isClosingBracket(token)
                 )
                 && ! brackets.isEmpty()
             ) {
@@ -948,9 +944,7 @@ void collectLineJoin(
             if (token == LPAREN || token == LBRACK || token == LBRACE) {
                 brackets.append(cursor);
                 bracketUnjoined.append(false);
-            } else if ((token == RPAREN
-                    || token == RBRACK
-                    || token == RBRACE
+            } else if ((isClosingBracket(token)
                 )
                 && ! brackets.isEmpty()
             ) {
@@ -1134,8 +1128,7 @@ void collectLineJoin(
                     && closedUnjoined;
                 // Keeps intentional `&&`/`||` boundaries on
                 // closing expression lines.
-                if (((after == ANDAND
-                            || after == OROR
+                if (((isLogicalOperator(after)
                         )
                         && (multilineParenClose
                             || ( ! singleLineOrphanClose
@@ -1154,9 +1147,7 @@ void collectLineJoin(
                                 source->match(next))
                         )
                         && lineEnd >= next
-                        && (source->token(lineEnd + 1) == ANDAND
-                            || source->token(lineEnd + 1) == OROR
-                        )
+                        && isLogicalOperator(source->token(lineEnd + 1))
                         && source->symbolLine(lineEnd + 1) > nextLine
                     )
                 ) {
@@ -1463,8 +1454,7 @@ void collectMoveOperators(
         }
         // Moves trailing binary and ternary operators to lead
         // the following line.
-        if (kind == ANDAND
-            || kind == OROR
+        if (isLogicalOperator(kind)
             || kind == LTLT
             || kind == PLUS
             || kind == MINUS
@@ -3255,10 +3245,7 @@ void collectWrapTernaries(
         const Token startToken = source->token(first);
         // Excludes control headers and case labels from
         // ternary expression wrap.
-        if (startToken == IF
-            || startToken == WHILE
-            || startToken == FOR
-            || startToken == SWITCH
+        if (isControlKeyword(startToken)
             || startToken == DO
             || startToken == ELSE
             || startToken == CASE
@@ -3343,8 +3330,7 @@ void collectWrapTernaries(
                 && close > k
             ) {
                 k = close;
-            } else if ((token == ANDAND
-                    || token == OROR
+            } else if ((isLogicalOperator(token)
                 )
                 && source->token(k + 1) == LPAREN
             ) {
@@ -3810,6 +3796,12 @@ void collectWrapParameters(
             source->symbols().at(closing).from,
             to
         );
+        const QString signatureStyle = conditions.settingAt(
+            QString(QLL("structure.wrapSignatureStyle")),
+            index
+        ).toString();
+        const bool keepSignatureAsIs = signatureStyle == QLL("keep-as-is")
+            || signatureStyle == QLL("keep");
         const bool breaksAfterOpen = conditions.holds(
             QString(QLL("structure.wrapSignatureAt")),
             fileConfig.wrapSignatureAt,
@@ -3901,10 +3893,11 @@ void collectWrapParameters(
                     &fits
                 );
             } else if (textWidth(head) <= limit
-                && ! breaksAfterOpen
+                && (keepSignatureAsIs || ! breaksAfterOpen)
                 && ! commented
             ) {
-                // Aligns parameters under `(` when `head` fits within `limit`.
+                // Aligns parameters under `(` when `head` fits within `limit`;
+                // `keep-as-is` does not add a break after the `(`.
                 lines = layout.layoutDeclaration(
                     index,
                     prefix,
@@ -4650,9 +4643,7 @@ void collectSpaceReferences(
         const Token kind = source->token(index);
         const Token after = source->token(index + 2);
         // Restricts spacing edits to single-line reference declarators.
-        if ((kind != AND
-                && kind != ANDAND
-            )
+        if (kind != AND && ! isLogicalOperator(kind)
             || source->token(index + 1) != IDENTIFIER
             || ! isTypeEnd(source->token(index - 1))
             || source->isDirectiveLine(source->symbolLine(index))
@@ -5722,6 +5713,10 @@ void collectContinuationIndentAndExpandBodies(
         SpanList *out)
 {
     QHash<int, QByteArray > indentOverrides;
+    const auto lineIndent = [&](int line) -> QByteArray {
+        return indentOverrides.contains(line)
+            ? indentOverrides.value(line) : source->indentOf(line);
+    };
     QHash<int, int >::const_iterator it = initialLineShifts.constBegin();
     // Applies precomputed line shifts from earlier `this->` edits first.
     const auto initialLineShiftsEnd = initialLineShifts.constEnd();
@@ -5799,34 +5794,56 @@ void collectContinuationIndentAndExpandBodies(
             }
         }
         // Recomputes indentation on lines starting with a
-        // continuation operator.
+        // continuation operator or closing brackets.
+        const bool closingLine = isClosingBracket(source->token(index));
         if (line > 1
             && lineStart
-            && isLeadingOperator(source->token(index))
+            && (isLeadingOperator(source->token(index)) || closingLine)
         ) {
             // Evaluates sequential continuation guards once with `break` exits.
             do {
                 const int first = index;
-                // Requires an eligible operator-leading non-directive line.
+                // Requires an eligible non-directive line.
                 if (first < 1
-                    || ! isLeadingOperator(source->token(first))
+                    || (! isLeadingOperator(source->token(first))
+                        && ! closingLine)
                     || source->isDirectiveLine(line)
                     || source->symbolEndLine(first - 1) >= line
                 ) {
                     break;
                 }
+                // Checks eligible closing bracket lines and keeps exceptions
+                // on their opener line's indent.
+                QByteArray closingIndent;
+                if (closingLine) {
+                    int lastClose = first;
+                    const bool eligible = closingBracketIndent(
+                        source,
+                        first,
+                        &closingIndent,
+                        &lastClose
+                    );
+                    const int open = source->match(lastClose);
+                    if ( ! eligible
+                        || open < 0
+                        || source->symbolLine(open) >= line
+                    ) {
+                        break;
+                    }
+                }
                 const Token before = source->token(first - 1);
                 // Leaves prefix operators after statement or
                 // delimiter tokens untouched.
-                if (before == SEMIC
-                    || before == LBRACE
-                    || before == RBRACE
-                    || before == COLON
-                    || before == COMMA
-                    || before == EQ
-                    || before == LPAREN
-                    || before == RETURN
-                    || isLeadingOperator(before)
+                if ( ! closingLine
+                    && (before == SEMIC
+                        || before == LBRACE
+                        || before == RBRACE
+                        || before == COLON
+                        || before == COMMA
+                        || before == EQ
+                        || before == LPAREN
+                        || before == RETURN
+                        || isLeadingOperator(before))
                 ) {
                     break;
                 }
@@ -5886,9 +5903,7 @@ void collectContinuationIndentAndExpandBodies(
                             }
                             const Token token = source->token(k);
                             // Skips balanced inner bracket groups cleanly.
-                            if ((token == RPAREN
-                                    || token == RBRACK
-                                    || token == RBRACE
+                            if ((isClosingBracket(token)
                                 )
                                 && source->match(k) > group
                             ) {
@@ -5928,6 +5943,7 @@ void collectContinuationIndentAndExpandBodies(
                 // an enclosing base.
                 if ((keepsIndent
                         && argumentLine <= base
+                        && ! closingLine
                     )
                     || base < 1
                     || base >= line
@@ -5936,21 +5952,14 @@ void collectContinuationIndentAndExpandBodies(
                 }
                 const bool isComparison = comparisonRank(leading) >= 0;
                 const bool isOperand = (isCondition
-                    && leading != ANDAND
-                    && leading != OROR
-                )
-                    || isComparison;
-                const QByteArray baseIndent =
-                    indentOverrides.contains(base)
-                    ? indentOverrides.value(base) : source->indentOf(base);
+                    && ! isLogicalOperator(leading)
+                ) || isComparison;
+                const QByteArray baseIndent = lineIndent(base);
                 QByteArray indent = baseIndent
                     + continuationPad(0, isOperand ? 2 : 1);
                 // Steps past the wrapped argument's indent as a sub-level.
                 if (argumentLine > base) {
-                    const QByteArray argumentIndent =
-                        indentOverrides.contains(argumentLine)
-                        ? indentOverrides.value(argumentLine)
-                        : source->indentOf(argumentLine);
+                    const QByteArray argumentIndent = lineIndent(argumentLine);
                     indent = argumentIndent
                         + continuationPad(0, isComparison ? 2 : 1);
                 }
@@ -5958,17 +5967,15 @@ void collectContinuationIndentAndExpandBodies(
                 const int close = group >= 0 ? source->match(group) : -1;
                 const Token afterGroup = close >= 0 ? source->token(close + 1)
                                                     : NOTOKEN;
+                const bool logicalAfter = isLogicalOperator(afterGroup);
+                const bool groupOnBase = group >= 0
+                    && source->token(group) == LPAREN
+                    && ! isCondition
+                    && source->symbolLine(group) == base;
                 bool nestedTernaryGroup = false;
                 // Checks whether a parenthesized chain forms part
                 // of a ternary head.
-                if (group >= 0
-                    && source->token(group) == LPAREN
-                    && ! isCondition
-                    && source->symbolLine(group) == base
-                    && (afterGroup == ANDAND
-                        || afterGroup == OROR
-                    )
-                ) {
+                if (groupOnBase && logicalAfter) {
                     const int head = source->headStart(close + 1);
                     const int end = statementEnd(source, close + 1);
                     int outerQuestion = -1;
@@ -5983,12 +5990,15 @@ void collectContinuationIndentAndExpandBodies(
                 }
                 // Gives member chains and ternary-head groups
                 // double continuation pad.
-                if (group >= 0
-                    && source->token(group) == LPAREN
-                    && ! isCondition
-                    && source->symbolLine(group) == base
+                const int baseLead = base >= 0
+                    ? source->firstSymbolOfLine(base) : -1;
+                const bool logicalGroup = logicalAfter
+                    && (baseLead < 0
+                        || ! isLeadingOperator(source->token(baseLead)));
+                if (groupOnBase
                     && (afterGroup == DOT
                         || afterGroup == ARROW
+                        || logicalGroup
                         || nestedTernaryGroup
                     )
                 ) {
@@ -6030,10 +6040,7 @@ void collectContinuationIndentAndExpandBodies(
                         continue;
                     }
                     const int earlierRank = leadRank(source->token(lead));
-                    const QByteArray earlierIndent =
-                        indentOverrides.contains(earlier)
-                        ? indentOverrides.value(earlier)
-                        : source->indentOf(earlier);
+                    const QByteArray earlierIndent = lineIndent(earlier);
                     // Steps deeper once an earlier operator binds
                     // looser than `rank`.
                     if (earlierRank < rank) {
@@ -6102,15 +6109,14 @@ void collectContinuationIndentAndExpandBodies(
                         if (depth < 2) {
                             depth = qMax(1, depth);
                         }
-                        const QByteArray hIndent =
-                            indentOverrides.contains(headLine)
-                            ? indentOverrides.value(headLine)
-                            : source->indentOf(headLine);
-                        indent = hIndent + continuationPad(0, depth);
+                        indent = lineIndent(headLine)
+                            + continuationPad(0, depth);
                     }
                 }
-                const QByteArray current = indentOverrides.contains(line)
-                    ? indentOverrides.value(line) : source->indentOf(line);
+                if (closingLine) {
+                    indent = closingIndent;
+                }
+                const QByteArray current = lineIndent(line);
                 // Updates override map and shifts aligned
                 // child lines on change.
                 if (current != indent) {
@@ -6136,10 +6142,7 @@ void collectContinuationIndentAndExpandBodies(
                     for (; sit != subShiftEnd; ++sit) {
                         const int other = sit.key();
                         const int delta = sit.value();
-                        const QByteArray oc =
-                            indentOverrides.contains(other)
-                            ? indentOverrides.value(other)
-                            : source->indentOf(other);
+                        const QByteArray oc = lineIndent(other);
                         // Pads positive shifts and safely
                         // strips negative shifts.
                         if (delta > 0) {
