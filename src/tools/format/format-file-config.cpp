@@ -1877,10 +1877,12 @@ bool FormatFileConfig::fromParser(
     ).toInt();
     fileConfig->wrapTernaryCondition = parser.value(
         QString(QLL("structure.wrapTernaryCondition"))
-    ) == QLL("true");
+    )
+            == QLL("true");
     fileConfig->joinTernary = parser.value(
         QString(QLL("structure.joinTernary"))
-    ) == QLL("true");
+    )
+            == QLL("true");
     fileConfig->padding = parser.value(
         QString(QLL("structure.padding"))
     ).toLatin1();
@@ -1923,7 +1925,8 @@ bool FormatFileConfig::fromParser(
     }
     fileConfig->operatorsInMiddle = parser.value(
         QString(QLL("structure.operatorPlacement"))
-    ) == QLL("middle");
+    )
+            == QLL("middle");
     fileConfig->wrapSubChain = parser.value(
         QString(QLL("structure.wrapSubChain"))
     );

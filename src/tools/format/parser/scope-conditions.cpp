@@ -613,7 +613,8 @@ static bool isConditionGroupAt(
         const FormatDocument *document,
         int open)
 {
-    if (open < 0 || open >= document->symbols().size()
+    if (open < 0
+        || open >= document->symbols().size()
         || document->token(open) != LPAREN
     ) {
         return false;
@@ -656,7 +657,9 @@ static bool isConditionToken(
     for (int k = token; k >= 0; --k) {
         const Token current = document->token(k);
         if (k < token
-            && (current == RPAREN || current == RBRACK)
+            && (current == RPAREN
+                || current == RBRACK
+            )
             && document->match(k) >= 0
         ) {
             k = document->match(k);
@@ -858,7 +861,8 @@ bool FormatScopeConditions::nameHolds(
         const bool definition = name == QLL("isDefinition")
             || name == QLL("isDef");
         *value = signature && ( ! definition
-            || signatureHasBody(m_document, target));
+            || signatureHasBody(m_document, target)
+        );
         return true;
     }
     // Resolves whether the enclosing member function is outline or template.
@@ -886,7 +890,8 @@ bool FormatScopeConditions::nameHolds(
         return true;
     }
     *value = (scope.members.names.contains(member)
-        || scope.baseMembers.contains(member))
+        || scope.baseMembers.contains(member)
+    )
         && token >= 2
         && this->m_document->token(token - 1) == ARROW
         && this->m_document->token(token - 2) == THIS;
@@ -1469,7 +1474,8 @@ bool FormatScopeConditions::targetIs(
     const Token opening = open >= 0 ? m_document->token(open) : NOTOKEN;
     const Token before = open > 0 ? m_document->token(open - 1) : NOTOKEN;
     const bool isCondition = opening == LPAREN && (before == IF
-        || before == WHILE);
+        || before == WHILE
+    );
     // Matches `array`, `call`, or `condition` target kind case-insensitively.
     if (kind.compare(QLL("array"), Qt::CaseInsensitive) == 0) {
         *value = opening == LBRACE

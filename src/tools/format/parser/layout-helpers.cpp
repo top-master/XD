@@ -378,7 +378,8 @@ int precedingChainOperator(
         && ( ! respectPlacement
             || ! operatorsInMiddleAt(
                 document,
-                document->symbols().at(next).from))
+                document->symbols().at(next).from)
+        )
         && isOperandEnd(document->token(previous - 1));
     return conditional || binary ? previous : -1;
 }
@@ -453,7 +454,8 @@ bool closingBracketIndent(
     }
     const bool control = open > 0
         && (isControlKeyword(document->token(open - 1))
-            || controlKeywordFor(document, open) >= 0);
+            || controlKeywordFor(document, open) >= 0
+        );
     const bool callClose = closer == RPAREN
         && isFunctionCallParen(document, open);
     if (control || callClose) {
@@ -464,7 +466,8 @@ bool closingBracketIndent(
     const int openLine = document->symbolLine(open);
     for (int l = openLine + 1; l < line; ++l) {
         const int lead = document->firstSymbolOfLine(l);
-        if (lead <= open || lead >= last
+        if (lead <= open
+            || lead >= last
             || document->isDirectiveLine(l)
         ) {
             continue;
@@ -478,10 +481,7 @@ bool closingBracketIndent(
         return false;
     }
     if (indent) {
-        *indent = QByteArray(
-            contentIndent - continuationIndent(0),
-            ' '
-        );
+        *indent = QByteArray(contentIndent - continuationIndent(0), ' ');
     }
     return true;
 }
@@ -1266,7 +1266,8 @@ bool isDeclarationParen(
         || typeEnd == RBRACE
         || afterAccess
         || typeEnd == EXPLICIT
-        || typeEnd == INLINE);
+        || typeEnd == INLINE
+    );
 }
 
 /*!
@@ -1457,7 +1458,8 @@ bool joinsClosingLine(
     const bool isPostfix = (token == INCR || token == DECR) && (next == SEMIC
         || next == RPAREN
         || next == RBRACK
-        || next == COMMA);
+        || next == COMMA
+    );
     const bool isTight = isPostfix
         || token == DOT
         || token == ARROW
@@ -2010,7 +2012,8 @@ bool isFunctionCallParen(
     const bool macroCall = isMacroName(name)
         && (scope == FormatDocument::FileScope
             || scope == FormatDocument::NamespaceScope
-            || scope == FormatDocument::ClassScope);
+            || scope == FormatDocument::ClassScope
+        );
     // A call inside the arguments of another call lays out as a call too,
     // whatever scope that outer call stands in.
     const bool nestedInCall = isInsideCallArguments(document, paren);
@@ -2509,7 +2512,9 @@ void braceStatementBody(
     const QByteArray indent = document->indentOf(document->symbolLine(keyword));
     const bool joins = (after == ELSE
             || (after == WHILE
-                && document->token(keyword) == DO))
+                && document->token(keyword) == DO
+            )
+        )
         && ! document->hasProtectedCommentBetween(
             document->symbolEnd(end),
             document->symbols().at(end + 1).from)

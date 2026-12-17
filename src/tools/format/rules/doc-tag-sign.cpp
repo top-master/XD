@@ -180,8 +180,9 @@ void FormatDocTagSignRule::runGroup(
     ).toString();
     const char setting = configured.isEmpty() ? fallback
                                               : configured.at(0).toLatin1();
-    const char sign = isNew && isRanged ? setting
-                                        : this->fileSign(document, setting);
+    const char sign = isNew
+        && isRanged
+        ? setting : this->fileSign(document, setting);
 
     // Writes each command of the group with that sign from back to front so
     // earlier offsets stay valid.

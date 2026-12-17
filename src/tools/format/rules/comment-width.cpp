@@ -455,7 +455,8 @@ QStringList FormatCommentWidthRule::wrap(
                 && rest.at(i + 1) == QLatin1Char('(');
             const bool wordComma = before == QLatin1Char(',')
                 && (i < 2
-                    || rest.at(i - 2) != QLatin1Char(')'))
+                    || rest.at(i - 2) != QLatin1Char(')')
+                )
                 && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;
             // A `.` reaches here only when a space follows it, hence it
             // ends a sentence, also after a `)` that closes code or a `"`
@@ -463,11 +464,12 @@ QStringList FormatCommentWidthRule::wrap(
             // `section.key`, or of code such as `"text".equals(...)`,
             // carries no space after it, and a run of dots such as `...`
             // ends no sentence.
-            const bool sentenceDot =
-                fileConfig.wrapDot != FormatFileConfig::WrapDotKeep
+            const bool sentenceDot = fileConfig.wrapDot
+                    != FormatFileConfig::WrapDotKeep
                 && before == QLatin1Char('.')
                 && (i < 2
-                    || rest.at(i - 2) != QLatin1Char('.'));
+                    || rest.at(i - 2) != QLatin1Char('.')
+                );
             // `soft` treats a sentence's `.` like a word's `,`, `hard` like
             // the other punctuation, and `always` ends the line after it.
             int window = 25;
@@ -517,13 +519,14 @@ QStringList FormatCommentWidthRule::wrap(
                 ? plainBefore : plainAfter;
         // `wrapDot = always` keeps the break after a sentence's `.` even
         // when the prefix before it is short.
-        const bool atSentenceDot =
-            fileConfig.wrapDot == FormatFileConfig::WrapDotAlways
+        const bool atSentenceDot = fileConfig.wrapDot
+                == FormatFileConfig::WrapDotAlways
             && at > 0
             && at < rest.size()
             && rest.at(at - 1) == QLatin1Char('.')
             && (at < 2
-                || rest.at(at - 2) != QLatin1Char('.'));
+                || rest.at(at - 2) != QLatin1Char('.')
+            );
 
         // Gives a word too long for any line (such as a long code keyword)
         // a line of its own.

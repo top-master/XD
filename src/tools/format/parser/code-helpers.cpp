@@ -720,7 +720,8 @@ void reportLongInlineBody(
     for (int i = document->headStart(brace); i < brace && ! isInline; ++i) {
         isInline = document->token(i) == INLINE
             || (document->token(i) == IDENTIFIER
-                && document->lexem(i) == "Q_ALWAYS_INLINE");
+                && document->lexem(i) == "Q_ALWAYS_INLINE"
+            );
     }
     const int close = document->match(brace);
     // Skips non-inline bodies and unmatched braces.

@@ -349,7 +349,8 @@ QList<AttachedComment > attachComments(
             ? document->symbols().at(followingGlobal).from : end;
         const bool afterStatement = precedingGlobal >= 0
             && (document->token(precedingGlobal) == SEMIC
-                || document->token(precedingGlobal) == RBRACE);
+                || document->token(precedingGlobal) == RBRACE
+            );
         const bool beforeBrace = followingGlobal < symbolCount
             && document->token(followingGlobal) == LBRACE;
         const bool lineHead = precedingGlobal < 0
@@ -647,7 +648,9 @@ QByteArray restoreCommentsInReplacement(
                 && (original.at(rangeEnd) == '\n'
                     || (rangeEnd + 1 < original.size()
                         && original.at(rangeEnd) == '\r'
-                        && original.at(rangeEnd + 1) == '\n'));
+                        && original.at(rangeEnd + 1) == '\n'
+                    )
+                );
             const bool eofOutside = atRangeEnd && rangeEnd == original.size();
             // Strips trailing `\r` captured inside CRLF line-comment spans.
             if (comment.isLine()
@@ -671,8 +674,8 @@ QByteArray restoreCommentsInReplacement(
 
             const bool ownLine = attachedEntry.placement
                     == AttachedComment::OwnLine;
-            const bool leadsInline =
-                attachedEntry.placement == AttachedComment::Inline
+            const bool leadsInline = attachedEntry.placement
+                    == AttachedComment::Inline
                 && attachedEntry.role == AttachedComment::Leading;
             // Preserves whitespace or tight open paren before inline leading.
             if (leadsInline && replacement.isEmpty()) {
@@ -730,7 +733,8 @@ QByteArray restoreCommentsInReplacement(
             const bool needsNewline = followingContent
                 || newline >= 0
                 || (lineEnd < original.size()
-                    && original.at(lineEnd) == '\n');
+                    && original.at(lineEnd) == '\n'
+                );
             // Terminates line or `OwnLine` comments or pads inline block text.
             if ((comment.isLine()
                     || ownLine

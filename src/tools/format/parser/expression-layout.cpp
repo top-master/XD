@@ -399,8 +399,7 @@ QByteArray FormatExpressionLayout::layout(
                 && close > k
             ) {
                 k = close;
-            } else if ((isLogicalOperator(token)
-                )
+            } else if ((isLogicalOperator(token))
                 && k + 1 <= last
                 && m_document->token(k + 1) == LPAREN
             ) {
@@ -632,9 +631,12 @@ QByteArray FormatExpressionLayout::layout(
             const bool followsCall = m_document->token(member - 1) == RPAREN
                 && (previousOpen == assignment + 1
                     || (previousOpen > assignment + 1
-                        && right.isListOpen(previousOpen)));
+                        && right.isListOpen(previousOpen)
+                    )
+                );
             keepsChainedCall = (followsCall
-                    || firstLine.contains('('))
+                    || firstLine.contains('(')
+                )
                 && endColumn + 1 + textWidth(firstLine) <= wrap;
         }
 
@@ -649,7 +651,8 @@ QByteArray FormatExpressionLayout::layout(
                 + 1
                 + textWidth(
                     this->oneLine(assignment + 1, valueListOpen)
-                ) <= wrapMax;
+                )
+                <= wrapMax;
 
         const bool keepsGroupHead = ! keepsChainedCall
             && m_document->token(assignment) == EQ
@@ -679,7 +682,8 @@ QByteArray FormatExpressionLayout::layout(
                 + 1
                 + textWidth(
                     right.oneLine(assignment + 1, valueOperators.first() - 1)
-                ) > wrapMax;
+                )
+                > wrapMax;
 
         // A condition that allows one operand per line keeps the assignment
         // head and breaks at its operators, even when moving below `=` would
@@ -757,10 +761,9 @@ QByteArray FormatExpressionLayout::layout(
             const int valueFirstBreak = value.indexOf('\n');
             const bool firstLineFits = endColumn
                 + 1
-                + textWidth(
-                    valueFirstBreak < 0 ? value
-                                        : value.left(valueFirstBreak)
-                ) <= wrapMax;
+                + textWidth(valueFirstBreak < 0 ? value
+                                                : value.left(valueFirstBreak))
+                    <= wrapMax;
             const bool keepsPreferredBreaks = movedBreaks.logical
                     >= valueBreaks.logical
                 && movedBreaks.ternary >= valueBreaks.ternary
@@ -953,8 +956,9 @@ QByteArray FormatExpressionLayout::layout(
         const bool followsAssignment = isAssignmentOperator(
             m_document->token(first - 1)
         );
-        const int headLimit = ! builderChain || startsStatement ? wrapMax
-                                                                : wrap;
+        const int headLimit = ! builderChain
+            || startsStatement
+            ? wrapMax : wrap;
         const QList<QPair<int, int > > items = splitArguments(
             m_document,
             open,
@@ -986,8 +990,8 @@ QByteArray FormatExpressionLayout::layout(
                 const QByteArray head = this->oneLine(first, open);
                 const QPair<int, int > & item = items.first();
                 const int itemOpen = m_document->match(item.second);
-                const bool innerHeadFits =
-                    m_document->token(item.second) != RPAREN
+                const bool innerHeadFits = m_document->token(item.second)
+                        != RPAREN
                     || itemOpen <= item.first
                     || ! this->isListOpen(itemOpen)
                     || column + textWidth(head)
@@ -1058,7 +1062,8 @@ QByteArray FormatExpressionLayout::layout(
                 || m_conditions->joinsChain(
                     item.first,
                     item.second,
-                    nestedOperators));
+                    nestedOperators)
+            );
             if (isMemberChain && ! endsWithChain && ! chainStaysWhole) {
                 const QByteArray head = this->oneLine(first, open);
                 const QByteArray nested = this->layout(
@@ -1123,11 +1128,14 @@ QByteArray FormatExpressionLayout::layout(
         const bool chainMayBreak = endsInChain
             && (m_document->symbolLine(open) == m_document->symbolLine(last)
                 || m_document->symbolLine(items.first().first)
-                        > m_document->symbolLine(open))
+                        > m_document->symbolLine(open)
+            )
             && ( ! m_conditions->argsOverIsRule(open)
-                || m_conditions->argsOver(open, items.size()));
+                || m_conditions->argsOver(open, items.size())
+            );
         const bool chainHeadFits =
-            column + textWidth(this->oneLine(first, open)) <= wrap;
+            column + textWidth(this->oneLine(first, open))
+                <= wrap;
         const bool chainTailFits = operators.size() == 1 && this->fits(
             textWidth(this->pad()) + 4,
             this->oneLine(operators.last(), last),
@@ -2331,7 +2339,8 @@ QByteArray FormatExpressionLayout::layoutChain(
     }
     const bool isComparison = comparisonRank(
         m_document->token(operators.first())
-    ) >= 0;
+    )
+        >= 0;
     const int compareStep = comparisonRank(m_document->token(operators.first()))
             >= 1 ? 1 : 0;
     int stepsIn = this->chainStepsIn(first, headLast, lead) + compareStep;
@@ -2430,7 +2439,9 @@ QByteArray FormatExpressionLayout::layoutChainRest(
         && ! m_conditions->joinsChain(first, last, operators);
     // Packs qualifying early operators onto line 1 when unsplit and
     // the head is one line.
-    if (keepsLeading && ! isBroken && ! afterClosingLine
+    if (keepsLeading
+        && ! isBroken
+        && ! afterClosingLine
         && ! head.contains('\n')
     ) {
         int end = 0;
@@ -3239,7 +3250,7 @@ QByteArray FormatExpressionLayout::listLines(
                     : this->oneLine(
                         items.at(k).first,
                         items.at(k).second
-                    ));
+                ));
             }
             const bool isLastGroup = at + size == items.size();
             const QByteArray comma = isLastGroup
@@ -3354,7 +3365,7 @@ QByteArray FormatExpressionLayout::listLines(
                     : this->oneLine(
                         items.at(last + 1).first,
                         items.at(last + 1).second
-                    ));
+                ));
             const QByteArray tail = nextIsLast ? layout.suffix
                                                : QByteArray(",");
             // Stops joining if adding the next item crosses `layout.limit`.
@@ -3438,7 +3449,8 @@ QByteArray FormatExpressionLayout::itemText(
             && startsWithStringLiteral(m_document, i);
         const bool keepsPadding = ! adjacentStrings && (end == STRING_LITERAL
             || closesEarlierLine(m_document, i - 1)
-            || startsWithStringLiteral(m_document, lineFirst));
+            || startsWithStringLiteral(m_document, lineFirst)
+        );
         steps << ! keepsPadding;
         lineFirst = i;
     }

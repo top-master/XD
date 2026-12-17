@@ -8,7 +8,8 @@ moveSuffix = keep-as-is
 [Structure]
 # Closes a condition that ends in a broken call right after the call's `)`.
 #compact = is-root ? always : (is-complex ? never : always)
-compact = is-root || is-condition ? always : never
+#compact = is-root || is-condition ? always : never
+compact = is-root ? always : never
 
 wrapArgsOver = is-signature ? 1 : 3
 

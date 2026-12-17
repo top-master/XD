@@ -391,7 +391,8 @@ QByteArray FormatConditionLayout::layoutPlain(
                     + 8
                     + textWidth(
                         layoutText(m_document, tighter.at(k), end)
-                    ) <= maximum;
+                    )
+                    <= maximum;
             }
             // Switches the split points to the tighter right-side operators.
             if (fits) {
@@ -422,7 +423,8 @@ QByteArray FormatConditionLayout::layoutPlain(
             && textWidth(m_document->codeSlice(
                 start,
                 m_document->symbols().at(leftOperators.first()).from
-            )) <= maximum;
+            ))
+                <= maximum;
         // Checks each wrapped left operand against `maximum`.
         const int leftOperatorsCount = leftOperators.size();
         for (int k = 0; k < leftOperatorsCount && fits; ++k) {
@@ -432,7 +434,8 @@ QByteArray FormatConditionLayout::layoutPlain(
                 + 8
                 + textWidth(
                     layoutText(m_document, leftOperators.at(k), end)
-                ) <= maximum;
+                )
+                <= maximum;
         }
         // Keeps the left operand whole when its wrapped lines overflow.
         if ( ! fits) {
@@ -676,7 +679,8 @@ QByteArray FormatConditionLayout::group(
             const bool joins = ! forced.contains(ops.at(k - 1))
                 && ! endsLine
                 && (limit == 0
-                    || onLine < limit)
+                    || onLine < limit
+                )
                 && ! isClosingLine(text.mid(text.lastIndexOf('\n') + 1))
                 && currentWidth
                     + op.size()
@@ -1029,9 +1033,11 @@ QList<QByteArray > FormatConditionLayout::headLines(
     const bool hasLogic = operands > 1;
     const bool splitAll = (hasLogic
             && limit > 0
-            && operands > limit)
+            && operands > limit
+        )
         || (forceSplit
-            && hasLogic);
+            && hasLogic
+        );
     const int step = continuationIndent(0);
     const bool pureGroup = m_document->token(first) == LPAREN
         && m_document->match(first) == last

@@ -705,8 +705,9 @@ void FormatDocument::appendComment(
     } else {
         // Marks non-empty `/**` and `/*!` blocks as `BlockDoc` comments.
         const bool doc = head.startsWith("/**") || head.startsWith("/*!");
-        comment.kind = doc && head != "/**/" ? FormatComment::BlockDoc
-                                             : FormatComment::Block;
+        comment.kind = doc
+            && head != "/**/"
+            ? FormatComment::BlockDoc : FormatComment::Block;
     }
     comment.trailing = previousCodeLine > 0
         && this->lineOf(symbol.from) == previousCodeLine;
@@ -909,7 +910,8 @@ void FormatDocument::analyzeScopes()
             const bool caseBrace = i > 0
                 && this->token(i - 1) == COLON
                 && (lineLead == CASE
-                    || lineLead == DEFAULT);
+                    || lineLead == DEFAULT
+                );
             const bool isSwitch = head == SWITCH;
             const int step = caseBrace
                 || scope == NamespaceScope

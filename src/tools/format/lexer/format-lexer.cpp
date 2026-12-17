@@ -14,7 +14,8 @@ inline bool isIdentStart(char c)
 {
     return (c >= 'a' && c <= 'z')
         || (c >= 'A'
-            && c <= 'Z')
+            && c <= 'Z'
+        )
         || c == '_'
         || c == '$'
         || static_cast<unsigned char >(c) >= 0x80;
@@ -34,9 +35,11 @@ inline bool isHexChar(char c)
 {
     return (c >= '0' && c <= '9')
         || (c >= 'a'
-            && c <= 'f')
+            && c <= 'f'
+        )
         || (c >= 'A'
-            && c <= 'F');
+            && c <= 'F'
+        );
 }
 
 inline bool matchKeywordLiteral(
@@ -1295,8 +1298,9 @@ QList<FormatComment > FormatLexer::scanComments(
                 // Classifies non-empty `/**` and `/*!` blocks as `BlockDoc`.
                 const bool doc = head.startsWith("/**")
                     || head.startsWith("/*!");
-                comment.kind = doc && head != "/**/" ? FormatComment::BlockDoc
-                                                     : FormatComment::Block;
+                comment.kind = doc
+                    && head != "/**/"
+                    ? FormatComment::BlockDoc : FormatComment::Block;
             }
             comment.trailing = previousCodeLine > 0
                 && symbol.lineNum == previousCodeLine;
