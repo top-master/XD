@@ -34,6 +34,21 @@
 */
 
 /*!
+    Builds the text of the tokens @a first up to @a last of @a document: as
+    the file spells it, or on one line under `[Structure] target = any`.
+*/
+static QByteArray layoutText(
+        const FormatDocument *document,
+        int first,
+        int last)
+{
+    const int offset = document->symbols().at(first).from;
+    return codeTargetAnyAt(document, offset)
+        ? oneLineTokens(document, first, last)
+        : sourceText(document, first, last);
+}
+
+/*!
     Builds a layout of the conditions of @a document; @a conditions decides,
     through `[Structure] wrapArgsAt`, whether a value may move below its `=`
     (see reachesWrapArgsAt()).
@@ -375,7 +390,7 @@ QByteArray FormatConditionLayout::layoutPlain(
                 fits = indent
                     + 8
                     + textWidth(
-                        sourceText(m_document, tighter.at(k), end)
+                        layoutText(m_document, tighter.at(k), end)
                     ) <= maximum;
             }
             // Switches the split points to the tighter right-side operators.
@@ -416,7 +431,7 @@ QByteArray FormatConditionLayout::layoutPlain(
             fits = indent
                 + 8
                 + textWidth(
-                    sourceText(m_document, leftOperators.at(k), end)
+                    layoutText(m_document, leftOperators.at(k), end)
                 ) <= maximum;
         }
         // Keeps the left operand whole when its wrapped lines overflow.
@@ -427,9 +442,9 @@ QByteArray FormatConditionLayout::layoutPlain(
     QByteArray text = "(";
     // Emits each tighter left operand on a line of its own.
     if (leftOperators.isEmpty()) {
-        text += sourceText(m_document, open + 1, found.first() - 1);
+        text += layoutText(m_document, open + 1, found.first() - 1);
     } else {
-        text += sourceText(
+        text += layoutText(
             m_document,
             open + 1,
             leftOperators.first() - 1
@@ -439,14 +454,14 @@ QByteArray FormatConditionLayout::layoutPlain(
             const int end = k + 1 < leftOperators.size()
                 ? leftOperators.at(k + 1) - 1 : found.first() - 1;
             text += "\n" + pad
-                + sourceText(m_document, leftOperators.at(k), end);
+                + layoutText(m_document, leftOperators.at(k), end);
         }
     }
     // Appends each continuation segment indented 8 columns past the keyword.
     const int foundCount = found.size();
     for (int f = 0; f < foundCount; ++f) {
         const int last = f + 1 < found.size() ? found.at(f + 1) - 1 : close - 1;
-        text += "\n" + pad + sourceText(m_document, found.at(f), last);
+        text += "\n" + pad + layoutText(m_document, found.at(f), last);
     }
     return text + "\n" + QByteArray(indent, ' ') + ")";
 }
@@ -666,7 +681,7 @@ QByteArray FormatConditionLayout::group(
                 && currentWidth
                     + op.size()
                     + 2
-                    + textWidth(sourceText(m_document, first, last))
+                    + textWidth(layoutText(m_document, first, last))
                     + after
                         <= wrapColumn(
                             m_document,
@@ -700,7 +715,7 @@ QByteArray FormatConditionLayout::group(
             ? this->operators(start, last) : QList<int >();
         const bool isNested = ! nestedOps.isEmpty();
         const bool fits = operandColumn
-            + textWidth(sourceText(m_document, first, last))
+            + textWidth(layoutText(m_document, first, last))
             + 1
             + after
                 <= wrapColumn(
@@ -791,7 +806,7 @@ QByteArray FormatConditionLayout::atom(
         bool *isComplex
     ) const
 {
-    const QByteArray text = sourceText(m_document, first, last);
+    const QByteArray text = layoutText(m_document, first, last);
     const bool isParenthesized = m_document->token(first) == LPAREN
         && m_document->match(first) == last;
     // Marks parenthesized operands complex so the enclosing
@@ -829,7 +844,7 @@ QByteArray FormatConditionLayout::atom(
         // or relational operators still exceeds `wrapMax`.
         if (comparisons.size() == 1
             && conditionRank(m_document->token(comparisons.first())) <= 4
-            && continuationIndent(indent) + textWidth(sourceText(
+            && continuationIndent(indent) + textWidth(layoutText(
                 m_document,
                 comparisons.first(),
                 last
@@ -837,7 +852,7 @@ QByteArray FormatConditionLayout::atom(
                 > wrapMaxAt(m_document, offset)
         ) {
             const int comparison = comparisons.first();
-            const QByteArray head = sourceText(
+            const QByteArray head = layoutText(
                 m_document,
                 first,
                 comparison
@@ -887,9 +902,9 @@ QByteArray FormatConditionLayout::atom(
 
     // Tries the conditional's breaks in their shared order; a parenthesized
     // operand then closes on a line of its own.
-    const QByteArray head = sourceText(m_document, first, question - 1);
-    const QByteArray middle = sourceText(m_document, question, colon - 1);
-    const QByteArray tail = sourceText(m_document, colon, innerLast);
+    const QByteArray head = layoutText(m_document, first, question - 1);
+    const QByteArray middle = layoutText(m_document, question, colon - 1);
+    const QByteArray tail = layoutText(m_document, colon, innerLast);
     const FormatFileConfig &fileConfig = m_document->configAt(offset);
     const QList<QByteArray > lines = ternaryLines(
         head,
@@ -994,7 +1009,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
         bool forceSplit
     ) const
 {
-    const QByteArray text = sourceText(m_document, first, last);
+    const QByteArray text = layoutText(m_document, first, last);
     int operands = 1;
     // Counts top-level `&&` and `||` operands while stepping over calls.
     for (int token = first; token <= last; ++token) {
@@ -1071,7 +1086,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
             && m_document->token(rhsFirst) == LPAREN
             && m_document->match(rhsFirst) == last
         ) {
-            const QByteArray prefix = sourceText(
+            const QByteArray prefix = layoutText(
                 m_document,
                 first,
                 rhsFirst - 1
@@ -1208,7 +1223,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
         if (logicalSplit
             && ! hasLogicalOperator(m_document, partFirst, partLast)
         ) {
-            const QByteArray partText = sourceText(
+            const QByteArray partText = layoutText(
                 m_document,
                 partFirst,
                 partLast

@@ -1332,7 +1332,8 @@ bool matches()
 {
     return acceptsToken(next)
         || ((next == DOT || next == ARROW)
-            && hasJoinedExpression(document, before))
+            && hasJoinedExpression(document, before)
+        )
         || document->token(before) == EQ;
 }
 
@@ -1975,7 +1976,8 @@ void inspect()
             && table->row(pointer) != UNUSED
             && registry->symbolPositionOf(
                 registry->symbolLine(previousPointerValue)
-            ) != total;
+            )
+                != total;
     }
 }
 // CASE	declaration-block-comments.cpp

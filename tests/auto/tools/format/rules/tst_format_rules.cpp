@@ -4711,8 +4711,8 @@ void tst_FormatRules::testRequestedLayout_shouldFollowPreferences()
         "void f()\n"
         "{\n"
         "    if (a) {\n"
-        "        const bool inFunction =\n"
-        "            source->scopeOf(i) == FormatDocument::FunctionScope\n"
+        "        const bool inFunction = source->scopeOf(i)\n"
+        "                == FormatDocument::FunctionScope\n"
         "            || source->scopeOf(i) == FormatDocument::BlockScope;\n"
         "    }\n"
         "}\n"
@@ -4805,11 +4805,11 @@ void tst_FormatRules::testRequestedLayout_shouldFollowPreferences()
             "    if (x) {\n"
             "        const bool a = (callFunction(\n"
             "            alphaLongName\n"
-            "            ))\n"
+            "        ))\n"
             "            || other;\n"
             "        const bool b = (array[(alpha\n"
             "            && beta)\n"
-            "            ])\n"
+            "        ])\n"
             "            || other;\n"
             "    }\n" "}\n")
     );
@@ -6653,7 +6653,7 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                    > wrapMaxAt(source, from);\n"
                 "    }\n}\n"
         );
-    QTest::newRow("operator-wrap moves fitting comparison below = before breaking at >")
+    QTest::newRow("operator-wrap keeps a fitting comparison on the = line before breaking at >")
         << QString(QLL("line-join,operator-wrap"))
         << QString(QLL("a.cpp"))
         << QByteArray(
@@ -6664,8 +6664,8 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// wrapArgsAt = spaceUsed > 40%\n// ```\n"
                 "void f()\n{\n    if (ok) {\n"
-                "        const bool argumentsBelow =\n"
-                "            source->symbolLine(arguments.first().first) > line;\n"
+                "        const bool argumentsBelow = source->symbolLine(arguments.first().first)\n"
+                "                > line;\n"
                 "    }\n}\n"
         );
     QTest::newRow("args-wrap breaks late single-arg wrapper call when inner call exceeds wrapBegin")
@@ -7008,7 +7008,8 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            && (fileConfig.wrapArgsOverCondition.isEmpty()\n"
                 "                ? isBrace\n"
                 "                    || (endsInChain\n"
-                "                        && ( ! isSplit || argumentsBelow))\n"
+                "                        && ( ! isSplit || argumentsBelow)\n"
+                "                    )\n"
                 "                    || over\n"
                 "                    || reachesWrapArgsAt(source, &conditions, i)\n"
                 "                : over);\n"
@@ -7087,10 +7088,10 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
         << QByteArray(
             "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
                 "void f()\n{\n"
-                "        start = (before == RPAREN\n"
-                "                || before == RBRACK)\n"
-                "            && opener >= 0\n"
-                "            ? opener : start - 1;\n"
+                "    start = (before == RPAREN\n"
+                "            || before == RBRACK)\n"
+                "        && opener >= 0\n"
+                "        ? opener : start - 1;\n"
                 "}\n"
         );
     QTest::newRow("args-wrap keeps fitting logical argument inline under target=any")
@@ -8120,6 +8121,182 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "            }\n        }\n    }\n"
                 "}\n"
         );
+    QTest::newRow("ternary-wrap keeps a wrapped condition's ternary on its own line")
+        << QString(QLL("line-join,ternary-wrap,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    const QByteArray lead = isLogicalOperator(m_document->token(\n"
+                "        operators.first()\n"
+                "    ))\n"
+                "        && textWidth(leadOneLine)\n"
+                "            <= wrapMaxAt(m_document, m_document->symbols().at(open).from)\n"
+                "        ? leadOneLine : this->layout(open + 1, leadLast, column + 1, 0);\n"
+                "}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    const QByteArray lead = isLogicalOperator(m_document->token(\n"
+                "        operators.first()\n"
+                "    ))\n"
+                "        && textWidth(leadOneLine)\n"
+                "            <= wrapMaxAt(m_document, m_document->symbols().at(open).from)\n"
+                "        ? leadOneLine : this->layout(open + 1, leadLast, column + 1, 0);\n"
+                "}\n");
+    QTest::newRow("compact keeps a condition group's close inline under is-condition")
+        << QString(QLL("line-join,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root || is-condition ? always : never\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const bool isOperand = (isCondition && ! isLogicalOperator(leading)) || isComparison;\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root || is-condition ? always : never\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const bool isOperand = (isCondition\n"
+                "                        && ! isLogicalOperator(leading))\n"
+                "                    || isComparison;\n"
+                "            }\n        }\n    }\n}\n");
+    QTest::newRow("compact=never closes a condition group on its own line")
+        << QString(QLL("line-join,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = never\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const bool isOperand = (isCondition && ! isLogicalOperator(leading)) || isComparison;\n"
+                "            }\n        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = never\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n            if (c) {\n"
+                "                const bool isOperand = (isCondition\n"
+                "                        && ! isLogicalOperator(leading)\n"
+                "                    )\n"
+                "                    || isComparison;\n"
+                "            }\n        }\n    }\n}\n");
+    QTest::newRow("compact closes an inner condition group under is-condition")
+        << QString(
+            QLL("line-join,condition-wrap,condition-close,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root || is-condition ? always : never\n// ```\n"
+                "void f()\n{\n"
+                "    if (first < 1\n"
+                "        || ( ! isLeadingOperator(source->token(first))\n"
+                "            && ! closingLine\n"
+                "        )\n"
+                "        || source->isDirectiveLine(line)\n"
+                "        || source->symbolEndLine(first - 1) >= line\n"
+                "    ) {\n"
+                "        break;\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// compact = is-root || is-condition ? always : never\n// ```\n"
+                "void f()\n{\n"
+                "    if (first < 1\n"
+                "        || ( ! isLeadingOperator(source->token(first))\n"
+                "            && ! closingLine)\n"
+                "        || source->isDirectiveLine(line)\n"
+                "        || source->symbolEndLine(first - 1) >= line\n"
+                "    ) {\n"
+                "        break;\n"
+                "    }\n}\n");
+    // IMPORTANT: the over-indented base line in the input below is the target
+    // of this test; the base padding must be corrected before its content.
+    QTest::newRow("continuation-indent fixes an over-indented assignment base before padding its content")
+        << QString(QLL("line-join,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    if (ok) {\n"
+                "                    const bool eachOperandOnLine = ! firstOperandOverflows\n"
+                "                        && ! valueOperators.isEmpty()\n"
+                "                        && isLogicalOperator(\n"
+                "                            m_document->token(valueOperators.first()))\n"
+                "                        && valueOperators.size() + 1\n"
+                "                                > m_conditions->conditionsLimit(\n"
+                "                                    assignment + 1,\n"
+                "                                    valueOperators.size() + 1\n"
+                "                                );\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    if (ok) {\n"
+                "        const bool eachOperandOnLine = ! firstOperandOverflows\n"
+                "            && ! valueOperators.isEmpty()\n"
+                "            && isLogicalOperator(m_document->token(valueOperators.first()))\n"
+                "            && valueOperators.size() + 1\n"
+                "                    > m_conditions->conditionsLimit(\n"
+                "                        assignment + 1,\n"
+                "                        valueOperators.size() + 1\n"
+                "                    );\n"
+                "    }\n}\n");
+    QTest::newRow("wrapConditionsOver=1 breaks a nested group when compact=always")
+        << QString(QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = always\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            const bool wordComma = before == QLatin1Char(',') && (isTrue || isFalse) != QLL('false') && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;\n"
+                "        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = always\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            const bool wordComma = before == QLatin1Char(',')\n"
+                "                && (isTrue\n"
+                "                    || isFalse)\n"
+                "                    != QLL('false')\n"
+                "                && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;\n"
+                "        }\n    }\n}\n");
+    QTest::newRow("wrapConditionsOver=1 breaks a nested group when compact=never")
+        << QString(QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = never\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            const bool wordComma = before == QLatin1Char(',') && (isTrue || isFalse) != QLL('false') && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;\n"
+                "        }\n    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = never\n// ```\n"
+                "void f()\n{\n    if (a) {\n        if (b) {\n"
+                "            const bool wordComma = before == QLatin1Char(',')\n"
+                "                && (isTrue\n"
+                "                    || isFalse\n"
+                "                )\n"
+                "                    != QLL('false')\n"
+                "                && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;\n"
+                "        }\n    }\n}\n");
+    QTest::newRow("operator-wrap wraps a comparison on the assignment head before moving it below =")
+        << QString(QLL("line-join,operator-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    if (true) {\n"
+                "        const bool leadsWithCall = m_document->token(operators.first() - 1) == RPAREN && m_document->match(operators.first() - 1) > first && ! this->fits(column, text, trailing, first);\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n// ```\n"
+                "void f()\n{\n"
+                "    if (true) {\n"
+                "        const bool leadsWithCall = m_document->token(operators.first() - 1)\n"
+                "                == RPAREN\n"
+                "            && m_document->match(operators.first() - 1) > first\n"
+                "            && ! this->fits(column, text, trailing, first);\n"
+                "    }\n}\n");
 }
 
 /// Formats each row's input as the file named in the row, of a project with

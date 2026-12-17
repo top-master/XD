@@ -153,16 +153,30 @@ struct BreakProfile
 {
     int logical;
     int ternary;
+    int comparison;
     int arguments;
     bool wraps;
 };
+
+/*!
+    Tells whether @a line starts with a comparison operator.
+*/
+static bool beginsWithComparison(const QByteArray &line)
+{
+    return line.startsWith("==")
+        || line.startsWith("!=")
+        || line.startsWith("<=")
+        || line.startsWith(">=")
+        || line.startsWith("< ")
+        || line.startsWith("> ");
+}
 
 static BreakProfile breakProfile(
         const QByteArray &text,
         int firstWidth,
         int wrap)
 {
-    BreakProfile profile = {0, 0, 0, false};
+    BreakProfile profile = {0, 0, 0, 0, false};
     const QList<QByteArray > lines = text.split('\n');
     for (int l = 0; l < lines.size(); ++l) {
         const QByteArray line = lines.at(l);
@@ -179,6 +193,8 @@ static BreakProfile breakProfile(
             )
         ) {
             ++profile.ternary;
+        } else if (l > 0 && beginsWithComparison(trimmed)) {
+            ++profile.comparison;
         }
         if ((l == 0 ? firstWidth : 0) + textWidth(line) > wrap) {
             profile.wraps = true;
@@ -669,15 +685,14 @@ QByteArray FormatExpressionLayout::layout(
         // head and breaks at its operators, even when moving below `=` would
         // take fewer lines; an operand that does not fit the head still
         // moves the value below the `=`.
-                    const bool eachOperandOnLine = ! firstOperandOverflows
-                        && ! valueOperators.isEmpty()
-                        && isLogicalOperator(
-                            m_document->token(valueOperators.first()))
-                        && valueOperators.size() + 1
-                                > m_conditions->conditionsLimit(
-                                    assignment + 1,
-                                    valueOperators.size() + 1
-                                );
+        const bool eachOperandOnLine = ! firstOperandOverflows
+            && ! valueOperators.isEmpty()
+            && isLogicalOperator(m_document->token(valueOperators.first()))
+            && valueOperators.size() + 1
+                    > m_conditions->conditionsLimit(
+                        assignment + 1,
+                        valueOperators.size() + 1
+                    );
 
         // Moves the value one step below an `=` that stands at or past
         // `wrapArgsAt`, or whose first operand does not fit on its line, when
@@ -737,9 +752,21 @@ QByteArray FormatExpressionLayout::layout(
             const bool keepsArguments = movedBreaks.arguments
                     >= valueBreaks.arguments
                 || movedBreaks.wraps;
+            // A comparison break in place is preferred while the first line
+            // of the value fits after the `=`.
+            const int valueFirstBreak = value.indexOf('\n');
+            const bool firstLineFits = endColumn
+                + 1
+                + textWidth(
+                    valueFirstBreak < 0 ? value
+                                        : value.left(valueFirstBreak)
+                ) <= wrapMax;
             const bool keepsPreferredBreaks = movedBreaks.logical
                     >= valueBreaks.logical
                 && movedBreaks.ternary >= valueBreaks.ternary
+                && ( ! firstLineFits
+                    || movedBreaks.comparison >= valueBreaks.comparison
+                )
                 && keepsArguments;
             if ( ! valueHeadFits
                 && keepsPreferredBreaks
@@ -784,8 +811,8 @@ QByteArray FormatExpressionLayout::layout(
     ) {
         // Takes the call before the first member access when that call does
         // not fit its line, else the one before the second member access.
-        const bool leadsWithCall =
-            m_document->token(operators.first() - 1) == RPAREN
+        const bool leadsWithCall = m_document->token(operators.first() - 1)
+                == RPAREN
             && m_document->match(operators.first() - 1) > first
             && ! this->fits(
                 column,
@@ -1861,10 +1888,31 @@ bool FormatExpressionLayout::logicalGroupNeedsBreak(
         --innerLast;
     }
     const QList<int > ops = this->chainOperators(innerFirst, innerLast);
-    // Skips groups whose top-level operator is not `&&` or `||`.
+    // Looks for a parenthesized logical group inside another operator chain.
     if (ops.isEmpty()
         || ! isLogicalOperator(m_document->token(ops.first()))
     ) {
+        int sliceFirst = innerFirst;
+        const int opsCount = ops.size();
+        for (int k = 0; k <= opsCount; ++k) {
+            const int sliceLast = k < opsCount ? ops.at(k) - 1 : innerLast;
+            int start = sliceFirst;
+            while (start < sliceLast
+                && m_document->token(start) == NOT
+            ) {
+                ++start;
+            }
+            if (start < sliceLast
+                && m_document->token(start) == LPAREN
+                && m_document->match(start) == sliceLast
+                && this->logicalGroupNeedsBreak(start, sliceLast, column)
+            ) {
+                return true;
+            }
+            if (k < opsCount) {
+                sliceFirst = ops.at(k) + 1;
+            }
+        }
         return false;
     }
     const QString per = conditionsPerAt(m_document, offset);
@@ -2281,8 +2329,16 @@ QByteArray FormatExpressionLayout::layoutChain(
     if (rest.isEmpty()) {
         return lead;
     }
+    const bool isComparison = comparisonRank(
+        m_document->token(operators.first())
+    ) >= 0;
     const int compareStep = comparisonRank(m_document->token(operators.first()))
             >= 1 ? 1 : 0;
+    int stepsIn = this->chainStepsIn(first, headLast, lead) + compareStep;
+    // A comparison after a closing line starts one step past the operand.
+    if (isComparison && endsWithClosingLine(lead)) {
+        stepsIn = qMax(1, stepsIn);
+    }
     return lead + this->layoutChainRest(
         first,
         last,
@@ -2290,7 +2346,7 @@ QByteArray FormatExpressionLayout::layoutChain(
         column,
         trailing,
         ! (forceMath && isMathOperator(m_document->token(operators.first()))),
-        this->chainStepsIn(first, headLast, lead) + compareStep,
+        stepsIn,
         true,
         lead,
         forceMath
@@ -2372,9 +2428,11 @@ QByteArray FormatExpressionLayout::layoutChainRest(
     );
     const bool builderChain = isMemberChain
         && ! m_conditions->joinsChain(first, last, operators);
-    // Packs qualifying early operators onto line 1 when unsplit
-    // and not after `)`.
-    if (keepsLeading && ! isBroken && ! afterClosingLine) {
+    // Packs qualifying early operators onto line 1 when unsplit and
+    // the head is one line.
+    if (keepsLeading && ! isBroken && ! afterClosingLine
+        && ! head.contains('\n')
+    ) {
         int end = 0;
         // Advances `end` across operators that satisfy `wrapChainAt` and fit.
         const int operatorsCount = operators.size();
@@ -2541,6 +2599,7 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                         || operatorsInMiddleAt(m_document, offset)
                     )
                     && ! isLogicalOperator(m_document->token(group.first()))
+                    && comparisonRank(m_document->token(group.first())) < 0
                     && width + space.size() + textWidth(line) + tail <= wrapMax
                 ) {
                     text += space + line;
@@ -2585,6 +2644,7 @@ QByteArray FormatExpressionLayout::layoutChainRest(
                     )
                 )
                 && ! isLogicalOperator(m_document->token(op))
+                && comparisonRank(m_document->token(op)) < 0
             ) {
                 const int operatorColumn = lastLineWidth(head + text)
                     + space.size();
@@ -2738,6 +2798,33 @@ int FormatExpressionLayout::chainStepsIn(
 }
 
 /*!
+    Builds the shallowest indent of the lines after the first in @a text,
+    or @a fallback when @a text has one line.
+*/
+static int laterLineIndent(
+        const QByteArray & text,
+        int fallback)
+{
+    const QList<QByteArray > lines = text.split('\n');
+    int indent = -1;
+    const int linesCount = lines.size();
+    for (int i = 1; i < linesCount; ++i) {
+        const QByteArray line = lines.at(i);
+        if (line.trimmed().isEmpty()) {
+            continue;
+        }
+        int width = 0;
+        while (width < line.size() && line.at(width) == ' ') {
+            ++width;
+        }
+        if (indent < 0 || width < indent) {
+            indent = width;
+        }
+    }
+    return indent < 0 ? fallback : indent;
+}
+
+/*!
     Builds the text of the parenthesized group whose `(` is at @p open and
     whose `)` is at @p close, written from the column @p column with
     @p trailing more columns after it: one line when it fits, else its chain
@@ -2844,12 +2931,8 @@ QByteArray FormatExpressionLayout::layoutGroup(
         operators.first()
     ))
         && textWidth(leadOneLine)
-            <= wrapMaxAt(m_document, m_document->symbols().at(open).from) ? leadOneLine : this->layout(
-                open + 1,
-                leadLast,
-                column + 1,
-                0
-            );
+            <= wrapMaxAt(m_document, m_document->symbols().at(open).from)
+        ? leadOneLine : this->layout(open + 1, leadLast, column + 1, 0);
     m_paddingLevel -= leadPad;
     const QByteArray group = '('
         + lead
@@ -2866,20 +2949,16 @@ QByteArray FormatExpressionLayout::layoutGroup(
         );
     const Token firstOperator = m_document->token(operators.first());
     const Token afterClose = m_document->token(close + 1);
-    // Keeps closing `)` inline on logical or ternary-head groups when it fits;
-    // `compact = always` also joins a `)` the source put on its own line.
+    // Keeps closing `)` inline on logical or ternary-head groups when it fits
+    // and `compact` allows it; `compact = never` closes on a line of its own.
     if (isLogicalOperator(firstOperator)
         && (isLogicalOperator(afterClose)
+            || comparisonRank(afterClose) >= 0
             || afterClose == RPAREN
             || afterClose == QUESTION
             || afterClose == SEMIC
         )
-        && (compactAlwaysAt(
-            m_document,
-            m_document->symbols().at(open).from)
-            || m_document->symbolEndLine(close - 1)
-                == m_document->symbolLine(close)
-        )
+        && compactAlwaysAt(m_document, m_document->symbols().at(open).from)
         && lastLineWidth(group) + 1 + trailing <= wrapMax
     ) {
         return group + ')';
@@ -2889,9 +2968,21 @@ QByteArray FormatExpressionLayout::layoutGroup(
         close,
         this->pad()
     );
-    // A group followed by a chain operator keeps the operator's step.
+    // A group followed by a chain operator keeps the operator's step, one
+    // step less than the content lines the group laid out.
     if (isBinaryOperator(m_document->token(close + 1))) {
-        closingBracketIndent(m_document, close, &closingPad);
+        const int contentIndent = laterLineIndent(group, -1);
+        if (contentIndent >= continuationIndent(0)) {
+            closingPad = QByteArray(
+                contentIndent - continuationIndent(0),
+                ' '
+            );
+        } else {
+            QByteArray indented;
+            if (closingBracketIndent(m_document, close, &indented)) {
+                closingPad = indented;
+            }
+        }
     }
     return group + "\n" + closingPad + ')';
 }

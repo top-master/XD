@@ -411,10 +411,13 @@ bool isClosingLine(const QByteArray & text)
 }
 
 /*!
-    Builds the indent one step past the line that opened the outermost
-    bracket in the closing run on @a firstClose's line. Returns false for a
-    function-call closer, a control header closer, a brace closer, or an
-    unpaired bracket. Sets @a indent and optionally @a lastClose on success.
+    Builds the indent one step less than the content lines inside the group
+    whose outermost closing bracket in the run on @a firstClose's line is at
+    @a lastClose: the indent the line that opened the group has, or the
+    content's step less one. Returns false for a function-call closer, a
+    control header closer, a brace closer, an unpaired bracket, or a group
+    whose content lines are not in @a document. Sets @a indent and optionally
+    @a lastClose on success.
 */
 bool closingBracketIndent(
         const FormatDocument *document,
@@ -456,9 +459,29 @@ bool closingBracketIndent(
     if (control || callClose) {
         return false;
     }
+    // Measures the shallowest content line inside the group.
+    int contentIndent = -1;
+    const int openLine = document->symbolLine(open);
+    for (int l = openLine + 1; l < line; ++l) {
+        const int lead = document->firstSymbolOfLine(l);
+        if (lead <= open || lead >= last
+            || document->isDirectiveLine(l)
+        ) {
+            continue;
+        }
+        const int width = textWidth(document->indentOf(l));
+        if (contentIndent < 0 || width < contentIndent) {
+            contentIndent = width;
+        }
+    }
+    if (contentIndent < continuationIndent(0)) {
+        return false;
+    }
     if (indent) {
-        *indent = document->indentOf(document->symbolLine(open))
-            + continuationPad(0);
+        *indent = QByteArray(
+            contentIndent - continuationIndent(0),
+            ' '
+        );
     }
     return true;
 }
@@ -2224,7 +2247,10 @@ bool findWholeStatement(
                 ) {
                     return false;
                 }
-                *last = document->lastSymbolOfLine(document->symbolEndLine(i));
+                *last = qMax(
+                    *last,
+                    document->lastSymbolOfLine(document->symbolEndLine(i))
+                );
             }
             continue;
         }

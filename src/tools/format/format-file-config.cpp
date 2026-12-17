@@ -1075,14 +1075,14 @@ int FormatFileConfig::countOf(const QVariant & count)
                 qint64(std::numeric_limits<int >::min()),
                 numbers.first(),
                 qint64(std::numeric_limits<int >::max())
-                ));
+            ));
         }
     }
     return int(qBound(
         qreal(std::numeric_limits<int >::min()),
         count.toDouble(),
         qreal(std::numeric_limits<int >::max())
-        ));
+    ));
 }
 
 /*!

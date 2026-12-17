@@ -58,6 +58,9 @@ FormatScopeConditions::FormatScopeConditions(const FormatDocument *document)
     * `is-definition`, also spelled `is-def`: the same, and its `)` leads
       to a `{` body, or to a `:` initializer list before one;
     * `is-root`: the token is a control head or its direct opening `(`;
+    * `is-condition`: the token lies in a condition: it is a control head,
+      its `(`, or any token inside a control statement's condition or a
+      parenthesized group of `&&`/`||` operands;
     * `is-complex`: the condition group holds parenthesized operands,
       a ternary, or multi-line or wrapped comparisons;
     * `is-chain-complex`: the member chain has three or more member steps,
@@ -80,6 +83,7 @@ QStringList FormatScopeConditions::names()
         << QString(QLL("is-decl"))
         << QString(QLL("is-def"))
         << QString(QLL("is-root"))
+        << QString(QLL("is-condition"))
         << QString(QLL("is-complex"))
         << QString(QLL("is-chain-complex"));
 }
@@ -600,6 +604,77 @@ static bool isRootConditionToken(
     return false;
 }
 
+/*!
+    Tells whether the parenthesized group at @a open of @a document holds a
+    condition: it is the condition of an `if`, `while`, `for`, or `switch`,
+    or holds top-level `&&` or `||` operands.
+*/
+static bool isConditionGroupAt(
+        const FormatDocument *document,
+        int open)
+{
+    if (open < 0 || open >= document->symbols().size()
+        || document->token(open) != LPAREN
+    ) {
+        return false;
+    }
+    const int close = document->match(open);
+    if (close <= open + 1) {
+        return false;
+    }
+    if (open > 0 && isControlKeyword(document->token(open - 1))) {
+        return true;
+    }
+    int depth = 0;
+    for (int k = open + 1; k < close; ++k) {
+        const Token token = document->token(k);
+        if (token == LPAREN || token == LBRACK || token == LBRACE) {
+            ++depth;
+        } else if (isClosingBracket(token)) {
+            --depth;
+        } else if (depth == 0 && isLogicalOperator(token)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*!
+    Tells whether @a token of @a document sits in a condition: at a control
+    head or its `(`, or inside a condition group (see isConditionGroupAt()).
+*/
+static bool isConditionToken(
+        const FormatDocument *document,
+        int token)
+{
+    if (token < 0 || token >= document->symbols().size()) {
+        return false;
+    }
+    if (isRootConditionToken(document, token)) {
+        return true;
+    }
+    for (int k = token; k >= 0; --k) {
+        const Token current = document->token(k);
+        if (k < token
+            && (current == RPAREN || current == RBRACK)
+            && document->match(k) >= 0
+        ) {
+            k = document->match(k);
+            continue;
+        }
+        if (current == LPAREN
+            && document->match(k) > token
+            && isConditionGroupAt(document, k)
+        ) {
+            return true;
+        }
+        if (current == LBRACE || current == RBRACE) {
+            break;
+        }
+    }
+    return false;
+}
+
 static bool hasTernaryInSpan(
         const FormatDocument *document,
         int first,
@@ -739,6 +814,11 @@ bool FormatScopeConditions::nameHolds(
     if (name == QLL("isRoot")) {
         *value = isRoot ? *isRoot
                         : isRootConditionToken(this->m_document, token);
+        return true;
+    }
+    // Checks whether `token` lies in a condition group.
+    if (name == QLL("isCondition")) {
+        *value = isConditionToken(this->m_document, token);
         return true;
     }
     // Resolves `isComplex`, honoring any layout-pass override

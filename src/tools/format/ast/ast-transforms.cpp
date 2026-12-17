@@ -3097,6 +3097,45 @@ void collectWrapTernaries(
             const int end = statementEnd(source, first);
             int question = -1;
             int colon = -1;
+            // Lays out anew a ternary whose `?` and `:` line-join left on
+            // one overflowing line after a wrapped condition.
+            if (end > last
+                && source->token(end) == SEMIC
+                && codeTargetAnyAt(source, source->symbols().at(first).from)
+                && findTernary(source, first, end - 1, &question, &colon)
+                && source->symbolLine(question) > line
+                && source->symbolLine(question) == source->symbolLine(colon)
+                && textWidth(source->codeLineText(source->symbolLine(question)))
+                    > wrapMaxAt(
+                        source,
+                        source->lineStart(source->symbolLine(question))
+                    )
+                && ! source->hasProtectedCommentBetween(
+                    source->symbols().at(first).from,
+                    source->symbolEnd(end))
+                && ! source->spansDirective(
+                    source->symbols().at(first).from,
+                    source->symbolEnd(end))
+            ) {
+                const int indent = textWidth(source->indentOf(line));
+                FormatExpressionLayout exprLayout(
+                    source,
+                    &conditions,
+                    indent
+                );
+                const QByteArray laid = exprLayout.layout(
+                    first,
+                    end - 1,
+                    indent,
+                    1
+                );
+                const int from = source->symbols().at(first).from;
+                const int to = source->symbols().at(end).from;
+                if (laid != source->codeSlice(from, to)) {
+                    addSingleSpan(source, from, to, laid, out, true);
+                }
+                continue;
+            }
             // Normalizes indentation before `?` and `:` across split ternaries,
             // breaks a `?` that line-join put back on the head's line, and
             // gives each branch a line when `joinTernary` is off.
@@ -3366,7 +3405,7 @@ void collectWrapTernaries(
         const int ternaryIndent = qMax(indent, continuationIndent(0));
         const int ternaryOffset = source->symbols().at(first).from;
         const FormatFileConfig &fileConfig = source->configAt(ternaryOffset);
-        const QList<QByteArray > lines = ternaryLines(
+        QList<QByteArray > lines = ternaryLines(
             sourceText(source, first, question - 1),
             sourceText(source, question, colon - 1),
             sourceText(source, colon, last - 1),
@@ -3386,9 +3425,26 @@ void collectWrapTernaries(
             first,
             question - 1
         );
-        const QList<QByteArray > head = lines.first() == originalHead
+        QList<QByteArray > head = lines.first() == originalHead
             ? layout.layoutHead(first, question - 1, indent)
             : QList<QByteArray >() << lines.first();
+        // A condition that breaks over lines gives the branches their line,
+        // even when the condition and `?` fit on one line.
+        if (lines.first() != originalHead) {
+            const QList<QByteArray > splitHead = layout.layoutHead(
+                first,
+                question - 1,
+                indent
+            );
+            if (splitHead.size() > 1) {
+                head = splitHead;
+                lines = QList<QByteArray >() << originalHead
+                    << continuationPad(ternaryIndent)
+                        + sourceText(source, question, colon - 1)
+                        + ' '
+                        + sourceText(source, colon, last - 1);
+            }
+        }
         QByteArray text;
         // Joins formatted head lines onto the opening output buffer `text`.
         const int headCount = head.size();
@@ -5697,6 +5753,69 @@ void collectQualifyMembers(
     }
 }
 
+/*!
+    Gives every statement line under `[Structure] target = any` the padding
+    its recorded level asks for, before the rules that wrap the content use
+    the line's indent as their base.
+*/
+void collectStatementIndents(
+        const FormatDocument *source,
+        SpanList *out)
+{
+    const int symbolEnd = source->symbols().size();
+    for (int index = 0; index < symbolEnd; ++index) {
+        const int line = source->symbolLine(index);
+        if (source->firstSymbolOfLine(line) != index) {
+            continue;
+        }
+        const Token lead = source->token(index);
+        const Token before = index > 0 ? source->token(index - 1) : NOTOKEN;
+        const bool labelColon = before == COLON
+            && (source->isAccessLabel(index - 1)
+                || isCaseLabelColon(source, index - 1));
+        const bool startsStatement = before == SEMIC
+            || before == LBRACE
+            || before == RBRACE
+            || labelColon;
+        const bool access = isAccessLabelLine(source, index);
+        const bool skips = ! startsStatement
+            || source->groupDepth(index) > 0
+            || source->scopeOf(index) == FormatDocument::InitScope
+            || source->isDirectiveLine(line)
+            || isLeadingOperator(lead)
+            || lead == RBRACE
+            || lead == RPAREN
+            || lead == RBRACK
+            || lead == DOT
+            || lead == ARROW
+            || lead == QUESTION
+            || lead == COLON
+            || lead == COMMA;
+        if (skips) {
+            continue;
+        }
+        const int from = source->symbols().at(index).from;
+        if ( ! codeTargetAnyAt(source, from)) {
+            continue;
+        }
+        const QByteArray proper = source->configAt(from).padding.repeated(
+            qMax(0, source->paddingLevel(index))
+        );
+        const QByteArray current = source->indentOf(line);
+        if (current == proper) {
+            continue;
+        }
+        const int lineStartOffset = source->lineStart(line);
+        addSingleSpan(
+            source,
+            lineStartOffset,
+            lineStartOffset + current.size(),
+            proper,
+            out
+        );
+    }
+}
+
 // ```
 // // Before:
 // if (a
@@ -5759,10 +5878,6 @@ void collectContinuationIndentAndExpandBodies(
                 || before == RBRACE
                 || labelColon;
             const bool access = isAccessLabelLine(source, index);
-            const bool label = lead == CASE || lead == DEFAULT || access;
-            // A multi-line statement keeps its first line with its
-            // continuation layout, which the expression rules own.
-            const int statementLast = label ? -1 : statementEnd(source, index);
             const bool skips = ! startsStatement
                 || source->groupDepth(index) > 0
                 || source->scopeOf(index) == FormatDocument::InitScope
@@ -5775,9 +5890,7 @@ void collectContinuationIndentAndExpandBodies(
                 || lead == ARROW
                 || lead == QUESTION
                 || lead == COLON
-                || lead == COMMA
-                || (statementLast >= 0
-                    && source->symbolLine(statementLast) != line);
+                || lead == COMMA;
             if ( ! skips) {
                 const int from = source->symbols().at(index).from;
                 if (codeTargetAnyAt(source, from)) {
@@ -5797,6 +5910,7 @@ void collectContinuationIndentAndExpandBodies(
                             proper,
                             out
                         );
+                        indentOverrides.insert(line, proper);
                     }
                 }
             }
@@ -5840,6 +5954,28 @@ void collectContinuationIndentAndExpandBodies(
                         || source->symbolLine(open) >= line
                     ) {
                         break;
+                    }
+                    // Measures the content lines with the indents that this
+                    // pass has already given them.
+                    int contentIndent = -1;
+                    const int openLine = source->symbolLine(open);
+                    for (int l = openLine + 1; l < line; ++l) {
+                        const int lead = source->firstSymbolOfLine(l);
+                        if (lead <= open || lead >= lastClose
+                            || source->isDirectiveLine(l)
+                        ) {
+                            continue;
+                        }
+                        const int width = lineIndent(l).size();
+                        if (contentIndent < 0 || width < contentIndent) {
+                            contentIndent = width;
+                        }
+                    }
+                    if (contentIndent >= continuationIndent(0)) {
+                        closingIndent = QByteArray(
+                            contentIndent - continuationIndent(0),
+                            ' '
+                        );
                     }
                 }
                 const Token before = source->token(first - 1);
@@ -6493,6 +6629,13 @@ AstTransformState AstTransforms::runDiagnosticsAndTransforms(
     }
 
     TransformContext ctx(document);
+
+    // Phase 0: base padding of statement lines before any wrapping rule.
+    if (options.indentContinuations) {
+        SpanList baseIndentSpans;
+        collectStatementIndents(ctx.doc, &baseIndentSpans);
+        ctx.commitPhase(baseIndentSpans, true);
+    }
 
     // Phase 1a: expression line joining, relative includes,
     // operator-first, moc macro.
