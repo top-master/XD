@@ -4111,7 +4111,8 @@ bool collectWrapArgumentsPass(
         const bool orphanedClose = keepInlineCloser
             && compactAlwaysAt(source, from)
             && closeLine > lastArgLine
-            && (lastArgLine == line || isCallInConditionChain(source, i));
+            && (lastArgLine == line
+                || isCallInConditionChain(source, i));
         const bool hasMultipleOrChain = arguments.size() >= 2 || endsInChain;
         const bool argumentsBelow = source->symbolLine(arguments.first().first)
             > line;
@@ -4176,7 +4177,8 @@ bool collectWrapArgumentsPass(
                 : column + listOneLineWidth(layout, i, close, &listWidth)
                     + closingTrailingWidth(source, close)
                         > listLimit);
-        const bool mayBreak = (hasMultipleOrChain || wrapsOverflowingSingleArg)
+        const bool mayBreak = (hasMultipleOrChain
+                || wrapsOverflowingSingleArg)
             && ( ! conditions.argsOverIsRule(i)
                 ? isBrace
                     || (endsInChain
@@ -4576,7 +4578,8 @@ void collectCloseConditions(
                 for (int s = groupFirst; s <= last && hugsGroup; ++s) {
                     const Token t = source->token(s);
                     const int openMatch = source->match(s);
-                    hugsGroup = (t == RPAREN || t == RBRACK)
+                    hugsGroup = (t == RPAREN
+                            || t == RBRACK)
                         && openMatch >= 0
                         && source->symbolLine(openMatch) == headLine;
                 }

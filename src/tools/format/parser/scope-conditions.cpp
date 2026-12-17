@@ -1383,7 +1383,8 @@ bool FormatScopeConditions::targetIs(
     ) const
 {
     const Token own = m_document->token(token);
-    const int open = own == LBRACE || own == LPAREN
+    const int open = own == LBRACE
+        || own == LPAREN
         ? token : this->argumentTarget(token);
     const Token opening = open >= 0 ? m_document->token(open) : NOTOKEN;
     const Token before = open > 0 ? m_document->token(open - 1) : NOTOKEN;

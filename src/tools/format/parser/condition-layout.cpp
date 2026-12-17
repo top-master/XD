@@ -660,7 +660,8 @@ QByteArray FormatConditionLayout::group(
                 : 0;
             const bool joins = ! forced.contains(ops.at(k - 1))
                 && ! endsLine
-                && (limit == 0 || onLine < limit)
+                && (limit == 0
+                    || onLine < limit)
                 && ! isClosingLine(text.mid(text.lastIndexOf('\n') + 1))
                 && currentWidth
                     + op.size()
@@ -1014,7 +1015,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
     const bool splitAll = (hasLogic
             && limit > 0
             && operands > limit)
-        || (forceSplit && hasLogic);
+        || (forceSplit
+            && hasLogic);
     const int step = continuationIndent(0);
     const bool pureGroup = m_document->token(first) == LPAREN
         && m_document->match(first) == last

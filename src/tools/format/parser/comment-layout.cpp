@@ -729,7 +729,8 @@ QByteArray restoreCommentsInReplacement(
             }
             const bool needsNewline = followingContent
                 || newline >= 0
-                || (lineEnd < original.size() && original.at(lineEnd) == '\n');
+                || (lineEnd < original.size()
+                    && original.at(lineEnd) == '\n');
             // Terminates line or `OwnLine` comments or pads inline block text.
             if ((comment.isLine()
                     || ownLine

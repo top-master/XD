@@ -13,7 +13,8 @@ inline bool isAsciiSpace(char c)
 inline bool isIdentStart(char c)
 {
     return (c >= 'a' && c <= 'z')
-        || (c >= 'A' && c <= 'Z')
+        || (c >= 'A'
+            && c <= 'Z')
         || c == '_'
         || c == '$'
         || static_cast<unsigned char >(c) >= 0x80;
@@ -32,8 +33,10 @@ inline bool isDigitChar(char c)
 inline bool isHexChar(char c)
 {
     return (c >= '0' && c <= '9')
-        || (c >= 'a' && c <= 'f')
-        || (c >= 'A' && c <= 'F');
+        || (c >= 'a'
+            && c <= 'f')
+        || (c >= 'A'
+            && c <= 'F');
 }
 
 inline bool matchKeywordLiteral(
@@ -1285,7 +1288,8 @@ QList<FormatComment > FormatLexer::scanComments(
                 // Classifies `///` and `//!` lines as doc unless `////` banner.
                 const bool doc = head.startsWith("///")
                     || head.startsWith("//!");
-                comment.kind = doc && ! head.startsWith("////")
+                comment.kind = doc
+                    && ! head.startsWith("////")
                     ? FormatComment::LineDoc : FormatComment::Line;
             } else {
                 // Classifies non-empty `/**` and `/*!` blocks as `BlockDoc`.
