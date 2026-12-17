@@ -58,7 +58,9 @@ bool FormatOffsetContext::predicate(
     return conditions.nameHolds(m_token, name, value);
 }
 
-static bool validToken(const FormatDocument *document, int token)
+static bool validToken(
+        const FormatDocument *document,
+        int token)
 {
     return token >= 0 && token < document->symbols().size();
 }
@@ -119,7 +121,11 @@ bool FormatOffsetContext::isTarget(
     if ( ! validToken(m_document, m_token)) {
         return false;
     }
-    return FormatScopeConditions(m_document).targetIs(m_token, kind, value);
+    return FormatScopeConditions(m_document).targetIs(
+        m_token,
+        kind,
+        value
+    );
 }
 
 /*!

@@ -3893,7 +3893,9 @@ void collectWrapParameters(
                     &fits
                 );
             } else if (textWidth(head) <= limit
-                && (keepSignatureAsIs || ! breaksAfterOpen)
+                && (keepSignatureAsIs
+                    || ! breaksAfterOpen
+                )
                 && ! commented
             ) {
                 // Aligns parameters under `(` when `head` fits within `limit`;
@@ -4643,7 +4645,8 @@ void collectSpaceReferences(
         const Token kind = source->token(index);
         const Token after = source->token(index + 2);
         // Restricts spacing edits to single-line reference declarators.
-        if (kind != AND && ! isLogicalOperator(kind)
+        if (kind != AND
+            && ! isLogicalOperator(kind)
             || source->token(index + 1) != IDENTIFIER
             || ! isTypeEnd(source->token(index - 1))
             || source->isDirectiveLine(source->symbolLine(index))
@@ -4864,8 +4867,10 @@ void runLateDiagnostics(
                     QString(QLL("lint.byRefVariable")),
                     fallback
                 ).toString();
-                const FormatFileConfig::LintLevel level =
-                    FormatFileConfig::lintLevel(value, config);
+                const FormatFileConfig::LintLevel level = FormatFileConfig::lintLevel(
+                    value,
+                    config
+                );
                 // Skips check when active config suppresses `byRefVariable`.
                 if (level == FormatFileConfig::LintIgnore) {
                     break;
@@ -5714,8 +5719,8 @@ void collectContinuationIndentAndExpandBodies(
 {
     QHash<int, QByteArray > indentOverrides;
     const auto lineIndent = [&](int line) -> QByteArray {
-        return indentOverrides.contains(line)
-            ? indentOverrides.value(line) : source->indentOf(line);
+        return indentOverrides.contains(line) ? indentOverrides.value(line)
+                                              : source->indentOf(line);
     };
     QHash<int, int >::const_iterator it = initialLineShifts.constBegin();
     // Applies precomputed line shifts from earlier `this->` edits first.
@@ -5798,15 +5803,18 @@ void collectContinuationIndentAndExpandBodies(
         const bool closingLine = isClosingBracket(source->token(index));
         if (line > 1
             && lineStart
-            && (isLeadingOperator(source->token(index)) || closingLine)
+            && (isLeadingOperator(source->token(index))
+                || closingLine
+            )
         ) {
             // Evaluates sequential continuation guards once with `break` exits.
             do {
                 const int first = index;
                 // Requires an eligible non-directive line.
                 if (first < 1
-                    || (! isLeadingOperator(source->token(first))
-                        && ! closingLine)
+                    || ( ! isLeadingOperator(source->token(first))
+                        && ! closingLine
+                    )
                     || source->isDirectiveLine(line)
                     || source->symbolEndLine(first - 1) >= line
                 ) {
@@ -5843,7 +5851,8 @@ void collectContinuationIndentAndExpandBodies(
                         || before == EQ
                         || before == LPAREN
                         || before == RETURN
-                        || isLeadingOperator(before))
+                        || isLeadingOperator(before)
+                    )
                 ) {
                     break;
                 }
@@ -5952,8 +5961,8 @@ void collectContinuationIndentAndExpandBodies(
                 }
                 const bool isComparison = comparisonRank(leading) >= 0;
                 const bool isOperand = (isCondition
-                    && ! isLogicalOperator(leading)
-                ) || isComparison;
+                        && ! isLogicalOperator(leading))
+                    || isComparison;
                 const QByteArray baseIndent = lineIndent(base);
                 QByteArray indent = baseIndent
                     + continuationPad(0, isOperand ? 2 : 1);
@@ -5990,11 +5999,10 @@ void collectContinuationIndentAndExpandBodies(
                 }
                 // Gives member chains and ternary-head groups
                 // double continuation pad.
-                const int baseLead = base >= 0
-                    ? source->firstSymbolOfLine(base) : -1;
-                const bool logicalGroup = logicalAfter
-                    && (baseLead < 0
-                        || ! isLeadingOperator(source->token(baseLead)));
+                const int baseLead = base >= 0 ? source->firstSymbolOfLine(base)
+                                               : -1;
+                const bool logicalGroup = logicalAfter && (baseLead < 0
+                    || ! isLeadingOperator(source->token(baseLead)));
                 if (groupOnBase
                     && (afterGroup == DOT
                         || afterGroup == ARROW
@@ -6072,8 +6080,7 @@ void collectContinuationIndentAndExpandBodies(
                         && outerQuestion < first
                     ) {
                         const int headLine = source->symbolLine(head);
-                        int depth = (source->symbolLine(outerQuestion)
-                                > headLine
+                        int depth = (source->symbolLine(outerQuestion) > headLine
                             || source->symbolLine(outerColon) > headLine)
                             ? 1 : 0;
                         int cursor = outerColon + 1;

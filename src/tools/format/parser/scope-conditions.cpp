@@ -589,8 +589,7 @@ static bool isRootConditionToken(
     }
     const Token current = document->token(token);
     // Treats control statement keywords themselves as root condition sites.
-    if (isControlKeyword(current)
-    ) {
+    if (isControlKeyword(current)) {
         return true;
     }
     // Treats the opening `(` immediately following a control keyword as root.
@@ -657,8 +656,7 @@ static bool isComplexConditionGroup(
         // Tracks nested bracket depth inside the condition group.
         if (current == LPAREN || current == LBRACK || current == LBRACE) {
             ++depth;
-        } else if (isClosingBracket(current)
-        ) {
+        } else if (isClosingBracket(current)) {
             // Decrements bracket depth on matching closer tokens.
             --depth;
         } else if (depth == 0 && (isLogicalOperator(current))) {

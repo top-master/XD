@@ -955,7 +955,7 @@ bool isShadowed(
             continue;
         }
         bool declaration = (document->token(i - 1) == USING
-            && document->token(i + 1) == EQ)
+                && document->token(i + 1) == EQ)
             || document->token(i - 1) == CLASS
             || document->token(i - 1) == STRUCT;
         // Checks backward to confirm trailing `typedef ... Name;` form.

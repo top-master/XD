@@ -666,8 +666,7 @@ QByteArray restoreCommentsInReplacement(
             const bool crlf = newlineOffset > 0
                 && original.at(newlineOffset - 1) == '\r';
             const QByteArray lineBreak = crlf
-                && ! (comment.isLine()
-                    && body.endsWith('\r'))
+                && ! (comment.isLine() && body.endsWith('\r'))
                 ? "\r\n" : "\n";
 
             const bool ownLine = attachedEntry.placement

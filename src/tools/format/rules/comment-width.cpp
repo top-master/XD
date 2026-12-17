@@ -29,7 +29,12 @@ static bool allowsUnwrapCode(
     if (config.unwrapCodeCondition.isEmpty()) {
         return config.unwrapCode;
     }
-    const FormatOffsetContext context(document, offset, -1, columns);
+    const FormatOffsetContext context(
+        document,
+        offset,
+        -1,
+        columns
+    );
     const QVariant resolved = FormatFileConfig::resolve(
         QString(QLL("comments.unwrapCode")),
         config.unwrapCodeCondition,
@@ -65,7 +70,9 @@ static QByteArray linePrefixAt(
     return document->text().mid(lineStart, offset - lineStart);
 }
 
-static void appendPart(QString &target, const QString &part)
+static void appendPart(
+        QString &target,
+        const QString &part)
 {
     const bool hyphenated = target.size() >= 2
         && target.endsWith(QLatin1Char('-'))
@@ -110,8 +117,7 @@ static QByteArray fencedInlineCode(
             fileConfig
         );
         for (int i = 0; i < wrapped.size(); ++i) {
-            out << (i == 0 ? prosePrefix : nextPrefix)
-                + wrapped.at(i).toUtf8();
+            out << (i == 0 ? prosePrefix : nextPrefix) + wrapped.at(i).toUtf8();
         }
         prose.clear();
     };
@@ -456,8 +462,8 @@ QStringList FormatCommentWidthRule::wrap(
             // `section.key`, or of code such as `"text".equals(...)`,
             // carries no space after it, and a run of dots such as `...`
             // ends no sentence.
-            const bool sentenceDot = fileConfig.wrapDot
-                    != FormatFileConfig::WrapDotKeep
+            const bool sentenceDot =
+                fileConfig.wrapDot != FormatFileConfig::WrapDotKeep
                 && before == QLatin1Char('.')
                 && (i < 2 || rest.at(i - 2) != QLatin1Char('.'));
             // `soft` treats a sentence's `.` like a word's `,`, `hard` like
@@ -509,9 +515,10 @@ QStringList FormatCommentWidthRule::wrap(
                 ? plainBefore : plainAfter;
         // `wrapDot = always` keeps the break after a sentence's `.` even
         // when the prefix before it is short.
-        const bool atSentenceDot = fileConfig.wrapDot
-                == FormatFileConfig::WrapDotAlways
-            && at > 0 && at < rest.size()
+        const bool atSentenceDot =
+            fileConfig.wrapDot == FormatFileConfig::WrapDotAlways
+            && at > 0
+            && at < rest.size()
             && rest.at(at - 1) == QLatin1Char('.')
             && (at < 2 || rest.at(at - 2) != QLatin1Char('.'));
 
@@ -865,7 +872,10 @@ bool FormatCommentWidthRule::rewrap(
         for (int k = 0; k < count; ++k) {
             const QByteArray &raw = lines.at(first + k).text;
             appendPart(current, QString::fromUtf8(raw));
-            if (raw.endsWith('.') && ! raw.endsWith("..") && k + 1 < count) {
+            if (raw.endsWith('.')
+                && ! raw.endsWith("..")
+                && k + 1 < count
+            ) {
                 segments << current;
                 current.clear();
             }

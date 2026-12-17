@@ -425,7 +425,9 @@ bool closingBracketIndent(
     if (lastClose) {
         *lastClose = firstClose;
     }
-    if (firstClose < 0 || ! isClosingBracket(document->token(firstClose))) {
+    if (firstClose < 0
+        || ! isClosingBracket(document->token(firstClose))
+    ) {
         return false;
     }
     int last = firstClose;
@@ -2132,8 +2134,7 @@ int controlKeywordFor(
         if (token == LPAREN) {
             const Token keyword = document->token(k - 1);
             // Recognizes `if`, `while`, `for`, and `switch` control heads.
-            if (isControlKeyword(keyword)
-            ) {
+            if (isControlKeyword(keyword)) {
                 return k - 1;
             }
         }
@@ -2481,7 +2482,7 @@ void braceStatementBody(
     }
     const QByteArray indent = document->indentOf(document->symbolLine(keyword));
     const bool joins = (after == ELSE
-        || (after == WHILE && document->token(keyword) == DO))
+            || (after == WHILE && document->token(keyword) == DO))
         && ! document->hasProtectedCommentBetween(
             document->symbolEnd(end),
             document->symbols().at(end + 1).from)

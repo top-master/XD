@@ -1016,8 +1016,9 @@ bool replacement(
     const int mappingsCount = mappings.size();
     for (int step = 0; step <= mappingsCount; ++step) {
         QString value = mappings.at(m).second;
-        const QSharedPointer<Config::Scopes::Scope > scope =
-            FormatTemplateObject::argumentScope(value);
+        const QSharedPointer<Config::Scopes::Scope > scope = FormatTemplateObject::argumentScope(
+            value
+        );
         Q_UNUSED(scope);
         FormatArgsArray args(bound);
         const FormatCallTemplateContext context(

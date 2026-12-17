@@ -637,8 +637,9 @@ QString FormatReplacementMatcher::explain(
 {
     Q_ASSERT(context != Q_NULLPTR);
     Q_UNUSED(context);
-    const QSharedPointer<Config::Scopes::Scope > scope =
-        FormatTemplateObject::argumentScope(value);
+    const QSharedPointer<Config::Scopes::Scope > scope = FormatTemplateObject::argumentScope(
+        value
+    );
     Q_UNUSED(scope);
     const QStringList words;
     const Config::Evaluator::CompileContext subContext(
@@ -792,7 +793,8 @@ FormatSchema::FormatSchema()
     );
     structure.addKey(
         QString(QLL("wrapSignatureStyle")),
-        QStringList() << QString(QLL("wrap")) << QString(QLL("compact"))
+        QStringList() << QString(QLL("wrap"))
+            << QString(QLL("compact"))
             << QString(QLL("keep-as-is")),
         Config::Code(defaultWrapSignatureStyleText),
         signatureStyles
@@ -921,8 +923,10 @@ FormatSchema::FormatSchema()
     dotAliases.insert(QString(QLL("keep")), QString(QLL("keep-as-is")));
     comments.addKey(
         QString(QLL("wrapDot")),
-        QStringList() << QString(QLL("soft")) << QString(QLL("hard"))
-            << QString(QLL("always")) << QString(QLL("keep-as-is")),
+        QStringList() << QString(QLL("soft"))
+            << QString(QLL("hard"))
+            << QString(QLL("always"))
+            << QString(QLL("keep-as-is")),
         QString(QLL("hard")),
         dotAliases
     );
@@ -1071,14 +1075,14 @@ int FormatFileConfig::countOf(const QVariant & count)
                 qint64(std::numeric_limits<int >::min()),
                 numbers.first(),
                 qint64(std::numeric_limits<int >::max())
-            ));
+                ));
         }
     }
     return int(qBound(
         qreal(std::numeric_limits<int >::min()),
         count.toDouble(),
         qreal(std::numeric_limits<int >::max())
-    ));
+        ));
 }
 
 /*!
@@ -1871,9 +1875,9 @@ bool FormatFileConfig::fromParser(
     fileConfig->wrapTernaryAt = parser.value(
         QString(QLL("structure.wrapTernaryAt"))
     ).toInt();
-    fileConfig->wrapTernaryCondition =
-        parser.value(QString(QLL("structure.wrapTernaryCondition")))
-            == QLL("true");
+    fileConfig->wrapTernaryCondition = parser.value(
+        QString(QLL("structure.wrapTernaryCondition"))
+    ) == QLL("true");
     fileConfig->joinTernary = parser.value(
         QString(QLL("structure.joinTernary"))
     ) == QLL("true");
@@ -1917,9 +1921,9 @@ bool FormatFileConfig::fromParser(
     if ( ! counted) {
         return false;
     }
-    fileConfig->operatorsInMiddle =
-        parser.value(QString(QLL("structure.operatorPlacement")))
-            == QLL("middle");
+    fileConfig->operatorsInMiddle = parser.value(
+        QString(QLL("structure.operatorPlacement"))
+    ) == QLL("middle");
     fileConfig->wrapSubChain = parser.value(
         QString(QLL("structure.wrapSubChain"))
     );
@@ -1945,9 +1949,11 @@ bool FormatFileConfig::fromParser(
     fileConfig->unwrapCode = true;
     fileConfig->unwrapCodeCondition.clear();
     const bool unwrapOff = unwrapCode == QLL("off")
-        || unwrapCode == QLL("false") || unwrapCode == QLL("no");
+        || unwrapCode == QLL("false")
+        || unwrapCode == QLL("no");
     const bool unwrapOn = unwrapCode == QLL("on")
-        || unwrapCode == QLL("true") || unwrapCode == QLL("yes");
+        || unwrapCode == QLL("true")
+        || unwrapCode == QLL("yes");
     if (unwrapOff) {
         fileConfig->unwrapCode = false;
     } else if (unwrapOn) {

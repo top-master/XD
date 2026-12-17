@@ -695,7 +695,6 @@ QByteArray FormatConditionLayout::group(
         // nested group that breaks takes one more step, so that its
         // operators stand apart from those of the group around it.
         const QList<int > nestedOps = m_document->token(start) == LPAREN
-            
             && m_document->match(start) == last
             ? this->operators(start, last) : QList<int >();
         const bool isNested = ! nestedOps.isEmpty();
@@ -1012,7 +1011,9 @@ QList<QByteArray > FormatConditionLayout::headLines(
     }
     const int limit = m_conditions->conditionsLimit(first, operands);
     const bool hasLogic = operands > 1;
-    const bool splitAll = (hasLogic && limit > 0 && operands > limit)
+    const bool splitAll = (hasLogic
+            && limit > 0
+            && operands > limit)
         || (forceSplit && hasLogic);
     const int step = continuationIndent(0);
     const bool pureGroup = m_document->token(first) == LPAREN
@@ -1072,7 +1073,8 @@ QList<QByteArray > FormatConditionLayout::headLines(
                 m_document,
                 first,
                 rhsFirst - 1
-            ).trimmed() + ' ';
+            ).trimmed()
+                + ' ';
             QList<QByteArray > rhsLines = this->headLines(
                 rhsFirst,
                 last,
@@ -1201,7 +1203,9 @@ QList<QByteArray > FormatConditionLayout::headLines(
         QList<QByteArray > partLines;
         // A logical break comes before a comparison break: keep an operand
         // comparison whole while it fits `wrapMax` on its own line.
-        if (logicalSplit && ! hasLogicalOperator(m_document, partFirst, partLast)) {
+        if (logicalSplit
+            && ! hasLogicalOperator(m_document, partFirst, partLast)
+        ) {
             const QByteArray partText = sourceText(
                 m_document,
                 partFirst,
