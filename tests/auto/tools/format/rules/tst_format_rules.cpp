@@ -10204,6 +10204,14 @@ void tst_FormatRules::testLayout_shouldKeepTheWrapItWrote_data()
                 "        }\n"
                 "    }\n"
         );
+    QTest::newRow("a ternary branch keeps its wrapped comparison when target is any")
+        << wrappedBodyFile(
+            "// target = any\n",
+            "    return resolved.isValid()\n"
+                "        ? FormatFileConfig::compactOf(resolved)\n"
+                "            == FormatFileConfig::CompactAlways\n"
+                "        : fallback;\n"
+        );
     QTest::newRow("a condition that breaks at each `||`")
         << wrappedBodyFile(
             "    if (name == QLL(\"one\")\n"

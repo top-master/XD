@@ -845,13 +845,15 @@ static int conditionOperands(
 
 /*!
     Tells whether the statement from @a first to @a last of @a document
-    holds a `?` at its own level, hence a ternary, which keeps the lines
-    of each of its parts when the statement cannot fit on one line.
+    holds a `?` at its own level, hence a ternary, which wraps each of its
+    parts when the statement cannot fit on one line. When @a question is not
+    null, it receives the index of that `?`.
 */
 static bool hasTernary(
         const FormatDocument *document,
         int first,
-        int last)
+        int last,
+        int *question)
 {
     int depth = 0;
     // Walks the statement for a `?` at its own level.
@@ -862,6 +864,7 @@ static bool hasTernary(
         } else if (isClosingBracket(token)) {
             --depth;
         } else if (depth == 0 && token == QUESTION) {
+            *question = k;
             return true;
         }
     }
@@ -922,8 +925,14 @@ void collectLineJoin(
         FormatScopeConditions conditions(source);
 
         int templateEnd = -1;
+        int ternaryQuestion = -1;
         // Finds the statement's ternary once, not once per line break.
-        const bool statementHasTernary = hasTernary(source, index, limit);
+        const bool statementHasTernary = hasTernary(
+            source,
+            index,
+            limit,
+            &ternaryQuestion
+        );
         // Evaluates adjacent token pairs across
         // `index..limit` for line joining.
         for (int cursor = index; cursor < limit && cursor + 1 < symbolEnd; ++cursor)
@@ -1013,11 +1022,15 @@ void collectLineJoin(
                     }
                 }
                 // Keeps a comparison on the padded line that the layout gave
-                // it inside a ternary whose statement cannot fit on one line.
-                // See the Ternary section of docs/padding.md.
+                // it inside the condition of a ternary whose statement cannot
+                // fit on one line. The true side and false side are inside the
+                // ternary, hence separate expression layouts: their comparison
+                // lines join first and wrap again within the branch. See the
+                // Ternary section of `docs/padding.md`.
                 if (brackets.isEmpty()
                     && comparisonRank(after) >= 0
                     && statementHasTernary
+                    && next < ternaryQuestion
                     && textWidth(source->codeSlice(
                         source->lineStart(source->symbolLine(index)),
                         source->symbolEnd(limit),
@@ -3169,7 +3182,7 @@ void collectWrapTernaries(
                     source->symbolEnd(end))
             ) {
                 // A ternary starts at the step of the comparison that holds
-                // it. See the Ternary section of docs/padding.md.
+                // it. See the Ternary section of `docs/padding.md`.
                 QByteArray pad = source->indentOf(line) + "    ";
                 if (textWidth(pad) < 2 * continuationIndent(0)) {
                     pad = QByteArray(2 * continuationIndent(0), ' ');
@@ -3404,7 +3417,7 @@ void collectWrapTernaries(
         }
         // A ternary is a part of the comparison that holds it, hence its
         // lines start one step past the comparison's own step.
-        // See the Ternary section of docs/padding.md.
+        // See the Ternary section of `docs/padding.md`.
         const int ternaryIndent = qMax(indent, continuationIndent(0));
         const int ternaryOffset = source->symbols().at(first).from;
         const FormatFileConfig &fileConfig = source->configAt(ternaryOffset);

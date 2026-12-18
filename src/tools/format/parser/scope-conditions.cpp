@@ -1924,8 +1924,10 @@ bool FormatScopeConditions::joinsChain(
         config.joinChainCondition,
         &context
     );
-    return resolved.isValid() ? FormatFileConfig::compactOf(resolved)
-            == FormatFileConfig::CompactAlways : fallback;
+    return resolved.isValid()
+        ? FormatFileConfig::compactOf(resolved)
+            == FormatFileConfig::CompactAlways
+        : fallback;
 }
 
 /*!

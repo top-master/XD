@@ -17,21 +17,24 @@ const QString myVariable = somethingLongThatForcesCompareOperatorToFall
 ```
 
 - `const QString myVariable =` is the base of the statement.
-- The comparison is a part of that base. It does not fit on the first line,
-  hence it wraps, and its operator gets one step past the base: `        ==`.
-- The ternary is always a part of the comparison. Its `?` follows the
-  comparison's step: `        ?`.
+- The comparison is the condition of the ternary. It does not fit on the
+  first line, hence it wraps, and its operator gets one step past the base:
+  `        ==`.
+- The ternary holds that comparison as its condition. Its `?` follows the
+  comparison's step: `        ?`. Its true side and false side are inside the
+  ternary, hence each is laid out as a separate expression when it does not
+  fit its branch line.
 
 When the comparison fits on the first line, only the ternary wraps, and it
-keeps the step of the comparison around it:
+keeps the step that the comparison in its condition takes:
 
 ```
 const QString myVariable = somethingThatFitsA == somethingLongThatFitsB
         ? "a value here" : "another value here";
 ```
 
-The comparison adds no line of its own, but the ternary is still inside it,
-so the `?` starts two steps from column 0.
+The comparison adds no line of its own, but the ternary is the parent of the
+comparison, so the `?` starts two steps from column 0.
 
 ## A wrapped operand adds a step
 
@@ -92,8 +95,8 @@ lines of their own, at the same step:
 
 ## Ternary
 
-A conditional expression keeps its `?` and `:` branches next to the
-comparison that holds them while they fit. `ternaryLines()` in
+A conditional expression tries to keep its `?` and `:` branches next to the
+comparison in its condition while they fit. `ternaryLines()` in
 `parser/layout-helpers.cpp` tries these forms in order:
 
 1. the whole ternary on one line;
@@ -102,10 +105,13 @@ comparison that holds them while they fit. `ternaryLines()` in
    own.
 
 The condition stays on the line before the ternary when it fits there, so only
-the ternary wraps. The ternary lines use the step of the comparison around
-them, as the samples above show. A logical operator after the `:` that starts
-a parenthesized operand belongs to the chain around the ternary, hence it
-takes the chain's step, not the ternary's.
+the ternary wraps. The ternary lines use the step that the comparison in its
+condition takes, as the samples above show. The ternary's true side and false
+side are inside the ternary, hence each is laid out as a separate expression
+when it does not fit its branch line; a comparison in a side wraps within that
+side rather than beside the condition. A logical operator after the `:` that
+starts a parenthesized operand belongs to the chain around the ternary, hence
+it takes the chain's step, not the ternary's.
 
 ## Where the rules live
 

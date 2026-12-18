@@ -58,7 +58,10 @@ The code for these choices lives in:
 
 When a ternary's condition has wrapped over lines, its `?` and `:` branches
 stay on a line of their own after the condition, as described in the
-Ternary section of `padding.md`. If `target = any` leaves `?` and `:` on one
+Ternary section of `padding.md`. The ternary's true side and false side are
+inside it, hence each is laid out as a separate expression when it does not
+fit its branch line; a comparison in a side wraps within that side rather
+than beside the condition. If `target = any` leaves `?` and `:` on one
 overflowing line after a wrapped condition, `collectWrapTernaries()` in
 `ast/ast-transforms.cpp` lays the statement out anew through
 `FormatExpressionLayout::layout()`, and a condition that must break keeps
