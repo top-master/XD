@@ -23,8 +23,10 @@ void parse(const QByteArray & line)
                         ' ',
                         line.indexOf('x'),
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                        + 1
+                )
+                    + 1
             );
         }
     }
@@ -59,8 +61,10 @@ void parse(const QByteArray & line)
                         ' ',
                         line.indexOf('x'),
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
         }
     }
@@ -80,8 +84,10 @@ QByteArray lastField(const QByteArray & record)
                     record.indexOf(
                         ':',
                         record.indexOf(':', record.indexOf(':') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
             return field;
         }
@@ -175,8 +181,10 @@ QByteArray lastField(const QByteArray & record)
                         ':',
                         record.indexOf(':', record.indexOf(':') + 1)
                             + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
             return field;
         }
@@ -231,7 +239,8 @@ void parse(const QByteArray & line)
                     ' ',
                     line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                     line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                ) + 1
+                )
+                + 1
             );
         }
     }
@@ -249,8 +258,10 @@ void parse(const QByteArray & line)
                         ' ',
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
         }
     }
@@ -267,8 +278,10 @@ QByteArray lastWord(const QByteArray & text)
                     text.indexOf(
                         ':',
                         text.indexOf(':', text.indexOf(':') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                        + 1
+                )
+                    + 1
             );
             return word;
         }
@@ -779,7 +792,8 @@ Widget::Widget(int a,
         ++count;
     const int total = sum(a,
         b
-    ) + 1;
+    )
+        + 1;
 }
 
 // CASE	operator-first-range.cpp
@@ -801,7 +815,8 @@ bool isReady(bool open, bool loaded, bool valid)
 // CASE	operator-join-closings-eof.cpp
 int value = build(
     input
-) + 1;
+)
++ 1;
 // CASE	operator-join-closings-range.cpp
 void result()
 {
@@ -816,7 +831,8 @@ void result()
 {
     target = calculate(
         value
-    ) + other;
+    )
+        + other;
 }
 
 // CASE	operator-join-closings.cpp
@@ -824,34 +840,44 @@ void operators()
 {
     target = calculate(
         value
-    ) + other;
+    )
+        + other;
     target = calculate(
         value
-    ) - other;
+    )
+        - other;
     target = calculate(
         value
-    ) * other;
+    )
+        * other;
     target = calculate(
         value
-    ) / other;
+    )
+        / other;
     target = calculate(
         value
-    ) % other;
+    )
+        % other;
     target = calculate(
         value
-    ) << other;
+    )
+        << other;
     target = calculate(
         value
-    ) >> other;
+    )
+        >> other;
     target = calculate(
         value
-    ) & other;
+    )
+        & other;
     target = calculate(
         value
-    ) | other;
+    )
+        | other;
     target = calculate(
         value
-    ) ^ other;
+    )
+        ^ other;
     target = calculate(
         value
     )
@@ -886,37 +912,48 @@ void operators()
         >= other;
     target = calculate(
         value
-    ) = other;
+    )
+        = other;
     target = calculate(
         value
-    ) += other;
+    )
+        += other;
     target = calculate(
         value
-    ) -= other;
+    )
+        -= other;
     target = calculate(
         value
-    ) *= other;
+    )
+        *= other;
     target = calculate(
         value
-    ) /= other;
+    )
+        /= other;
     target = calculate(
         value
-    ) %= other;
+    )
+        %= other;
     target = calculate(
         value
-    ) &= other;
+    )
+        &= other;
     target = calculate(
         value
-    ) |= other;
+    )
+        |= other;
     target = calculate(
         value
-    ) ^= other;
+    )
+        ^= other;
     target = calculate(
         value
-    ) <<= other;
+    )
+        <<= other;
     target = calculate(
         value
-    ) >>= other;
+    )
+        >>= other;
     target = calculate(
         value
     ).member;
@@ -937,14 +974,17 @@ void operators()
     )--;
     target = values[
         index
-    ] + other;
+    ]
+        + other;
     target = Value{
         value
-    } + other;
+    }
+        + other;
     target = calculate(
         nested(
             value
-    )) + other;
+    ))
+        + other;
     target = predicate(
         value
     ) ? first : second;
@@ -1057,8 +1097,10 @@ QByteArray lastField(const QByteArray & record)
                     record.indexOf(
                         ':',
                         record.indexOf(':', record.indexOf(':') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
             return field;
         }
@@ -1659,8 +1701,10 @@ void parse(const QByteArray & line)
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
         }
     }

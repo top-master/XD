@@ -2647,10 +2647,12 @@ QByteArray FormatExpressionLayout::layoutChainRest(
             if ( ! member) {
                 subChain = false;
             }
-            // Tries joining non-logical operators onto closing
-            // lines or subchains. A member call joins the closing line it
-            // follows, such as `).trimmed();`, whether or not it takes
-            // arguments, since the fit check below keeps it from overflowing.
+            // Joins member accesses onto closing lines or subchains. A binary
+            // operator joins a closing line only under `middle` placement, and
+            // logical operators always keep their leading lines. A member call
+            // joins the closing line it follows, such as `).trimmed();`,
+            // whether or not it takes arguments, since the fit check below
+            // keeps it from overflowing.
             if (((afterClosingLine
                         && (member
                             || operatorsInMiddleAt(m_document, offset)
