@@ -844,7 +844,7 @@ static int conditionOperands(
 }
 
 /*!
-    Returns the index of the `?` at its own level in the statement from
+    Finds the index of the `?` at its own level in the statement from
     @a first up to @a last of @a document, or -1 when the statement holds
     no ternary. A ternary wraps each of its parts when the statement cannot
     fit on one line.
@@ -2955,10 +2955,10 @@ void collectWrapOperators(
             continue;
         }
         const int limit = wrapMaxAt(source, source->lineStart(line));
-        int first = -1;
         int last = -1;
         // Ignores lines that do not start a complete simple statement.
-        if ( ! findWholeStatement(source, line, &first, &last)) {
+        const int first = findWholeStatement(source, line, &last);
+        if (first < 0) {
             continue;
         }
         // Leaves already-short untargeted statements untouched
@@ -4289,16 +4289,15 @@ bool collectWrapArgumentsPass(
             }
             continue;
         }
-        int joinCount = 0;
-        const bool keepsLines = keepsUserLines(
+        const int keptJoinCount = keepsUserLines(
             source,
             i,
             close,
             arguments,
             &conditions,
-            fileConfig,
-            &joinCount
+            fileConfig
         );
+        const bool keepsLines = keptJoinCount < 0;
         // Keeps user-broken calls already aligned beneath their first argument.
         if (keepsLines
             && headKeyword < 0
@@ -4334,18 +4333,18 @@ bool collectWrapArgumentsPass(
                     continue;
                 }
             }
-            int logicalOperator = -1;
             QByteArray logicalIndent;
+            int logicalOperator = -1;
             // Breaks at a preceding `&&`/`||` so the call drops
             // onto its own line.
-            if (isCall
-                && needsBreak
-                && logicalBreakBeforeCall(
+            if (isCall && needsBreak) {
+                logicalOperator = logicalBreakBeforeCall(
                     source,
                     i,
-                    &logicalOperator,
-                    &logicalIndent)
-            ) {
+                    &logicalIndent
+                );
+            }
+            if (logicalOperator >= 0) {
                 const int gapStart = source->symbolEnd(
                     logicalOperator - 1
                 );
@@ -4376,7 +4375,7 @@ bool collectWrapArgumentsPass(
             close,
             column,
             keepsLines,
-            joinCount,
+            qMax(0, keptJoinCount),
             extraPad
         );
         const int length = (hugsHead ? source->symbols().at(headClose).from
@@ -5963,18 +5962,16 @@ void collectContinuationIndentAndExpandBodies(
                 // on their opener line's indent.
                 QByteArray closingIndent;
                 if (closingLine) {
-                    int lastClose = first;
-                    const bool eligible = closingBracketIndent(
+                    const int lastClose = closingBracketIndent(
                         source,
                         first,
-                        &closingIndent,
-                        &lastClose
+                        &closingIndent
                     );
+                    if (lastClose < 0) {
+                        break;
+                    }
                     const int open = source->match(lastClose);
-                    if ( ! eligible
-                        || open < 0
-                        || source->symbolLine(open) >= line
-                    ) {
+                    if (open < 0 || source->symbolLine(open) >= line) {
                         break;
                     }
                     // Measures the content lines with the indents that this

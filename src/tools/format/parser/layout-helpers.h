@@ -59,11 +59,10 @@ int precedingChainOperator(
         int next,
         bool respectPlacement = true);
 bool isClosingLine(const QByteArray & text);
-bool closingBracketIndent(
+int closingBracketIndent(
         const FormatDocument *document,
         int firstClose,
-        QByteArray *indent,
-        int *lastClose = Q_NULLPTR);
+        QByteArray *indent);
 int comparisonRank(Token token);
 bool closesEarlierLine(
         const FormatDocument *document,
@@ -92,23 +91,21 @@ bool isDeclarationParen(
         int paren);
 class FormatScopeConditions;
 
-bool keepsUserLines(
+int keepsUserLines(
         const FormatDocument *document,
         int open,
         int close,
         const QList<QPair<int, int > > &arguments,
         FormatScopeConditions *conditions,
-        const FormatFileConfig &fileConfig,
-        int *joinCount);
+        const FormatFileConfig &fileConfig);
 bool isAlignedUnderFirst(
         const FormatDocument *document,
         int open,
         int close,
         const QList<QPair<int, int > > &arguments);
-bool logicalBreakBeforeCall(
+int logicalBreakBeforeCall(
         const FormatDocument *document,
         int open,
-        int *operatorIndex,
         QByteArray *indent);
 int inlineFunctionBody(
         const FormatDocument *document,
@@ -154,10 +151,9 @@ int leadRank(Token token);
 bool closesBracketChain(
         const FormatDocument *document,
         int close);
-bool findWholeStatement(
+int findWholeStatement(
         const FormatDocument *document,
         int line,
-        int *first,
         int *last);
 bool layoutChainOperand(
         const FormatDocument *document,

@@ -125,9 +125,9 @@ QList<FormatFileResult > FormatProcessRunner::run(const QStringList & files)
                 if (line.endsWith('\r')) {
                     line.chop(1);
                 }
-                QString path;
                 // Decodes `file`, `issue`, `request`, or `warning` until `end`.
-                if ( ! FormatProcessRunner::decodeEnd(line, &path)) {
+                const QString path = FormatProcessRunner::decodeEnd(line);
+                if (path.isEmpty()) {
                     FormatProcessRunner::decode(line, &partial[i]);
                     continue;
                 }
@@ -317,21 +317,17 @@ QByteArray FormatProcessRunner::encode(const FormatFileResult & result)
 }
 
 /*!
-    Tells whether @a line is the `end` line of a result that encode() wrote,
-    and if so, sets @a path to the result's file.
+    Builds the result file path from an `end` line that encode() wrote;
+    empty for any other line.
 */
-bool FormatProcessRunner::decodeEnd(
-        const QByteArray & line,
-        QString *path)
+QString FormatProcessRunner::decodeEnd(const QByteArray & line)
 {
     const QList<QByteArray > fields = line.split('\t');
     // Requires a two-field tab record tagged with `"end"`.
     if (fields.size() != 2 || fields.at(0) != "end") {
-        path->clear();
-        return false;
+        return QString();
     }
-    *path = QString::fromUtf8(QByteArray::fromPercentEncoding(fields.at(1)));
-    return true;
+    return QString::fromUtf8(QByteArray::fromPercentEncoding(fields.at(1)));
 }
 
 /*!

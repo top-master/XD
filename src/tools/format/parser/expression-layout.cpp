@@ -140,10 +140,8 @@ static QByteArray closingChainPad(
         const QByteArray & fallback)
 {
     QByteArray indent;
-    int lastClose = close;
-    if (closingBracketIndent(document, close, &indent, &lastClose)
-        && lastClose != close
-    ) {
+    const int lastClose = closingBracketIndent(document, close, &indent);
+    if (lastClose >= 0 && lastClose != close) {
         return indent;
     }
     return fallback;
@@ -3003,7 +3001,7 @@ QByteArray FormatExpressionLayout::layoutGroup(
             );
         } else {
             QByteArray indented;
-            if (closingBracketIndent(m_document, close, &indented)) {
+            if (closingBracketIndent(m_document, close, &indented) >= 0) {
                 closingPad = indented;
             }
         }

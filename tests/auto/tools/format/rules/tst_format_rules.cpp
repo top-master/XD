@@ -1695,11 +1695,11 @@ void tst_FormatRules::testEncode_shouldRoundTripThroughDecode()
     qExpect(decoded.at(0).requests.at(0).rule)->toEqual(QByteArray("ask-rule"));
 
     // The last line ends the result, which a parent reads as it arrives.
-    QString endPath;
-    qExpect(
-        FormatProcessRunner::decodeEnd(lines.at(lines.size() - 2), &endPath)
-    )->toBeTruthy();
+    const QString endPath = FormatProcessRunner::decodeEnd(
+        lines.at(lines.size() - 2)
+    );
     qExpect(endPath)->toEqual(result.path);
+    qExpect(FormatProcessRunner::decodeEnd(lines.at(0)))->toBeEmpty();
 #endif
 }
 

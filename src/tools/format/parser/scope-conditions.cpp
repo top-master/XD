@@ -246,20 +246,19 @@ const FormatFileConfig *ArgumentContext::fileConfig() const
 
 /*!
     Measures the text width inside delimiters of the @a index-th segment of a
-    chain (`first..last` split at @a operators), or returns false if @a index
-    lies outside the chain.
+    chain (`first..last` split at @a operators): -1 when @a index lies outside
+    the chain.
 */
-static bool chainSegmentContentWidth(
+static qreal chainSegmentContentWidth(
         const FormatDocument *document,
         int first,
         int last,
         const QList<int > & operators,
-        int index,
-        qreal *length)
+        int index)
 {
     // Rejects out-of-range segment indexes so conditions miss cleanly.
     if (index < 0 || index > operators.size()) {
-        return false;
+        return -1;
     }
     const int segFirst = index == 0 ? first : operators.at(index - 1) + 1;
     const int segLast = index < operators.size() ? operators.at(index) - 1
@@ -271,14 +270,12 @@ static bool chainSegmentContentWidth(
         const int segOpen = document->match(segLast);
         // Extracts width between delimiters when `segOpen` belongs to segment.
         if (segOpen >= segFirst) {
-            *length = segOpen + 1 < segLast
+            return segOpen + 1 < segLast
                 ? textWidth(oneLineTokens(document, segOpen + 1, segLast - 1))
                 : 0;
-            return true;
         }
     }
-    *length = 0;
-    return true;
+    return 0;
 }
 
 /*!
@@ -401,14 +398,18 @@ bool ChainContext::chainContents(
     ) const
 {
     Config::Cache::skip();
-    return chainSegmentContentWidth(
+    const qreal width = chainSegmentContentWidth(
         this->m_scope->document(),
         this->m_first,
         this->m_last,
         this->m_operators,
-        index,
-        length
+        index
     );
+    if (width < 0) {
+        return false;
+    }
+    *length = width;
+    return true;
 }
 
 bool ChainContext::spaceRemaining(qreal *percent) const

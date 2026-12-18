@@ -24,9 +24,7 @@ public:
     static bool decode(
             const QByteArray & line,
             QList<FormatFileResult > *results);
-    static bool decodeEnd(
-            const QByteArray & line,
-            QString *path);
+    static QString decodeEnd(const QByteArray & line);
 
 private:
 

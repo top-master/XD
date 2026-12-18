@@ -414,26 +414,22 @@ bool isClosingLine(const QByteArray & text)
 
 /*!
     Builds the indent one step less than the content lines inside the group
-    whose outermost closing bracket in the run on @a firstClose's line is at
-    @a lastClose: the indent the line that opened the group has, or the
-    content's step less one. Returns false for a function-call closer, a
-    control header closer, a brace closer, an unpaired bracket, or a group
-    whose content lines are not in @a document. Sets @a indent and optionally
-    @a lastClose on success.
+    whose outermost closing bracket in the run on @a firstClose's line comes
+    last: the indent the line that opened the group has, or the content's
+    step less one. Returns the index of that closing bracket, or -1 for a
+    function-call closer, a control header closer, a brace closer, an
+    unpaired bracket, or a group whose content lines are not in @a document.
+    Sets @a indent on success.
 */
-bool closingBracketIndent(
+int closingBracketIndent(
         const FormatDocument *document,
         int firstClose,
-        QByteArray *indent,
-        int *lastClose)
+        QByteArray *indent)
 {
-    if (lastClose) {
-        *lastClose = firstClose;
-    }
     if (firstClose < 0
         || ! isClosingBracket(document->token(firstClose))
     ) {
-        return false;
+        return -1;
     }
     int last = firstClose;
     const int line = document->symbolLine(firstClose);
@@ -445,13 +441,10 @@ bool closingBracketIndent(
     ) {
         ++last;
     }
-    if (lastClose) {
-        *lastClose = last;
-    }
     const int open = document->match(last);
     const Token closer = document->token(last);
     if (open < 0 || closer == RBRACE) {
-        return false;
+        return -1;
     }
     const bool control = open > 0
         && (isControlKeyword(document->token(open - 1))
@@ -460,7 +453,7 @@ bool closingBracketIndent(
     const bool callClose = closer == RPAREN
         && isFunctionCallParen(document, open);
     if (control || callClose) {
-        return false;
+        return -1;
     }
     // Measures the shallowest content line inside the group.
     int contentIndent = -1;
@@ -479,12 +472,12 @@ bool closingBracketIndent(
         }
     }
     if (contentIndent < continuationIndent(0)) {
-        return false;
+        return -1;
     }
     if (indent) {
         *indent = QByteArray(contentIndent - continuationIndent(0), ' ');
     }
-    return true;
+    return last;
 }
 
 /*!
@@ -1561,10 +1554,14 @@ bool joinsClosingLine(
 }
 
 /*!
-    Tells whether the layout keeps the lines the user broke the list over,
-    from the token @a open of @a document to its closing token @a close,
-    whose items are @a arguments: the settings @a fileConfig take `[Structure] target`
-    as `long`, and the lines look meant:
+    Finds the items per line that `[Structure] wrapMistakes` lays the list
+    out with, from the token @a open of @a document to its closing token
+    @a close, whose items are @a arguments: -1 when the layout keeps the
+    lines the user broke the list over, 0 when they follow `joinArgs`, and
+    the count otherwise.
+
+    The user's lines stay when the settings @a fileConfig take
+    `[Structure] target` as `long`, and the lines look meant:
 
     * each item sits whole on one line; none of them passes the wrap column
     * (see wrapColumn()); no item of a later line starts past the end of
@@ -1575,25 +1572,23 @@ bool joinsClosingLine(
       unless `[Structure] wrapMistakes`, asked at the list through
       @a conditions, picks `never`.
 
-    For a line that strays from that average, @a joinCount gets the count of
+    For a line that strays from that average, the result is the count of
     items per line `wrapMistakes` lays the list out with: the average for
-    `average`, else the number it gives; 0 leaves them to `joinArgs`.
+    `average`, else the number it gives.
 */
-bool keepsUserLines(
+int keepsUserLines(
         const FormatDocument *document,
         int open,
         int close,
         const QList<QPair<int, int > > & arguments,
         FormatScopeConditions *conditions,
-        const FormatFileConfig & fileConfig,
-        int *joinCount)
+        const FormatFileConfig & fileConfig)
 {
-    *joinCount = 0;
     const int firstLine = document->symbolLine(open);
     const int lastLine = document->symbolLine(close);
     // Reflows lists automatically whenever active target policy is `any`.
     if (codeTargetAnyAt(document, document->symbols().at(open).from)) {
-        return false;
+        return 0;
     }
 
     // Takes a line past the wrap column as lines that do not fit.
@@ -1602,7 +1597,7 @@ bool keepsUserLines(
         if (textWidth(document->lineText(l))
                 > wrapColumn(document, document->lineStart(l))
         ) {
-            return false;
+            return 0;
         }
     }
 
@@ -1617,7 +1612,7 @@ bool keepsUserLines(
         const int itemLine = document->lineOf(from);
         // Requires each argument item to occupy a single line of its own.
         if (itemLine != document->symbolEndLine(item.second)) {
-            return false;
+            return 0;
         }
         const int column = textWidth(
             document->text().mid(
@@ -1631,7 +1626,7 @@ bool keepsUserLines(
                 document->lineText(itemLine - 1).trimmed())
                 + textWidth(document->indentOf(itemLine - 1))
         ) {
-            return false;
+            return 0;
         }
         // Increments count on the current line or begins a new line entry.
         if (itemLine == line) {
@@ -1653,7 +1648,7 @@ bool keepsUserLines(
     const bool isNumber = mistakes.type() == QVariant::Double;
     // Keeps user line breaks as-is when `wrapMistakes` is set to `never`.
     if ( ! isNumber && mistakes.toString() != QLL("average")) {
-        return true;
+        return -1;
     }
     const int average = qRound(qreal(arguments.size()) / counts.size());
     // Rejects uneven line item counts outside the final tail line.
@@ -1663,12 +1658,11 @@ bool keepsUserLines(
             && counts.at(i) < average;
         // Propagates target item count per line on the first mistyped line.
         if (counts.at(i) != average && ! isShortLast) {
-            *joinCount = isNumber ? qMax(1, FormatFileConfig::countOf(mistakes))
-                                  : average;
-            return false;
+            return isNumber ? qMax(1, FormatFileConfig::countOf(mistakes))
+                            : average;
         }
     }
-    return true;
+    return -1;
 }
 
 /*!
@@ -1717,17 +1711,15 @@ bool isAlignedUnderFirst(
 
 /*!
     Finds a logical operator before the call at @a open whose break keeps
-    both resulting lines within wrapMax. Gives its token and the indentation
-    of its continuation line; leaves comments, directives and already split
-    calls to their own layouts.
+    both resulting lines within wrapMax, or -1 when there is none. Sets
+    @a indent to the indentation of its continuation line; leaves comments,
+    directives and already split calls to their own layouts.
 */
-bool logicalBreakBeforeCall(
+int logicalBreakBeforeCall(
         const FormatDocument *document,
         int open,
-        int *operatorIndex,
         QByteArray *indent)
 {
-    *operatorIndex = -1;
     indent->clear();
     const int close = document->match(open);
     const int line = document->symbolLine(open);
@@ -1736,7 +1728,7 @@ bool logicalBreakBeforeCall(
         || document->symbolEndLine(close) != line
         || document->isDirectiveLine(line)
     ) {
-        return false;
+        return -1;
     }
     const int lineFirst = document->firstSymbolOfLine(line);
     int op = open - 1;
@@ -1752,7 +1744,7 @@ bool logicalBreakBeforeCall(
             const int match = document->match(op);
             // Bails if the closed group started on an earlier line.
             if (match < lineFirst) {
-                return false;
+                return -1;
             }
             op = match - 1;
             continue;
@@ -1767,13 +1759,13 @@ bool logicalBreakBeforeCall(
             || token == RBRACE
             || operatorPrecedence(token) > 0
         ) {
-            return false;
+            return -1;
         }
         --op;
     }
     // Requires `op` to be a strict `&&` or `||` after `lineFirst`.
     if (op <= lineFirst || ! isLogicalOperator(document->token(op))) {
-        return false;
+        return -1;
     }
     const int from = document->symbolEnd(op - 1);
     const int at = document->symbols().at(op).from;
@@ -1782,7 +1774,7 @@ bool logicalBreakBeforeCall(
     if (document->hasProtectedCommentBetween(from, end)
         || document->spansDirective(from, end)
     ) {
-        return false;
+        return -1;
     }
     const QByteArray prefix = document->codeSlice(
         document->lineStart(line),
@@ -1797,11 +1789,10 @@ bool logicalBreakBeforeCall(
     if (textWidth(prefix) > limit
         || textWidth(padding) + textWidth(tail) > limit
     ) {
-        return false;
+        return -1;
     }
-    *operatorIndex = op;
     *indent = padding;
-    return true;
+    return op;
 }
 
 /*!
@@ -2170,38 +2161,36 @@ int controlKeywordFor(
 }
 
 /*!
-    Finds a statement starting on @a line of @a document and gives its
-    first token to @a first and its `;` to @a last.
-    Returns false unless the statement ends with its only top-level `;` on
-    the same line or the closing line of a nested expression, holds no comment,
-    and is no control statement.
+    Finds a statement starting on @a line of @a document and sets @a last to
+    its `;`, returning its first token index. Returns -1 unless the statement
+    ends with its only top-level `;` on the same line or the closing line of
+    a nested expression, holds no comment, and is no control statement.
 */
-bool findWholeStatement(
+int findWholeStatement(
         const FormatDocument *document,
         int line,
-        int *first,
         int *last)
 {
-    *first = document->firstSymbolOfLine(line);
+    const int first = document->firstSymbolOfLine(line);
     *last = document->lastSymbolOfLine(line);
     // Rejects blank or comment-only lines without a starting token.
-    if (*first < 0) {
-        return false;
+    if (first < 0) {
+        return -1;
     }
 
     // Takes only a statement that starts the line and ends on it.
-    if (*first > 0) {
-        const Token before = document->token(*first - 1);
-        // Requires a completed statement delimiter ahead of `*first`.
+    if (first > 0) {
+        const Token before = document->token(first - 1);
+        // Requires a completed statement delimiter ahead of `first`.
         if (before != SEMIC
             && before != LBRACE
             && before != RBRACE
             && before != COLON
         ) {
-            return false;
+            return -1;
         }
     }
-    const Token lead = document->token(*first);
+    const Token lead = document->token(first);
     // Excludes control statements, labels, and class access specifiers.
     if (lead == IF
         || lead == ELSE
@@ -2212,11 +2201,11 @@ bool findWholeStatement(
         || lead == CASE
         || document->isAccessLabel(*last)
     ) {
-        return false;
+        return -1;
     }
-    const int end = statementEnd(document, *first);
+    const int end = statementEnd(document, first);
     // Extends `*last` to the statement `;` when it finishes its line.
-    if (end >= *first
+    if (end >= first
         && document->token(end) == SEMIC
         && end == document->lastSymbolOfLine(document->symbolLine(end))
     ) {
@@ -2224,15 +2213,15 @@ bool findWholeStatement(
     }
     bool hasBinaryOperator = false;
     // Skip nested expressions while checking the statement boundary.
-    for (int i = *first; i <= *last; ++i) {
+    for (int i = first; i <= *last; ++i) {
         const Token token = document->token(i);
         // Rejects lines interrupted by an access-specifier colon.
         if (document->isAccessLabel(i)) {
-            return false;
+            return -1;
         }
         // Rejects function declaration heads mixed into statement detection.
         if (token == LPAREN && isDeclarationParen(document, i)) {
-            return false;
+            return -1;
         }
         // Jumps past nested brackets and expands `*last` for init lists.
         if ((token == LPAREN
@@ -2249,7 +2238,7 @@ bool findWholeStatement(
                     && document->braceScope(document->match(i))
                         != FormatDocument::InitScope
                 ) {
-                    return false;
+                    return -1;
                 }
                 *last = qMax(
                     *last,
@@ -2259,19 +2248,20 @@ bool findWholeStatement(
             continue;
         }
         hasBinaryOperator |= operatorPrecedence(token) > 0
-            && i > *first
+            && i > first
             && isOperandEnd(document->token(i - 1));
         // Rejects mid-statement semicolons and unexpected closing braces.
         if ((token == SEMIC && i < *last) || token == RBRACE) {
-            return false;
+            return -1;
         }
     }
     const int from = document->lineStart(line);
     const int to = document->lineEnd(document->symbolEndLine(*last));
     return (hasBinaryOperator || document->symbolLine(*last) == line)
-        && document->token(*last) == SEMIC
-        && ! document->hasCommentBetween(from, to)
-        && ! document->spansDirective(from, to);
+            && document->token(*last) == SEMIC
+            && ! document->hasCommentBetween(from, to)
+            && ! document->spansDirective(from, to)
+        ? first : -1;
 }
 
 /*!
