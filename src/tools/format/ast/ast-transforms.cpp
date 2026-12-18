@@ -844,16 +844,15 @@ static int conditionOperands(
 }
 
 /*!
-    Tells whether the statement from @a first to @a last of @a document
-    holds a `?` at its own level, hence a ternary, which wraps each of its
-    parts when the statement cannot fit on one line. When @a question is not
-    null, it receives the index of that `?`.
+    Returns the index of the `?` at its own level in the statement from
+    @a first up to @a last of @a document, or -1 when the statement holds
+    no ternary. A ternary wraps each of its parts when the statement cannot
+    fit on one line.
 */
-static bool hasTernary(
+static int hasTernary(
         const FormatDocument *document,
         int first,
-        int last,
-        int *question)
+        int last)
 {
     int depth = 0;
     // Walks the statement for a `?` at its own level.
@@ -864,11 +863,10 @@ static bool hasTernary(
         } else if (isClosingBracket(token)) {
             --depth;
         } else if (depth == 0 && token == QUESTION) {
-            *question = k;
-            return true;
+            return k;
         }
     }
-    return false;
+    return -1;
 }
 
 /*!
@@ -925,14 +923,8 @@ void collectLineJoin(
         FormatScopeConditions conditions(source);
 
         int templateEnd = -1;
-        int ternaryQuestion = -1;
         // Finds the statement's ternary once, not once per line break.
-        const bool statementHasTernary = hasTernary(
-            source,
-            index,
-            limit,
-            &ternaryQuestion
-        );
+        const int ternaryQuestion = hasTernary(source, index, limit);
         // Evaluates adjacent token pairs across
         // `index..limit` for line joining.
         for (int cursor = index; cursor < limit && cursor + 1 < symbolEnd; ++cursor)
@@ -1029,7 +1021,7 @@ void collectLineJoin(
                 // Ternary section of `docs/padding.md`.
                 if (brackets.isEmpty()
                     && comparisonRank(after) >= 0
-                    && statementHasTernary
+                    && ternaryQuestion >= 0
                     && next < ternaryQuestion
                     && textWidth(source->codeSlice(
                         source->lineStart(source->symbolLine(index)),

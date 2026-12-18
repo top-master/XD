@@ -420,7 +420,8 @@ private:
             const QString next = peek();
             const bool isWholeValue = isValue && (next.isEmpty()
                 || next == QLL(":")
-                || next == QLL(")"));
+                || next == QLL(")")
+            );
             // Compile standalone ternary branch atoms
             // via enum choice rules when valid.
             if (isWholeValue && valueWord(token)) {
@@ -551,9 +552,9 @@ private:
             m_program << (QString(QLL("op:")) + op);
             // Patch the short-circuit jump target just past the binary opcode.
             if (jump >= 0) {
-                m_program[jump] =
-                    QString(isAnd ? QLL("jfalse:") : QLL("jtrue:"))
-                    + QString::number(m_program.size());
+                m_program[jump] = QString(
+                    isAnd ? QLL("jfalse:") : QLL("jtrue:")
+                ) + QString::number(m_program.size());
             }
         }
         // Parse top-level ternary `<cond> ? <then> : <else>` conditionals.
@@ -906,7 +907,8 @@ QString ExpressionCompiler::wordAt() const
         scoped = true;
         end += 2;
     }
-    return scoped && end > this->m_at + 2
+    return scoped
+        && end > this->m_at + 2
         ? this->m_text.mid(this->m_at, end - this->m_at) : QString();
 }
 
@@ -2197,8 +2199,7 @@ bool calculate(
             const bool textComparison = comparison
                 && left.isText
                 && right.isText;
-            const int order = textComparison
-                ? compareTexts(left, right) : 0;
+            const int order = textComparison ? compareTexts(left, right) : 0;
             // Require numeric conversion unless comparing two text strings.
             if ( ! textComparison
                 && ( ! operandNumber(left, &left.number)

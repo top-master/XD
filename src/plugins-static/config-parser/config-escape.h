@@ -47,7 +47,8 @@ Q_ALWAYS_INLINE int Escape::digitOf(
 {
     const ushort code = c.unicode();
     const ushort lower = code | 0x20;
-    const int digit = code >= '0' && code <= '9'
+    const int digit = code >= '0'
+        && code <= '9'
         ? code - '0' : lower >= 'a'
             && lower <= 'f'
             ? lower - 'a' + 10

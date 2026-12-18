@@ -200,8 +200,8 @@ QObject *Config::CfgObject::childSection(const QString & path) const
 QString Config::CfgObject::keyName(const QString & name) const
 {
     const QString lower = name.toLower();
-    const QString current = m_section.isEmpty()
-        ? CfgObject::section().toLower() : m_section;
+    const QString current = m_section.isEmpty() ? CfgObject::section().toLower()
+                                                : m_section;
     if (current.isEmpty()) {
         return QString();
     }
@@ -235,11 +235,9 @@ static QVariant settingValue(
     if (key.aliases.isEmpty() || value.type() != QVariant::String) {
         return value;
     }
-    return QVariant::fromValue(
-        QSharedPointer<Config::Text >(
-            new Config::AliasedText(value.toString(), key.aliases)
-        )
-    );
+    return QVariant::fromValue(QSharedPointer<Config::Text >(
+        new Config::AliasedText(value.toString(), key.aliases)
+    ));
 }
 
 /*!
@@ -252,8 +250,8 @@ QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
     }
     const QString lower = QString::fromLatin1(name).toLower();
     const QString keyName = this->keyName(lower);
-    const Config::Key key = keyName.isEmpty()
-        ? Config::Key() : m_schema->key(keyName);
+    const Config::Key key = keyName.isEmpty() ? Config::Key()
+                                              : m_schema->key(keyName);
     // A name that is no key may name a child section object.
     if (key.isNull()) {
         const QString sectionPath = m_section.isEmpty()

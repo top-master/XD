@@ -190,7 +190,9 @@ static bool continuesOnNextLine(const QByteArray & line)
     const LineScan scan = scanLine(line);
     return scan.escapedEnd
         || scan.braces > 0
-        || (scan.comment == line.size() && scan.inQuotes);
+        || (scan.comment == line.size()
+            && scan.inQuotes
+        );
 }
 
 /*!

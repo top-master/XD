@@ -247,8 +247,10 @@ static bool referenceThresholdIndependent(const QStringList &program)
             return false;
         } else if (item.startsWith(QLL("v:"))) {
             const QString predicate = item.mid(2);
-            if (predicate != QLL("true") && predicate != QLL("false")
-                && predicate != QLL("yes") && predicate != QLL("no")
+            if (predicate != QLL("true")
+                && predicate != QLL("false")
+                && predicate != QLL("yes")
+                && predicate != QLL("no")
             ) {
                 return false;
             }
@@ -284,8 +286,7 @@ QVariant Config::Schema::reference(
     const bool cacheable = referenceThresholdIndependent(program);
     QString cacheKey;
     if (cacheable) {
-        cacheKey = name + QLatin1Char('\n')
-            + program.join(QChar(0x1f));
+        cacheKey = name + QLatin1Char('\n') + program.join(QChar(0x1f));
         QReadLocker lock(&m_filesLock);
         const QHash<QString, QVariant >::const_iterator known =
             m_references.constFind(cacheKey);
@@ -368,7 +369,6 @@ QVariant Config::Schema::resolve(
         return QVariant();
     }
     const QVariant candidate = resolved.type() == QVariant::Double
-        
         && context->m_lastResolvedBoolean
         ? QVariant(resolved.toDouble() != 0) : resolved;
     QVariant value = this->convert(name, candidate);
