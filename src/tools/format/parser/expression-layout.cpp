@@ -2615,11 +2615,10 @@ QByteArray FormatExpressionLayout::layoutChainRest(
             // Emits the whole operator group together when it fits `wrapMax`.
             if (this->fits(textWidth(this->pad()), line, tail, first)) {
                 const int width = lastLineWidth(head + text);
-                // Joins onto a closing `)` line unless `&&` or `||` starts it.
+                // Joins onto a closing `)` line only under `middle` placement;
+                // `&&` and `||` always keep their leading lines.
                 if (afterClosingLine
-                    && (operators.size() == 1
-                        || operatorsInMiddleAt(m_document, offset)
-                    )
+                    && operatorsInMiddleAt(m_document, offset)
                     && ! isLogicalOperator(m_document->token(group.first()))
                     && comparisonRank(m_document->token(group.first())) < 0
                     && width + space.size() + textWidth(line) + tail <= wrapMax
@@ -2654,7 +2653,6 @@ QByteArray FormatExpressionLayout::layoutChainRest(
             // arguments, since the fit check below keeps it from overflowing.
             if (((afterClosingLine
                         && (member
-                            || operators.size() == 1
                             || operatorsInMiddleAt(m_document, offset)
                         )
                     )

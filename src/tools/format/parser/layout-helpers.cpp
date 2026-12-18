@@ -1459,6 +1459,21 @@ bool joinsClosingLine(
         || token == ARROW
         || token == DOTSTAR
         || token == ARROW_STAR;
+    const bool isMember = token == DOT
+        || token == ARROW
+        || token == DOTSTAR
+        || token == ARROW_STAR;
+    const bool isConditional = token == QUESTION || token == COLON;
+    // Keeps binary operators on their leading lines under `start`.
+    if ( ! isTight
+        && ! isMember
+        && ! isConditional
+        && ! operatorsInMiddleAt(
+            document,
+            document->symbols().at(index).from)
+    ) {
+        return false;
+    }
     // Joins expression operators, leaving labels and prefix increments alone.
     if ( ! isTight
         && ! isAssignmentOperator(token)
