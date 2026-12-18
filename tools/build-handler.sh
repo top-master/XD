@@ -266,6 +266,7 @@ bh_install_filc() {
 # `pipefail` isn't in POSIX 2008 (it landed in Issue 8 / 2024), so try
 # to enable it but tolerate shells that don't know it.
 bh_strict_mode() {
+    _bh_strict_active=1
     set -e
     (set -o pipefail) 2>/dev/null && set -o pipefail || true
     # Ctrl+C: the command of the current step takes the signal too (same
@@ -285,9 +286,11 @@ bh_strict_mode() {
 _bh_on_exit() {
     BH_EXIT_STATUS=$?
     set +e
+    _bh_hook_stop_stream
     bh_hook_run pre-exit
     bh_hook_run on-exit
     bh_hook_run post-exit
+    bh_hooks_cleanup
     exit "$BH_EXIT_STATUS"
 }
 
@@ -493,6 +496,9 @@ bh_msvc_spec() {
 }
 
 bh_default_qmakespec() {
+    if [ -n "${QMAKESPEC:-}" ] && [ "${BH_MEMSAFE:-}" != filc ]; then
+        return 0
+    fi
     _bh_host_spec=
     case "$(uname -s)" in
         Darwin)               _bh_host_spec=macx-clang ;;
@@ -516,8 +522,8 @@ bh_default_qmakespec() {
 #
 # Standard Y/N gate used by every "do you want to ..." prompt the
 # scripts surface (Xcode-license accept, qmake bootstrap, XD's
-# continue-or-abort prompt). Returns 0 on Y/empty/anything-not-N and
-# 1 on N variants (`n`/`N`/`no`/`NO`/`No`).
+# continue-or-abort prompt). Returns 0 on yes or empty, and 1 on no or EOF;
+# asks again for any other answer.
 #
 # Under --headless (BH_HEADLESS > 0) the prompt is skipped and 0 is
 # returned -- "the caller has signed up for the unattended path".
@@ -526,12 +532,15 @@ bh_yes_no() {
     if [ "${BH_HEADLESS:-0}" -gt 0 ]; then
         return 0
     fi
-    printf '%s ' "$1"
-    read -r _bh_yes_no_answer
-    case "$_bh_yes_no_answer" in
-        n|N|no|NO|No) return 1;;
-    esac
-    return 0
+    while :; do
+        printf '%s ' "$1"
+        read -r _bh_yes_no_answer || return 1
+        case "$_bh_yes_no_answer" in
+            ''|[yY]|[yY][eE][sS]) return 0;;
+            [nN]|[nN][oO]) return 1;;
+            *) echo 'Please answer yes or no.' >&2;;
+        esac
+    done
 }
 
 
@@ -615,10 +624,9 @@ bh_license_prompt() {
 # templates' gate semantics in one place; hence they stay in lockstep.
 bh_license_gate() {
     [ "${BH_HEADLESS:-0}" -eq 0 ] || return 0
-    bh_license_message
-    # Names the Xcode license only on macOS, the one host that has it.
     _blg_question='Continue with this build directory'
     if [ "$(uname -s)" = Darwin ]; then
+        bh_license_message
         _blg_question="$_blg_question and accept the Xcode license"
     fi
     bh_yes_no "$_blg_question? [Y/n]" \
@@ -648,7 +656,11 @@ bh_build_dir() {
 }
 
 bh_build_dir_name() {
-    _bbn_name=$(basename "$BH_ROOT")
+    _bbn_name=${BH_ROOT%/}
+    case "$_bbn_name" in
+        '')  _bbn_name=$(basename "$BH_ROOT") ;;
+        */*) _bbn_name=${_bbn_name##*/} ;;
+    esac
     case "${BH_TEMPLATE:-}" in
         app) echo "$_bbn_name${BH_STATIC:+-static}-$BH_MODE${BH_BUILD_DIR_SUFFIX:-}" ;;
         makefile) echo "$_bbn_name-$BH_MODE${BH_BUILD_DIR_SUFFIX:-}" ;;
@@ -661,7 +673,11 @@ bh_build_dir_root() {
     _bbdr_top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || _bbdr_top=
     if [ -z "$_bbdr_top" ] \
             || [ -z "$(git -C "$_bbdr_top" rev-parse --show-superproject-working-tree 2>/dev/null)" ]; then
-        echo "$(dirname "$1")/build"
+        _bbdr_p=${1%/}
+        case "$_bbdr_p" in
+            */*) echo "${_bbdr_p%/*}/build" ;;
+            *)   echo "$(dirname "$1")/build" ;;
+        esac
         return 0
     fi
     # Goes up the submodule chain, to its outermost repo.
@@ -671,6 +687,7 @@ bh_build_dir_root() {
     done
     case "$_bbdr_top" in
         / | [A-Za-z]: | [A-Za-z]:/) echo "${_bbdr_top%/}/build" ;;
+        */*) _bbdr_p=${_bbdr_top%/}; echo "${_bbdr_p%/*}/build" ;;
         *) echo "$(dirname "$_bbdr_top")/build" ;;
     esac
 }
@@ -840,82 +857,6 @@ bh_take_test_pro() {
     BH_TEST_ROOT=$_bhtp_roots
     BH_TEST_GLOB=1
     BH_TEST_PATTERN=$_bhtp_arg   # for the "Searching for test-pattern" spinner
-}
-
-# bh_hook <stage> <<'}'
-#     <code>
-# }
-#
-# Runs <code>, read from the here-document, at <stage> of the build, after
-# the code that earlier hooks added for that stage; a build.sh adds its hooks
-# before it calls a template. The here-document ends at a line holding only
-# `}`, hence a hook reads like a block, and its quoted `'}'` keeps <code> as
-# written. <code> becomes the body of a function of its own right away (hence
-# a mistake in it stops the build here), which runs in the build's own shell
-# (the variables it sets stay set); the stage keeps only the function's name
-# (see bh_hook_add). build-handler.md lists the stages.
-bh_hook() {
-    if [ -t 0 ]; then
-        bh_error "bh_hook $1: give the hook's code as a here-document"
-    fi
-    _bhh_code=$(cat)
-    [ -n "$_bhh_code" ] || return 0
-    _bh_hook_count=$((${_bh_hook_count:-0} + 1))
-    _bhh_function=_bh_hook_$_bh_hook_count
-    # A syntax error in <code> stops the shell right here.
-    eval "$_bhh_function() {
-$_bhh_code
-}"
-    bh_hook_add "$1" "$_bhh_function"
-}
-
-# bh_hook_add <stage> <function>
-#
-# Adds <function>, which the build.sh defined beforehand, to the hooks of
-# <stage>: its name goes on a line of its own in the stage's variable (see
-# bh_hook_variable); it runs just like the code that bh_hook adds.
-bh_hook_add() {
-    _bha_variable=$(bh_hook_variable "$1")
-    eval "_bha_hooks=\${$_bha_variable:-}"
-    _bha_hooks="${_bha_hooks:+$_bha_hooks
-}$2"
-    eval "$_bha_variable=\$_bha_hooks"
-}
-
-# bh_hook_run <stage>
-#
-# Runs the functions of the hooks of <stage>, in the order they were added, in
-# the build's own shell (the variables they set stay set). What each one
-# prints is its result: it shows as it comes, and BH_HOOK_RESULT holds it
-# afterwards, hence the next hook can build on it (BH_HOOK_RESULT is empty for
-# the first). A caller that wants the result alone sends this output to
-# /dev/null (see bh_build_dir_gate).
-bh_hook_run() {
-    BH_HOOK_RESULT=
-    _bhr_variable=$(bh_hook_variable "$1")
-    eval "_bhr_hooks=\${$_bhr_variable:-}"
-    [ -n "$_bhr_hooks" ] || return 0
-    # A hook writes into a FIFO, which `tee` shows and keeps; a pipe would run
-    # the hook in a subshell instead, and lose the variables it sets.
-    _bhr_dir=$(mktemp -d)
-    mkfifo "$_bhr_dir/output"
-    for _bhr_function in $_bhr_hooks; do
-        tee "$_bhr_dir/result" < "$_bhr_dir/output" &
-        _bhr_tee=$!
-        "$_bhr_function" > "$_bhr_dir/output"
-        wait "$_bhr_tee"
-        BH_HOOK_RESULT=$(cat "$_bhr_dir/result")
-    done
-    rm -rf "$_bhr_dir"
-}
-
-# bh_hook_variable <stage>
-#
-# Prints the name of the variable that lists the hook functions of <stage>:
-# `BH_HOOKS_` plus <stage>, each character a name cannot hold turned into `_`
-# (`args-parsed` -> `BH_HOOKS_args_parsed`).
-bh_hook_variable() {
-    printf 'BH_HOOKS_%s' "$(printf '%s' "$1" | tr -c 'A-Za-z0-9' '_')"
 }
 
 # Template-sensitive: when `$BH_TEMPLATE` is set to "subdirs", the
@@ -1737,7 +1678,7 @@ bh_spin_until() {
 # hence a failure never shows an empty filter.
 bh_filter_errors() {
     if ! grep -qE "$BH_BUILD_ERROR_RE" "$1"; then
-        printf '  (no recognizable error lines; showing last 40 of %s)\n' "$1" 1>&2
+        printf '  (no recognizable error lines; hence showing last 40 of said log file)\n' 1>&2
         tail -n 40 "$1" 1>&2
         return 0
     fi
@@ -1790,6 +1731,10 @@ bh_filter_errors() {
 bh_dump_fail() {
     _bhdf_log=$1
     _bhdf_status=$2
+
+    if [ "$_bhdf_status" -eq 130 ]; then
+        exit 130
+    fi
 
     printf '\nBuild step failed (exit %s). Log:\n  %s\n' \
         "$_bhdf_status" "$_bhdf_log" 1>&2
@@ -1861,14 +1806,7 @@ bh_run_silent_fg() {
     _bhsf_status=$?
     set -e
     bh_ticker_stop
-    # Ctrl+C is handled by the global INT trap (renders `[C]` and exits);
-    # here we only distinguish clean success (√) from runner-reported
-    # failure (X) so a scrollback of completed steps reads at a glance.
-    if [ "$_bhsf_status" -eq 0 ]; then
-        bh_progress_hide
-    else
-        bh_progress_hide X
-    fi
+    bh_progress_hide_status "$_bhsf_status"
     return "$_bhsf_status"
 }
 
@@ -1919,7 +1857,7 @@ bh_follow_until_eof() (
     cat <&3 > /dev/null &
     _bfue_reader=$!
     exec 3<&-
-    tail -n +1 -f -s 0.2 --pid="$_bfue_reader" "$1"
+    tail -n +1 -f -s 0.05 --pid="$_bfue_reader" "$1"
     # The `wait` keeps this shell the parent of the reader, to reap it once
     # it ends: as the last command, `tail` may take the shell's place, and
     # a reader nobody reaps still looks alive to `tail`.
@@ -1933,11 +1871,12 @@ bh_follow_until_eof() (
 # checking at the interval of `bh_follow_until_eof`. Probed once per run.
 bh_tail_follows_pid() {
     if [ -z "${_bh_tail_pid:-}" ]; then
-        if tail -s 0.2 --pid=$$ -n 0 /dev/null > /dev/null 2>&1; then
+        if tail -s 0.05 --pid=$$ -n 0 /dev/null > /dev/null 2>&1; then
             _bh_tail_pid=1
         else
             _bh_tail_pid=0
         fi
+        export _bh_tail_pid
     fi
     [ "$_bh_tail_pid" = 1 ]
 }
@@ -2010,10 +1949,8 @@ bh_run() {
             fi
             bh_ticker_stop
         fi
-        if [ "$_status" -eq 0 ]; then
-            bh_progress_hide
-        else
-            bh_progress_hide X
+        bh_progress_hide_status "$_status"
+        if [ "$_status" -ne 0 ]; then
             bh_dump_fail "$_log" "$_status"
         fi
     else
@@ -2201,13 +2138,11 @@ pass --qmake to force rerun it)."
         bh_progress_render                    # initial frame
         bh_spin_until "$_bh_held_pid"
         bh_held_finish || _status=$?
-        if [ "$_status" -eq 0 ]; then
-            if [ "$_bhq_clean" -eq 1 ]; then
-                bh_qmake_clean "$_bhq_makefile" "$_label"
-            fi
-            bh_progress_hide
-        else
-            bh_progress_hide X
+        if [ "$_status" -eq 0 ] && [ "$_bhq_clean" -eq 1 ]; then
+            bh_qmake_clean "$_bhq_makefile" "$_label"
+        fi
+        bh_progress_hide_status "$_status"
+        if [ "$_status" -ne 0 ]; then
             bh_dump_fail "$_log" "$_status"
         fi
     else
@@ -2388,17 +2323,13 @@ bh_clean_candidates() {
         # Ends the step: an empty line between the lines and the row.
         if [ "$_bcc_spin" -eq 1 ]; then
             bh_progress_note ''
-            if [ "$_bcc_status" -eq 0 ]; then
-                bh_progress_hide
-            else
-                bh_progress_hide X
-            fi
+            bh_progress_hide_status "$_bcc_status"
         fi
         if [ "$_bcc_status" -ne 0 ]; then
             bh_dump_fail "$_bcc_log" "$_bcc_status"
         fi
         exit "$_bcc_status"
-    } || bh_error "--clean: cleaning a named project failed"
+    } || bh_error_unless_canceled "--clean: cleaning a named project failed"
     if [ ! -f "$_bcc_log" ]; then
         _step=$((_step - 1))
     fi
@@ -2588,9 +2519,13 @@ ${BH_FORWARD_ARGS:-}
         [ -z "${BH_BUILD_DIR_SHOWN:-}" ] || export BH_BUILD_DIR_SHOWN
         if [ "$_db_script" = "$XD_DIR/build.sh" ]; then
             export BH_XD_BUILD_FILTER
+            [ -z "${BH_BUILD_ORDER_PREVIOUS:-}" ] || export BH_BUILD_ORDER_PREVIOUS
         fi
         sh "$_db_script" "$@"
-    ) || bh_error "building through \"$_db_script\" failed (see the output above)"
+    ) || bh_error_unless_canceled "building through \"$_db_script\" failed (see the output above)"
+    if [ "$_db_script" = "$XD_DIR/build.sh" ]; then
+        unset BH_BUILD_ORDER_PREVIOUS
+    fi
 }
 
 # bh_xd_missing <shared|static>
@@ -2739,6 +2674,18 @@ bh_static_record() {
     fi
 }
 
+# Tells whether this run will record a build order.
+bh_build_order_pending() {
+    [ "${BH_NO_BUILD:-0}" -eq 0 ] || return 1
+    if [ "${BH_TEMPLATE:-}" = subdirs ]; then
+        [ -n "${BH_FILTER:-}" ] || [ -n "${BH_REBUILD:-}" ] \
+            || [ "${BH_SAVE_SPACE:-0}" -eq 1 ]
+        return $?
+    fi
+    [ "${BH_NO_XD_BUILD:-0}" -eq 0 ] && [ "$XD_DIR" != "$BH_ROOT" ] \
+        && [ -n "${BH_XD_BUILD_FILTER:-}" ]
+}
+
 # bh_static_clean_switched <switched> <static>
 #
 # Cleans the projects of <switched>, a newline-separated list of `.pro` paths
@@ -2753,6 +2700,14 @@ bh_static_clean_switched() {
     [ -n "$1" ] || return 0
     _scs_switched=$1
     _scs_static=$2
+    _scs_total=${BH_STEPS_TOTAL:-}
+    _scs_start=${_step:-0}
+    _scs_prepare=0
+    if bh_build_order_pending; then
+        _scs_prepare=1
+    fi
+    _scs_marker=$LOGS/.static-clean-$$
+    rm -f "$_scs_marker"
     _scs_nl='
 '
     if [ -f "$BUILD_DIR/.qmake.save_space" ]; then
@@ -2780,8 +2735,35 @@ bh_static_clean_switched() {
             *)                             _scs_mode=shared ;;
         esac
         echo "--static: ${_scs_pro#"$BH_ROOT"/} switches to $_scs_mode mode; cleaning ${_scs_makefile#"$BUILD_DIR"/}."
+        if [ "$_scs_prepare" -eq 1 ]; then
+            if [ "${_scs_first:-1}" -eq 1 ]; then
+                _step=0
+                _scs_first=0
+            fi
+            BH_STEPS_TOTAL=$((_step + 2))
+        fi
         bh_make_clean "$_scs_makefile"
-    done || bh_error "--static: cleaning a project that switches mode failed"
+        _step=$((_step + 1))
+        printf '%s\n' "$_step" > "$_scs_marker"
+    done || {
+        _scs_rc=$?
+        rm -f "$_scs_marker"
+        [ "$_scs_rc" -eq 130 ] && exit 130
+        bh_error "--static: cleaning a project that switches mode failed"
+    }
+    if [ -f "$_scs_marker" ]; then
+        IFS= read -r _scs_end < "$_scs_marker"
+        if [ "$_scs_prepare" -eq 1 ]; then
+            BH_BUILD_ORDER_PREVIOUS=$_scs_end
+        else
+            _step=$_scs_end
+            if [ -n "$_scs_total" ]; then
+                _scs_total=$((_scs_total + _step - _scs_start))
+            fi
+        fi
+        rm -f "$_scs_marker"
+    fi
+    BH_STEPS_TOTAL=$_scs_total
 }
 
 # bh_makefile_project <makefile>
@@ -3147,25 +3129,59 @@ bh_make() {
     # would re-evaluate the full Makefile (seconds on a big tree).
     if bh_make_is_split "$_bh_makefile"
     then
+        # An explicit --release and/or --debug builds that variant alone;
+        # without one, both variants run so the tree holds each of them.
+        _bh_split_target=
+        if [ "${BH_MODE_GIVEN:-0}" -eq 1 ]; then
+            case "$BH_MODE" in
+                debug) _bh_split_target=debug-all;;
+                *)     _bh_split_target=release-all;;
+            esac
+        fi
         # The split makes two bh_make_step calls instead of one,
         # and each bh_make_step contributes two visible phases
         # (computing + compiling) -- so the split adds two extra
         # phases overall (release-computing + release-compiling
-        # vs. the single non-split pair). Bump BH_STEPS_TOTAL by 2
-        # so the counter walks all the way to N/N at the end of
-        # `make-debug compiling`. Templates seed assuming a single
-        # non-split bh_make.
-        if [ -n "${BH_STEPS_TOTAL:-}" ]; then
-            BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 2))
+        # vs. the single non-split pair), or one extra phase when
+        # only one variant is built. Add them only when the
+        # project's initial estimate did not already include them.
+        if [ -n "$_bh_split_target" ]; then
+            if [ "${BH_PROJECT_SPLIT_PLANNED:-0}" -eq 0 ]; then
+                if [ -n "${BH_STEPS_TOTAL:-}" ]; then
+                    BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+                fi
+                bh_progress_plan_steps 1
+            elif [ -n "${BH_STEPS_TOTAL:-}" ]; then
+                BH_STEPS_TOTAL=$((BH_STEPS_TOTAL - 1))
+                bh_progress_mode_resolve
+                [ "$_bhpp_mode" != estimate ] \
+                    || BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+            fi
+            case "$_bh_split_target" in
+                debug-all)
+                    bh_make_step make-debug debug-all "$_bh_jobs" "$@";;
+                *)
+                    bh_make_step make-release release-all "$_bh_jobs" "$@";;
+            esac
+        else
+            if [ "${BH_PROJECT_SPLIT_PLANNED:-0}" -eq 0 ]; then
+                if [ -n "${BH_STEPS_TOTAL:-}" ]; then
+                    BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 2))
+                fi
+                bh_progress_plan_steps 1
+            fi
+            bh_make_step make-release  release-all "$_bh_jobs" "$@"
+            bh_make_step make-debug    debug-all   "$_bh_jobs" "$@"
         fi
-        # The second make run's build-plan step, when the progress mode
-        # hides it (see `bh_progress_plan_steps`).
-        bh_progress_plan_steps 1
-        bh_make_step make-release  release-all "$_bh_jobs" "$@"
-        bh_make_step make-debug    debug-all   "$_bh_jobs" "$@"
     else
+        if [ "${BH_PROJECT_SPLIT_PLANNED:-0}" -eq 1 ]; then
+            BH_STEPS_TOTAL=$((BH_STEPS_TOTAL - 2))
+            bh_progress_mode_resolve
+            [ "$_bhpp_mode" != estimate ] || BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+        fi
         bh_make_step make ""        "$_bh_jobs" "$@"
     fi
+    BH_PROJECT_SPLIT_PLANNED=0
 }
 
 # bh_make_is_split <makefile>
@@ -3350,10 +3366,8 @@ bh_make_step() {
     if [ "$_bh_status" -eq 0 ] && [ "$BH_PROGRESS_TYPE" = bar ]; then
         BH_PROGRESS_VALUE=$BH_PROGRESS_MAX
     fi
-    if [ "$_bh_status" -eq 0 ]; then
-        bh_progress_hide              # replaces row with [√] + (V/M) + \n
-    else
-        bh_progress_hide X            # [X] on make failure
+    bh_progress_hide_status "$_bh_status"
+    if [ "$_bh_status" -ne 0 ]; then
         bh_dump_fail "$_bh_log" "$_bh_status"
     fi
 }
@@ -3587,6 +3601,45 @@ bh_run_tests() {
     esac
 }
 
+# Estimates qmake ($1), make, and tests ($2), using the project's Makefile ($4).
+bh_project_progress() {
+    _step=0
+    BH_STEPS_TOTAL=$(($1 + 3 + $2))
+    bh_progress_plan_steps 1
+    BH_PROJECT_SPLIT_PLANNED=0
+    if bh_make_is_split "${4:-Makefile}"; then
+        BH_PROJECT_SPLIT_PLANNED=1
+    elif [ ! -f "${4:-Makefile}" ] && [ -n "${3:-}" ] \
+            && BH_SPLIT_PROJECT="$BH_ROOT/$3" bh_save_space_has_line \
+                'NF == 3 && $1 == ENVIRON["BH_SPLIT_PROJECT"] && $2 ~ /^debug_and_release:/'; then
+        BH_PROJECT_SPLIT_PLANNED=1
+    fi
+    if [ "$BH_PROJECT_SPLIT_PLANNED" -eq 1 ]; then
+        BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 2))
+        bh_progress_plan_steps 1
+    fi
+    if [ -n "${3:-}" ]; then
+        bh_logs_init "$BUILD_DIR/logs/projects/${3%.pro}"
+    fi
+}
+
+# bh_clean_test_rebuild <test-pro>
+#
+# `make clean` in the current test build folder when --rebuild's regexp names
+# the test project at <test-pro>, so its objects compile again; nothing
+# otherwise, or while the folder has no Makefile yet. Best-effort, as bh_clean
+# is: a clean target that fails leaves the objects to make, which rebuilds
+# what it finds stale.
+bh_clean_test_rebuild() {
+    [ -n "${BH_REBUILD:-}" ] || return 0
+    bh_filter_candidate "$1"
+    [ "$BH_CANDIDATE" = rebuild ] || return 0
+    [ -f Makefile ] || return 0
+    if ! bh_make_run -C . -k clean >"$LOGS/00-clean.log" 2>&1; then
+        echo "  (note: cleaning $1 had partial failures; see $LOGS/00-clean.log)" 1>&2
+    fi
+}
+
 # bh_run_one_test <abs-pro>
 #
 # Builds and runs one test project, in its own build and log subdir (so
@@ -3605,9 +3658,19 @@ bh_run_one_test() {
     _bhrot_pro=$1
     [ -f "$_bhrot_pro" ] || bh_error "test project not found: $_bhrot_pro"
     _bh_tests_total=$((_bh_tests_total + 1))
-    # Flat, unique name for this test's build + log subdirs.
-    _bhrot_name=$(printf '%s' "${_bhrot_pro#"$BH_ROOT"/}" | tr -c 'A-Za-z0-9' '_')
+    # Keep build paths stable; name logs relative to the test directory.
+    _bhrot_rel=${_bhrot_pro#"$BH_ROOT"/}
+    _bhrot_build_name=$(printf '%s' "$_bhrot_rel" | tr -c 'A-Za-z0-9' '_')
+    if [ -n "${BH_TEST_ROOT_DIR:-}" ] && [ "$BH_TEST_ROOT_DIR" != / ]; then
+        case "$_bhrot_pro" in
+            "$BH_TEST_ROOT_DIR"/*) _bhrot_rel=${_bhrot_pro#"$BH_TEST_ROOT_DIR"/} ;;
+        esac
+        _bhrot_name=$(printf '%s' "$_bhrot_rel" | tr -c 'A-Za-z0-9' '_')
+    else
+        bh_test_unique_name "$_bhrot_pro"
+    fi
     _bhrot_rc=0
+    printf '\nTest project: %s\n' "${_bhrot_pro#"$BH_ROOT"/}"
     # shellcheck disable=SC2086  # intentional split of forwarded args.
     (
         # The consumer may use its app's static Qt mode for these tests.
@@ -3616,9 +3679,10 @@ bh_run_one_test() {
             _bhrot_static=CONFIG+=qt_static
         fi
         LOGS=$BUILD_DIR/logs/tests/$_bhrot_name
-        _bhrot_tb=$BUILD_DIR/tests-build/$_bhrot_name
-        _step=0
+        _bhrot_tb=$BUILD_DIR/tests-build/$_bhrot_build_name
         if [ "${BH_BUILD_TESTS:-1}" -eq 0 ]; then
+            _step=0
+            BH_STEPS_TOTAL=1
             # Don't (re)build the test -- assume it's already built and
             # just run it. `make check` on an up-to-date tree only runs the
             # test; a missing build makes it fail, the "fail if not really
@@ -3631,6 +3695,8 @@ bh_run_one_test() {
         else
             mkdir -p "$LOGS" "$_bhrot_tb" \
                 && cd "$_bhrot_tb" \
+                && bh_clean_test_rebuild "$_bhrot_rel" \
+                && bh_project_progress 1 1 \
                 && bh_run_qmake test-qmake "$_bhrot_pro" CONFIG+="$BH_MODE" \
                     $_bhrot_static $BH_REMAINING_ARGS \
                 && bh_make "$JOBS" \
@@ -3721,11 +3787,70 @@ bh_export_test_paths() {
     fi
 }
 
+# Finds a distinct shortest suffix when the test projects share no directory.
+bh_test_unique_name() {
+    _bh_unique_tail=${1##*/}
+    _bh_unique_parent=${1%/*}
+    while :; do
+        _bhrot_name=$(printf '%s' "$_bh_unique_tail" | tr -c 'A-Za-z0-9' '_')
+        _bh_unique_conflict=0
+        while IFS= read -r _bh_unique_other; do
+            [ -n "$_bh_unique_other" ] && [ "$_bh_unique_other" != "$1" ] || continue
+            _bh_unique_encoded=$(printf '%s' "$_bh_unique_other" | tr -c 'A-Za-z0-9' '_')
+            case "$_bh_unique_encoded" in
+                *"$_bhrot_name") _bh_unique_conflict=1; break ;;
+            esac
+        done <<EOF
+$BH_TEST_ROOT
+EOF
+        [ "$_bh_unique_conflict" -eq 1 ] || return 0
+        _bh_unique_part=${_bh_unique_parent##*/}
+        if [ -z "$_bh_unique_part" ]; then
+            _bhrot_name=$(printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n')
+            return 0
+        fi
+        _bh_unique_tail=$_bh_unique_part/$_bh_unique_tail
+        _bh_unique_next=${_bh_unique_parent%/*}
+        if [ "$_bh_unique_next" = "$_bh_unique_parent" ]; then
+            _bh_unique_parent=
+        else
+            _bh_unique_parent=$_bh_unique_next
+        fi
+    done
+}
+
+# Finds the common parent of the projects in `BH_TEST_ROOT`.
+bh_test_common_root() {
+    BH_TEST_ROOT_DIR=
+    while IFS= read -r _bh_common_pro; do
+        [ -n "$_bh_common_pro" ] || continue
+        _bh_common_dir=${_bh_common_pro%/*}
+        if [ -z "$BH_TEST_ROOT_DIR" ]; then
+            BH_TEST_ROOT_DIR=${_bh_common_dir:-/}
+            continue
+        fi
+        while [ "$BH_TEST_ROOT_DIR" != / ]; do
+            case "$_bh_common_dir/" in
+                "$BH_TEST_ROOT_DIR/"*) break ;;
+            esac
+            _bh_common_parent=${BH_TEST_ROOT_DIR%/*}
+            if [ "$_bh_common_parent" = "$BH_TEST_ROOT_DIR" ]; then
+                BH_TEST_ROOT_DIR=
+                return 0
+            fi
+            BH_TEST_ROOT_DIR=${_bh_common_parent:-/}
+        done
+    done <<EOF
+$BH_TEST_ROOT
+EOF
+}
+
 # Runs each test project that `BH_TEST_ROOT` lists, one per line, through
 # `bh_run_one_test`; with a `1` argument, skips a project that is no test
 # case (`CONFIG += testcase`).
 bh_run_test_root() {
     _bhrtr_vet=$1
+    bh_test_common_root
     _bhrtr_ifs=$IFS
     IFS='
 '
@@ -3773,9 +3898,6 @@ bh_template_app() {
     BH_TEMPLATE=app
     bh_parse_args "$@"
     bh_strict_mode
-    bh_default_jobs
-    bh_default_qmakespec
-    bh_macos_developer_dir
 
     # Pre-compute phase total for the "(N/M)" tail of the progress
     # line. Each user-visible step (qmake, make, test-qmake,
@@ -3789,19 +3911,23 @@ bh_template_app() {
     # plain build skips it. --wipe is *not* counted -- see also docs of:
     # bh_wipe, for why Deleting is an uncounted pre-build phase.
     BH_STEPS_TOTAL=4
-    [ "${BH_CLEAN:-0}"       -gt 0 ] && BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+    if [ "${BH_CLEAN:-0}" -gt 0 ] || [ -n "${BH_REBUILD:-}" ]; then
+        BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
+    fi
     # --test / --run share one "Resolving TARGET name" step.
     if bh_has_tasks; then
         BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
     fi
     # `--test` adds: test-qmake + test-make-computing + test-make-compiling + tests = 4
-    [ "${BH_RUN_TESTS:-0}"   -gt 0 ] && BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 4))
+    if [ "${BH_RUN_TESTS:-0}" -gt 0 ] && [ -z "${BH_TEST_ROOT:-}" ]; then
+        BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 4))
+    fi
     [ "${BH_RUN_TARGET:-0}"  -gt 0 ] && BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
     # `bh_make` runs the moc pass as a step of its own (see
     # bh_mocables_prepass), and the progress mode may hide the build-plan step
     # of each make run (see bh_progress_plan_steps): the app's, and the tests'.
     BH_STEPS_TOTAL=$((BH_STEPS_TOTAL + 1))
-    if [ "${BH_RUN_TESTS:-0}" -gt 0 ]; then
+    if [ "${BH_RUN_TESTS:-0}" -gt 0 ] && [ -z "${BH_TEST_ROOT:-}" ]; then
         bh_progress_plan_steps 2
     else
         bh_progress_plan_steps 1
@@ -3824,6 +3950,9 @@ bh_template_app() {
     # Show + gate. Same license-accept dance XD's build.sh runs, so
     # both templates share one user-facing flow.
     bh_build_dir_gate
+    bh_default_jobs
+    bh_default_qmakespec
+    bh_macos_developer_dir
     bh_format "$_pro"
 
     # --wipe first, then bail early on `--wipe --no-build` so we
@@ -3841,7 +3970,11 @@ bh_template_app() {
 
     # --clean uses bh_run so it needs $LOGS in place; after `--wipe`
     # there's no Makefile to clean so it prints a "skipping" notice.
-    [ "${BH_CLEAN:-0}" -gt 0 ] && bh_clean
+    # --rebuild cleans what its regexp names the same way (see bh_clean), and
+    # so does every test project it names (see bh_clean_test_rebuild).
+    if [ "${BH_CLEAN:-0}" -gt 0 ] || [ -n "${BH_REBUILD:-}" ]; then
+        bh_clean
+    fi
 
     # --no-build / --only-clean exit point: the user asked for the wipes
     # above and nothing more. Exceptions where there's still work to do:
@@ -4082,7 +4215,7 @@ bh_make_clean() {
     fi
     ( cd "$(dirname "$1")" && shift \
         && bh_run clean bh_make_run "$@" -f "$_bmc_file" clean ) \
-        || bh_error "clean failed in $(dirname "$1")"
+        || bh_error_unless_canceled "clean failed in $(dirname "$1")"
 }
 
 # bh_make_clean_lenient <makefile> [<log>]
@@ -4268,9 +4401,6 @@ bh_template_subdirs() {
     BH_TEMPLATE=subdirs
     bh_parse_args "$@"
     bh_strict_mode
-    bh_default_jobs
-    bh_default_qmakespec
-    bh_macos_developer_dir
 
     # Phase total for the "(N/M)" tail of the progress line. Each
     # bh_make_step contributes two visible phases (computing +
@@ -4308,6 +4438,9 @@ bh_template_subdirs() {
     bh_handle_get   # --get=<what>: print a path and exit (no build)
 
     bh_build_dir_gate
+    bh_default_jobs
+    bh_default_qmakespec
+    bh_macos_developer_dir
     bh_format "$_pro"
 
     if [ "${BH_WIPE:-0}" -gt 0 ]; then
@@ -4389,6 +4522,7 @@ bh_template_subdirs() {
             bh_run_silent_fg 'Staging Qt plugins for runtime search path' \
                 bh_searchpath_plugins
             bh_export_test_paths
+            bh_test_common_root
 
             _bh_tests_total=0
             _bh_tests_failed=0
@@ -4648,7 +4782,9 @@ unset BH_XD_BUILD_FILTER BH_BUILD_DIR_SHOWN
 
 # Loads build-handler's own shell dependencies.
 BH_TOOLS_DIR=$(bh_tools_dir)
+. "$BH_TOOLS_DIR/shell-libs/bh-hooks.sh"
 . "$BH_TOOLS_DIR/shell-libs/build-handler-progress.sh"
+. "$BH_TOOLS_DIR/shell-libs/bh-waiter.sh"
 . "$BH_TOOLS_DIR/shell-libs/build-handler-debug.sh"
 . "$BH_TOOLS_DIR/shell-libs/bh-compile-checks.sh"
 . "$BH_TOOLS_DIR/shell-libs/bh-filtering.sh"

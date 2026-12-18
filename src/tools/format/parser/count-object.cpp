@@ -5,6 +5,8 @@
 
 #include "./condition-context.h"
 
+#include "config-cache.h"
+
 /*!
     @class FormatCountObject
     @internal
@@ -21,9 +23,11 @@
 */
 QVariant FormatCountObject::value() const
 {
+    Config::Cache::skip();
     const FormatConditionContext *format =
         static_cast<const FormatConditionContext * >(this->context());
     qreal count = 0;
+    // Returns invalid `QVariant` when no count value exists at this context.
     if ( ! format || ! format->value(&count)) {
         return QVariant();
     }

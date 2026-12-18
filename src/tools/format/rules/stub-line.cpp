@@ -18,6 +18,12 @@
 
     Reports a wrapped comment line that carries 17 characters or fewer, the
     runt of a wrap that the lines around it should take up.
+
+    ```cpp
+    // Reports: the short second line below.
+    // Long comment wrapping onto a short
+    // stub line.
+    ```
 */
 
 /*!
@@ -27,16 +33,21 @@
 */
 void FormatStubLineRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
     const QList<FormatCommentLine > lines = groupLines(document, group);
+    // Ignore single-line comments and blocks that look like commented-out code.
     if (lines.size() < 2 || looksLikeCode(lines)) {
         return;
     }
     const QVector<bool > fenced = fencedLines(lines);
-    for (int i = 1; i < lines.size(); ++i) {
+    // Inspect wrapped continuation lines after the opening line of the block.
+    const int linesCount = lines.size();
+    for (int i = 1; i < linesCount; ++i) {
         const QByteArray & text = lines.at(i).text;
         const QByteArray & above = lines.at(i - 1).text;
+        // Skip fenced blocks, list items, doc commands, and heading-led lines.
         if (fenced.at(i)
             || text.isEmpty()
             || above.isEmpty()
@@ -48,15 +59,21 @@ void FormatStubLineRule::runGroup(
             || above.endsWith(':')
             || (text.size() > 1
                 && QChar::isDigit(uchar(text.at(0)))
-                && text.at(1) == '.')
+                && text.at(1) == '.'
+            )
         ) {
             continue;
         }
         const int length = QString::fromUtf8(text).size();
+        // Warn when a continuing wrapped line is 17 characters or shorter.
         if (length <= 17) {
-            document->report(lines.at(i).offset, "stub-line",
-                             QString(QLL("rewrap the comment: this line has only %1 characters"))
-                             .arg(length));
+            document->report(
+                lines.at(i).offset,
+                "stub-line",
+                QString(
+                    QLL("rewrap the comment: this line has only %1 characters")
+                ).arg(length)
+            );
         }
     }
 }

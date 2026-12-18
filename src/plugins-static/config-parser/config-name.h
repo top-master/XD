@@ -12,6 +12,7 @@ class Name : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
+
     inline explicit Name(bool takesCall = false)
         : m_takesCall(takesCall)
     {
@@ -19,7 +20,10 @@ public:
 
     static QSharedPointer<const ValueMatcher > create(bool takesCall = false);
 
-    bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
 
 private:

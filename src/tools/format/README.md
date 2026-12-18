@@ -70,7 +70,13 @@ format --list-rules
   files.
 - `--any-comment`: wraps again every comment paragraph that leaves room
   unused, not only the ones past `wrapMax`; the same as
-  `-c comments.target=any` (see "Wrapping comments" below).
+  `-c comments.target=any`, for the paths named after it until the next
+  comment option (see "Wrapping comments" below).
+- `--no-comment`, `--no-comments`: turns off every comment change: every
+  comment rule leaves every comment as it is; the same as
+  `-c comments.target=none`, for the paths named after it until the next
+  comment option. Order wins: `--no-comments first/ --any-comment second/`
+  sets `none` for `first/` and `any` for `second/`.
 - `--any-code`: lays the code out anew: it joins the lines of each
   expression, and the layout rules then break again whatever passes
   `wrapMax`; the same as `-c structure.target=any` (see "Laying out code"
@@ -165,6 +171,20 @@ refSuffix = keep-as-is
 moveSuffix = " "
 ```
 
+A value that stands in `{` and `}` may run over several lines; the reader
+joins its lines with a space and leaves the braces out, hence a long
+condition reads as it would on one line:
+
+```
+[Structure]
+wrapSpecifiers = {
+    is-definition && args.lineCount > 4 ? yes :
+    is-declaration && args.lineCount > 1 ? yes : no
+}
+```
+
+`yes` and `no` are aliases of `true` and `false`, for a yes-or-no key.
+
 - `extensions` (in `[General]`): the source extensions selected by a
   directory, project, or `--git` scan. Give a comma-separated list such as
   `h, cpp, mm`, a bracketed list such as `[h, cpp, mm]`, or a regular
@@ -207,6 +227,19 @@ moveSuffix = " "
   that the code already has where they fit; `any` joins the lines of each
   expression first, hence the layout rules lay it out anew (see
   `line-join`). `--any-code` sets `any`.
+- `compact` (in `[Structure]`): `always` lets a call that ends the
+  condition of an `if` or a `while`, its `(` on the keyword's line, close
+  the condition right after its own `)`, as `)) {`; `never` (the default)
+  closes the condition on a line of its own, which changes fewer lines of
+  existing code.
+- `wrapMistakes` (in `[Structure]`): how `args-wrap` lays out anew a list
+  the user broke over lines when a line's count of items strays from the
+  average per line (a shorter last line never does): `average`, that count
+  per line; a number, such as `cfg.joinArgs`, that many per line; or
+  `never`, the user's lines stay. A condition picks it at each list; the
+  default is `is(array) ? average : never`, where `is(array)` holds for a
+  brace initializer list (and `is(call)` for a call's arguments,
+  `is(condition)` for the condition of an `if` or a `while`).
 - `bodyBraces` (in `[Structure]`): `true` (the default) lets `body-braces`
   give a body that closes in a chain of brackets its own lines; `false`
   leaves such a body as it is. A condition such as `is-header` or
@@ -233,9 +266,31 @@ moveSuffix = " "
   break after a word's `,` only within `wrapEmptyLimit` columns of the wrap
   column; `hard` lets it break there within the 25 columns of the other
   punctuation. A `),` counts as its `)` either way.
+- `wrapDot` (in `[Comments]`): what a comment line does with the `.` that
+  ends a sentence. `hard` (the default) counts it as the other punctuation:
+  a line breaks after it within 25 columns of the wrap column. `soft` counts
+  it as a word's `,`: a line breaks after it within `wrapEmptyLimit` columns
+  only. `always` breaks after it wherever it stands before that column, hence
+  each sentence ends a line. `keep-as-is`, or its alias `keep`, keeps an
+  existing line break after the `.`, and adds none where the line was
+  unbroken before. A `.` of a name such as `section.key` counts not, since
+  no space follows it.
+- `unwrapCode` (in `[Comments]`): whether a multiline inline code span in a
+  comment may unwrap into one line. When it may not, the span becomes a
+  fenced code block that keeps its original lines. The condition is
+  evaluated with `spaceUsed` equal to the width in columns that the
+  unwrapped line would use; `false` and `off` turn unwrapping off, and `true`
+  and `on` turn it on. The default is
+  `spaceUsed <= cfg.structure.wrapBegin`.
+  ```
+  [Comments]
+  unwrapCode = off
+  ```
 - `target` (in `[Comments]`): `long` (the default) wraps again only a comment
   paragraph with a line past `wrapMax`; `any` also wraps one whose lines leave
-  room unused (see "Wrapping comments" below). `--any-comment` sets `any`.
+  room unused; `none` turns off every comment rule (see "Wrapping comments"
+  below). `--any-comment` sets `any`; `--no-comment` and `--no-comments` set
+  `none`.
 - `docTagSign` (in `[Comments]`): the sign that a new doc-comment writes its
   commands with (`@p`, `@class`, or `\a`, `\class`): `@` (the default), or a
   backslash. In a `.formatrc`, write the backslash as `backslash`, since the
@@ -273,28 +328,40 @@ moveSuffix = " "
   ; Only the base members of templates (found through `this->` alone).
   thisMode = (is-base-member & is-template) | already-existing
   ```
+- `operatorPadding` (in `[Structure]`): additional indentation steps for
+  a wrapped call in an operator chain. It can be a condition, such as
+  `cfg.operatorPlacement == "middle" ? 0 : 1`, which is the default: a
+  chain that keeps its operator at the start takes the step.
+- `operatorPlacement` (in `[Structure]`): `start` (the default) keeps an
+  early binary operator with the call it introduces and starts the next
+  continuation with its operator. `middle` allows the next operator on the
+  closing line, but never a comparison operator (`==`, `!=`, `<`, `>`, `<=`,
+  `>=`): a comparison keeps its own line below the line its head ends on. A
+  wrapped conditional aligns its `?` and `:` in both modes.
 - `wrapChainAt` (in `[Structure]`): where an operator chain that does not
   fit one line breaks before its operators (see `operator-wrap` under
-  "Laying out code" below): a condition of the same names, and of percents
-  from `0%` to `100%`. A percent holds when the column where an operator
-  starts (right after what comes before it) is past that share of
-  `wrapMax`; the chain's leading operators that start before it stay on its
+  "Laying out code" below): a condition of the same names, which may
+  compare `spaceUsed`, the share of `wrapMax` used up to where an operator
+  starts (right after what comes before it), with a percent from `0%` to
+  `100%`. The chain's leading operators where it does not hold stay on its
   first line, while that line fits, and each operator from the first one
-  past it gets a line of its own. The default is `40%`; `0%` breaks before
-  every operator, and `100%` only where the line would not fit.
+  where it holds gets a line of its own. The default is `spaceUsed > 40%`;
+  `spaceUsed > 0%` breaks before every operator, and `spaceUsed > 100%`
+  only where the line would not fit. A
+  percent alone is no condition: compare it, as in `spaceUsed > 40%`.
 - `wrapArgsAt` (in `[Structure]`): where a call whose arguments do not fit
   one line breaks after its `(` (see `args-wrap` under "Laying out code"
   below): a condition like
-  `wrapChainAt`, whose percent holds when the column right after the `(` is
-  past that share of `wrapMax`; with `wrapMax = 80`, `40%` holds from
+  `wrapChainAt`, whose `spaceUsed` is the share of `wrapMax` used up to
+  right after the `(`; with `wrapMax = 80`, `spaceUsed > 40%` holds from
   column 33 on. Until a `.formatrc` sets it, it follows `wrapChainAt` (an
-  argument list being a chain of commas), hence `40%` by default; a name
-  alone needs no percent:
+  argument list being a chain of commas), hence `spaceUsed > 40%` by
+  default; a name alone needs no share:
 
   ```
   [Structure]
   ; Breaks sooner in a header.
-  wrapArgsAt = (40% & is-non-header) | (30% & is-header)
+  wrapArgsAt = (spaceUsed > 40% & is-non-header) | (spaceUsed > 30% & is-header)
   ; Breaks every wrapped call of a source file.
   wrapArgsAt = is-non-header
   ```
@@ -303,11 +370,46 @@ moveSuffix = " "
   which start on the next line where it holds once the line passes
   `wrapMax` (see `param-wrap` under "Laying out code" below). The other
   `wrapArgs` keys, such as `wrapArgsOver`, apply there as for a call. The
-  default is `cfg.wrapArgsAt * 0.875`: 87.5% of the percent `wrapArgsAt`
-  gives at that place, hence `35%` (column 29 on) while `wrapArgsAt` is
-  `40%`. A condition may read `cfg.wrapChainAt`, `cfg.wrapArgsAt`, and
-  `cfg.wrapSignatureAt` as such a percent, the one past which the key
-  holds at the place.
+  default follows `wrapSignatureStyle`:
+
+  ```
+  [Structure]
+  wrapSignatureAt = { ! is-header || cfg.wrapSignatureStyle == "wrap"
+      ? (spaceUsed > cfg.wrapArgsAt * 0.875)
+      : (spaceUsed > cfg.wrapMax)
+  }
+  ```
+
+  Hence past 87.5% of the share `wrapArgsAt` gives at that place, that is
+  past `35%` (column 29 on) while `wrapArgsAt` is `spaceUsed > 40%` in a
+  file that uses the `wrap` signature style, and never in a header, which
+  uses `keep-as-is`. A condition may read `cfg.wrapChainAt`, `cfg.wrapArgsAt`,
+  and `cfg.wrapSignatureAt` as such a percent, the `spaceUsed` past which
+  the key holds at the place.
+- `wrapSignatureStyle` (in `[Structure]`): how a signature that breaks lays
+  out its parameters: `compact` aligns them under the `(`, with the `)`
+  after the last one, and `wrap` starts them on the next line, one step past
+  the head of the signature. `keep-as-is`, or its alias `keep`, keeps an
+  existing break after the `(` in the `wrap` style, else aligns them under
+  the `(` in the `compact` style, and adds no break where there was none.
+  `open` and `expand` name `wrap`; `pad`, `close`, `closed`, and `collapse`
+  name `compact`. An alias compares equal to the word it names, hence
+  `wrapSignatureStyle = open` holds `cfg.wrapSignatureStyle == "wrap"`. A
+  condition picks it per file; the default is
+  `is-header ? keep-as-is : wrap`.
+- `wrapSpecifiers` (in `[Structure]`): `true` puts the `)` of a signature
+  whose parameters broke over lines, and the words after it, such as
+  `const` or `Q_DECL_OVERRIDE_IL`, on a line of their own, one step past the
+  head of the signature; `false` leaves them at the last parameter. The
+  default is `cfg.wrapSignatureStyle == "wrap" && argCount(0) > 1`, hence a
+  broken list of more than one parameter in the `wrap` style, and never in
+  the `compact` one; a condition may pick the signatures, as
+  `is-definition && args.lineCount > 4 ? true : is-declaration ? false : true`
+  does. The condition is asked right after the parameters are wrapped, hence
+  `args.lineCount` counts the lines the arguments take as laid out, not the
+  ones they had before, and a line that holds only the `(` or the `)` counts
+  nothing. A `)`, a `{`, or a `:` right after the `)` names no word to move,
+  so the line stays there.
 - `wrapArgsOver` (in `[Structure]`): how many arguments, or parameters, a
   list holds at most before it may always break, whatever `wrapArgsAt`
   says; the default is `3`. It can also be a condition evaluated at the
@@ -318,9 +420,13 @@ moveSuffix = " "
   ```
 
   `value` and `argCount(0)` give the target's argument or parameter count.
-  `spaceRemaining` is the percentage of `wrapMax` after the opening
-  parenthesis, measured only when the condition reaches it; `isSignature`
-  identifies a function declaration or definition.
+  `spaceRemaining` is the share of `wrapMax` left after the opening
+  parenthesis, from 0 to 1, measured only when the condition reaches it,
+  and `spaceUsed` is 1 less it; a percent is that share of 1 (`18.75%` is
+  0.1875), hence `spaceRemaining * cfg.wrapMax` gives the columns left.
+  `isSignature` identifies a function declaration or definition, and so
+  does `isDeclaration` (`isDecl`), while `isDefinition` (`isDef`) holds
+  where a body follows its `)`.
   A condition decides whether the target's argument list may be wrapped and
   preserves an existing list when it is false, including with `target=any`.
   A name is case-sensitive; a `-` or `_` sign in it drops out and
@@ -387,10 +493,14 @@ moveSuffix = " "
   call's arguments count toward their ranges; their line breaks come from
   the rules that wrap arguments.
 
-  Any condition of the tool may read another `[Structure]` setting as
-  `cfg.<key>`: the number that `wrapMax`, `wrapArgsOver`,
-  `wrapConditionsOver`, or `joinArgs` gives at that place, or the percent
-  past which `wrapChainAt`, `wrapArgsAt`, or `wrapSignatureAt` holds there.
+  Any condition of the tool may read another setting as `cfg.<key>`, from
+  the section of the setting that the condition belongs to. For example,
+  `[Comments] wrapMax = cfg.wrapBegin + 10` reads `[Comments] wrapBegin`.
+  `cfg.<section>.<key>` reads a key of another section, such as
+  `cfg.comments.wrapMax` or `cfg.replace.types.target`. The keys come from
+  the schema, and each gives the value at that place. A threshold such as
+  `wrapChainAt`, `wrapArgsAt`, or `wrapSignatureAt` gives the percent past
+  which it holds.
   Hence
   `wrapConditionsOver = cfg.wrapArgsOver` follows `wrapArgsOver`. A setting
   that reaches itself through `cfg` misses that value, just like a name
@@ -407,6 +517,11 @@ moveSuffix = " "
   warning and uses the name meant; `error` logs it as an error, and the key
   keeps its default; `critical` does the same, then stops before it changes
   the files the setting applies to.
+- `compilers` (in `[Code]`): the compilers the project builds with, named
+  by their qmake spec, as a list such as `win32-msvc2010` or
+  `[win32-msvc2010, linux-g++]`; empty by default. A condition asks about
+  one with `hasCompiler("<spec>")`, in any case, for the limits of a
+  compiler rather than of a standard.
 - `standards` (in `[Lint]`): the C++ standards the project may target, as a
   list such as `c++11` (the default) or `[c++11, c++17]`; a `[Lint]` key's
   condition asks about one with `hasStd("<standard>")`, in any case.
@@ -417,6 +532,19 @@ moveSuffix = " "
   standard one, without stopping the tool, and `ignore` reports nothing. A
   condition may pick one; the default is `hasStd("C++11") ? warn : ignore`,
   since some compilers of that standard mishandle such a local.
+- `inlineOverride` (in `[Lint]`): the marker that `inline-keyword` gives an
+  inline function a class body defines with `override` or
+  `Q_DECL_OVERRIDE`. With `override` (the default) or `Q_DECL_OVERRIDE`,
+  the marker stays. Another name takes its place, such as XD's
+  `Q_DECL_OVERRIDE_IL`, which expands to nothing on MSVC 2010, as that
+  compiler rejects `override` together with `inline`. Such a function gets
+  `inline` like any other. An empty value (`inlineOverride =`) drops the
+  marker of a function that is already inline. A condition may pick the
+  marker, each one in double quotes:
+
+  ```ini
+  inlineOverride = hasCompiler("win32-msvc2010") ? "Q_DECL_OVERRIDE_IL" : "override"
+  ```
 
 The command line then overrides the `.formatrc` files, in this order:
 
@@ -472,19 +600,35 @@ call of it turns into, such as XD's own:
 
 ```
 [Replace.types]
-::QLatin1String = ::QLL
+QLatin1String = isLiteral($1) ? "QLL(%1)" : null
 ::QLatin1Literal = ::QLL
 ```
 
 - A value that is a name renames the call and keeps its arguments.
+- An expression can use `$1`, `$2`, and so on for the call's arguments.
+  It may build a replacement with `+`, or use a condition
+  that yields `null` to leave the call unchanged. `isLiteral($1)` holds when
+  the argument text starts with a double quote. The same expression works
+  for any mapped call. A key with placeholders binds its
+  arguments in the specified order and matches only calls of that arity.
+  Only the branch selected by a condition reads its arguments. In a
+  replacement, `%1`, `%2`, and so on insert those arguments as written
+  through `QString::arg()`.
 - A value that is a call template turns the call into that call:
   `args[0]`, `args[1]`, and so on stand for one argument as written, and
   `args.join(", ")` for all of them joined by the given separator; `$1`, `$2`,
   and so on are short for `args[0]`, `args[1]`, and so on; `$*` and `$@`,
   outside double quotes, for `args.join(", ")`; and `$$` stands for a `$`. A
   call that lacks an argument the template takes is reported.
-- A `*` in a key matches any part of a name, and a `*` in its value stands for
-  what it matched.
+- `args.lineCount` gives the number of lines a signature's parameters take
+  once the tool has wrapped the list, in a condition such as
+  `[Structure] wrapSpecifiers` that the tool asks at that point. A list that
+  stays on one line counts one; a line that holds only the `(` or the `)`,
+  with no argument on it, counts nothing. In a call template it answers
+  nothing, as the call is not laid out yet.
+- A `*` in a key matches any part of a name. In a name or template value,
+  each `*` stands for what it matched. In an expression, a `*` in the
+  resulting call's name stands for it.
 - A key that starts with `&` continues the latest key that does not: the `&`
   stands for that key. A second `&` in a key sets what a later `&` stands for
   to the text before it, and drops out.
@@ -554,7 +698,8 @@ its first line on. With `target = any` (or `--any-comment`), so is one with a
 line that ends `wrapEmptyLimit` columns or more short of the wrap column while
 the next line's first word would fit on it; the default, `target = long`,
 leaves such a paragraph as it is, so that a diff touches only the comments
-that are too long. Each line breaks at the space nearest the wrap column
+that are too long. With `target = none` (or `--no-comment`, `--no-comments`),
+no comment rule changes a comment. Each line breaks at the space nearest the wrap column
 (`wrapBegin`) that follows a `,`, `;`, `)`, or `.`, or that comes before a
 `(`, within 25 columns before the wrap column (for a word's `,`, see
 `wrapComma`) and not past `wrapMax`. Else a word that points to what follows
@@ -565,6 +710,18 @@ last plain space up to the wrap column, or, when a word reaches past it, at
 the first one within `wrapMax`. No
 break falls inside backtick code, and a last line of 17 characters or fewer
 takes words from the line before it.
+
+Doxygen and QDoc commands keep their arguments whole. No break parts a
+command that takes one word (`@a`, `@b`, `@c`, `@e`, `@em`, `@p`, `@anchor`,
+`@ref`, `@link`, `@l`, `@copydoc`, `@copybrief`, `@copydetails`, `@emoji`,
+`@refitem`, written with `@` or `\`) from its word. A line opened by a
+command whose arguments run to the end of the line is neither wrapped nor
+reported, however long: the commands with a `(round)` argument in the Doxygen
+manual (such as `@fn <declaration>`, `@var`, `@typedef`, `@property`,
+`@overload`, `@section <name> <title>`, `@if`), the block commands that take
+only words (such as `@class <name> <header>`, `@enum`, `@namespace`,
+`@relates`, `@include <file>`), and the QDoc topic commands (`@variable`,
+`@macro`, `@inmodule`, `@qmltype`, and the like).
 
 A code keyword that the break would push to the next line stays on the line
 instead, when the break would leave at least `wrapEmptyLimit` columns free
@@ -656,7 +813,12 @@ The code rules lay out a few constructs on their own:
   further in. A chain of one operator whose right operand is a
   parenthesized group stays on its line up to the group's `(`, the group's
   chain breaking inside it; a group that follows the `)` of another one
-  joins that line. A member can follow a line of closing brackets; subsequent
+  joins that line. A wrapped call between two operators of a chain
+  closes beside its last argument when the closing parenthesis fits the wrap
+  column. The next operator starts its own line, aligned with the preceding
+  operator. This also applies to the call between `?` and `:`. At the end
+  of a parenthesized operand, its closing parentheses can share a closing
+  line before the next outer operator. A member can follow a line of closing brackets; subsequent
   members follow `wrapSubChain`. Logical operators keep their own lines after
   a line of closing brackets. A single member call breaks its
   arguments before its member access when the call head fits `wrapMax` at
@@ -728,6 +890,17 @@ The code rules lay out a few constructs on their own:
           const QString & name, int id, const QObject *receiver);
   ```
 
+  Where `[Structure] wrapSpecifiers` holds, the closing `)` and the words
+  after it, such as `const` or a macro, take a line of their own, one step
+  past the head of the signature:
+
+  ```
+  inline bool predicate(
+          const QString & name,
+          bool * value
+      ) const Q_DECL_OVERRIDE_IL
+  ```
+
   A list the user broke over lines keeps its line groups: they stay under
   the first parameter while they fit there, lined up right; otherwise the
   list breaks at its `(`, each group on a line of its own, when every group
@@ -741,9 +914,10 @@ The code rules lay out a few constructs on their own:
           QStringList *program, QString *error, bool takesPercents)
   ```
 - `ternary-wrap` breaks a statement with a conditional expression that passes
-  the wrap column before its `?`, one step past the statement's line, then
-  before its `:` too when that line still does not fit. `condition-wrap`
-  breaks an operand the same way, one step past the operand's line:
+  the wrap column before its `?`, then before its `:` too when that line
+  still does not fit. Its lines take the step of the comparison around them
+  (see the Ternary section of [`docs/padding.md`](./docs/padding.md)).
+  `condition-wrap` breaks an operand the same way:
 
   ```
   if ( ! myFirstCondition

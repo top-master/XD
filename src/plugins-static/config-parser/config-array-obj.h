@@ -17,13 +17,16 @@ class ArrayObj : public Object
     typedef Object super;
     Q_PROPERTY(int size READ size)
 public:
-    explicit ArrayObj(const QStringList & items = QStringList(),
-                      QObject *parent = Q_NULLPTR);
+
+    explicit ArrayObj(
+            const QStringList & items = QStringList(),
+            QObject *parent = Q_NULLPTR);
 
     inline int size() const { return m_items.size(); }
     inline const QStringList &items() const { return m_items; }
 
 public slots:
+
     QString join(const QString & separator) const;
     QVariant at(int index) const;
 

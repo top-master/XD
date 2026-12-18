@@ -445,6 +445,13 @@ int runMoc(int argc, char **argv)
 
     // TRACE/moc improve: stores output-filename for later use.
     moc.outputFileName = QFile::encodeName(output);
+    // The `includeFiles` paths are relative to this output; a remote file,
+    // written elsewhere, resolves them from here first (see printInclude()).
+    if (defaultInclude && moc.includePath.isEmpty()
+        && moc.outputFileName.size()
+    ) {
+        moc.includeBaseFileName = moc.outputFileName;
+    }
     moc.includes = pp.includes;
 
     // 1. preprocess

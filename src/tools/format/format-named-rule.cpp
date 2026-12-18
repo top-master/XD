@@ -7,14 +7,15 @@
     @class FormatNamedRule
     @internal
 
-    Carries a rule's name and summary for its subclasses, which then only
-    implement FormatRule::run().
+    Carries a check's name and summary for its subclasses.
 */
 
 /*!
     Builds the rule named @a name, which @a summary describes in one line.
 */
-FormatNamedRule::FormatNamedRule(const char *name, const char *summary)
+FormatNamedRule::FormatNamedRule(
+        const char *name,
+        const char *summary)
     : m_name(name), m_summary(QString::fromLatin1(summary))
 {
 }

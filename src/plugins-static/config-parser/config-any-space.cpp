@@ -24,17 +24,27 @@ QSharedPointer<const Config::ValueMatcher > Config::AnySpace::create()
 /*!
     Matches @a value when it holds only spaces and/or tabs.
 */
-bool Config::AnySpace::match(const QString & value, QString *matched) const
+Config::Match Config::AnySpace::match(
+        const QString & value,
+        const Evaluator::CompileContext *context
+    ) const
 {
-    for (int i = 0; i < value.size(); ++i) {
+    Q_ASSERT(context != Q_NULLPTR);
+    Q_UNUSED(context);
+    Config::Match out;
+    // Verify every character is a space or horizontal tab.
+    const int valueCount = value.size();
+    for (int i = 0; i < valueCount; ++i) {
+        // Reject the entire string on the first non-whitespace character.
         if (value.at(i) != QLatin1Char(' ')
             && value.at(i) != QLatin1Char('\t')
         ) {
-            return false;
+            return out;
         }
     }
-    *matched = value;
-    return true;
+    out.result = value;
+    out.isValid = true;
+    return out;
 }
 
 /*!

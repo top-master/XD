@@ -13,20 +13,25 @@ class FormatProcessRunner : public FormatRunner
 {
     typedef FormatRunner super;
 public:
-    FormatProcessRunner(const Formatter *formatter,
-                        const FormatOptions & options);
+
+    FormatProcessRunner(
+            const Formatter *formatter,
+            const FormatOptions & options);
 
     QList<FormatFileResult > run(const QStringList & files) Q_DECL_OVERRIDE;
 
     static QByteArray encode(const FormatFileResult & result);
-    static bool decode(const QByteArray & line,
-                       QList<FormatFileResult > *results);
-    static bool decodeEnd(const QByteArray & line, QString *path);
+    static bool decode(
+            const QByteArray & line,
+            QList<FormatFileResult > *results);
+    static QString decodeEnd(const QByteArray & line);
 
 private:
+
     QStringList workerArguments() const;
     static QByteArray encodeIssue(
-            const char *kind, const QByteArray & path,
+            const char *kind,
+            const QByteArray & path,
             const FormatIssue & issue);
 };
 #endif // QT_NO_PROCESS

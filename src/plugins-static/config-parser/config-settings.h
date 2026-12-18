@@ -7,9 +7,12 @@
 #include <QtCore/QHash>
 #include <QtCore/QList>
 #include <QtCore/QPair>
+#include <QtCore/QSharedPointer>
 #include <QtCore/QString>
 
 namespace Config {
+
+class Schema;
 
 /*!
     @class Config::Settings
@@ -23,6 +26,16 @@ namespace Config {
 class Settings
 {
 public:
+
+    QString value(
+            const Schema & schema,
+            const QString & name
+        ) const;
+    QString value(
+            const QRef<const Schema > & schema,
+            const QString & name
+        ) const;
+
     /*!
         Gives each setting (`<section>.<key>`, lower-cased) the value that
         the latest file or assignment set.
@@ -31,8 +44,8 @@ public:
 
     /*!
         Gives each open section (lower-cased, see Config::Section::setOpen())
-        its keys, with their values, in the order they came, a key given
-        twice included.
+        its keys, with their values, in the order they came, a key
+        given twice included.
     */
     QHash<QString, QList<QPair<QString, QString > > > openEntries;
 };

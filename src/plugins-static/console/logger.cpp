@@ -24,7 +24,10 @@
     Builds the logger of the tool @a name, which writes its results to
     @a output and its errors and warnings to @a errors.
 */
-Logger::Logger(const QString & name, QIODevice *output, QIODevice *errors)
+Logger::Logger(
+        const QString & name,
+        QIODevice *output,
+        QIODevice *errors)
     : m_name(name), m_output(output), m_errors(errors), m_styled(false), m_width(80)
 {
 }
@@ -50,8 +53,8 @@ void Logger::logRaw(const QByteArray & bytes)
 */
 void Logger::logError(const QString & message)
 {
-    this->m_errors->write((this->m_name + QLL(": ") + message).toLocal8Bit()
-        + '\n'
+    this->m_errors->write(
+        (this->m_name + QLL(": ") + message).toLocal8Bit() + '\n'
     );
 }
 
@@ -78,10 +81,15 @@ void Logger::logWarning(const QString & message)
         qMax(20, this->m_width - indent)
     );
     QByteArray text = "\n";
-    for (int i = 0; i < lines.size(); ++i) {
+    // Format each warning line with a styled or plain label and hanging indent.
+    const int linesCount = lines.size();
+    for (int i = 0; i < linesCount; ++i) {
+        // Highlight `WARNING:` with ANSI bold on TTYs, else align
+        // continuation lines.
         if (i == 0 && this->m_styled) {
             text += QByteArray("\033[1m") + lead + "\033[22m ";
         } else if (i == 0) {
+            // Emit the unstyled `WARNING:` prefix on non-TTY outputs.
             text += QByteArray(lead) + ' ';
         } else {
             text += QByteArray(indent, ' ');
@@ -97,17 +105,26 @@ void Logger::logWarning(const QString & message)
     words, a newline in @a text starting a new line; a word longer than
     @a width stands on a line of its own.
 */
-QStringList Logger::wrap(const QString & text, int width)
+QStringList Logger::wrap(
+        const QString & text,
+        int width)
 {
     QStringList lines;
     const QStringList paragraphs = text.split(QLatin1Char('\n'));
-    for (int p = 0; p < paragraphs.size(); ++p) {
+    // Wrap each explicit newline-separated paragraph independently.
+    const int paragraphsCount = paragraphs.size();
+    for (int p = 0; p < paragraphsCount; ++p) {
         const QStringList words = paragraphs.at(p).split(
             QLatin1Char(' '),
             QString::SkipEmptyParts
         );
         QString line;
-        for (int w = 0; w < words.size(); ++w) {
+        // Pack words greedily onto the current line
+        // until adding one exceeds `width`.
+        const int wordsCount = words.size();
+        for (int w = 0; w < wordsCount; ++w) {
+            // Flush the filled line when appending
+            // the next word overflows `width`.
             if ( ! line.isEmpty()
                 && line.size() + 1 + words.at(w).size() > width
             ) {

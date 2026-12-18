@@ -14,13 +14,18 @@ namespace Config {
 class Replacement
 {
 public:
+
     inline Replacement() {}
 
-    static bool parse(const QString & text, int groupCount,
-                      Replacement *replacement);
+    static bool parse(
+            const QString & text,
+            int groupCount,
+            Replacement *replacement);
 
-    QString apply(const QRegularExpression & pattern,
-                  const QString & subject) const;
+    QString apply(
+            const QRegularExpression & pattern,
+            const QString & subject
+        ) const;
 
 private:
     QStringList m_literals;

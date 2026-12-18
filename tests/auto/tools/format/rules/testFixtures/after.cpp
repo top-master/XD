@@ -23,8 +23,10 @@ void parse(const QByteArray & line)
                         ' ',
                         line.indexOf('x'),
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                        + 1
+                )
+                    + 1
             );
         }
     }
@@ -39,8 +41,7 @@ void update()
                 {
                     c->m_linkLocalIPv4 = (val.compare(
                         QLL("true"),
-                        Qt::CaseInsensitive
-                    ) == 0
+                        Qt::CaseInsensitive) == 0
                         || val.toInt() != 0);
                 }
             }
@@ -60,8 +61,10 @@ void parse(const QByteArray & line)
                         ' ',
                         line.indexOf('x'),
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
         }
     }
@@ -81,8 +84,10 @@ QByteArray lastField(const QByteArray & record)
                     record.indexOf(
                         ':',
                         record.indexOf(':', record.indexOf(':') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
             return field;
         }
@@ -176,8 +181,10 @@ QByteArray lastField(const QByteArray & record)
                         ':',
                         record.indexOf(':', record.indexOf(':') + 1)
                             + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
             return field;
         }
@@ -232,7 +239,8 @@ void parse(const QByteArray & line)
                     ' ',
                     line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                     line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                ) + 1
+                )
+                + 1
             );
         }
     }
@@ -250,8 +258,10 @@ void parse(const QByteArray & line)
                         ' ',
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
         }
     }
@@ -268,8 +278,10 @@ QByteArray lastWord(const QByteArray & text)
                     text.indexOf(
                         ':',
                         text.indexOf(':', text.indexOf(':') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                        + 1
+                )
+                    + 1
             );
             return word;
         }
@@ -383,6 +395,32 @@ bool isActive(const Item *item)
 }
 
 // CASE	condition-wrap-nested.cpp
+bool pick(int token, int k, const Document *document)
+{
+    {
+        {
+            if ((token == LPAREN
+                    || token == LBRACK
+                )
+                && document->match(k) > k
+            ) {
+                return true;
+            }
+            if ((first == second
+                    || third == fourth
+                    || fifth == sixth
+                    || seventh == eighth
+                )
+                && ready
+            ) {
+                return false;
+            }
+        }
+    }
+    return false;
+}
+
+// CASE	condition-wrap-nested-defaults.cpp
 bool pick(int token, int k, const Document *document)
 {
     {
@@ -754,7 +792,8 @@ Widget::Widget(int a,
         ++count;
     const int total = sum(a,
         b
-    ) + 1;
+    )
+        + 1;
 }
 
 // CASE	operator-first-range.cpp
@@ -776,7 +815,8 @@ bool isReady(bool open, bool loaded, bool valid)
 // CASE	operator-join-closings-eof.cpp
 int value = build(
     input
-) + 1;
+)
++ 1;
 // CASE	operator-join-closings-range.cpp
 void result()
 {
@@ -791,7 +831,8 @@ void result()
 {
     target = calculate(
         value
-    ) + other;
+    )
+        + other;
 }
 
 // CASE	operator-join-closings.cpp
@@ -799,34 +840,44 @@ void operators()
 {
     target = calculate(
         value
-    ) + other;
+    )
+        + other;
     target = calculate(
         value
-    ) - other;
+    )
+        - other;
     target = calculate(
         value
-    ) * other;
+    )
+        * other;
     target = calculate(
         value
-    ) / other;
+    )
+        / other;
     target = calculate(
         value
-    ) % other;
+    )
+        % other;
     target = calculate(
         value
-    ) << other;
+    )
+        << other;
     target = calculate(
         value
-    ) >> other;
+    )
+        >> other;
     target = calculate(
         value
-    ) & other;
+    )
+        & other;
     target = calculate(
         value
-    ) | other;
+    )
+        | other;
     target = calculate(
         value
-    ) ^ other;
+    )
+        ^ other;
     target = calculate(
         value
     )
@@ -837,55 +888,72 @@ void operators()
         || other;
     target = calculate(
         value
-    ) == other;
+    )
+        == other;
     target = calculate(
         value
-    ) != other;
+    )
+        != other;
     target = calculate(
         value
-    ) < other;
+    )
+        < other;
     target = calculate(
         value
-    ) > other;
+    )
+        > other;
     target = calculate(
         value
-    ) <= other;
+    )
+        <= other;
     target = calculate(
         value
-    ) >= other;
+    )
+        >= other;
     target = calculate(
         value
-    ) = other;
+    )
+        = other;
     target = calculate(
         value
-    ) += other;
+    )
+        += other;
     target = calculate(
         value
-    ) -= other;
+    )
+        -= other;
     target = calculate(
         value
-    ) *= other;
+    )
+        *= other;
     target = calculate(
         value
-    ) /= other;
+    )
+        /= other;
     target = calculate(
         value
-    ) %= other;
+    )
+        %= other;
     target = calculate(
         value
-    ) &= other;
+    )
+        &= other;
     target = calculate(
         value
-    ) |= other;
+    )
+        |= other;
     target = calculate(
         value
-    ) ^= other;
+    )
+        ^= other;
     target = calculate(
         value
-    ) <<= other;
+    )
+        <<= other;
     target = calculate(
         value
-    ) >>= other;
+    )
+        >>= other;
     target = calculate(
         value
     ).member;
@@ -906,27 +974,29 @@ void operators()
     )--;
     target = values[
         index
-    ] + other;
+    ]
+        + other;
     target = Value{
         value
-    } + other;
+    }
+        + other;
     target = calculate(
         nested(
             value
-    )) + other;
+    ))
+        + other;
     target = predicate(
         value
     ) ? first : second;
-    target = condition ? calculate(
-        value
-    ) : other;
+    target = condition
+        ? calculate(value)
+        : other;
 }
 
 // CASE	operator-wrap-arrow.cpp
 void chooseActiveConfig()
 {
-    serviceConfig = engineManager
-        ->sessionManager()
+    serviceConfig = engineManager->sessionManager()
         ->configurationFromIdentifier(QLL("dummy-service-network"));
 }
 
@@ -1027,8 +1097,10 @@ QByteArray lastField(const QByteArray & record)
                     record.indexOf(
                         ':',
                         record.indexOf(':', record.indexOf(':') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
             return field;
         }
@@ -1214,7 +1286,8 @@ void inspect()
 {
     if ((check(item
     ))
-        || ready) {}
+        || ready
+    ) {}
 }
 
 // CASE	line-join-member-access.cpp
@@ -1227,7 +1300,9 @@ void inspect()
 void run(Document *document, int open, int close)
 {
     const QByteArray text = sourceText(document, open + 1, close - 1);
-    if (open > 0 && close > open) {
+    if (open > 0
+        && close > open
+    ) {
         apply(document, text);
     }
     const int total = open + close;
@@ -1282,8 +1357,7 @@ void report()
         "notice",
         String(Text("A fictional description of the %1 and %2 fields"))
             .replace(mode == "short-format" ? Text("compact-value")
-                                            : Text("extended-value")
-            )
+                                            : Text("extended-value"))
             .replace(fieldName())
     );
 }
@@ -1300,7 +1374,8 @@ bool matches()
 {
     return acceptsToken(next)
         || ((next == DOT || next == ARROW)
-            && hasJoinedExpression(document, before))
+            && hasJoinedExpression(document, before)
+        )
         || document->token(before) == EQ;
 }
 
@@ -1349,8 +1424,7 @@ void present()
             .insert(
                 theExtremelyLongComparisonValueForAlphaExtraLonger == "x" ? a
                                                                           : b
-            )
-            .insert(value())
+            ).insert(value())
     );
     emitText(
         "case-b",
@@ -1358,8 +1432,7 @@ void present()
             .insert(
                 theExtremelyLongComparisonValueForBetaWithExtraCharacters == "x"
                     ? Text("a") : Text("b")
-            )
-            .insert(value())
+            ).insert(value())
     );
     emitText(
         "case-c",
@@ -1368,8 +1441,7 @@ void present()
                 theExtremelyLongComparisonValueForGammaWithExtraChars == "x"
                     ? Text("an invented long positive branch for this case")
                     : Text("an invented long negative branch for this case")
-            )
-            .insert(value())
+            ).insert(value())
     );
     emitText(
         "multi",
@@ -1379,8 +1451,7 @@ void present()
                 other == "z" ? Text("y") : Text("n"),
                 comparisonIdentifierForThirdVeryLong == "r" ? Text("p")
                                                             : Text("q")
-            )
-            .insert(value())
+            ).insert(value())
     );
 }
 
@@ -1586,9 +1657,9 @@ void append()
 void appendMore()
 {
     output << Packet(
-        message.convertToInteger(),
-        message.beginsWith(Text("sample"))
-    ) << finalItem;
+            message.convertToInteger(),
+            message.beginsWith(Text("sample")))
+        << finalItem;
 }
 
 // CASE	operator-wrap-first-call-condition.cpp
@@ -1630,8 +1701,10 @@ void parse(const QByteArray & line)
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1,
                         line.indexOf(' ', line.indexOf(' ') + 1) + 1
-                    ) + 1
-                ) + 1
+                    )
+                    + 1
+                )
+                + 1
             );
         }
     }
@@ -1648,6 +1721,72 @@ void dispatch()
         thirdValue,
         fourthValue
     );
+}
+
+// CASE	args-wrap-user-lines.cpp
+QString markerOf(const QString & text, Context *context)
+{
+    QString marker;
+    QString error;
+    if ( ! Config::Choice::resolve(
+        text, QStringList(), QStringList(),
+        context, &marker, &error
+    )) {
+        return QString();
+    }
+    if (isReady && Config::Choice::resolve(
+        text,
+        QStringList(),
+        QStringList(),
+        context,
+        &marker,
+        &error)
+    ) {
+        return marker;
+    }
+    if ( ! Config::Choice::resolve(
+            text, QStringList(), QStringList(),
+            context, &marker, &error)
+        && isReady
+    ) {
+        return QString();
+    }
+    reportEveryValue(firstArgumentValue, secondArgumentValue, thirdValue,
+                     fourthArgumentValue, fifthArgumentValue);
+    return marker;
+}
+
+// CASE	args-wrap-user-lines-defaults.cpp
+QString markerOf(const QString & text, Context *context)
+{
+    QString marker;
+    QString error;
+    if ( ! Config::Choice::resolve(
+        text, QStringList(), QStringList(),
+        context, &marker, &error
+    )) {
+        return QString();
+    }
+    if (isReady && Config::Choice::resolve(
+        text,
+        QStringList(),
+        QStringList(),
+        context,
+        &marker,
+        &error)
+    ) {
+        return marker;
+    }
+    if ( ! Config::Choice::resolve(
+            text, QStringList(), QStringList(),
+            context, &marker, &error)
+        && isReady
+    ) {
+        return QString();
+    }
+    reportEveryValue(firstArgumentValue, secondArgumentValue, thirdValue,
+                     fourthArgumentValue, fifthArgumentValue);
+    return marker;
 }
 
 // CASE	operator-wrap-binary-head.cpp
@@ -1710,6 +1849,18 @@ void dispatch()
     }
 }
 // CASE	condition-per-bundle.cpp
+void dispatch()
+{
+    if (ready
+        && (kind == CLASS
+            || kind == STRUCT
+        )
+        && parcelIsAvailable()
+    ) {
+        send();
+    }
+}
+// CASE	condition-per-bundle-defaults.cpp
 void dispatch()
 {
     if (ready
@@ -1797,7 +1948,274 @@ void Runner::prepare(const Config &config, int i)
 }
 // CASE	param-wrap-signature-at.cpp
 static bool isNumberMathChain(
+        const FormatDocument *document,
+        int first,
+        int last)
+{
+    return first < last;
+}
+// CASE	param-wrap-signature-at-defaults.cpp
+static bool isNumberMathChain(
         const FormatDocument *document, int first, int last)
 {
     return first < last;
+}
+// CASE	inline-keyword-override-il.cpp
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const Q_DECL_OVERRIDE_IL { return true; }
+    inline void reset() Q_DECL_OVERRIDE_IL { }
+};
+// CASE	inline-keyword-override-empty.cpp
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const { return true; }
+    void reset() override { }
+};
+// CASE	inline-keyword-override-choice-msvc.cpp
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const Q_DECL_OVERRIDE_IL { return true; }
+    inline void reset() Q_DECL_OVERRIDE_IL { }
+};
+// CASE	inline-keyword-override-choice-gcc.cpp
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const Q_DECL_OVERRIDE { return true; }
+    inline void reset() override { }
+};
+// CASE	operator-wrap-chain-after-broken-call.cpp
+void resolve()
+{
+    {
+        const bool ready = lookup(table, table->rows().at(index).name)
+            && started
+            && finished
+            && (table->stage(step) == ENTRY_STAGE
+                || table->stage(step) == EXIT_STAGE)
+            && step + 1 == total
+            && ! table->commentsBetween(
+                begin,
+                table->symbols().at(total).from
+            );
+    }
+}
+// CASE	operator-wrap-operand-comparison.cpp
+void inspect()
+{
+    {
+        const bool kept = pointer >= 0
+            && table->row(pointer) != UNUSED
+            && table->symbolAt(table->symbolLine(pointer))
+                == previousPointerValue;
+        const bool moved = pointer >= 0
+            && table->row(pointer) != UNUSED
+            && registry->symbolPositionOf(
+                registry->symbolLine(previousPointerValue)
+            )
+                != total;
+    }
+}
+// CASE	declaration-block-comments.cpp
+MyType<X /* The x. */, Y /* The y. */, Z /* The z. */ >
+myFunc(
+        int arg1 /* The arg1 */,
+        MyType<X /* a. */, Y /* b. */, Z /* c. */ > arg2 /* The arg2 */)
+    Q_THROWS(?) /* A good function may sometimes throw. */
+{
+}
+// CASE	declaration-mixed-comments.cpp
+MyType<X /* The x. */, Y /* The y. */, Z /* The z. */ >
+myFunc(
+        int arg1 /* The arg1 */,
+        MyType<X // a.
+            , Y // b.
+            , Z // c.
+            > arg2 // The arg2.
+    ) Q_THROWS(?) /* A good function may sometimes throw. */
+{
+}
+// CASE	declaration-comment-boundaries.cpp
+LongResultTypeName
+veryLongFunctionNameWithSeveralArguments(
+        int first /* first */,
+        /* next */ MyType<A,
+            B,
+            C > second /* second */,
+        int third // third
+    );
+// CASE	declaration-template-breaks.cpp
+void f(
+        MyType<FirstVeryLongTemplateArgumentName, SecondVeryLongTemplateArgumentName, ThirdVeryLongTemplateArgumentName > value);
+void g(MyType<FirstArgument,
+    SecondArgument,
+    ThirdArgument > value);
+// CASE	declaration-comment-after-parameter.cpp
+VeryLongReturnTypeName
+theLongFunctionNameWithLongNames(
+        int /* item */ firstParameter // After first.
+        , MyType<First, Second > /* type */ second,
+        int third /* end */);
+// CASE	declaration-comment-after-comma.cpp
+ExtremelyLongReturnType
+anotherLongFunctionName(
+        int firstArgument, // First argument.
+        MyType<First, Second > /* type */ nextArgument,
+        int lastArgument);
+// CASE	call-block-comments.cpp
+void invoke()
+{
+    MyType<X /* The x. */, Y /* The y. */, Z /* The z. */ > result = myFunc(
+        arg1 /* The arg1 */,
+        MyType<X /* a. */, Y /* b. */, Z /* c. */ >(arg2 /* The arg2 */)
+    );
+}
+// CASE	call-mixed-comments.cpp
+void invoke()
+{
+    MyType<X /* The x. */, Y /* The y. */, Z /* The z. */ > result = myFunc(
+        arg1 /* The arg1 */,
+        MyType<X // a.
+            , Y // b.
+            , Z // c.
+            >(arg2 // The arg2.
+            )
+    );
+}
+// CASE	call-comment-boundaries.cpp
+void invoke()
+{
+    veryLongFunctionNameForArguments(
+        firstArgument, // First argument.
+        MyType<A, B, C >(secondArgument /* Second argument. */),
+        /* Next. */ thirdArgument // Third argument.
+    );
+}
+// CASE	declaration-multiline-commented.cpp
+LongReturnType
+myFunction(
+        const SomeRidiculouslyLongTypeNameWithMoreThanEightyCharactersAndExtraQualifiers & /* Value. */ value,
+        int other /* Other. */);
+// CASE	ternary-call-closing.cpp
+void f()
+{
+    const QVariant converted = this->convert(number ? QVariant(numeric)
+                                                    : QVariant(literal));
+    const QVariant other = this->convert(
+        veryLongPredicateWhichCannotShareALineWithTheQuestionBranch
+            ? QVariant(numeric) : QVariant(literal)
+    );
+    const QVariant result = convert(flag ? good
+                                         : vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv);
+}
+void g()
+{
+    const QVariant result = convert(flag ? good
+                                         : vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+    );
+}
+// CASE	member-chain-long-literal.cpp
+void f()
+{
+    for (int i = 0; i < known.size(); ++i) {
+        const QString message = QString(QLL("failed to find the %1 %2 (maybe %3 was meant)."))
+            .arg(functions.contains(known.at(i)) ? QLL("function") : QLL("name"))
+            .arg(spelling, spelled);
+    }
+}
+// CASE	nested-ternary-conditions.cpp
+void f()
+{
+    this->m_context->m_lastCE = rest == QLL(")")
+        ? QString(QLL("a ( is missing"))
+        : lead.isLetterOrNumber()
+            || lead == QLatin1Char('_')
+            || lead == QLatin1Char('"')
+            || lead == QLatin1Char('(')
+            || lead == QLatin1Char('!')
+            ? QString(QLL("a sign is missing before %1")).arg(rest)
+            : QString(QLL("unknown sign %1")).arg(rest);
+}
+// CASE	nested-ternary-condition-limit.cpp
+void f()
+{
+    answer = firstCondition ? firstValue
+        : a
+        || b
+        || c
+        || d
+            ? secondValue
+            : thirdValue;
+}
+// CASE	nested-ternary-condition-unlimited.cpp
+void f()
+{
+    answer = firstCondition ? firstValue
+        : a || b || c || d ? secondValue : thirdValue;
+}
+// CASE	nested-ternary-condition-inline-branch.cpp
+void f()
+{
+    answer = predicateLongNameXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+        ? yes : a
+            || b
+            || c
+            ? ok
+            : bad;
+}
+// CASE	nested-ternary-condition-grouped.cpp
+void f()
+{
+    this->m_context->m_lastCE = rest == QLL(")")
+        ? QString(QLL("a ( is missing"))
+        : lead.isLetterOrNumber()
+            || lead == QLatin1Char('_') || lead == QLatin1Char('"')
+            || lead == QLatin1Char('(') || lead == QLatin1Char('!')
+            ? QString(QLL("a sign is missing before %1")).arg(rest)
+            : QString(QLL("unknown sign %1")).arg(rest);
+}
+// CASE	nested-ternary-condition-per-line.cpp
+void f()
+{
+    this->m_context->m_lastCE = rest == QLL(")")
+        ? QString(QLL("a ( is missing"))
+        : lead.isLetterOrNumber()
+            || lead == QLatin1Char('_') || lead == QLatin1Char('"')
+            || lead == QLatin1Char('(') || lead == QLatin1Char('!')
+            ? QString(QLL("a sign is missing before %1")).arg(rest)
+            : QString(QLL("unknown sign %1")).arg(rest);
+}
+
+// CASE	class-access-after-inline-ctor.h
+class Widget
+{
+public:
+    inline Widget() : m_ready(false) {}
+
+public:
+    int count() const;
+
+private:
+    bool m_ready;
+};
+
+void run(int value)
+{
+    switch (value) {
+    case 1: {
+        handle();
+    }
+    case 2:
+        break;
+    default:
+        break;
+    }
 }

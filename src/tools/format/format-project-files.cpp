@@ -19,17 +19,24 @@
     Adds each of @a files that no reading added yet, and each of
     @a includePaths not known yet, then wakes a takeUnparsed() that waits.
 */
-void FormatProjectFiles::add(const QStringList & files,
-                             const QStringList & includePaths)
+void FormatProjectFiles::add(
+        const QStringList & files,
+        const QStringList & includePaths)
 {
     QMutexLocker locker(&this->m_mutex);
-    for (int i = 0; i < files.size(); ++i) {
+    // Queues each newly discovered file path once, preserving arrival order.
+    const int filesCount = files.size();
+    for (int i = 0; i < filesCount; ++i) {
+        // Deduplicates paths shared across multiple build specs.
         if ( ! this->m_isParsed.contains(files.at(i))) {
             this->m_isParsed.insert(files.at(i), false);
             this->m_order << files.at(i);
         }
     }
-    for (int i = 0; i < includePaths.size(); ++i) {
+    // Merges newly discovered include directories without duplicates.
+    const int includePathsCount = includePaths.size();
+    for (int i = 0; i < includePathsCount; ++i) {
+        // Appends unseen include folders in discovery order.
         if ( ! this->m_includePaths.contains(includePaths.at(i))) {
             this->m_includePaths << includePaths.at(i);
         }
@@ -57,14 +64,19 @@ QStringList FormatProjectFiles::takeUnparsed(bool wait)
 {
     QMutexLocker locker(&this->m_mutex);
     QStringList taken;
+    // Collects an unparsed batch or blocks until more files or finish arrive.
     for (;;) {
-        for (int i = 0; i < this->m_order.size(); ++i) {
+        // Sweeps queued files and marks any not yet formatted paths as taken.
+        const int orderCount = this->m_order.size();
+        for (int i = 0; i < orderCount; ++i) {
             const QString & path = this->m_order.at(i);
+            // Claims `path` exclusively for the calling worker batch.
             if ( ! this->m_isParsed.value(path)) {
                 this->m_isParsed.insert(path, true);
                 taken << path;
             }
         }
+        // Returns claimed files, or returns empty if non-blocking or done.
         if ( ! taken.isEmpty() || ! wait || this->m_finished) {
             return taken;
         }

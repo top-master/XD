@@ -59,6 +59,7 @@ Moc *Moc::m_instance = Q_NULLPTR;
 
 QByteArray Moc::filename = QByteArray();
 QByteArray Moc::outputFileName = QByteArray();
+QByteArray Moc::includeBaseFileName = QByteArray();
 #if QT_REMOTE
 bool Moc::requiresRemote = false;
 bool Moc::isRemoteGen = false;
@@ -922,7 +923,25 @@ void Moc::printInclude(FILE *out)
             if (inc[0] != '<' && inc[0] != '"') {
                 if (includePath.size())
                     inc.prepend(includePath);
-                link = linkToParent(inc, outputFileName);
+                // The last entry is the input, whose path is relative to the
+                // main moc output; another output, such as the remote file,
+                // resolves it there before linking from its own folder.
+                if (i + 1 == includeFiles.size()
+                    && includeBaseFileName.size()
+                    && includeBaseFileName != outputFileName
+                ) {
+                    const QFileInfo base(
+                        QDir::current(),
+                        QFile::decodeName(includeBaseFileName)
+                    );
+                    const QFileInfo target(base.dir(), QFile::decodeName(inc));
+                    link = linkToParent(
+                        QFile::encodeName(target.absoluteFilePath()),
+                        outputFileName
+                    );
+                } else {
+                    link = linkToParent(inc, outputFileName);
+                }
                 // Prefers quotes (never "<" and ">" syntax, since
                 // path should be either relative or absolute).
                 inc = '\"' + link + '\"';

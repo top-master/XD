@@ -5,6 +5,101 @@
 refSuffix = keep-as-is
 moveSuffix = keep-as-is
 
+[Structure]
+# Closes a condition that ends in a broken call right after the call's `)`.
+#compact = is-root ? always : (is-complex ? never : always)
+#compact = is-root || is-condition ? always : never
+compact = is-root ? always : never
+
+wrapArgsOver = is-signature ? 1 : 3
+
+wrapConditionsOver = 1
+wrapSignatureStyle = wrap
+#wrapTernaryCondition = on
+#joinTernary = off
+
+[Comments]
+wrapDot = always
+
+[Code]
+# The compilers XD builds with, which conditions ask about through
+# hasCompiler("<spec>").
+compilers = win32-msvc2010
+
 [Replace.types]
-::QLatin1String = ::QLL
+QLatin1String = isLiteral($1) ? "QLL(%1)" : null
 ::QLatin1Literal = ::QLL
+
+[Lint]
+# MSVC 2010 rejects `override` next to `inline`; hence an inline override
+# takes XD's Q_DECL_OVERRIDE_IL, which expands to nothing on that compiler.
+inlineOverride = hasCompiler("win32-msvc2010") ? "Q_DECL_OVERRIDE_IL" : "override"
+
+
+# MARK: defaults.
+# ```
+# [General]
+# extensions = h,hh,hpp,hxx,h++,c,cc,cpp,cxx,c++,m,mm
+#
+# [Types]
+# refSuffix = " "
+# moveSuffix = keep-as-is
+
+[Structure]
+typedefSuper = isNewClass() && isNeeded() ? always : never
+replaceSuperSites = isNewClass() && hasSuperTypedef()
+wrapBegin = 75
+wrapMax = 80
+wrapTernaryAt = cfg.wrapMax
+wrapTernaryCondition = false
+joinTernary = true
+padding = "    "
+wrapChainAt = spaceUsed > 40%
+wrapArgsAt = spaceUsed > 40%
+wrapSignatureAt = { ! is-header || cfg.wrapSignatureStyle == "wrap"
+    ? (spaceUsed > cfg.wrapArgsAt * 0.875)
+    : (spaceUsed > cfg.wrapMax)
+}
+# wrapSignatureStyle = is-header ? keep-as-is : wrap
+wrapSpecifiers = cfg.wrapSignatureStyle == "wrap" && argCount(0) > 1
+# wrapArgsOver = 3
+# wrapConditionsOver = spaceRemaining < 20% || count(cfg.wrapConditionsPer) > 2 ? 1 : 2
+wrapConditionsPer = pair-bundle
+joinArgs = 1
+operatorPadding = cfg.operatorPlacement == "middle" ? 0 : 1
+operatorPlacement = start
+wrapSubChain = always
+joinChain = chainContents(0) < 15 && ! isChainComplex ? always : never
+target = long
+# compact = is-complex || is-root ? never : always
+# reusePadding = cfg.compact == "always" ? always : never
+wrapMistakes = is(array) ? "average" : "never"
+bodyBraces = true
+
+[Comments]
+wrapBegin = 75
+wrapMax = 80
+wrapExtendsForKeywords = 20
+wrapEmptyLimit = 8
+# Soft means treat `),` as `)` instead of strictly wrapping.
+wrapComma = soft
+#wrapDot = hard
+# `none` turns off every comment rule; `any` wraps every paragraph anew.
+target = long
+docTagSign = @
+
+[Relations]
+thisMode = is-base-member | already-existing | (is-outline & is-header)
+
+[Replace.types]
+target = isNew
+action = replace
+
+[Code]
+nameMismatch = warn
+# compilers =
+
+[Lint]
+standards = c++11
+byRefVariable = hasStd("C++11") ? warn : ignore
+# inlineOverride = override

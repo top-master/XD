@@ -8,6 +8,7 @@
 
 #include <QtCore/QMetaMethod>
 #include <QtCore/QMetaProperty>
+#include <QtCore/QMetaType>
 #include <QtCore/QThreadStorage>
 #include <QtCore/QVector>
 #include <QtCore/QWeakPointer>
@@ -53,78 +54,217 @@
 namespace {
 
 /*!
-    Builds the member @a name (in the form Config::Condition::canonicalName()
-    gives) that @a object offers, else a null member: a property, or a
-    public slot, that Config::Object or a subclass declares, or a dynamic
-    property (see Config::Object::dynamicValue()); nothing of QObject
-    itself, and no signal.
+    Names one member of a Config::Object that an expression may call (see
+    membersOf()): its kind, its index (into the object's meta-object, or
+    into its dynamic property names), and its name in the form
+    Config::Condition::canonicalName() gives.
 */
-static Config::Scopes::Member memberOf(
-        Config::Object *object, const QString & name)
+struct ObjectMember
 {
-    Config::Scopes::Member member;
-    const QMetaObject *meta = object->metaObject();
+    enum Kind { Property, DynamicProperty, Slot };
+
+    Kind kind;
+    int index;
+    QString name;
+};
+
+/*!
+    Appends each property that Config::Object or a subclass of @a meta
+    declares to @a members, and nothing of QObject itself.
+*/
+static void appendProperties(
+        const QMetaObject *meta,
+        QList<ObjectMember > *members)
+{
+    // Collect declared Qt properties introduced by `Config::Object` subclasses.
+    const int propertyCount = meta->propertyCount();
     for (int i = Config::Object::staticMetaObject.propertyOffset();
-         i < meta->propertyCount();
+         i < propertyCount;
          ++i
     ) {
-        if (Config::Condition::canonicalName(QString::fromLatin1(meta->property(i).name()))
-                == name
-        ) {
-            member.object = object;
-            member.name = name;
-            member.isProperty = true;
-            return member;
-        }
+        const ObjectMember member = {
+            ObjectMember::Property,
+            i,
+            Config::Condition::canonicalName(
+                QString::fromLatin1(meta->property(i).name())
+            )
+        };
+        members->append(member);
     }
-    const QList<QByteArray > dynamicNames = object->dynamicPropertyNames();
-    for (int i = 0; i < dynamicNames.size(); ++i) {
-        if (Config::Condition::canonicalName(QString::fromLatin1(dynamicNames.at(i)))
-                == name
-        ) {
-            member.object = object;
-            member.name = name;
-            member.isProperty = true;
-            return member;
-        }
-    }
-    bool found = false;
+}
+
+/*!
+    Appends each public slot that a subclass of @a meta declares to
+    @a members, and no signal or private helper.
+*/
+static void appendSlots(
+        const QMetaObject *meta,
+        QList<ObjectMember > *members)
+{
+    // Collect public slots declared on `Config::Object` subclasses.
+    const int methodCount = meta->methodCount();
     for (int i = Config::Object::staticMetaObject.methodOffset();
-         i < meta->methodCount();
+         i < methodCount;
          ++i
     ) {
         const QMetaMethod method = meta->method(i);
-        if (method.methodType() != QMetaMethod::Slot
-            || method.access() != QMetaMethod::Public
-            || Config::Condition::canonicalName(QString::fromLatin1(method.name()))
-                != name
+        // Include only public slots so signals and private helpers stay hidden.
+        if (method.methodType() == QMetaMethod::Slot
+            && method.access() == QMetaMethod::Public
         ) {
+            const ObjectMember member = {
+                ObjectMember::Slot,
+                i,
+                Config::Condition::canonicalName(
+                    QString::fromLatin1(method.name())
+                )
+            };
+            members->append(member);
+        }
+    }
+}
+
+/*!
+    Lists the members of @a object that an expression may call, in the order
+    a name finds them: each property that Config::Object or a subclass
+    declares, then each dynamic property (see
+    Config::Object::dynamicValue()), then each public slot; nothing of
+    QObject itself, and no signal.
+*/
+static QList<ObjectMember > membersOf(const Config::Object *object)
+{
+    QList<ObjectMember > members;
+    const QMetaObject *meta = object->metaObject();
+    appendProperties(meta, &members);
+    const QList<QByteArray > dynamicNames = object->dynamicPropertyNames();
+    // Collect dynamic property names attached to the object instance.
+    const int dynamicNamesCount = dynamicNames.size();
+    for (int i = 0; i < dynamicNamesCount; ++i) {
+        const ObjectMember member = {
+            ObjectMember::DynamicProperty,
+            i,
+            Config::Condition::canonicalName(
+                QString::fromLatin1(dynamicNames.at(i))
+            )
+        };
+        members << member;
+    }
+    appendSlots(meta, &members);
+    return members;
+}
+
+/*!
+    Lists the declared members of @a meta that an expression may call, in the
+    order a name finds them: each property that Config::Object or a subclass
+    declares, then each public slot; nothing of QObject itself, and no
+    signal.
+*/
+static QList<ObjectMember > membersOf(const QMetaObject *meta)
+{
+    QList<ObjectMember > members;
+    appendProperties(meta, &members);
+    appendSlots(meta, &members);
+    return members;
+}
+
+/*!
+    Builds the member @a name (in the form Config::Condition::canonicalName()
+    gives) that @a meta declares, else a null member (see membersOf()); a
+    property wins over a slot of the same name, and the slots of one name
+    give the range of argument counts they take. A member that answers an
+    object keeps the class of that object in resultMetaObject while its
+    return type is registered with QMetaType; hence a step after a `.` is
+    found on the class the member names, without an instance of it.
+*/
+static Config::Scopes::Member metaMemberOf(
+        const QMetaObject *meta,
+        const QList<ObjectMember > &members,
+        const QString & name)
+{
+    Config::Scopes::Member member;
+    bool found = false;
+    // Match `name` against properties or widen arity bounds across slots.
+    const int membersCount = members.size();
+    for (int i = 0; i < membersCount; ++i) {
+        const ObjectMember & item = members.at(i);
+        // Ignore unrelated object members.
+        if (item.name != name) {
             continue;
         }
+        member.metaObject = meta;
+        member.name = name;
+        // Let properties win immediately over
+        // overloaded slots sharing the name.
+        if (item.kind != ObjectMember::Slot) {
+            member.isProperty = true;
+            member.minimumArguments = 0;
+            member.maximumArguments = 0;
+            // A dynamic property has no declared type to read here.
+            if (item.kind == ObjectMember::Property) {
+                member.resultMetaObject = QMetaType::metaObjectForType(
+                    meta->property(item.index)
+                        .userType()
+                );
+            }
+            return member;
+        }
+        const QMetaMethod method = meta->method(item.index);
         const int count = method.parameterCount();
-        if (found) {
-            member.minimumArguments = qMin(member.minimumArguments, count);
-            member.maximumArguments = qMax(member.maximumArguments, count);
-        } else {
-            member.minimumArguments = count;
-            member.maximumArguments = count;
+        member.minimumArguments = found ? qMin(member.minimumArguments, count)
+                                        : count;
+        member.maximumArguments = found ? qMax(member.maximumArguments, count)
+                                        : count;
+        if (count == 0) {
+            member.resultMetaObject = QMetaType::metaObjectForType(
+                method.returnType()
+            );
         }
         found = true;
     }
-    if (found) {
+    return member;
+}
+
+/*!
+    Builds the member @a name (in the form Config::Condition::canonicalName()
+    gives) that @a object offers, else a null member (see membersOf()).
+*/
+static Config::Scopes::Member memberOf(
+        Config::Object *object,
+        const QString & name)
+{
+    const QMetaObject *meta = object->metaObject();
+    Config::Scopes::Member member = metaMemberOf(
+        meta,
+        membersOf(object),
+        name
+    );
+    if ( ! member.isNull()) {
         member.object = object;
-        member.name = name;
+        return member;
     }
+    // Fall back to virtual dynamic properties
+    // provided by subclasses like CfgObject.
+    if ( ! object->hasDynamicValue(name.toLatin1())) {
+        return member;
+    }
+    member.metaObject = meta;
+    member.object = object;
+    member.name = name;
+    member.isProperty = true;
+    member.minimumArguments = 0;
+    member.maximumArguments = 0;
     return member;
 }
 
 /*!
     Builds @a value, unless it holds a pointer to a QObject that is no
     Config::Object that lives (see Config::Types::object()); then an invalid
-    value, which counts as no answer.
+    value, which counts as no result.
 */
-static QVariant liveAnswer(const QVariant & value)
+static QVariant liveResult(const QVariant & value)
 {
+    // Validate returned `QObject` pointers against
+    // the live `Config::Object` registry.
     if ((QMetaType::typeFlags(value.userType()) & QMetaType::PointerToQObject)
         && ! Config::Types::object(value)
     ) {
@@ -135,27 +275,35 @@ static QVariant liveAnswer(const QVariant & value)
 
 /*!
     Calls the slot @a method of @a object with @a arguments, each converted
-    to the type of its parameter, and gives what it returns to @a result;
-    returns false for an argument that does not convert.
+    to the type of its parameter. Sets @a invoked when the call succeeds.
 */
-static bool invokeSlot(Config::Object *object, const QMetaMethod & method,
-                       const QVariantList & arguments, QVariant *result)
+static QVariant invokeSlot(
+        Config::Object *object,
+        const QMetaMethod & method,
+        const QVariantList & arguments,
+        bool *invoked)
 {
+    // Enforce exact arity and Qt's 10-argument `QMetaMethod::invoke` ceiling.
     if (arguments.size() != method.parameterCount()
         || arguments.size() > 10
     ) {
-        return false;
+        return QVariant();
     }
     QVariantList values = arguments;
     QGenericArgument passed[10];
-    for (int i = 0; i < arguments.size(); ++i) {
+    // Convert each supplied argument variant to the slot parameter meta-type.
+    const int argumentsCount = arguments.size();
+    for (int i = 0; i < argumentsCount; ++i) {
         const int type = method.parameterType(i);
+        // Pass `QVariant` parameters by pointer without narrowing conversion.
         if (type == QMetaType::QVariant) {
             passed[i] = QGenericArgument("QVariant", &values[i]);
             continue;
         }
+        // Abort invocation when any argument fails
+        // conversion to its target type.
         if ( ! values[i].convert(type)) {
-            return false;
+            return QVariant();
         }
         passed[i] = QGenericArgument(
             QMetaType::typeName(type),
@@ -166,16 +314,22 @@ static bool invokeSlot(Config::Object *object, const QMetaMethod & method,
     QVariant returned;
     void *address = Q_NULLPTR;
     QGenericReturnArgument storage;
+    // Bind return storage according to `QVariant`, raw
+    // pointer, or typed return.
     if (returnType == QMetaType::QVariant) {
         storage = QGenericReturnArgument("QVariant", &returned);
     } else if (returnType == QMetaType::UnknownType) {
+        // Accept unregistered return types only
+        // when they are pointer signatures.
         // A pointer of a type Qt does not know counts only once it names a
         // `Config::Object` that lives (see `Config::Types::liveObject()`).
         if ( ! QByteArray(method.typeName()).endsWith('*')) {
-            return false;
+            return QVariant();
         }
         storage = QGenericReturnArgument(method.typeName(), &address);
     } else if (returnType != QMetaType::Void) {
+        // Pre-allocate typed `QVariant` buffer for
+        // concrete non-void return types.
         returned = QVariant(returnType, Q_NULLPTR);
         storage = QGenericReturnArgument(
             method.typeName(),
@@ -184,32 +338,32 @@ static bool invokeSlot(Config::Object *object, const QMetaMethod & method,
     }
     // Calls in this thread, whichever thread made the object.
     if ( ! method.invoke(
-            object,
-            Qt::DirectConnection,
-            storage,
-            passed[0],
-            passed[1],
-            passed[2],
-            passed[3],
-            passed[4],
-            passed[5],
-            passed[6],
-            passed[7],
-            passed[8],
-            passed[9]
-        )
-    ) {
-        return false;
+        object,
+        Qt::DirectConnection,
+        storage,
+        passed[0],
+        passed[1],
+        passed[2],
+        passed[3],
+        passed[4],
+        passed[5],
+        passed[6],
+        passed[7],
+        passed[8],
+        passed[9]
+    )) {
+        return QVariant();
     }
+    // Notify the caller that a matching slot handled the invocation.
+    if (invoked) {
+        *invoked = true;
+    }
+    // Verify opaque pointer returns against live `Config::Object` tracking.
     if (returnType == QMetaType::UnknownType) {
         Config::Object *object = Config::Types::liveObject(address);
-        *result = object
-            ? QVariant::fromValue<QObject * >(object)
-            : QVariant();
-        return true;
+        return object ? QVariant::fromValue<QObject * >(object) : QVariant();
     }
-    *result = liveAnswer(returned);
-    return true;
+    return liveResult(returned);
 }
 
 /*!
@@ -220,6 +374,7 @@ static bool invokeSlot(Config::Object *object, const QMetaMethod & method,
 class ContextGuard
 {
 public:
+
     inline explicit ContextGuard(const Config::Evaluator::Context *context)
         : m_previous(Config::Object::setContext(context))
     {
@@ -248,6 +403,7 @@ class GlobalScope : public Config::Scopes::Scope
 {
     typedef Config::Scopes::Scope super;
 public:
+
     GlobalScope();
 };
 
@@ -263,7 +419,9 @@ Q_GLOBAL_STATIC(GlobalScope, globalObjects)
 GlobalScope::GlobalScope()
 {
     const QVector<Config::Scopes::Setup > setups = *globalSetups();
-    for (int i = 0; i < setups.size(); ++i) {
+    // Run every queued setup callback to register built-in global objects.
+    const int setupsCount = setups.size();
+    for (int i = 0; i < setupsCount; ++i) {
         setups.at(i)(this);
     }
 }
@@ -280,6 +438,7 @@ Q_GLOBAL_STATIC(QThreadStorage<PushedScopes >, pushedObjects)
 */
 static void dropGoneScopes(PushedScopes *scopes)
 {
+    // Prune expired weak scope references from the top of the stack downward.
     while ( ! scopes->isEmpty() && scopes->last().isNull()) {
         scopes->removeLast();
     }
@@ -303,8 +462,12 @@ void Config::Scopes::Scope::add(Config::Object *object)
 */
 Config::Scopes::Member Config::Scopes::Scope::find(const QString & name) const
 {
-    for (int i = 0; i < this->m_objects.size(); ++i) {
+    // Probe objects from most recently added
+    // to oldest until one defines `name`.
+    const int objectsCount = this->m_objects.size();
+    for (int i = 0; i < objectsCount; ++i) {
         const Member member = memberOf(this->m_objects.at(i).data(), name);
+        // Return the first shadowed member found in this scope.
         if ( ! member.isNull()) {
             return member;
         }
@@ -319,32 +482,16 @@ Config::Scopes::Member Config::Scopes::Scope::find(const QString & name) const
 QStringList Config::Scopes::Scope::names() const
 {
     QStringList names;
-    for (int o = 0; o < this->m_objects.size(); ++o) {
-        const QMetaObject *meta = this->m_objects.at(o)->metaObject();
-        for (int i = Config::Object::staticMetaObject.propertyOffset();
-             i < meta->propertyCount();
-             ++i
-        ) {
-            names << Config::Condition::canonicalName(
-                QString::fromLatin1(meta->property(i).name()));
-        }
-        const QList<QByteArray > dynamicNames =
-            this->m_objects.at(o)->dynamicPropertyNames();
-        for (int i = 0; i < dynamicNames.size(); ++i) {
-            names << Config::Condition::canonicalName(
-                QString::fromLatin1(dynamicNames.at(i)));
-        }
-        for (int i = Config::Object::staticMetaObject.methodOffset();
-             i < meta->methodCount();
-             ++i
-        ) {
-            const QMetaMethod method = meta->method(i);
-            if (method.methodType() == QMetaMethod::Slot
-                && method.access() == QMetaMethod::Public
-            ) {
-                names << Config::Condition::canonicalName(
-                    QString::fromLatin1(method.name()));
-            }
+    // Gather member names exported by every object registered in this scope.
+    const int objectsCount = this->m_objects.size();
+    for (int o = 0; o < objectsCount; ++o) {
+        const QList<ObjectMember > members = membersOf(this->m_objects
+            .at(o)
+            .data());
+        // Append each normalized member name to the returned list.
+        const int membersCount = members.size();
+        for (int i = 0; i < membersCount; ++i) {
+            names << members.at(i).name;
         }
     }
     return names;
@@ -371,6 +518,8 @@ Config::Scopes::Scope *Config::Scopes::global()
 */
 void Config::Scopes::addGlobalSetup(Setup setup)
 {
+    // Run `setup` now if `globalObjects` already
+    // exists, else queue for lazy init.
     if (globalObjects.exists()) {
         setup(globalObjects().data());
         return;
@@ -404,9 +553,15 @@ QSharedPointer<Config::Scopes::Scope > Config::Scopes::push()
 void Config::Scopes::popUntil(int scope)
 {
     PushedScopes *scopes = &(pushedObjects()->localData());
-    for (int i = qMax(0, scope); i < scopes->size(); ++i) {
+    // Emit a warning for any leaked scope still held alive past index `scope`.
+    const int scopesCount = scopes->size();
+    for (int i = qMax(0, scope); i < scopesCount; ++i) {
+        // Flag still-referenced scopes before trimming expired tail entries.
         if ( ! scopes->at(i).isNull()) {
-            qWarning("Config::Scopes: scope %d is still referenced", i + 1);
+            qWarning(
+                "Config::Scopes: scope %d is still referenced",
+                i + 1
+            );
         }
     }
     dropGoneScopes(scopes);
@@ -433,12 +588,17 @@ int Config::Scopes::count()
 Config::Scopes::Member Config::Scopes::find(const QString & name)
 {
     const PushedScopes &scopes = pushedObjects()->localData();
-    for (int i = scopes.size() - 1; i >= 0; --i) {
+    // Search pushed thread scopes from newest
+    // to oldest before checking `global()`.
+    const int scopesCount = scopes.size();
+    for (int i = scopesCount - 1; i >= 0; --i) {
         const QSharedPointer<Scope > scope = scopes.at(i).toStrongRef();
+        // Skip expired weak references whose owners already went out of scope.
         if ( ! scope) {
             continue;
         }
         const Member member = scope->find(name);
+        // Stop at the innermost live scope defining `name`.
         if ( ! member.isNull()) {
             return member;
         }
@@ -454,8 +614,11 @@ QStringList Config::Scopes::names()
 {
     QStringList names = globalObjects()->names();
     const PushedScopes &scopes = pushedObjects()->localData();
-    for (int i = 0; i < scopes.size(); ++i) {
+    // Append names exported by every still-live pushed scope on this thread.
+    const int scopesCount = scopes.size();
+    for (int i = 0; i < scopesCount; ++i) {
         const QSharedPointer<Scope > scope = scopes.at(i).toStrongRef();
+        // Include scope names only if its shared reference is still active.
         if (scope) {
             names += scope->names();
         }
@@ -473,121 +636,168 @@ Config::Scopes::Member Config::Scopes::member(
         Object *object,
         const QString & name)
 {
+    // Guard against member lookups on null intermediate
+    // `Config::Object` pointers.
     if ( ! object) {
         return Member();
     }
     return memberOf(object, Config::Condition::canonicalName(name));
 }
 
+// TRACE/plugins-static/config-parser #dotted steps; static meta-object.
 /*!
-    Calls @a member with @a arguments, for the place @a context stands for
-    (see Config::Object::context()), and gives what it answers to @a result.
-    Returns false when the member has no answer there (an invalid value).
+    Builds the member @a name, in any spelling that
+    Config::Condition::canonicalName() makes equal, that @a metaObject
+    declares, such as the next step of `args.lineCount`, else a null member
+    (see Member::isNull()). Needs no instance of the class.
 */
-bool Config::Scopes::answer(
-        const Member & member, const Evaluator::Context *context,
-        const QVariantList & arguments, QVariant *result)
+Config::Scopes::Member Config::Scopes::member(
+        const QMetaObject *metaObject,
+        const QString & name)
 {
-    if (member.isNull()) {
-        return false;
+    // Guard against member lookups on an unknown class.
+    if ( ! metaObject) {
+        return Member();
+    }
+    return metaMemberOf(
+        metaObject,
+        membersOf(metaObject),
+        Config::Condition::canonicalName(name)
+    );
+}
+
+/*!
+    Calls @a member with @a arguments, for the place @a context stands for (see
+    Config::Object::context()). An invalid value means it gives no result there.
+*/
+QVariant Config::Scopes::resolve(
+        const Member & member,
+        const Evaluator::Context *context,
+        const QVariantList & arguments)
+{
+    // Return invalid immediately for a missing member, or one found without
+    // an instance to call.
+    if (member.isNull() || ! member.object) {
+        return QVariant();
     }
     const ContextGuard guard(context);
-    return Config::Scopes::invoke(
-        member.object,
-        member.name,
-        arguments,
-        result
-    )
-        && result->isValid();
+    return Config::Scopes::invoke(member.object, member.name, arguments);
 }
 
 /*!
     Calls @a member with @a arguments, for the place @a context stands for,
-    and gives the number it answers to @a result: a `bool` answers 1 or 0,
-    and a text such as `35%` answers a percent, which @a isPercent tells
-    when given. Returns false when the member has no answer there (an
-    invalid value), or one that is no number.
+    and resolves what it gives into the number @a result: a `bool` gives 1
+    or 0, and a text such as `35%` gives that share of 1, 0.35, as a
+    percent of a condition does. Returns false when the member gives no
+    result there (an invalid value), or one that is no number.
 */
 bool Config::Scopes::call(
-        const Member & member, const Evaluator::Context *context,
-        const QVariantList & arguments, qreal *result, bool *isPercent)
+        const Member & member,
+        const Evaluator::Context *context,
+        const QVariantList & arguments,
+        qreal *result)
 {
-    if (isPercent) {
-        *isPercent = false;
-    }
-    QVariant answer;
-    if ( ! Config::Scopes::answer(member, context, arguments, &answer)
-        || Config::Types::object(answer)
-    ) {
+    const QVariant resolved = Config::Scopes::resolve(
+        member,
+        context,
+        arguments
+    );
+    // Reject missing values or object pointers
+    // that cannot evaluate numerically.
+    if ( ! resolved.isValid() || Config::Types::object(resolved)) {
+        *result = 0;
         return false;
     }
-    if (answer.type() == QVariant::Bool) {
-        *result = answer.toBool() ? 1 : 0;
+    // Convert booleans to `1` or `0` for arithmetic condition expressions.
+    if (resolved.type() == QVariant::Bool) {
+        *result = resolved.toBool() ? 1 : 0;
         return true;
     }
-    QString text = answer.toString().trimmed();
-    const bool endsWithPercent = answer.type() == QVariant::String
+    QString text = resolved.toString().trimmed();
+    const bool endsWithPercent = resolved.type() == QVariant::String
         && text.endsWith(QLatin1Char('%'));
+    // Strip the `%` suffix so `text` parses as a percentage to divide by 100.
     if (endsWithPercent) {
         text.chop(1);
     }
     bool isNumber = false;
-    *result = endsWithPercent ? text.toDouble(&isNumber)
-                              : answer.toDouble(&isNumber);
-    if (isPercent) {
-        *isPercent = endsWithPercent && isNumber;
-    }
+    *result = endsWithPercent ? text.toDouble(&isNumber) / 100
+                              : resolved.toDouble(&isNumber);
     return isNumber;
 }
 
 /*!
-    Calls the slot or reads the property @a name (in any case, without the
-    `_` and `-` signs) of @a object with @a arguments, and gives what it
-    answers to @a result; returns false when @a object offers no such member
-    (see Config::Object for which count) that takes that many arguments.
+    Calls the slot or reads the property @a name (in any spelling of its `_`
+    and `-` signs that Config::Condition::canonicalName() makes equal) of
+    @a object with @a arguments. Sets @a invoked when a member accepts
+    the call, including when that member returns an invalid value.
 */
-bool Config::Scopes::invoke(
-        Config::Object *object, const QString & name,
-        const QVariantList & arguments, QVariant *result)
+QVariant Config::Scopes::invoke(
+        Config::Object *object,
+        const QString & name,
+        const QVariantList & arguments,
+        bool *invoked)
 {
+    // Reset invocation flag before scanning matching properties and slots.
+    if (invoked) {
+        *invoked = false;
+    }
     const QString canonical = Config::Condition::canonicalName(name);
     const QMetaObject *meta = object->metaObject();
-    if (arguments.isEmpty()) {
-        for (int i = Config::Object::staticMetaObject.propertyOffset();
-             i < meta->propertyCount();
-             ++i
-        ) {
-            const QMetaProperty property = meta->property(i);
-            if (Config::Condition::canonicalName(QString::fromLatin1(property.name()))
-                    == canonical
-            ) {
-                *result = liveAnswer(property.read(object));
-                return true;
-            }
+    const QList<ObjectMember > members = membersOf(object);
+    // Invoke the first property, dynamic property,
+    // or arity-matching slot found.
+    const int membersCount = members.size();
+    for (int i = 0; i < membersCount; ++i) {
+        const ObjectMember & item = members.at(i);
+        // Skip members whose canonicalized name does not equal `canonical`.
+        if (item.name != canonical) {
+            continue;
         }
-        const QList<QByteArray > dynamicNames = object->dynamicPropertyNames();
-        for (int i = 0; i < dynamicNames.size(); ++i) {
-            if (Config::Condition::canonicalName(QString::fromLatin1(dynamicNames.at(i)))
-                    == canonical
-            ) {
-                *result = liveAnswer(object->dynamicValue(dynamicNames.at(i)));
-                return true;
+
+        // Reads a property for a call without arguments only.
+        if (item.kind == ObjectMember::Property && arguments.isEmpty()) {
+            // Confirm invocation when the caller supplied a status output flag.
+            if (invoked) {
+                *invoked = true;
             }
+            return liveResult(meta->property(item.index).read(object));
+        }
+        // Handle zero-argument access to dynamic
+        // Qt properties stored on `object`.
+        if (item.kind == ObjectMember::DynamicProperty
+            && arguments.isEmpty()
+        ) {
+            // Confirm invocation when the caller supplied a status output flag.
+            if (invoked) {
+                *invoked = true;
+            }
+            return liveResult(object->dynamicValue(
+                object->dynamicPropertyNames().at(item.index)
+            ));
+        }
+        // Dispatch to public slots whose parameter count matches
+        // `arguments.size()`.
+        if (item.kind == ObjectMember::Slot
+            && meta->method(item.index).parameterCount() == arguments.size()
+        ) {
+            return invokeSlot(
+                object,
+                meta->method(item.index),
+                arguments,
+                invoked
+            );
         }
     }
-    for (int i = Config::Object::staticMetaObject.methodOffset();
-         i < meta->methodCount();
-         ++i
+    // Query virtual `hasDynamicValue()` overrides for zero-argument properties.
+    if (arguments.isEmpty()
+        && object->hasDynamicValue(canonical.toLatin1())
     ) {
-        const QMetaMethod method = meta->method(i);
-        if (method.methodType() == QMetaMethod::Slot
-            && method.access() == QMetaMethod::Public
-            && method.parameterCount() == arguments.size()
-            && Config::Condition::canonicalName(QString::fromLatin1(method.name()))
-                == canonical
-        ) {
-            return invokeSlot(object, method, arguments, result);
+        // Record that the subclass dynamic property handled the member read.
+        if (invoked) {
+            *invoked = true;
         }
+        return liveResult(object->dynamicValue(canonical.toLatin1()));
     }
-    return false;
+    return QVariant();
 }

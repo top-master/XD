@@ -12,16 +12,22 @@ class FormatCodeBackticksRule : public FormatCommentRule
 {
     typedef FormatCommentRule super;
 public:
+
     inline FormatCodeBackticksRule()
-        : super("code-backticks",
-                "Wraps each code name of a plain comment, and each access chain of "
-                "a doc-comment, in backticks.")
+        : super(
+            "code-backticks",
+            "Wraps each code name of a plain comment, and each access chain of "
+                "a doc-comment, in backticks."
+        )
     {
     }
 
 protected:
-    void runGroup(FormatDocument *document,
-                  const QList<int > & group) const Q_DECL_OVERRIDE;
+
+    void runGroup(
+            FormatDocument *document,
+            const QList<int > & group
+        ) const Q_DECL_OVERRIDE;
 };
 
 #endif // RULES_CODE_BACKTICKS_H

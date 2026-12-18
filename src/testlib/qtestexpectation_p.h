@@ -52,6 +52,7 @@ typedef QFunction<bool (*) ()> DefaultBool;
 
 // MARK: Base classes.
 
+class Formatter;
 class MessagesBase;
 class QExpectMatcherBase;
 
@@ -85,6 +86,8 @@ public:
     void internalPrepare(QExpectMatcherBase *matcher, const QVariant *args) const;
 
 protected:
+    friend class QT_PREPEND_NAMESPACE(QTest)::Formatter;
+
     friend class QT_PREPEND_NAMESPACE(QTest)::MessagesBase;
     /// Tracks whether user-code and/or Testee did throw or not.
     ///
@@ -92,6 +95,8 @@ protected:
     /// stack-unwinding, hence our destructor just logs if user-code throws.
     bool inTestee;
     bool m_isPositive;
+    int skipMatchingPrefix;
+    int skipMatchingSuffix;
     QString pendingMessage;
 
     const char *m_traceSkipPattern;
@@ -103,6 +108,8 @@ inline ExpectationBase::ExpectationBase(const char *fileArg, int lineArg)
     , line(lineArg)
     , inTestee(false)
     , m_isPositive(true)
+    , skipMatchingPrefix(2)
+    , skipMatchingSuffix(2)
     , m_traceSkipPattern(Q_NULLPTR)
 {
     customMessage = CustomMessageFunc([&] {
@@ -247,6 +254,8 @@ public:
         }
         return message;
     }
+
+    void skipMatchingLines(QString *expectedInfo, QString *actualInfo) const;
 };
 
 template <typename TActual>

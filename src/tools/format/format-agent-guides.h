@@ -17,16 +17,21 @@ QT_END_NAMESPACE
 class FormatAgentGuides
 {
 public:
+
     FormatAgentGuides();
     ~FormatAgentGuides();
 
     static QString folderPrefix();
     static QString usageName();
     inline const QString &folder() const { return m_folder; }
-    QString write(const QString & path, const FormatIssue & request);
+    QString write(
+            const QString & path,
+            const FormatIssue & request);
     static QString templateName(const QByteArray & rule);
     static QString targetOf(const QByteArray & rule);
-    static QString keepTarget(const QString & text, const QString & target);
+    static QString keepTarget(
+            const QString & text,
+            const QString & target);
     void remove();
     QString writeUsage();
     void removePrompts();

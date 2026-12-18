@@ -4,9 +4,12 @@
 # Lists the settings parser (`.ini` files read level by level from a project's
 # root, checked against a tool's schema) for `STATIC_PLUGINS`.
 PLUGIN_HEADERS = \
+    config-analyze.h \
     config-any-space.h \
     config-array-obj.h \
+    config-cache.h \
     config-choice.h \
+    config-code.h \
     config-condition.h \
     config-escape.h \
     config-evaluator-context.h \
@@ -22,12 +25,15 @@ PLUGIN_HEADERS = \
     config-scopes.h \
     config-section.h \
     config-settings.h \
+    config-text.h \
     config-types.h \
     config-value-matcher.h \
     config-word.h
 PLUGIN_SOURCES = \
+    config-analyze.cpp \
     config-any-space.cpp \
     config-array-obj.cpp \
+    config-cache.cpp \
     config-choice.cpp \
     config-condition.cpp \
     config-escape.cpp \
@@ -42,6 +48,7 @@ PLUGIN_SOURCES = \
     config-schema.cpp \
     config-scopes.cpp \
     config-section.cpp \
+    config-text.cpp \
     config-types.cpp \
     config-value-matcher.cpp \
     config-word.cpp

@@ -28,19 +28,32 @@ void FormatCommentRule::run(FormatDocument *document) const
 {
     const QList<QList<int > > groups = commentGroups(document);
     const QList<QPair<int, int > > tables = tableRanges(document);
-    for (int i = 0; i < groups.size(); ++i) {
+    // Visit each contiguous comment group that is safe to normalize.
+    const int groupsCount = groups.size();
+    for (int i = 0; i < groupsCount; ++i) {
         const QList<int > & group = groups.at(i);
         bool touchable = true;
         const int offset = document->comments().at(group.first()).offset;
-        for (int t = 0; t < tables.size() && touchable; ++t) {
+        // Skips every comment rule where `[Comments] target = none`.
+        if (document->configAt(offset).commentTarget
+                == FormatFileConfig::CommentTargetNone
+        ) {
+            continue;
+        }
+        // Skip comment groups located inside aligned table sections.
+        const int tablesCount = tables.size();
+        for (int t = 0; t < tablesCount && touchable; ++t) {
             touchable = offset < tables.at(t).first
                 || offset >= tables.at(t).second;
         }
-        for (int k = 0; k < group.size() && touchable; ++k) {
+        // Skip protected comments and closing or inline marker labels.
+        const int groupCount = group.size();
+        for (int k = 0; k < groupCount && touchable; ++k) {
             touchable = ! document->isProtectedComment(group.at(k))
                 && ! isClosingLabel(document, group.at(k))
                 && ! isInlineLabel(document, group.at(k));
         }
+        // Normalize eligible comment groups via the subclass implementation.
         if (touchable) {
             this->runGroup(document, group);
         }

@@ -291,6 +291,32 @@ bool isActive(const Item *item)
 }
 
 // CASE	condition-wrap-nested.cpp	condition-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// compact = is-root ? always : never
+// ```
+bool pick(int token, int k, const Document *document)
+{
+    {
+        {
+            if ((token == LPAREN || token == LBRACK) && document->match(k) > k) {
+                return true;
+            }
+            if ((first == second || third == fourth || fifth == sixth || seventh == eighth) && ready) {
+                return false;
+            }
+        }
+    }
+    return false;
+}
+
+// CASE	condition-wrap-nested-defaults.cpp	condition-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// compact = always
+// ```
 bool pick(int token, int k, const Document *document)
 {
     {
@@ -521,6 +547,11 @@ private:
 };
 
 // CASE	line-join-long.cpp	line-join,condition-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// target = long
+// ```
 void run(Document *document, int open, int close)
 {
     if (open > 0
@@ -635,7 +666,7 @@ void result()
         + other;
 }
 
-// CASE	operator-join-closings.cpp	operator-first		1
+// CASE	operator-join-closings.cpp	operator-first,chain-members-first		1
 void operators()
 {
     target = calculate(
@@ -1007,6 +1038,11 @@ namespace Fake { void touch() { if (m_count) { ++m_count; }
 } }
 
 // CASE	body-braces-source.cpp	body-braces		1
+// @formatter:
+// ```
+// [Structure]
+// bodyBraces = is-header && !is-non-header
+// ```
 class DummyEngine
 {
 public:
@@ -1045,11 +1081,6 @@ namespace Fake { void touch() { if (m_count) { ++m_count; }
 } }
 
 // CASE	line-join-logical.cpp	line-join		1
-// @formatter:
-// ```
-// [Structure]
-// target = any
-// ```
 void inspect()
 {
     if ((check(
@@ -1209,7 +1240,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapArgsOver = 1
 // ```
 void inspect()
@@ -1220,7 +1250,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapArgsOver = argCount(0) > 3 && (spaceRemaining <= 18.75% || isSignature)
 // ```
 void prepare()
@@ -1237,7 +1266,6 @@ void prepare()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 1
 // ```
@@ -1251,7 +1279,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = never
 // ```
@@ -1262,6 +1289,11 @@ void dispatch()
     }
 }
 // CASE	condition-preserve-policy.cpp	line-join		1
+// @formatter:
+// ```
+// [Structure]
+// target = long
+// ```
 void dispatch()
 {
     if (parcelReady()
@@ -1274,7 +1306,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // ```
@@ -1283,16 +1314,34 @@ void inspect()
     const int result = substantialMeasurementForDrawing + 1;
 }
 // CASE	numeric-operator-chain.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     const int result = substantialMeasurementForDrawing + 1 + adjustment + 2;
 }
 // CASE	numeric-operator-separate-portions.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     stream << substantialMeasurementForDrawing + 1 + adjustment << spare + reserve;
 }
 // CASE	comparison-continuation-indent.cpp	line-join,condition-wrap,condition-close		1
+// @formatter:
+// ```
+// [Structure]
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     if (index + offset > maximumPermittedSequenceLengthForThisRequest || ready()) {
@@ -1300,6 +1349,12 @@ void inspect()
     }
 }
 // CASE	numeric-operator-mixed.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapBegin = 50
+// wrapMax = 60
+// ```
 void inspect()
 {
     stream << substantialMeasurementForDrawing * 2 + adjustment + 0x10;
@@ -1308,7 +1363,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // wrapSubChain = never
@@ -1318,6 +1372,13 @@ void inspect()
     const auto item = registry->findRecord(service->locateItem(currentObject).offset).firstMember.extremelyVerbosePropertyNameForDelivery;
 }
 // CASE	subchain-maximum-never.cpp	line-join,operator-wrap,args-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapBegin = 50
+// wrapMax = 60
+// wrapSubChain = never
+// ```
 void inspect()
 {
     const auto item = registry->findRecord(service->locateItem(currentObject).offset).firstMember.extraordinarilyVerbosePropertyNameForThisSpecificDeliveryRecord;
@@ -1326,7 +1387,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // wrapSubChain = wrap-begin
@@ -1339,7 +1399,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapMax = 60
 // wrapSubChain = wrap-end
@@ -1357,7 +1416,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = always
 // ```
 void inspect()
@@ -1368,7 +1426,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = never
 // ```
 void inspect()
@@ -1379,7 +1436,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = wrap-begin
 // ```
 void inspect()
@@ -1390,7 +1446,6 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapSubChain = wrap-end
 // ```
 void inspect()
@@ -1401,6 +1456,7 @@ void inspect()
 // @formatter:
 // ```
 // [Structure]
+// operatorPlacement = start
 // wrapArgsAt = never
 // wrapArgsOver = 3
 // ```
@@ -1418,6 +1474,7 @@ void appendMore()
 // @formatter:
 // ```
 // [Structure]
+// operatorPlacement = middle
 // wrapArgsAt = never
 // wrapArgsOver = argCount(0) > 20
 // ```
@@ -1468,6 +1525,72 @@ void dispatch()
     dispatchWithAnIntentionallyLongNameToReachTheNarrowRemainingSpace(firstValue, secondValue, thirdValue, fourthValue);
 }
 
+// CASE	args-wrap-user-lines.cpp	args-wrap,condition-close		1
+// @formatter:
+// ```
+// [Structure]
+// target = long
+// wrapArgsOver = 3
+// compact = is-root ? always : never
+// ```
+QString markerOf(const QString & text, Context *context)
+{
+    QString marker;
+    QString error;
+    if ( ! Config::Choice::resolve(text, QStringList(), QStringList(),
+                                   context, &marker, &error)
+    ) {
+        return QString();
+    }
+    if (isReady && Config::Choice::resolve(text, QStringList(), QStringList(),
+                                           context, &marker, &error)
+    ) {
+        return marker;
+    }
+    if ( ! Config::Choice::resolve(text, QStringList(), QStringList(),
+                                   context, &marker, &error)
+        && isReady
+    ) {
+        return QString();
+    }
+    reportEveryValue(firstArgumentValue, secondArgumentValue, thirdValue,
+                     fourthArgumentValue, fifthArgumentValue);
+    return marker;
+}
+
+// CASE	args-wrap-user-lines-defaults.cpp	args-wrap,condition-close		1
+// @formatter:
+// ```
+// [Structure]
+// target = long
+// wrapArgsOver = 3
+// compact = always
+// ```
+QString markerOf(const QString & text, Context *context)
+{
+    QString marker;
+    QString error;
+    if ( ! Config::Choice::resolve(text, QStringList(), QStringList(),
+                                   context, &marker, &error)
+    ) {
+        return QString();
+    }
+    if (isReady && Config::Choice::resolve(text, QStringList(), QStringList(),
+                                           context, &marker, &error)
+    ) {
+        return marker;
+    }
+    if ( ! Config::Choice::resolve(text, QStringList(), QStringList(),
+                                   context, &marker, &error)
+        && isReady
+    ) {
+        return QString();
+    }
+    reportEveryValue(firstArgumentValue, secondArgumentValue, thirdValue,
+                     fourthArgumentValue, fifthArgumentValue);
+    return marker;
+}
+
 // CASE	operator-wrap-binary-head.cpp	operator-wrap		1
 // @formatter:
 // ```
@@ -1513,7 +1636,6 @@ void result()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 4
 // ```
@@ -1527,8 +1649,8 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
+// wrapConditionsOver = spaceRemaining < 20% ? 1 : 2
 // wrapConditionsPer = line
 // ```
 void dispatch()
@@ -1541,7 +1663,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsPer = pair
 // ```
@@ -1555,9 +1676,23 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsPer = pair-bundle
+// compact = is-root ? always : never
+// ```
+void dispatch()
+{
+    if (ready && (kind == CLASS || kind == STRUCT) && parcelIsAvailable()) {
+        send();
+    }
+}
+// CASE	condition-per-bundle-defaults.cpp	line-join,condition-wrap,condition-close		1
+// @formatter:
+// ```
+// [Structure]
+// wrapBegin = 50
+// wrapConditionsPer = pair-bundle
+// compact = always
 // ```
 void dispatch()
 {
@@ -1569,7 +1704,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 3
 // wrapConditionsPer = pair-bundle
@@ -1584,7 +1718,6 @@ void dispatch()
 // @formatter:
 // ```
 // [Structure]
-// target = any
 // wrapBegin = 50
 // wrapConditionsOver = 3
 // wrapConditionsPer = pair-root
@@ -1614,6 +1747,7 @@ void move(const Edit &edit, int end, int offset, bool isStart)
 // ```
 // [Structure]
 // wrapConditionsPer = pair-bundle
+// compact = is-complex || is-root ? never : always
 // ```
 void move(const Edit &edit, int end, int offset, bool isStart)
 {
@@ -1651,7 +1785,273 @@ void Runner::prepare(const Config &config, int i)
     }
 }
 // CASE	param-wrap-signature-at.cpp	param-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapArgsOver = is-signature ? 1 : 3
+// ```
 static bool isNumberMathChain(const FormatDocument *document, int first, int last)
 {
     return first < last;
+}
+// CASE	param-wrap-signature-at-defaults.cpp	param-wrap		1
+// @formatter:
+// ```
+// [Structure]
+// wrapArgsOver = 3
+// ```
+static bool isNumberMathChain(const FormatDocument *document, int first, int last)
+{
+    return first < last;
+}
+// CASE	inline-keyword-override-il.cpp	inline-keyword		1
+// @formatter:
+// ```
+// [Lint]
+// inlineOverride = Q_DECL_OVERRIDE_IL
+// ```
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const Q_DECL_OVERRIDE { return true; }
+    void reset() override { }
+};
+// CASE	inline-keyword-override-empty.cpp	inline-keyword		1
+// @formatter:
+// ```
+// [Lint]
+// inlineOverride =
+// ```
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const Q_DECL_OVERRIDE { return true; }
+    void reset() override { }
+};
+// CASE	inline-keyword-override-choice-msvc.cpp	inline-keyword		1
+// @formatter:
+// ```
+// [Code]
+// compilers = win32-msvc2010
+// [Lint]
+// inlineOverride = hasCompiler("win32-msvc2010") ? "Q_DECL_OVERRIDE_IL" : "override"
+// ```
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const Q_DECL_OVERRIDE { return true; }
+    void reset() override { }
+};
+// CASE	inline-keyword-override-choice-gcc.cpp	inline-keyword		1
+// @formatter:
+// ```
+// [Code]
+// compilers = linux-g++
+// [Lint]
+// inlineOverride = hasCompiler("win32-msvc2010") ? "Q_DECL_OVERRIDE_IL" : "override"
+// ```
+class Probe : public Base
+{
+public:
+    inline int size() const { return 0; }
+    inline bool isReady() const Q_DECL_OVERRIDE { return true; }
+    void reset() override { }
+};
+// CASE	operator-wrap-chain-after-broken-call.cpp	operator-wrap		1
+void resolve()
+{
+    {
+        const bool ready = lookup(
+            table,
+            table->rows().at(index).name
+        )
+            && started && finished && (table->stage(step) == ENTRY_STAGE || table->stage(step) == EXIT_STAGE) && step + 1 == total
+            && ! table->commentsBetween(
+                begin,
+                table->symbols().at(total).from
+            );
+    }
+}
+// CASE	operator-wrap-operand-comparison.cpp	operator-wrap		1
+void inspect()
+{
+    {
+        const bool kept = pointer >= 0
+            && table->row(pointer) != UNUSED
+            && table->symbolAt(table->symbolLine(pointer)) == previousPointerValue;
+        const bool moved = pointer >= 0
+            && table->row(pointer) != UNUSED
+            && registry->symbolPositionOf(registry->symbolLine(previousPointerValue)) != total;
+    }
+}
+// CASE	declaration-block-comments.cpp			0
+MyType<X /* The x. */, Y /* The y. */, Z /* The z. */> myFunc(int arg1 /* The arg1 */, MyType<X /* a. */, Y /* b. */, Z /* c. */> arg2 /* The arg2 */) Q_THROWS(?) /* A good function may sometimes throw. */ {
+}
+// CASE	declaration-mixed-comments.cpp			0
+MyType<X /* The x. */, Y /* The y. */, Z /* The z. */> myFunc(int arg1 /* The arg1 */, MyType<X // a.
+    , Y // b.
+    , Z // c.
+    > arg2 // The arg2.
+) Q_THROWS(?) /* A good function may sometimes throw. */ {
+}
+// CASE	declaration-comment-boundaries.cpp			0
+LongResultTypeName veryLongFunctionNameWithSeveralArguments(int first /* first */, /* next */ MyType<A,
+    B,
+    C> second /* second */, int third // third
+);
+// CASE	declaration-template-breaks.cpp			0
+void f(MyType<FirstVeryLongTemplateArgumentName, SecondVeryLongTemplateArgumentName, ThirdVeryLongTemplateArgumentName> value);
+void g(MyType<FirstArgument,
+    SecondArgument,
+    ThirdArgument> value);
+// CASE	declaration-comment-after-parameter.cpp			0
+VeryLongReturnTypeName theLongFunctionNameWithLongNames(int /* item */ firstParameter // After first.
+    , MyType<First, Second> /* type */ second, int third /* end */);
+// CASE	declaration-comment-after-comma.cpp			0
+ExtremelyLongReturnType anotherLongFunctionName(int firstArgument, // First argument.
+    MyType<First, Second> /* type */ nextArgument, int lastArgument);
+// CASE	call-block-comments.cpp			0
+void invoke()
+{
+    MyType<X /* The x. */, Y /* The y. */, Z /* The z. */> result = myFunc(arg1 /* The arg1 */, MyType<X /* a. */, Y /* b. */, Z /* c. */>(arg2 /* The arg2 */));
+}
+// CASE	call-mixed-comments.cpp			0
+void invoke()
+{
+    MyType<X /* The x. */, Y /* The y. */, Z /* The z. */> result = myFunc(arg1 /* The arg1 */, MyType<X // a.
+        , Y // b.
+        , Z // c.
+        >(arg2 // The arg2.
+        ));
+}
+// CASE	call-comment-boundaries.cpp			0
+void invoke()
+{
+    veryLongFunctionNameForArguments(firstArgument, // First argument.
+        MyType<A, B, C>(secondArgument /* Second argument. */), /* Next. */ thirdArgument // Third argument.
+    );
+}
+// CASE	declaration-multiline-commented.cpp			0
+LongReturnType myFunction(
+    const SomeRidiculouslyLongTypeNameWithMoreThanEightyCharactersAndExtraQualifiers & /* Value. */ value,
+    int other /* Other. */);
+// CASE	ternary-call-closing.cpp			0
+void f()
+{
+    const QVariant converted = this->convert(number ? QVariant(numeric) : QVariant(literal));
+    const QVariant other = this->convert(veryLongPredicateWhichCannotShareALineWithTheQuestionBranch ? QVariant(numeric) : QVariant(literal));
+    const QVariant result = convert(flag ? good : vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv);
+}
+void g()
+{
+    const QVariant result = convert(flag ? good : vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv);
+}
+// CASE	member-chain-long-literal.cpp			0
+void f()
+{
+    for (int i = 0; i < known.size(); ++i) {
+        const QString message = QString(QLL("failed to find the %1 %2 (maybe %3 was meant)."))
+            .arg(functions.contains(known.at(i)) ? QLL("function") : QLL("name"))
+            .arg(spelling, spelled);
+    }
+}
+// CASE	nested-ternary-conditions.cpp			0
+void f()
+{
+    this->m_context->m_lastCE = rest == QLL(")") ? QString(QLL("a ( is missing"))
+        : lead.isLetterOrNumber() || lead == QLatin1Char('_')
+        || lead == QLatin1Char('"') || lead == QLatin1Char('(')
+        || lead == QLatin1Char('!')
+        ? QString(QLL("a sign is missing before %1")).arg(rest)
+        : QString(QLL("unknown sign %1")).arg(rest);
+}
+// CASE	nested-ternary-condition-limit.cpp			0
+// @formatter:
+// ```
+// [Structure]
+// wrapConditionsOver = 1
+// ```
+void f()
+{
+    answer = firstCondition ? firstValue : a || b || c || d ? secondValue : thirdValue;
+}
+// CASE	nested-ternary-condition-unlimited.cpp			0
+// @formatter:
+// ```
+// [Structure]
+// wrapConditionsOver = 99
+// ```
+void f()
+{
+    answer = firstCondition ? firstValue : a || b || c || d ? secondValue : thirdValue;
+}
+// CASE	nested-ternary-condition-inline-branch.cpp			0
+// @formatter:
+// ```
+// [Structure]
+// wrapConditionsOver = 1
+// ```
+void f()
+{
+    answer = predicateLongNameXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX ? yes : a || b || c ? ok : bad;
+}
+// CASE	nested-ternary-condition-grouped.cpp			0
+// @formatter:
+// ```
+// [Structure]
+// wrapConditionsOver = 99
+// ```
+void f()
+{
+    this->m_context->m_lastCE = rest == QLL(")") ? QString(QLL("a ( is missing"))
+        : lead.isLetterOrNumber() || lead == QLatin1Char('_')
+        || lead == QLatin1Char('"') || lead == QLatin1Char('(')
+        || lead == QLatin1Char('!')
+        ? QString(QLL("a sign is missing before %1")).arg(rest)
+        : QString(QLL("unknown sign %1")).arg(rest);
+}
+// CASE	nested-ternary-condition-per-line.cpp			0
+// @formatter:
+// ```
+// [Structure]
+// wrapConditionsOver = 2
+// wrapConditionsPer = line
+// ```
+void f()
+{
+    this->m_context->m_lastCE = rest == QLL(")") ? QString(QLL("a ( is missing"))
+        : lead.isLetterOrNumber() || lead == QLatin1Char('_')
+        || lead == QLatin1Char('"') || lead == QLatin1Char('(')
+        || lead == QLatin1Char('!')
+        ? QString(QLL("a sign is missing before %1")).arg(rest)
+        : QString(QLL("unknown sign %1")).arg(rest);
+}
+
+// CASE	class-access-after-inline-ctor.h	continuation-indent		1
+class Widget
+{
+public:
+    inline Widget() : m_ready(false) {}
+
+    public:
+    int count() const;
+
+private:
+    bool m_ready;
+};
+
+void run(int value)
+{
+    switch (value) {
+        case 1: {
+        handle();
+    }
+    case 2:
+        break;
+        default:
+        break;
+    }
 }

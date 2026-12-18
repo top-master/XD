@@ -4,7 +4,9 @@
 #ifndef CONFIG_CHOICE_H
 #define CONFIG_CHOICE_H
 
-#include "./config-condition.h"
+#include "./config-value-matcher.h"
+
+#include <QtCore/QVariant>
 
 namespace Config {
 
@@ -12,19 +14,34 @@ class Choice : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
-    Choice(const QStringList &names, const QStringList &values);
-    bool match(const QString &value, QString *matched) const Q_DECL_OVERRIDE;
+
+    explicit Choice(const QStringList & values = QStringList());
+    static QSharedPointer<const ValueMatcher > create(
+            const QStringList & values = QStringList());
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
+    Match matchLiteral(
+            const QString & value,
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
-    static bool resolve(const QString &expression, const QStringList &names,
-                        const QStringList &values, const Evaluator::Context *context,
-                        QString *result, QString *error);
-    static bool check(const QString &expression, const QStringList &names,
-                      const QStringList &values,
-                      Condition::NameMismatch mismatch, QString *error,
-                      bool *mismatched);
+    QString explain(
+            const QString & value,
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
+    QStringList enumKeys() const Q_DECL_OVERRIDE;
+    QVariant convert(const QVariant & resolved) const Q_DECL_OVERRIDE;
+    QVariant settingValue(
+            const QString & value,
+            const Evaluator::Context *context
+        ) const Q_DECL_OVERRIDE;
+    static QVariant resolve(
+            const QString & expression,
+            const Evaluator::Context *context);
 
 private:
-    QStringList m_names;
     QStringList m_values;
 };
 

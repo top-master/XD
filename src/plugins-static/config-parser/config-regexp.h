@@ -16,14 +16,35 @@ class RegExp : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
-    static QSharedPointer<const ValueMatcher > create();
-    static bool split(const QString & value, QString *head, QString *fallback,
-                      bool *hasFallback);
-    static bool parse(const QString & value, QRegularExpression *pattern,
-                      Replacement *replacement);
 
-    bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    static QSharedPointer<const ValueMatcher > create();
+    static bool split(
+            const QString & value,
+            QString *head,
+            QString *fallback,
+            bool *hasFallback);
+    static bool parse(
+            const QString & value,
+            QRegularExpression *pattern,
+            Replacement *replacement);
+
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
+    QString explain(
+            const QString & value,
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
+
+private:
+
+    static bool read(
+            const QString & value,
+            QRegularExpression *pattern,
+            Replacement *replacement,
+            QString *reason);
 };
 
 } // Namespace `Config`.

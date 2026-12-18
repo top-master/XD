@@ -14,7 +14,7 @@
     Holds what the expressions of settings need to know about the types of
     their values, beyond what Qt's own meta-types tell: which value is a
     Config::Object, whose names an expression may then reach with `.` (see
-    Config::Scopes::answer()).
+    Config::Scopes::resolve()).
 
     A slot may return a pointer to a Config::Object subclass with no
     registration at all: Qt then does not know the return type, and the
@@ -48,11 +48,11 @@ Q_GLOBAL_STATIC(LiveObjects, liveObjects)
 /*!
     Builds the Config::Object that @a value holds, as a pointer to a QObject
     whose meta-type Qt knows, while that object lives, else null; hence a
-    pointer that names no object, or an object of another class, is never
-    used.
+    pointer that names no object, or an object of another class, is never used.
 */
 Config::Object *Config::Types::object(const QVariant & value)
 {
+    // Ignore invalid variants and values that do not wrap a `QObject` pointer.
     if ( ! value.isValid()
         || ! (QMetaType::typeFlags(value.userType()) & QMetaType::PointerToQObject)
     ) {
@@ -69,10 +69,13 @@ Config::Object *Config::Types::object(const QVariant & value)
 Config::Object *Config::Types::liveObject(const void *address)
 {
     QRef<LiveObjects > live = liveObjects();
+    // Fail safely during teardown or when callers pass a null pointer.
     if ( ! live || ! address) {
         return Q_NULLPTR;
     }
     QMutexLocker locker(&live->mutex);
+    // Reject dangling or unrelated addresses
+    // absent from the live-object registry.
     if ( ! live->addresses.contains(address)) {
         return Q_NULLPTR;
     }
@@ -86,6 +89,7 @@ Config::Object *Config::Types::liveObject(const void *address)
 void Config::Types::track(Config::Object *object)
 {
     QRef<LiveObjects > live = liveObjects();
+    // Skip registration if global static storage has already been destroyed.
     if ( ! live) {
         return;
     }
@@ -100,6 +104,8 @@ void Config::Types::track(Config::Object *object)
 void Config::Types::untrack(Config::Object *object)
 {
     QRef<LiveObjects > live = liveObjects();
+    // Guard against late destructor calls after
+    // static cleanup tore down `live`.
     if ( ! live) {
         return;
     }

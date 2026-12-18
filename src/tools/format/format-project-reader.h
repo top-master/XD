@@ -19,6 +19,7 @@ class FormatProjectReader
     typedef QThread super;
 #endif
 public:
+
     FormatProjectReader(
         FormatProjectFiles *files,
         const QStringList & projects,
@@ -26,12 +27,16 @@ public:
         const QStringList & specs
     );
 
-    bool readSpec(int index, QString *error);
+    bool readSpec(
+        int index,
+        QString *error
+    );
     void readFrom(int index);
     inline QString error() const { return m_error; }
 
 #ifndef QT_NO_THREAD
 protected:
+
     void run() Q_DECL_OVERRIDE;
 #endif
 

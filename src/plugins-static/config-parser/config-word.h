@@ -12,12 +12,17 @@ class Word : public ValueMatcher
 {
     typedef ValueMatcher super;
 public:
+
     explicit Word(const QString & word);
 
     static QSharedPointer<const ValueMatcher > create(const QString & word);
 
-    bool match(const QString & value, QString *matched) const Q_DECL_OVERRIDE;
+    Match match(
+            const QString & value,
+            const Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE;
     QString describe() const Q_DECL_OVERRIDE;
+    QStringList enumKeys() const Q_DECL_OVERRIDE;
 
 private:
     QString m_word;

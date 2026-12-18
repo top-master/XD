@@ -3648,6 +3648,16 @@ void tst_Moc::registerStreamOperatorsForEnum()
     // Dummy.
     const QFETCH(int, metaId);
     QMetaType type(metaId);
+#if !defined(Q_COMPILER_CLASS_ENUM)
+    // The test header models scoped enums as structs on a compiler that has
+    // none, hence those rows are no enum types at all.
+    const QByteArray tag = QTest::currentDataTag();
+    if (tag == QByteArrayLiteral("enum class")
+        || tag == QByteArrayLiteral("Typed enum class")
+    ) {
+        QSKIP("The compiler has no scoped enums.");
+    }
+#endif
     // With already being detected as enum (that's not actual test).
     qExpect(type.isEnum())->toBeTruthy()
         ->withContext([&] {

@@ -14,15 +14,21 @@
     Carries the settings that the command line gives over the `.formatrc`
     files:
 
+    * `checks`: the checks to run when set; an empty list uses the
+      formatter's selection;
     * `file` (`--config-file`): the one settings file read in place of every
       `.formatrc`, when set;
     * `adds` (`--config-add`): settings files read over the `.formatrc`
       files, each overriding only the keys it sets;
     * `assignments` (`-c` and `--config`): `<section>.<key>=<value>`
       settings, read last;
+    * `pathAssignments`: settings read after `assignments` for the files
+      under a command-line path, keyed by that path's cleaned absolute
+      name; `--any-comment` and `--no-comments` fill it in command-line
+      order;
     * `includePaths` (`-I` and `-i`): the folders, besides a file's own,
-      that hold the headers its quoted `#include`s name, the way a
-      compiler searches them (see FormatDocument::findInclude());
+      that hold the headers its quoted `#include`s name, the way a compiler
+      searches them (see FormatDocument::findInclude());
     * `scheduledFiles`, `fileLineSpecs`, and `lineSpecs`: the run's file set
       and selected lines, for decisions involving another file;
     * `snapshots` and `snapshotManifest`: the original files and the manifest
@@ -31,11 +37,14 @@
 class FormatConfig
 {
 public:
+
     inline FormatConfig() : verbose(false) {}
 
+    QStringList checks;
     QString file;
     QStringList adds;
     QStringList assignments;
+    QHash<QString, QStringList > pathAssignments;
     bool verbose;
     QStringList includePaths;
     QStringList scheduledFiles;

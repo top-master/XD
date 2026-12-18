@@ -8,7 +8,9 @@
 #include "./format-issue.h"
 #include "./format-file-config.h"
 
-#include "symbols.h"
+#include "./ast/ast-parser.h"
+#include "./lexer/format-language.h"
+#include "./lexer/format-token.h"
 
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
@@ -25,6 +27,7 @@ class FormatRule;
 class FormatDocument
 {
 public:
+
     enum Scope {
         FileScope,
         NamespaceScope,
@@ -35,19 +38,38 @@ public:
         InitScope
     };
 
-    explicit FormatDocument(const QByteArray & text,
-                            const QString & path = QString());
+    explicit FormatDocument(
+            const QByteArray & text,
+            const QString & path = QString());
+
+    inline FormatLanguage::Id language() const { return m_language; }
+    inline const QVector<int > &lineStarts() const { return m_lineStarts; }
+    inline const QVector<bool > &directiveLines() const { return m_directiveLines; }
+    inline const QVector<int > &matches() const { return m_matches; }
+    inline const QVector<QPair<int, int > > &disabledRanges() const
+    { return m_disabledRanges; }
+    inline const QVector<QPair<int, int > > &lineRanges() const
+    { return m_ranges; }
+    AstParseResult buildAst(AstArena *arena) const;
 
     inline const QByteArray &text() const { return m_text; }
     inline const QString &path() const { return m_path; }
     inline const Symbols &symbols() const { return m_symbols; }
+    const QSet<QString > &codeNames() const;
     inline const QList<FormatComment > &comments() const { return m_comments; }
     inline const QList<FormatIssue > &issues() const { return m_issues; }
     inline int lineCount() const { return m_lineStarts.size(); }
     inline const FormatFileConfig &config() const { return m_fileConfig; }
     const FormatFileConfig &configAt(int offset) const;
-    int joinArgsAt(int open, int argument, int column, bool isWrapping) const;
-    bool setInlineConfiguration(const FormatConfig &config, QString *error);
+    int joinArgsAt(
+            int open,
+            int argument,
+            int column,
+            bool isWrapping
+        ) const;
+    bool setInlineConfiguration(
+            const FormatConfig &config,
+            QString *error);
     inline bool hasInlineConfiguration() const { return m_inlineConfigured; }
     inline bool hasDisabledFormatting() const { return ! m_disabledRanges.isEmpty(); }
     inline QString inlineConfigurationError() const { return m_inlineError; }
@@ -62,13 +84,17 @@ public:
         m_inlineError.clear();
         m_ruleCaches.clear();
     }
-    inline QVariant ruleCache(const FormatRule *rule,
-                              const QByteArray &key) const
+    inline QVariant ruleCache(
+            const FormatRule *rule,
+            const QByteArray &key
+        ) const
     {
         return m_ruleCaches.value(rule).value(key);
     }
-    inline void setRuleCache(const FormatRule *rule, const QByteArray &key,
-                             const QVariant &value)
+    inline void setRuleCache(
+            const FormatRule *rule,
+            const QByteArray &key,
+            const QVariant &value)
     {
         m_ruleCaches[rule].insert(key, value);
     }
@@ -84,9 +110,13 @@ public:
     QStringList quotedIncludes() const;
     inline void setAgentMode(bool agentMode) { m_agentMode = agentMode; }
     void setPass(int pass);
-    FormatSpacing onSetting(const FormatSpacing & setting, int index);
+    FormatSpacing onSetting(
+            const FormatSpacing & setting,
+            int index,
+            QByteArray *replacedLine = Q_NULLPTR);
 
     int lineOf(int offset) const;
+    int columnAt(int offset) const;
     int lineStart(int line) const;
     int lineEnd(int line) const;
     QByteArray lineText(int line) const;
@@ -102,66 +132,123 @@ public:
     bool isAccessLabel(int colon) const;
     Scope scopeOf(int index) const;
     Scope braceScope(int index) const;
+    int enclosingFunctionBody(int index) const;
+    int enclosingClassBody(int index) const;
+    int paddingLevel(int index) const;
+    int groupDepth(int index) const;
     int firstSymbolOfLine(int line) const;
     int lastSymbolOfLine(int line) const;
     bool isDirectiveLine(int line) const;
-    bool spansDirective(int from, int to) const;
+    bool spansDirective(
+            int from,
+            int to
+        ) const;
     QByteArray commentText(int index) const;
     int commentLine(int index) const;
     int commentEndLine(int index) const;
     bool isProtectedComment(int index) const;
     bool isInlineConfigComment(int index) const;
     bool isFormattingDisabled(int offset) const;
-    bool hasCommentBetween(int from, int to) const;
-    bool isOnlyWhitespace(int from, int to) const;
+    int commentAfter(int offset) const;
+    bool hasCommentBetween(
+            int from,
+            int to
+        ) const;
+    bool hasProtectedCommentBetween(
+            int from,
+            int to
+        ) const;
+    bool overlapsComment(
+            int from,
+            int to
+        ) const;
+    bool isOnlyWhitespace(
+            int from,
+            int to
+        ) const;
+    bool isCodeWhitespace(
+            int from,
+            int to,
+            bool allowNewlines = true
+        ) const;
+    QByteArray codeSlice(
+            int from,
+            int to,
+            bool keepWidth = false
+        ) const;
+    QByteArray codeLineText(int line) const;
 
     void setLineRanges(const QVector<QPair<int, int > > & ranges);
     bool isLineSelected(int line) const;
+    bool isSpanEditable(
+            int offset,
+            int length
+        ) const;
+    void resetTextAndAnalyze(
+            const QByteArray & text,
+            bool reanalyze = true);
 
-    bool replace(int offset, int length, const QByteArray & text);
-    inline bool canInsert(int offset) const { return this->canReplace(offset, 0); }
-    bool replace(
-            int offset, int length, const QByteArray & text,
-            int otherOffset, int otherLength, const QByteArray & otherText);
-    void report(int offset, const char *rule, const QString & message,
-                bool isError = false);
-    void request(int offset,
-                 const char *rule,
-                 const QString & message,
-                 int lineCount = 1,
-                 int columnLimit = 0);
+    bool rewriteCommentSpan(
+            int offset,
+            int length,
+            const QByteArray & text);
+    bool promoteTrailingComment(
+            int removeFrom,
+            int removeLength,
+            int insertOffset,
+            const QByteArray & leadingLine);
+    inline bool takeCommentChanged()
+    {
+        const bool changed = m_commentChanged;
+        m_commentChanged = false;
+        return changed;
+    }
+
+    void report(
+            int offset,
+            const char *rule,
+            const QString & message,
+            bool isError = false);
+    void request(
+            int offset,
+            const char *rule,
+            const QString & message,
+            int lineCount = 1,
+            int columnLimit = 0);
     inline const QList<FormatIssue > &requests() const { return m_requests; }
+    inline void setIssues(const QList<FormatIssue > & issues) { m_issues = issues; }
+    inline void setRequests(const QList<FormatIssue > & requests) { m_requests = requests; }
     void truncateIssues(int count);
-    bool applyEdits();
+    static void shiftIssues(
+            QList<FormatIssue > *issues,
+            int line,
+            int delta);
 
 private:
-    static void shiftIssues(QList<FormatIssue > *issues, int line, int delta);
-    bool canReplace(int offset, int length) const;
 
-    class Edit
-    {
-    public:
-        inline Edit() : offset(0), length(0) {}
-        inline Edit(int offset, int length, const QByteArray & text)
-            : offset(offset), length(length), text(text)
-        {
-        }
-
-        int offset;
-        int length;
-        QByteArray text;
-    };
-
-    void moveInlineConfiguration(const QList<Edit > & edits);
-    static int movedOffset(int offset, bool isStart, const QList<Edit > & edits);
+    bool isOffsetEditable(
+            int offset,
+            int length
+        ) const;
+    void spliceTextKeepTokens(
+            int offset,
+            int length,
+            const QByteArray & text);
     void analyze();
-    void appendComment(const Symbol & symbol, int previousCodeLine);
+    void appendComment(
+            const Symbol & symbol,
+            int previousCodeLine);
     void analyzeBrackets();
+    void analyzeScopes();
     void analyzeLines();
-    Scope classifyBrace(int index, Scope enclosing) const;
+    Scope classifyBrace(
+            int index,
+            Scope enclosing
+        ) const;
 
     QByteArray m_text;
     QString m_path;
+    FormatLanguage::Id m_language;
     FormatFileConfig m_fileConfig;
     QVector<QPair<int, FormatFileConfig > > m_fileConfigRegions;
     QVector<QPair<int, int > > m_inlineRanges;
@@ -171,6 +258,7 @@ private:
     QHash<const FormatRule *, QHash<QByteArray, QVariant > > m_ruleCaches;
     int m_pass;
     bool m_agentMode;
+    bool m_commentChanged;
     QStringList m_includePaths;
     FormatConfig m_config;
     QList<FormatIssue > m_requests;
@@ -181,12 +269,23 @@ private:
     QVector<int > m_matches;
     QVector<int > m_scopes;
     QVector<int > m_braceScopes;
+    /// The `{` of the outermost function body that holds each token.
+    QVector<int > m_functionBodies;
+    /// The `{` of the innermost class body that holds each token.
+    QVector<int > m_classBodies;
+    /// The padding level that holds each token.
+    QVector<int > m_levels;
+    /// The number of `(` and `[` groups open at each token.
+    QVector<int > m_groupDepths;
+    mutable QSet<QString > m_codeNames;
+    mutable bool m_codeNamesBuilt;
+    mutable int m_lineHint;
     QVector<int > m_lineFirstSymbols;
     QVector<int > m_lineLastSymbols;
     QVector<bool > m_directiveLines;
     QVector<QPair<int, int > > m_ranges;
-    QList<Edit > m_edits;
     QList<FormatIssue > m_issues;
 };
+
 
 #endif // FORMAT_DOCUMENT_H

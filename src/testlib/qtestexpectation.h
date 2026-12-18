@@ -534,7 +534,7 @@ public:
     /// may be faster, because given @p func is never called if test passes.
     Q_SKIP_UNUSED
     inline Self *withContext(const CustomMessageFunc &func) {
-        inTestee =true;
+        inTestee = true;
 
         if (func) {
             this->customMessage = func;
@@ -599,6 +599,20 @@ public:
     private:
         Q_DISABLE_COPY(AndScope)
     } And;
+
+    struct VerboseScope {
+        inline VerboseScope() {}
+
+        inline Self *operator->() {
+            Self *owner = Q_FIELDER(Self, Verbose, this);
+            owner->skipMatchingPrefix = 0;
+            owner->skipMatchingSuffix = 0;
+            return owner;
+        }
+
+    private:
+        Q_DISABLE_COPY(VerboseScope)
+    } Verbose;
 
     // MARK: Copy or move support.
 

@@ -13,9 +13,12 @@
 class FormatProjectFiles
 {
 public:
+
     inline FormatProjectFiles() : m_finished(false) {}
 
-    void add(const QStringList & files, const QStringList & includePaths);
+    void add(
+            const QStringList & files,
+            const QStringList & includePaths);
     void finish();
     QStringList takeUnparsed(bool wait);
     QStringList includePaths();

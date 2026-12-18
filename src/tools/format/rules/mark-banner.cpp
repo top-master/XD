@@ -14,8 +14,11 @@
     Matches a divider comment: a rule of dashes, equal signs, or stars
     around an optional label.
 */
-Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, bannerPattern, (QString(QLL(
-        "^[-=*#~_+/]{3,}\\s*(.*?)\\s*[-=*#~_+/]*$"))))
+Q_GLOBAL_STATIC_WITH_ARGS(
+    QRegularExpression,
+    bannerPattern,
+    (QString(QLL("^[-=*#~_+/]{3,}\\s*(.*?)\\s*[-=*#~_+/]*$")))
+)
 
 /*!
     @class FormatMarkBannerRule
@@ -23,6 +26,11 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, bannerPattern, (QString(QLL(
 
     Writes a section divider as `// MARK: <label>.`, never as a rule of
     dashes, equal signs, or stars around the label.
+
+    ```cpp
+    // Before: // ---- Helpers ----
+    // After:  // MARK: Helpers.
+    ```
 */
 
 /*!
@@ -31,44 +39,54 @@ Q_GLOBAL_STATIC_WITH_ARGS(QRegularExpression, bannerPattern, (QString(QLL(
 */
 void FormatMarkBannerRule::runGroup(
         FormatDocument *document,
-        const QList<int > & group) const
+        const QList<int > & group
+    ) const
 {
+    // Skip multi-comment blocks because banners occupy a single comment span.
     if (group.size() != 1) {
         return;
     }
     const int index = group.first();
     const FormatComment & comment = document->comments().at(index);
-    if (comment.trailing || comment.isDoc()
+    // Ignore trailing, documentation, and multi-line comments.
+    if (comment.trailing
+        || comment.isDoc()
         || document->commentLine(index) != document->commentEndLine(index)
     ) {
         return;
     }
-    const QString text = QString::fromUtf8(
-        commentLines(document, index).first().text
-    );
+    const QString text = QString::fromUtf8(commentLines(document, index)
+        .first()
+        .text);
+    // Leave editor modeline comments containing `-*-` untouched.
     if (text.contains(QLL("-*-"))) {
         return;
     }
     const QRegularExpressionMatch found = bannerPattern()->match(text);
+    // Exit when the comment is not framed by repeated banner punctuation.
     if ( ! found.hasMatch()) {
         return;
     }
     QString label = found.captured(1);
+    // Report unlabeled banners so that authors drop or label them.
     if (label.isEmpty()) {
-        document->report(comment.offset, "mark-banner",
-                         QString(QLL("drop the decorative rule, or label it as // MARK: <label>.")));
+        document->report(
+            comment.offset,
+            "mark-banner",
+            QString(QLL("drop the decorative rule, or label it as // MARK: <label>."))
+        );
         return;
     }
+    // Strip trailing sentence punctuation before appending one
+    // normalized period.
     while (label.endsWith(QLatin1Char('.'))
         || label.endsWith(QLatin1Char(':'))
     ) {
         label.chop(1);
     }
-    document->replace(
+    document->rewriteCommentSpan(
         comment.offset,
         comment.length,
-        "// MARK: "
-        + label.toUtf8()
-        + '.'
+        "// MARK: " + label.toUtf8() + '.'
     );
 }

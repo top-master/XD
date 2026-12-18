@@ -19,10 +19,13 @@
 class FormatThreadQueue
 {
 public:
+
     inline explicit FormatThreadQueue(const QStringList & files)
         : files(files), next(0), told(0)
     {
-        for (int i = 0; i < files.size(); ++i) {
+        // Preallocates ordered result slots and completion flags for threads.
+        const int filesCount = files.size();
+        for (int i = 0; i < filesCount; ++i) {
             results.append(FormatFileResult());
             done.append(false);
         }
@@ -54,12 +57,16 @@ class FormatThread : public QThread
 {
     typedef QThread super;
 public:
-    inline FormatThread(const FormatRunner *runner, FormatThreadQueue *queue)
+
+    inline FormatThread(
+            const FormatRunner *runner,
+            FormatThreadQueue *queue)
         : m_runner(runner), m_queue(queue)
     {
     }
 
 protected:
+
     void run() Q_DECL_OVERRIDE;
 
 private:
@@ -76,25 +83,31 @@ private:
 */
 void FormatThread::run()
 {
+    // Pulls files one by one from the shared queue until none remain.
     for (;;) {
         int index = 0;
         {
             QMutexLocker locker(&this->m_queue->mutex);
+            // Exits the worker loop once all queued file indices are claimed.
             if (this->m_queue->next >= this->m_queue->files.size()) {
                 return;
             }
             index = this->m_queue->next++;
         }
-        const FormatFileResult result =
-            qMove(this->m_runner->formatFile(this->m_queue->files.at(index)));
+        const FormatFileResult result = qMove(
+            this->m_runner->formatFile(this->m_queue->files.at(index))
+        );
         QMutexLocker locker(&this->m_queue->mutex);
         this->m_queue->results[index] = result;
         this->m_queue->done[index] = true;
-        while (this->m_queue->told < this->m_queue->files.size()
+        // Notifies listeners for every contiguous finished prefix in order.
+        const int filesCount = this->m_queue->files.size();
+        while (this->m_queue->told < filesCount
             && this->m_queue->done.at(this->m_queue->told)
         ) {
-            this->m_runner
-                ->tellFinished(this->m_queue->results.at(this->m_queue->told));
+            this->m_runner->tellFinished(
+                this->m_queue->results.at(this->m_queue->told)
+            );
             ++this->m_queue->told;
         }
     }
@@ -110,7 +123,9 @@ void FormatThread::run()
 /*!
     Builds the runner that formats with @a formatter as @a options say.
 */
-FormatThreadRunner::FormatThreadRunner(const Formatter *formatter, const FormatOptions & options)
+FormatThreadRunner::FormatThreadRunner(
+        const Formatter *formatter,
+        const FormatOptions & options)
     : super(formatter, options)
 {
 }
@@ -122,22 +137,27 @@ FormatThreadRunner::FormatThreadRunner(const Formatter *formatter, const FormatO
 QList<FormatFileResult > FormatThreadRunner::run(const QStringList & files)
 {
     const int jobs = this->jobCount(files.size());
+    // Uses single-thread serial execution when job concurrency is at most 1.
     if (jobs <= 1) {
         return super::run(files);
     }
     QString error;
+    // Aborts cleanly if snapshot preparation fails before starting threads.
     if ( ! this->prepareRun(files, &error)) {
         return this->runFailure(files, error);
     }
 
     FormatThreadQueue queue(files);
     QList<FormatThread * > threads;
+    // Spawns `jobs` worker threads consuming from the shared file queue.
     for (int i = 0; i < jobs; ++i) {
         FormatThread *thread = new FormatThread(this, &queue);
         threads.append(thread);
         thread->start();
     }
-    for (int i = 0; i < threads.size(); ++i) {
+    // Joins all worker threads before returning collected file results.
+    const int threadsCount = threads.size();
+    for (int i = 0; i < threadsCount; ++i) {
         threads.at(i)->wait();
     }
     qDeleteAll(threads);

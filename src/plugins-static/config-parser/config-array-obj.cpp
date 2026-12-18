@@ -15,7 +15,9 @@
 /*!
     Builds the array of @a items, a child of @a parent.
 */
-Config::ArrayObj::ArrayObj(const QStringList & items, QObject *parent)
+Config::ArrayObj::ArrayObj(
+        const QStringList & items,
+        QObject *parent)
     : super(parent), m_items(items)
 {
 }
@@ -34,6 +36,7 @@ QString Config::ArrayObj::join(const QString & separator) const
 */
 QVariant Config::ArrayObj::at(int index) const
 {
+    // Return invalid when the zero-based index falls outside the array bounds.
     if (index < 0 || index >= this->m_items.size()) {
         return QVariant();
     }

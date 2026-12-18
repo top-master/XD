@@ -4,8 +4,15 @@
 #include "./config-object.h"
 
 #include "./config-types.h"
+#include "./config-schema.h"
+#include "./config-condition.h"
+#include "./config-settings.h"
+#include "./config-text.h"
+#include "./config-cache.h"
 
+#include <QtCore/qfunction.h>
 #include <QtCore/QThreadStorage>
+#include <QtCore/QSet>
 
 /*!
     @class Config::Object
@@ -41,6 +48,7 @@ namespace {
 class CurrentContext
 {
 public:
+
     inline CurrentContext() : context(Q_NULLPTR) {}
 
     const Config::Evaluator::Context *context;
@@ -51,6 +59,8 @@ public:
     threads that format files at once see each its own place.
 */
 Q_GLOBAL_STATIC(QThreadStorage<CurrentContext >, currentContexts)
+Q_GLOBAL_STATIC(QThreadStorage<QSet<QString > >, settingsInProgress)
+Q_GLOBAL_STATIC(QThreadStorage<QString >, cfgSections)
 
 } // namespace
 
@@ -82,14 +92,16 @@ const Config::Evaluator::Context *Config::Object::context() const
 }
 
 /*!
-    Builds what the dynamic property @a name answers at the place context()
-    gives: by default the value `QObject::setProperty()` stored, which a
-    subclass may replace with one that depends on the place, keeping the
-    stored value as the property's default.
+    Builds the stored value of the dynamic property @a name.
 */
 QVariant Config::Object::dynamicValue(const QByteArray & name) const
 {
     return this->property(name.constData());
+}
+
+bool Config::Object::hasDynamicValue(const QByteArray & name) const
+{
+    return ! this->dynamicValue(name).isNull();
 }
 
 /*!
@@ -104,4 +116,239 @@ const Config::Evaluator::Context *Config::Object::setContext(
     const Config::Evaluator::Context *previous = current.context;
     current.context = context;
     return previous;
+}
+
+/*!
+    Builds a settings object whose properties come from @a schema, for the
+    section @a section, or the call-site section when @a section is empty.
+*/
+Config::CfgObject::CfgObject(
+        const QRef<const Config::Schema > & schema,
+        const QString & section,
+        QObject * parent)
+    : Config::Object(parent), m_schema(schema), m_section(section)
+{
+}
+
+/*!
+    Gives the section that `cfg.<key>` reads in this thread, such as
+    `Comments` or `Structure`.
+*/
+QString Config::CfgObject::section()
+{
+    return cfgSections()->localData();
+}
+
+/*!
+    Sets @a section as the one `cfg.<key>` reads in this thread, and gives
+    the one it gave before; CfgSectionScope sets it around each expression
+    compile and resolve, and puts the earlier one back after it.
+*/
+QString Config::CfgObject::setSection(const QString & section)
+{
+    QThreadStorage<QString > *storage = cfgSections();
+    const QString previous = storage->localData();
+    storage->setLocalData(section);
+    return previous;
+}
+
+/*!
+    Tells whether @a path is a section of @a schema, or the start of one,
+    such as `replace` for `[Replace.types]`.
+*/
+bool Config::CfgObject::isSectionPath(const QString & path) const
+{
+    if ( ! m_schema || path.isEmpty()) {
+        return false;
+    }
+    const QString lower = path.toLower();
+    const QString prefix = lower + QLatin1Char('.');
+    const QList<Config::Section > &sections = m_schema->sections();
+    const int sectionsCount = sections.size();
+    for (int i = 0; i < sectionsCount; ++i) {
+        const QString name = sections.at(i).name().toLower();
+        if (name == lower || name.startsWith(prefix)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*!
+    Gives the child settings object of the section @a path, such as
+    `comments` or `replace.types`, which this object owns from then on.
+*/
+QObject *Config::CfgObject::childSection(const QString & path) const
+{
+    QObject *child = m_children.value(path, Q_NULLPTR);
+    if ( ! child) {
+        child = new Config::CfgObject(
+            m_schema,
+            path,
+            const_cast<CfgObject * >(this)
+        );
+        m_children.insert(path, child);
+    }
+    return child;
+}
+
+/*!
+    Builds the full setting name of @a name in the section this object
+    reads: its own section, or the section that section() gives for the
+    root, such as `comments.wrapMax`.
+*/
+QString Config::CfgObject::keyName(const QString & name) const
+{
+    const QString lower = name.toLower();
+    const QString current = m_section.isEmpty() ? CfgObject::section().toLower()
+                                                : m_section;
+    if (current.isEmpty()) {
+        return QString();
+    }
+    return current + QLatin1Char('.') + lower;
+}
+
+bool Config::CfgObject::hasDynamicValue(const QByteArray & name) const
+{
+    if ( ! m_schema) {
+        return false;
+    }
+    const QString lower = QString::fromLatin1(name).toLower();
+    const QString keyName = this->keyName(lower);
+    if ( ! keyName.isEmpty() && ! m_schema->key(keyName).isNull()) {
+        return true;
+    }
+    const QString sectionPath = m_section.isEmpty()
+        ? lower : m_section + QLatin1Char('.') + lower;
+    return this->isSectionPath(sectionPath);
+}
+
+/*!
+    Wraps @a value, which setting @a key resolved to, in a Config::Text that
+    counts the key's aliases equal to their word when @a value is a text and
+    @a key takes aliases; any other value stays as it is.
+*/
+static QVariant settingValue(
+        const Config::Key &key,
+        const QVariant &value)
+{
+    if (key.aliases.isEmpty() || value.type() != QVariant::String) {
+        return value;
+    }
+    return QVariant::fromValue(QSharedPointer<Config::Text >(
+        new Config::AliasedText(value.toString(), key.aliases)
+    ));
+}
+
+/*!
+    Resolves @a name from the effective settings of the current place.
+*/
+QVariant Config::CfgObject::dynamicValue(const QByteArray & name) const
+{
+    if ( ! m_schema) {
+        return QVariant();
+    }
+    const QString lower = QString::fromLatin1(name).toLower();
+    const QString keyName = this->keyName(lower);
+    const Config::Key key = keyName.isEmpty() ? Config::Key()
+                                              : m_schema->key(keyName);
+    // A name that is no key may name a child section object.
+    if (key.isNull()) {
+        const QString sectionPath = m_section.isEmpty()
+            ? lower : m_section + QLatin1Char('.') + lower;
+        if (this->isSectionPath(sectionPath)) {
+            return QVariant::fromValue<QObject * >(
+                this->childSection(sectionPath)
+            );
+        }
+        return QVariant();
+    }
+    // Keeps the value cachable while the setting it names reads no place,
+    // which its own resolution marks (see `Config::Cache::skip()`).
+    const Config::Evaluator::Context *place = this->context();
+    const Config::Settings *settings = place ? place->settings() : Q_NULLPTR;
+    // Require active settings to resolve a setting's value.
+    if ( ! settings) {
+        return QVariant();
+    }
+    const QString value = settings->value(m_schema, keyName);
+    QSet<QString > *active = &(settingsInProgress()->localData());
+    // Break circular self-references while resolving
+    // a setting's own expression.
+    if (active->contains(keyName)) {
+        return QVariant();
+    }
+    active->insert(keyName);
+    Q_DEFER { active->remove(keyName); };
+    // Resolve reference-threshold keys through the schema reference evaluator.
+    if (key.referenceThreshold && key.allowsCode()) {
+        return settingValue(
+            key,
+            m_schema->reference(keyName, value, place)
+        );
+    }
+    // Try literal matchers and schema conversion
+    // when the setting holds no code.
+    if ( ! m_schema->isExpression(keyName, value, place)) {
+        // Test each key matcher for a literal match
+        // and convert to expression value.
+        const int matchersCount = key.matchers.size();
+        for (int i = 0; i < matchersCount; ++i) {
+            const Config::ValueMatcher *matcher = key.matchers.at(i).data();
+            const Config::Match matched = matcher->matchLiteral(
+                value,
+                place
+            );
+            // Extract and normalize the setting value using the matching rule.
+            if (matched.isValid) {
+                const QVariant resolved = matcher->settingValue(
+                    matched.result,
+                    place
+                );
+                // Return invalid if literal resolution
+                // failed inside the matcher.
+                if ( ! resolved.isValid()) {
+                    return QVariant();
+                }
+                const QVariant converted = m_schema->convert(
+                    keyName,
+                    resolved
+                );
+                // Prefer schema-converted scalar values
+                // over the raw resolved value.
+                if (converted.isValid()) {
+                    // Normalize integer variants to double
+                    // for condition arithmetic.
+                    if (converted.type() == QVariant::LongLong
+                        || converted.type() == QVariant::Int
+                    ) {
+                        return converted.toDouble();
+                    }
+                    return settingValue(key, converted);
+                }
+                return settingValue(key, resolved);
+            }
+        }
+        const QVariant literal = m_schema->convert(keyName, value);
+        // Fall back to direct schema conversion
+        // for unkeyed open literal settings.
+        if (literal.isValid()) {
+            return settingValue(key, literal);
+        }
+    }
+    return settingValue(key, m_schema->reference(keyName, value, place));
+}
+
+/*!
+    Offers @a settings to conditions as `cfg`.
+*/
+Config::GlobalObject::GlobalObject(const QRef<const Config::Schema > & schema)
+    : m_settings(new Config::CfgObject(schema))
+{
+    m_settings->setParent(this);
+}
+
+QObject *Config::GlobalObject::cfg() const
+{
+    return m_settings;
 }

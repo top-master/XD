@@ -11,6 +11,7 @@
 
 # QtCreator IDE.
 #
+/.qtcreator/
 *.pro.user*
 *.qmlproject.user*
 *~*.TMP
