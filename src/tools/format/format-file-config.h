@@ -92,6 +92,7 @@ public:
     static QStringList lintLevels();
     static QStringList wrapMistakesWords();
     static QStringList compactChoices();
+    static Compact compactOf(const QVariant & value);
     static LintLevel lintLevel(
             const QString & value,
             const FormatFileConfig & config);

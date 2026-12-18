@@ -201,9 +201,10 @@ static bool choiceAlwaysAt(
             program,
             &context
         );
-        // Accepts valid resolved choice string (`always` vs `never`).
+        // Accepts a valid resolved compact mode.
         if (resolved.isValid()) {
-            return resolved.toString() == QLL("always");
+            return FormatFileConfig::compactOf(resolved)
+                    == FormatFileConfig::CompactAlways;
         }
     }
     return fallback == FormatFileConfig::CompactAlways;

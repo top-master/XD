@@ -4769,8 +4769,7 @@ void tst_FormatRules::testRequestedLayout_shouldFollowPreferences()
             "    // target = any\n"
             "    // ```\n"
             "    hugsGroup = (t == RPAREN\n"
-            "            || t == RBRACK\n"
-            "        )\n"
+            "            || t == RBRACK)\n"
             "        && openMatch >= 0\n"
             "        && source->symbolLine(openMatch) == headLine;\n" "}\n")
     );
@@ -8310,6 +8309,65 @@ void tst_FormatRules::testRules_shouldRewriteFile_data()
                 "                    != QLL('false')\n"
                 "                && fileConfig.wrapComma == FormatFileConfig::WrapCommaSoft;\n"
                 "        }\n    }\n}\n");
+    QTest::newRow("wrapConditionsOver=1 keeps an assignment condition group close inline when compact=always")
+        << QString(QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = always\n// ```\n"
+                "void f()\n{\n    if (a) {\n"
+                "        const bool orphanedClose = keepInlineCloser && closeLine > lastArgLine && (lastArgLine == line || isCallInConditionChain(source, i)) && compactAlwaysAt(source, from);\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = always\n// ```\n"
+                "void f()\n{\n    if (a) {\n"
+                "        const bool orphanedClose = keepInlineCloser\n"
+                "            && closeLine > lastArgLine\n"
+                "            && (lastArgLine == line\n"
+                "                || isCallInConditionChain(source, i))\n"
+                "            && compactAlwaysAt(source, from);\n"
+                "    }\n}\n");
+    QTest::newRow("wrapConditionsOver=1 closes an assignment condition group on its own line when compact=never")
+        << QString(QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = never\n// ```\n"
+                "void f()\n{\n    if (a) {\n"
+                "        const bool orphanedClose = keepInlineCloser && closeLine > lastArgLine && (lastArgLine == line || isCallInConditionChain(source, i)) && compactAlwaysAt(source, from);\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = never\n// ```\n"
+                "void f()\n{\n    if (a) {\n"
+                "        const bool orphanedClose = keepInlineCloser\n"
+                "            && closeLine > lastArgLine\n"
+                "            && (lastArgLine == line\n"
+                "                || isCallInConditionChain(source, i)\n"
+                "            )\n"
+                "            && compactAlwaysAt(source, from);\n"
+                "    }\n}\n");
+    QTest::newRow("compact=is-root does not compact an assignment condition group")
+        << QString(QLL("line-join,operator-wrap,args-wrap,continuation-indent"))
+        << QString(QLL("a.cpp"))
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = is-root ? always : never\n// ```\n"
+                "void f()\n{\n    if (a) {\n"
+                "        const bool orphanedClose = keepInlineCloser && closeLine > lastArgLine && (lastArgLine == line || isCallInConditionChain(source, i)) && compactAlwaysAt(source, from);\n"
+                "    }\n}\n")
+        << QByteArray(
+            "// @formatter:\n// ```\n// [Structure]\n// target = any\n"
+                "// wrapConditionsOver = 1\n// compact = is-root ? always : never\n// ```\n"
+                "void f()\n{\n    if (a) {\n"
+                "        const bool orphanedClose = keepInlineCloser\n"
+                "            && closeLine > lastArgLine\n"
+                "            && (lastArgLine == line\n"
+                "                || isCallInConditionChain(source, i)\n"
+                "            )\n"
+                "            && compactAlwaysAt(source, from);\n"
+                "    }\n}\n");
     QTest::newRow("operator-wrap wraps a comparison on the assignment head before moving it below =")
         << QString(QLL("line-join,operator-wrap,continuation-indent"))
         << QString(QLL("a.cpp"))

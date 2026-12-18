@@ -1976,12 +1976,15 @@ bool FormatFileConfig::fromParser(
             ? CommentTargetNone : CommentTargetLong;
     fileConfig->codeTarget = parser.value(QString(QLL("structure.target")))
             == QLL("any") ? CodeTargetAny : CodeTargetLong;
-    fileConfig->compact = parser.rawValue(QString(QLL("structure.compact")))
-            == QLL("always") ? CompactAlways : CompactNever;
-    fileConfig->reusePadding = parser.rawValue(QString(QLL("structure.reusePadding")))
-            == QLL("always") ? CompactAlways : CompactNever;
-    fileConfig->joinChain = parser.rawValue(QString(QLL("structure.joinChain")))
-            == QLL("always") ? CompactAlways : CompactNever;
+    fileConfig->compact = FormatFileConfig::compactOf(
+        parser.rawValue(QString(QLL("structure.compact")))
+    );
+    fileConfig->reusePadding = FormatFileConfig::compactOf(
+        parser.rawValue(QString(QLL("structure.reusePadding")))
+    );
+    fileConfig->joinChain = FormatFileConfig::compactOf(
+        parser.rawValue(QString(QLL("structure.joinChain")))
+    );
     fileConfig->docTagSign = parser.value(QString(QLL("comments.docTagSign")))
             == QLL("\\") ? '\\' : '@';
     const QStringList words = FormatFileConfig::wrapMistakesWords();
@@ -2173,6 +2176,27 @@ QStringList FormatFileConfig::wrapMistakesWords()
 QStringList FormatFileConfig::compactChoices()
 {
     return QStringList() << QString(QLL("never")) << QString(QLL("always"));
+}
+
+/*!
+    Maps @a value, a choice word or a Compact value, to the compact mode it
+    means; an unknown word means CompactNever.
+*/
+FormatFileConfig::Compact FormatFileConfig::compactOf(const QVariant & value)
+{
+    if (value.type() == QVariant::Int) {
+        return value.toInt() == int(CompactAlways) ? CompactAlways
+                                                   : CompactNever;
+    }
+    const QString word = value.toString().trimmed();
+    const QStringList choices = FormatFileConfig::compactChoices();
+    const int choicesCount = choices.size();
+    for (int i = 0; i < choicesCount; ++i) {
+        if (choices.at(i).compare(word, Qt::CaseInsensitive) == 0) {
+            return i == int(CompactAlways) ? CompactAlways : CompactNever;
+        }
+    }
+    return CompactNever;
 }
 
 /*!

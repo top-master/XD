@@ -1857,9 +1857,10 @@ bool FormatScopeConditions::choiceAlwaysAt(
         isRoot
     );
     const QVariant value = resolveOf(key, program, &context);
-    // Accepts resolved choice text (`always` vs `never`), falling back cleanly.
+    // Accepts a valid resolved compact mode, falling back cleanly.
     if (value.isValid()) {
-        return value.toString() == QLL("always");
+        return FormatFileConfig::compactOf(value)
+                == FormatFileConfig::CompactAlways;
     }
     return fallbackAlways;
 }
@@ -1923,7 +1924,8 @@ bool FormatScopeConditions::joinsChain(
         config.joinChainCondition,
         &context
     );
-    return resolved.isValid() ? resolved.toString() == QLL("always") : fallback;
+    return resolved.isValid() ? FormatFileConfig::compactOf(resolved)
+            == FormatFileConfig::CompactAlways : fallback;
 }
 
 /*!
