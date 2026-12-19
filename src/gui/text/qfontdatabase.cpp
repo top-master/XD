@@ -411,7 +411,12 @@ void QtFontFamily::ensurePopulated()
         return;
 
     QGuiApplicationPrivate::platformIntegration()->fontDatabase()->populateFamily(name);
-    Q_ASSERT_X(populated, Q_FUNC_INFO, qPrintable(name));
+    if (count == 0) {
+        // An unavailable family has no fonts to populate.
+        populated = true;
+    } else {
+        Q_ASSERT_X(populated, Q_FUNC_INFO, qPrintable(name));
+    }
 }
 
 

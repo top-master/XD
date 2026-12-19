@@ -1124,6 +1124,19 @@ void Moc::remote_include(const QByteArray &path)
 
 bool Moc::remote_generate()
 {
+    // Default includes are relative to the original moc output. Resolve them
+    // before generating the remote files beside the input header.
+    if (includePath.isEmpty()) {
+        const QDir outputDir = QFileInfo(QFile::decodeName(outputFileName)).absoluteDir();
+        for (int i = 0; i < includeFiles.size(); ++i) {
+            const QByteArray &include = includeFiles.at(i);
+            if (include.isEmpty() || include.startsWith('<') || include.startsWith('"'))
+                continue;
+            const QFileInfo target(outputDir, QFile::decodeName(include));
+            if (target.exists())
+                includeFiles[i] = QFile::encodeName(target.absoluteFilePath());
+        }
+    }
     outputFileName = remote_headerPath();
     FILE *remoteOut = openForOutput(outputFileName);
     if(!remoteOut) return false;

@@ -402,6 +402,10 @@ bh_hook args-parsed <<'}'
 bh_hook_add display-build-dir bh_xd_build_dir
 ```
 
+In an `args-parsed` hook, `bh_xd_config_add <value>` adds a qmake `CONFIG`
+value to this build and the XD dependency build. It places the value before
+any user-supplied qmake and make arguments.
+
 A `test-env` hook runs right before each test that `--test` runs; it is the
 place to export what the test binaries read from their environment.
 
@@ -447,6 +451,9 @@ reads that whole file.
   folder inside a repo would show in its `git status`. When that repo is the
   root of the file system (`/`, or a drive such as `C:/`), the `build` folder
   goes right below that root, as it has nowhere else to go.
+- For a project in a Git submodule, the build directory keeps its path under
+  the outermost repository. The outermost repository's name receives the build
+  mode suffix, followed by the project's relative path inside that repository.
 
 ### Progress helper
 

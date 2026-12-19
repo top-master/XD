@@ -652,16 +652,42 @@ bh_build_dir() {
         echo "$BUILD_DIR"
         return 0
     fi
+    _bbd_nested=$(bh_nested_build_dir)
+    if [ -n "$_bbd_nested" ]; then
+        echo "$_bbd_nested"
+        return 0
+    fi
     echo "$(bh_build_dir_root "$BH_ROOT")/$(bh_build_dir_name)"
 }
 
 bh_build_dir_name() {
-    _bbn_name=$(basename "$BH_ROOT")
+    _bbn_name=${1:-${BH_ROOT%/}}
+    case "$_bbn_name" in
+        '')  _bbn_name=$(basename "$BH_ROOT") ;;
+        */*) _bbn_name=${_bbn_name##*/} ;;
+    esac
     case "${BH_TEMPLATE:-}" in
         app) echo "$_bbn_name${BH_STATIC:+-static}-$BH_MODE${BH_BUILD_DIR_SUFFIX:-}" ;;
         makefile) echo "$_bbn_name-$BH_MODE${BH_BUILD_DIR_SUFFIX:-}" ;;
         *) echo "$_bbn_name${BH_STATIC:+-static}${BH_BUILD_DIR_SUFFIX:-}" ;;
     esac
+}
+
+bh_nested_build_dir() {
+    _bnd_top=$(git -C "$BH_ROOT" rev-parse --show-toplevel 2>/dev/null) || return 0
+    _bnd_nested=0
+    while _bnd_super=$(git -C "$_bnd_top" rev-parse --show-superproject-working-tree 2>/dev/null) \
+            && [ -n "$_bnd_super" ]; do
+        _bnd_top=$_bnd_super
+        _bnd_nested=1
+    done
+    [ "$_bnd_nested" -eq 1 ] || return 0
+    case "$BH_ROOT" in
+        "$_bnd_top"/*) _bnd_relative=${BH_ROOT#"$_bnd_top"/} ;;
+        *) return 0 ;;
+    esac
+    printf '%s/%s/%s\n' "$(dirname "$_bnd_top")/build" \
+        "$(bh_build_dir_name "$(basename "$_bnd_top")")" "$_bnd_relative"
 }
 
 # Args: <dir>
@@ -2424,6 +2450,13 @@ bh_xd_dependency_build() {
 bh_xd_arg_add() {
     BH_XD_ARGS="${BH_XD_ARGS:+$BH_XD_ARGS
 }$1"
+}
+
+# Args: <qmake CONFIG value>
+bh_xd_config_add() {
+    BH_REMAINING_ARGS="CONFIG+=$1${BH_REMAINING_ARGS:+ $BH_REMAINING_ARGS}"
+    BH_FORWARD_TAIL="CONFIG+=$1${BH_FORWARD_TAIL:+
+$BH_FORWARD_TAIL}"
 }
 
 # Args: [<subdir>]
