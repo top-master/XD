@@ -402,6 +402,10 @@ bh_hook args-parsed <<'}'
 bh_hook_add display-build-dir bh_xd_build_dir
 ```
 
+In an `args-parsed` hook, `bh_xd_config_add <value>` adds a qmake `CONFIG`
+value to this build and the XD dependency build. It places the value before
+any user-supplied qmake and make arguments.
+
 A `test-env` hook runs right before each test that `--test` runs; it is the
 place to export what the test binaries read from their environment.
 

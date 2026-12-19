@@ -54,6 +54,10 @@ contains(QT_CONFIG, ssl) | contains(QT_CONFIG, openssl) | contains(QT_CONFIG, op
 }
 
 contains(QT_CONFIG, openssl) | contains(QT_CONFIG, openssl-linked) {
+    qt_static : qt_static_openssl {
+        DEFINES += QT_LINKED_OPENSSL
+        include($$PWD/../../3rdparty/openssl-1.1.1w/openssl.pri)
+    }
     HEADERS += ssl/qsslcontext_openssl_p.h \
                ssl/qsslsocket_openssl_p.h \
                ssl/qsslsocket_openssl_symbols_p.h

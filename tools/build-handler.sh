@@ -2502,6 +2502,13 @@ bh_xd_arg_add() {
 }$1"
 }
 
+# Args: <qmake CONFIG value>
+bh_xd_config_add() {
+    BH_REMAINING_ARGS="CONFIG+=$1${BH_REMAINING_ARGS:+ $BH_REMAINING_ARGS}"
+    BH_FORWARD_TAIL="CONFIG+=$1${BH_FORWARD_TAIL:+
+$BH_FORWARD_TAIL}"
+}
+
 # Args: [<subdir>]
 bh_xd_build_dir() {
     if [ -n "${BUILD_DIR:-}" ]; then
