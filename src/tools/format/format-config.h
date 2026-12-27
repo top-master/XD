@@ -29,6 +29,8 @@
     * `includePaths` (`-I` and `-i`): the folders, besides a file's own,
       that hold the headers its quoted `#include`s name, the way a compiler
       searches them (see FormatDocument::findInclude());
+    * `qmake`: the qmake that reads a project for its include folders (see
+      FormatProjectPaths);
     * `scheduledFiles`, `fileLineSpecs`, and `lineSpecs`: the run's file set
       and selected lines, for decisions involving another file;
     * `snapshots` and `snapshotManifest`: the original files and the manifest
@@ -47,6 +49,7 @@ public:
     QHash<QString, QStringList > pathAssignments;
     bool verbose;
     QStringList includePaths;
+    QString qmake;
     QStringList scheduledFiles;
     QHash<QString, QStringList > fileLineSpecs;
     QStringList lineSpecs;

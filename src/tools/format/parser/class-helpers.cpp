@@ -51,14 +51,16 @@ bool isMacroName(const QByteArray & name)
         return false;
     }
     // Verifies every character is an uppercase ASCII letter, digit, or `_`.
+    bool hasLetter = false;
     const int nameCount = name.size();
     for (int i = 0; i < nameCount; ++i) {
         const char c = name.at(i);
-        // Fails immediately on lowercase letters or punctuation inside `name`.
-        if ( ! (c >= 'A'
-                && c <= 'Z'
-            )
-            && ! (c >= '0'
+        // Marks uppercase letters and rejects lowercase letters or punctuation.
+        if (c >= 'A'
+            && c <= 'Z'
+        ) {
+            hasLetter = true;
+        } else if ( ! (c >= '0'
                 && c <= '9'
             )
             && c != '_'
@@ -66,7 +68,7 @@ bool isMacroName(const QByteArray & name)
             return false;
         }
     }
-    return true;
+    return hasLetter;
 }
 
 /*!
@@ -256,19 +258,21 @@ FormatClassMembers collectMembers(
 */
 bool isMacroArgument(
         const FormatDocument *document,
-        int index)
+        int index,
+        bool known)
 {
     // Walks backward skipping nested balanced groups to an enclosing `(`.
     for (int k = index - 1; k >= 0; --k) {
         const Token token = document->token(k);
         // Jumps backward over closed sibling parenthesized or indexed spans.
         if ((token == RPAREN
-                || token == RBRACK
-            )
-            && document->match(k) >= 0
-        ) {
-            k = document->match(k);
-            continue;
+            || token == RBRACK
+        )) {
+            int match = document->match(k);
+            if (match >= 0) {
+                k = match;
+                continue;
+            }
         }
         // Stops upon hitting enclosing statement or block delimiters.
         if (token == SEMIC || token == LBRACE || token == RBRACE) {
@@ -277,7 +281,9 @@ bool isMacroArgument(
         // Accepts when the enclosing `(` is immediately named by a macro.
         if (token == LPAREN
             && k > 0
-            && isMacroName(document->lexem(k - 1))
+            && (known ? document->isMacroBlock(k, document->token(k - 1))
+                      : isMacroName(document->lexem(k - 1))
+            )
         ) {
             return true;
         }

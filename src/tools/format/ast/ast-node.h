@@ -76,6 +76,7 @@ struct AstNode
         VarDecl,
         QtMacroDecl,
         CompoundStmt,
+        MacroBlock,
         IfStmt,
         ForStmt,
         WhileStmt,

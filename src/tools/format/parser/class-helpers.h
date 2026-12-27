@@ -36,7 +36,8 @@ FormatClassMembers collectMembers(
         const QByteArray & className);
 bool isMacroArgument(
         const FormatDocument *document,
-        int index);
+        int index,
+        bool known = false);
 int findClassBody(
         const FormatDocument *document,
         const QByteArray & className);

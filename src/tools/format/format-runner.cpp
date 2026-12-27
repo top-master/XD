@@ -202,21 +202,8 @@ bool FormatRunner::prepareRun(
     }
     config.fileLineSpecs = this->m_options.fileLineSpecs;
     config.lineSpecs = this->m_options.lineSpecs;
-    bool readsOtherFiles = false;
-    const QList<const FormatRule * > rules = config.checks.isEmpty()
-        ? this->m_formatter->selectedRules() : this->m_formatter->rules();
-    // Checks whether any active rule reads companion files across the run.
-    const int rulesCount = rules.size();
-    for (int i = 0; i < rulesCount; ++i) {
-        // Considers rules active under default selection or explicit checks.
-        if (config.checks.isEmpty()
-            || config.checks.contains(rules.at(i)->name())
-        ) {
-            readsOtherFiles = readsOtherFiles || rules.at(i)->readsOtherFiles();
-        }
-    }
-    // Skips snapshotting when rules stay local or fewer than 2 files run.
-    if ( ! readsOtherFiles || config.scheduledFiles.size() < 2) {
+    // Macro classification may read another scheduled source file.
+    if (config.scheduledFiles.size() < 2) {
         return true;
     }
     this->m_snapshotDirectory.reset(new QTemporaryDir);

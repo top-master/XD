@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "./format-document.h"
+#include "./format-project-paths.h"
 #include "./parser/code-helpers.h"
 #include "./parser/comment-helpers.h"
 #include "./parser/condition-context.h"
 #include "./parser/layout-helpers.h"
 #include "./parser/scope-conditions.h"
 #include "./parser/class-helpers.h"
+#include "./parser/preprocessor.h"
 
 #include "./lexer/format-lexer.h"
 
@@ -38,12 +40,33 @@
 */
 FormatDocument::FormatDocument(
         const QByteArray & text,
-        const QString & path)
+        const QString & path,
+        const QStringList & includePaths,
+        const QHash<QString, QString > & snapshots)
     : m_text(text), m_path(path), m_language(FormatLanguage::Cpp)
     , m_inlineConfigured(false), m_pass(0), m_agentMode(false)
-    , m_commentChanged(false), m_codeNamesBuilt(false), m_lineHint(-1)
+    , m_commentChanged(false), m_includePaths(includePaths)
+    , m_knownMacros(path, includePaths, snapshots)
+    , m_knownMacrosFull(path, includePaths, snapshots)
+    , m_codeNamesBuilt(false), m_lineHint(-1)
 {
     this->analyze();
+}
+
+/*!
+    Sets @a paths as the folders that `#include` searches beyond the
+    document's own folder, then analyzes the document again so the macros
+    it finds there classify braces anew.
+*/
+void FormatDocument::setIncludePaths(const QStringList & paths)
+{
+    if (this->m_includePaths == paths) {
+        return;
+    }
+    this->m_includePaths = paths;
+    m_knownMacros.reset(m_text, paths, false);
+    m_knownMacrosFull.reset(m_text, paths, true);
+    this->analyzeScopes();
 }
 
 namespace {
@@ -499,6 +522,31 @@ bool FormatDocument::setInlineConfiguration(
     m_inlineConfigured = ! directives.isEmpty();
     m_inlineError.clear();
     m_ruleCaches.clear();
+
+    // Discover project headers only for inline regions that scan macros.
+    QStringList includePaths = m_includePaths;
+    const int regionsCount = regions.size();
+    for (int i = 0; i < regionsCount; ++i) {
+        const FormatFileConfig &region = regions.at(i).second;
+        if (region.macroExpand == FormatFileConfig::MacroOff) {
+            continue;
+        }
+        QStringList paths = region.resolvedIncludePaths();
+        paths += FormatProjectPaths::includePaths(
+            m_path, region.root, region.compilers, config.qmake
+        );
+        for (int j = 0; j < paths.size(); ++j) {
+            if ( ! includePaths.contains(paths.at(j))) {
+                includePaths.append(paths.at(j));
+            }
+        }
+    }
+    if (includePaths != m_includePaths) {
+        this->setIncludePaths(includePaths);
+    } else if (hadRegions || ! regions.isEmpty()) {
+        // Inline macro settings can change the scope of an existing brace.
+        this->analyzeScopes();
+    }
     return true;
 }
 
@@ -604,6 +652,8 @@ void FormatDocument::analyze()
     }
 
     m_language = FormatLanguageInfo::detect(this->m_path, this->m_text);
+    this->m_knownMacros.reset(this->m_text, this->m_includePaths, false);
+    this->m_knownMacrosFull.reset(this->m_text, this->m_includePaths, true);
     const FormatCommentStyle commentStyle = FormatLanguageInfo::commentStyle(
         m_language
     );
@@ -702,7 +752,8 @@ AstParseResult FormatDocument::buildAst(AstArena *arena) const
         m_directiveLines,
         m_matches,
         m_language,
-        arena
+        arena,
+        this
     );
     // Propagates inline and license protection flags onto parsed AST comments.
     const int commentsCount = ast.comments.size();
@@ -1122,6 +1173,50 @@ bool FormatDocument::isAccessLabel(int colon) const
     }
 }
 
+bool FormatDocument::isMacroKnown(int index, Token previous) const
+{
+    if (previous != IDENTIFIER) {
+        return false;
+    }
+    const QByteArray name = this->lexem(index - 1);
+    if (name.isEmpty()) {
+        return false;
+    }
+    const int offset = this->symbols().at(index - 1).from;
+    const FormatFileConfig &config = this->configAt(offset);
+    if (config.macroBlocks.contains(QString::fromLatin1(name))) {
+        return true;
+    }
+    if (config.macroExpand == FormatFileConfig::MacroOff) {
+        return false;
+    }
+    return config.macroExpand == FormatFileConfig::MacroOn
+        ? this->m_knownMacrosFull.contains(name)
+        : this->m_knownMacros.contains(name);
+}
+
+bool FormatDocument::isMacroBlock(int index, Token previous) const
+{
+    if (previous != IDENTIFIER) {
+        return false;
+    }
+    const QByteArray name = this->lexem(index - 1);
+    if (name.isEmpty()) {
+        return false;
+    }
+    const int offset = this->symbols().at(index - 1).from;
+    const FormatFileConfig &config = this->configAt(offset);
+    if (config.macroBlocks.contains(QString::fromLatin1(name))) {
+        return true;
+    }
+    if (config.macroExpand == FormatFileConfig::MacroOff) {
+        return false;
+    }
+    return config.macroExpand == FormatFileConfig::MacroOn
+        ? this->m_knownMacrosFull.isBlock(name)
+        : this->m_knownMacros.isBlock(name);
+}
+
 /*!
     Builds the scope that the brace at @a index of symbols() opens, inside the
     scope @a enclosing, from the tokens before it up to the end of the
@@ -1218,21 +1313,29 @@ FormatDocument::Scope FormatDocument::classifyBrace(
         return EnumScope;
     }
     // Distinguishes control-flow blocks after `(...)` from function bodies.
-    if (last == RPAREN && this->match(index - 1) >= 0) {
-        const Token keyword = this->token(this->match(index - 1) - 1);
-        // Identifies control-statement headers taking `BlockScope` bodies.
-        if (keyword == IF
-            || keyword == FOR
-            || keyword == WHILE
-            || keyword == SWITCH
-            || keyword == CATCH
-        ) {
-            return BlockScope;
+    if (last == RPAREN) {
+        const int match = this->match(index - 1);
+        if (match >= 0) {
+            const Token keyword = this->token(match - 1);
+            // Identifies control-statement headers taking `BlockScope` bodies.
+            if (keyword == IF
+                || keyword == FOR
+                || keyword == WHILE
+                || keyword == SWITCH
+                || keyword == CATCH
+                || this->isMacroBlock(match, keyword)
+            ) {
+                return BlockScope;
+            }
+            return FunctionScope;
         }
-        return FunctionScope;
     }
     // Classifies keyword-introduced `else`, `do`, and `try` as `BlockScope`.
     if (last == ELSE || last == DO || last == TRY) {
+        return BlockScope;
+    }
+    // Classifies loop macros without parentheses such as `forever` as blocks.
+    if (this->isMacroBlock(index, last)) {
         return BlockScope;
     }
     // Classifies assignment, return, comma, paren, and bracket as `InitScope`.
@@ -2530,14 +2633,14 @@ QString FormatDocument::findInclude(const QString & name) const
         folders << QFileInfo(this->m_path).absolutePath();
     }
     folders << this->m_includePaths;
-    // Checks each candidate search directory in include resolution order.
-    const int foldersCount = folders.size();
-    for (int i = 0; i < foldersCount; ++i) {
-        const QString candidate = QDir(folders.at(i)).filePath(name);
-        // Returns the cleaned path of the first existing file match.
-        if (QFileInfo(candidate).isFile()) {
-            return QDir::cleanPath(candidate);
-        }
+    const QString found = findHeader(folders, name);
+    // Class lookup still needs project headers when macro scanning is off.
+    if (found.isEmpty() && m_fileConfig.macroExpand == FormatFileConfig::MacroOff
+        && ! m_fileConfig.compilers.isEmpty())
+    {
+        return findHeader(FormatProjectPaths::includePaths(
+            m_path, m_fileConfig.root, m_fileConfig.compilers, m_config.qmake
+        ), name);
     }
     return found;
 }

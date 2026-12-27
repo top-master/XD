@@ -12,9 +12,11 @@
 #include "format-process-runner.h"
 #include "format-runner.h"
 #include "format-project-files.h"
+#include "format-project-paths.h"
 #include "format-file-config.h"
 #include "formatter.h"
 #include "parser/condition-context.h"
+#include "parser/preprocessor.h"
 #include "parser/scope-conditions.h"
 #include "parser/comment-helpers.h"
 #include "parser/comment-layout.h"
@@ -29,6 +31,7 @@
 #include <QtCore/QLockFile>
 #include <QtCore/QScopedPointer>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QThread>
 #include <QtTest/QtTest>
 
 #include <limits>
@@ -102,6 +105,48 @@ public:
 /// Tests the formatter's logic, linked in directly: the multi-language
 /// lexer, layout IR printer, the document under formatting, the git-blame
 /// style line ranges, the worker results, and each formatting rule.
+class PreprocessorThread : public QThread
+{
+public:
+    PreprocessorThread(const QString &path, const QByteArray &text)
+        : block(false), value(false), m_path(path), m_text(text)
+    {
+    }
+
+    bool block;
+    bool value;
+
+protected:
+    void run() Q_DECL_OVERRIDE
+    {
+        FormatPreprocessor preprocessor(m_path, QStringList());
+        preprocessor.reset(m_text, QStringList());
+        block = preprocessor.isBlock("LOOP");
+        value = preprocessor.isBlock("VALUE");
+    }
+
+private:
+    QString m_path;
+    QByteArray m_text;
+};
+
+class ProjectPathThread : public QThread
+{
+public:
+    ProjectPathThread(const QString &project, const QString &qmake)
+        : m_project(project), m_qmake(qmake) {}
+    QStringList paths;
+protected:
+    void run() Q_DECL_OVERRIDE
+    {
+        paths = FormatProjectPaths::includePaths(
+            m_project, m_project, QStringList() << QLL("test-spec"), m_qmake);
+    }
+private:
+    QString m_project;
+    QString m_qmake;
+};
+
 class tst_FormatRules : public QObject
 {
     Q_OBJECT
@@ -124,6 +169,10 @@ private slots:
     void testAst_shouldScanMultiLanguageComments();
 
     /// Document.
+    void testTemplateClosers_shouldFollowSetting();
+    void testMacroBlocks_shouldRecognizeConfiguredNames();
+    void testMacroBlocks_shouldRefreshInlineScopes();
+    void testPreprocessor_shouldScanIncludesAndClassifyBlocks();
     void testLineText_shouldNotChangeDocumentWhenTrimmed();
     void testDeclarationParen_shouldDistinguishCalls();
     void testComments_shouldAttachAndPreserveOnReplace();
@@ -206,6 +255,12 @@ private slots:
     void testReferenceSpace_shouldFollowSettings_data();
     void testReferenceSpace_shouldFollowSettings();
     void testAllRules_shouldSurviveEmptyComments();
+    void testProjectPaths_shouldRetryFailedQmake();
+    void testProjectPaths_shouldShareConcurrentQmake();
+    void testPreprocessor_shouldRespectLiteralBranches();
+    void testPreprocessor_shouldRespectMacroExpandSetting();
+    void testPreprocessor_shouldReadSnapshot();
+    void testAstParser_shouldNotTreatInitializerAsMacroBlock();
     void testScopeConditions_shouldReadSnapshot();
     void testLineJoin_shouldPreserveCaseComments();
     void testLineJoin_shouldLeaveControlSpacingToItsOwnSelection();
@@ -339,6 +394,197 @@ void tst_FormatRules::testConfigDirectives_shouldReadCommentForms()
     );
     qExpect(int(directives.at(5).kind))
         ->toEqual(int(FormatConfigDirective::End));
+}
+
+void tst_FormatRules::testTemplateClosers_shouldFollowSetting()
+{
+    const QByteArray input("QList<QPair<int, int>> value;\n");
+    Formatter formatter;
+    FormatConfig config;
+    config.checks << QString(QLL("template-close-space"));
+    FormatResult result = qMove(formatter.format(
+        input, QString(), QStringList(), config
+    ));
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toEqual(input);
+
+    config.assignments << QString(QLL("structure.typeArgSpace=true"));
+    result = qMove(formatter.format(input, QString(), QStringList(), config));
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toEqual(
+        QByteArray("QList<QPair<int, int > > value;\n")
+    );
+
+    config.assignments << QString(QLL("structure.typeArgSpace=no"));
+    result = qMove(formatter.format(input, QString(), QStringList(), config));
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toEqual(input);
+
+    config.assignments << QString(QLL("structure.templateCloseSpace=true"));
+    result = qMove(formatter.format(input, QString(), QStringList(), config));
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toEqual(
+        QByteArray("QList<QPair<int, int > > value;\n")
+    );
+
+    const QByteArray unrelated(
+        "// Format rule: structure.wrapMax=70\n"
+        "QList<int> value;\n"
+    );
+    FormatDocument unrelatedDocument(unrelated);
+    QString error;
+    qExpect(unrelatedDocument.setInlineConfiguration(FormatConfig(), &error))
+        ->toBeTruthy();
+    qExpect(unrelatedDocument.isConfigInlined(
+        QString(QLL("structure.typeArgSpace"))
+    ))->toBeFalsy();
+
+    const QByteArray scoped(
+        "QList<int> before;\n"
+        "// Format rule begin: structure.typeArgSpace=true\n"
+        "QList<int> inside;\n"
+        "// Format rule end.\n"
+        "QList<int> after;\n"
+    );
+    FormatDocument scopedDocument(scoped);
+    qExpect(scopedDocument.setInlineConfiguration(FormatConfig(), &error))
+        ->toBeTruthy();
+    qExpect(scopedDocument.isConfigInlined(
+        QString(QLL("structure.typeArgSpace"))
+    ))->toBeTruthy();
+    FormatConfig scopedConfig;
+    scopedConfig.checks << QString(QLL("template-close-space"));
+    result = qMove(formatter.format(
+        scoped, QString(), QStringList(), scopedConfig
+    ));
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toContain(QByteArray("QList<int> before;"));
+    qExpect(result.text)->toContain(QByteArray("QList<int > inside;"));
+    qExpect(result.text)->toContain(QByteArray("QList<int> after;"));
+
+    const QByteArray aliasScoped(
+        "// Format rule: structure.templateCloseSpace=true\n"
+        "QList<int> value;\n"
+    );
+    result = qMove(formatter.format(
+        aliasScoped, QString(), QStringList(), scopedConfig
+    ));
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toContain(QByteArray("QList<int > value;"));
+
+    FormatConfig dependentConfig;
+    dependentConfig.checks << QString(QLL("template-close-space"));
+    dependentConfig.assignments << QString(
+        QLL("structure.typeArgSpace=cfg.wrapTernaryCondition")
+    );
+    const QByteArray dependent(
+        "// Format rule: structure.wrapTernaryCondition=true\n"
+        "QList<int> value;\n"
+    );
+    result = qMove(formatter.format(
+        dependent, QString(), QStringList(), dependentConfig
+    ));
+    qExpect(result.error)->toBeEmpty();
+    qExpect(result.text)->toContain(QByteArray("QList<int > value;"));
+}
+
+void tst_FormatRules::testMacroBlocks_shouldRecognizeConfiguredNames()
+{
+    const QByteArray text("foreach(item, items) { work(); }\nCUSTOM { work(); }\n");
+    FormatDocument document(text);
+    FormatFileConfig config;
+    config.macroBlocks << QString(QLL("CUSTOM"));
+    document.setConfig(config);
+    int found = 0;
+    for (int i = 0; i < document.symbols().size(); ++i) {
+        const QByteArray name = document.lexem(i);
+        if (name == "foreach" || name == "CUSTOM") {
+            qExpect(document.isMacroKnown(i + 1, IDENTIFIER))->toBeTruthy();
+            qExpect(document.isMacroBlock(i + 1, IDENTIFIER))->toBeTruthy();
+            ++found;
+        }
+    }
+    qExpect(found)->toEqual(2);
+}
+
+void tst_FormatRules::testMacroBlocks_shouldRefreshInlineScopes()
+{
+    FormatDocument document(
+        "CUSTOM() {}\n"
+        "// Format rule begin: code.macroBlocks += [CUSTOM]\n"
+        "CUSTOM() {}\n"
+        "// Format rule end.\n"
+        "CUSTOM() {}\n"
+    );
+    QString error;
+    qExpect(document.setInlineConfiguration(FormatConfig(), &error))
+        ->toBeTruthy();
+    QList<int > braces;
+    for (int i = 0; i < document.symbols().size(); ++i) {
+        if (document.token(i) == LBRACE) {
+            braces.append(i);
+        }
+    }
+    qExpect(braces.size())->toEqual(3);
+    for (int i = 0; i < braces.size(); ++i) {
+        const FormatDocument::Scope expected = i == 1
+            ? FormatDocument::BlockScope : FormatDocument::FunctionScope;
+        qExpect(int(document.braceScope(braces.at(i))))->toEqual(int(expected));
+    }
+    document.setConfig(FormatFileConfig());
+    qExpect(int(document.braceScope(braces.at(1))))
+        ->toEqual(int(FormatDocument::FunctionScope));
+}
+
+void tst_FormatRules::testPreprocessor_shouldScanIncludesAndClassifyBlocks()
+{
+    QTemporaryDir directory;
+    qExpect(directory.isValid())->toBeTruthy();
+    for (int i = 0; i < 40; ++i) {
+        QFile file(directory.path() + QString(QLL("/%1.h")).arg(i));
+        qExpect(file.open(QIODevice::WriteOnly))->toBeTruthy();
+        QByteArray contents;
+        if (i < 39) {
+            contents = "#include \"" + QByteArray::number(i + 1) + ".h\"\n";
+        } else {
+            contents = "#include \"0.h\"\n"
+                "#define LOOP(x) for (int i = 0; i < (x); ++i)\n"
+                "#define VALUE(x) ((x) + 1)\n"
+                "#define ALIAS LOOP\n";
+        }
+        file.write(contents);
+    }
+    const QString path = directory.path() + QLL("/main.cpp");
+    const QByteArray text("#include \"0.h\"\n");
+    PreprocessorThread firstThread(path, text);
+    PreprocessorThread secondThread(path, text);
+    firstThread.start();
+    secondThread.start();
+    firstThread.wait();
+    secondThread.wait();
+    qExpect(firstThread.block)->toBeTruthy();
+    qExpect(secondThread.block)->toBeTruthy();
+    qExpect(firstThread.value)->toBeFalsy();
+    qExpect(secondThread.value)->toBeFalsy();
+
+    FormatPreprocessor first(path, QStringList());
+    first.reset(text, QStringList());
+    qExpect(first.contains("LOOP"))->toBeTruthy();
+    qExpect(first.isBlock("LOOP"))->toBeTruthy();
+    qExpect(first.isBlock("ALIAS"))->toBeTruthy();
+    qExpect(first.contains("VALUE"))->toBeTruthy();
+    qExpect(first.isBlock("VALUE"))->toBeFalsy();
+
+    QFile changed(directory.path() + QLL("/39.h"));
+    qExpect(changed.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        ->toBeTruthy();
+    changed.write("#define LOOP(x) ((x) + 1)\n");
+    changed.close();
+    FormatPreprocessor second(path, QStringList());
+    second.reset(text, QStringList());
+    qExpect(second.contains("LOOP"))->toBeTruthy();
+    qExpect(second.isBlock("LOOP"))->toBeFalsy();
+    qExpect(second.contains("VALUE"))->toBeFalsy();
 }
 
 void tst_FormatRules::testLineText_shouldNotChangeDocumentWhenTrimmed()
@@ -1004,6 +1250,46 @@ void tst_FormatRules::testSettings_shouldReadInlineIni()
     qExpect(layers.popLines(&error))->toBeFalsy();
 }
 
+void tst_FormatRules::testListAppend()
+{
+    const QRef<const Config::Schema > schema = FormatFileConfig::schema();
+    QString error;
+    Config::Parser parser(schema);
+    qExpect(parser.readData("[Code]\nmacroBlocks += [CUSTOM]\n",
+                            QLL("inline"), &error))->toBeTruthy();
+    QStringList names = FormatFileConfig::listItems(parser.code(QLL("code.macroBlocks")));
+    qExpect(names.contains(QLL("foreach")))->toBeTruthy();
+    qExpect(names.contains(QLL("CUSTOM")))->toBeTruthy();
+    qExpect(parser.assign(QLL("code.macroExpand+=on"), &error))->toBeFalsy();
+
+    QTemporaryDir directory;
+    QFile file(directory.path() + QLL("/append.ini"));
+    qExpect(file.open(QIODevice::WriteOnly))->toBeTruthy();
+    file.write("[Code]\nmacroBlocks += [EXTRA]\n");
+    file.close();
+    Config::Parser first(schema);
+    Config::Parser second(schema);
+    qExpect(first.assign(QLL("code.macroBlocks=[FIRST]"), &error))->toBeTruthy();
+    qExpect(second.assign(QLL("code.macroBlocks=[SECOND]"), &error))->toBeTruthy();
+    qExpect(first.readFile(file.fileName(), &error))->toBeTruthy();
+    qExpect(second.readFile(file.fileName(), &error))->toBeTruthy();
+    qExpect(first.code(QLL("code.macroBlocks")))->toEqual(QString(QLL("FIRST, EXTRA")));
+    qExpect(second.code(QLL("code.macroBlocks")))->toEqual(QString(QLL("SECOND, EXTRA")));
+
+    Config::Parser base(schema);
+    qExpect(base.assign(QLL("code.macroBlocks=[BASE]"), &error))->toBeTruthy();
+    Config::LayeredParser layers(base);
+    qExpect(layers.pushLines(Config::Lines() << "code.macroBlocks += [SCOPED]",
+                             QLL("inline"), &error))->toBeTruthy();
+    qExpect(layers.addLines(Config::Lines() << "code.macroBlocks += [PERMANENT]",
+                            QLL("inline"), &error))->toBeTruthy();
+    qExpect(layers.code(QLL("code.macroBlocks")))
+        ->toEqual(QString(QLL("BASE, SCOPED, PERMANENT")));
+    qExpect(layers.popLines(&error))->toBeTruthy();
+    qExpect(layers.code(QLL("code.macroBlocks")))
+        ->toEqual(QString(QLL("BASE, PERMANENT")));
+}
+
 void tst_FormatRules::testLayeredParser_shouldReadIndentedIni()
 {
     Config::Parser base(FormatFileConfig::schema());
@@ -1386,6 +1672,24 @@ void tst_FormatRules::testDocPrinter_shouldPreserveVerbatimSpan()
             "  int   x=1;\n"
             "    int y = 2;")
     );
+}
+
+void tst_FormatRules::testAstParser_shouldNotTreatInitializerAsMacroBlock()
+{
+    FormatDocument document("void run() { Type value{1}; }\n",
+                            QString(QLL("source.cpp")));
+    AstArena arena;
+    const AstParseResult ast = document.buildAst(&arena);
+    qExpect(ast.root != Q_NULLPTR)->toBeTruthy();
+    QList<const AstNode * > pending;
+    pending.append(ast.root);
+    while ( ! pending.isEmpty()) {
+        const AstNode *node = pending.takeLast();
+        qExpect(node->kind == AstNode::MacroBlock)->toBeFalsy();
+        for (int i = 0; i < node->children.size(); ++i) {
+            pending.append(node->children.at(i));
+        }
+    }
 }
 
 void tst_FormatRules::testAstParser_shouldBuildSyntaxTreeAndAttachComments()
@@ -2985,6 +3289,29 @@ void tst_FormatRules::testFix_shouldRewrite_data()
             "        thirdArgumentName,\n"
             "        fourthArgumentNameLong\n"
             "    );\n"
+            "}\n");
+    QTest::newRow("args-wrap keeps a macro block stable")
+        << QString(QLL("args-wrap"))
+        << QByteArray(
+            "void f()\n"
+                "{\n"
+                "    QT_TRY {\n"
+                "        if (x)\n"
+                "            foo(aaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccc, dddddddddddddddddddd, eeeeeeeeeeeeeeeeeeee);\n"
+                "    } QT_CATCH(...) {}\n"
+                "}\n"
+        ) << QByteArray("void f()\n"
+            "{\n"
+            "    QT_TRY {\n"
+            "        if (x)\n"
+            "            foo(\n"
+            "                aaaaaaaaaaaaaaaaaaaa,\n"
+            "                bbbbbbbbbbbbbbbbbbbb,\n"
+            "                cccccccccccccccccccc,\n"
+            "                dddddddddddddddddddd,\n"
+            "                eeeeeeeeeeeeeeeeeeee\n"
+            "            );\n"
+            "    } QT_CATCH(...) {}\n"
             "}\n");
     QTest::newRow("args-wrap gives each argument a line of its own")
         << QString(QLL("args-wrap"))
@@ -7933,6 +8260,68 @@ static QByteArray conditionSample(const QByteArray & ternary)
             "}\n";
 }
 
+void tst_FormatRules::testProjectPaths_shouldShareConcurrentQmake()
+{
+#if defined(Q_OS_UNIX) && !defined(QT_NO_THREAD)
+    QTemporaryDir directory;
+    qExpect(directory.isValid())->toBeTruthy();
+    const QString projectPath = directory.path() + QLL("/project.pro");
+    QFile project(projectPath);
+    qExpect(project.open(QIODevice::WriteOnly))->toBeTruthy();
+    project.close();
+    const QString qmakePath = directory.path() + QLL("/qmake");
+    const QString callsPath = directory.path() + QLL("/calls");
+    QFile qmake(qmakePath);
+    qExpect(qmake.open(QIODevice::WriteOnly))->toBeTruthy();
+    qmake.write("#!/bin/sh\nprintf 'x\\n' >> \"" + callsPath.toUtf8()
+                + "\"\nsleep 1\nprintf 'INCLUDEPATH = .\\n'\n");
+    qmake.close();
+    qExpect(qmake.setPermissions(QFile::ReadOwner | QFile::WriteOwner
+                                 | QFile::ExeOwner))->toBeTruthy();
+    ProjectPathThread first(projectPath, qmakePath);
+    ProjectPathThread second(projectPath, qmakePath);
+    first.start();
+    second.start();
+    first.wait();
+    second.wait();
+    qExpect(first.paths.contains(directory.path()))->toBeTruthy();
+    qExpect(second.paths)->toEqual(first.paths);
+    QFile calls(callsPath);
+    qExpect(calls.open(QIODevice::ReadOnly))->toBeTruthy();
+    qExpect(calls.readAll())->toEqual(QByteArray("x\n"));
+#else
+    QSKIP("This fixture requires Unix and threads.");
+#endif
+}
+
+void tst_FormatRules::testProjectPaths_shouldRetryFailedQmake()
+{
+#ifdef Q_OS_UNIX
+    QTemporaryDir directory;
+    qExpect(directory.isValid())->toBeTruthy();
+    const QString projectPath = directory.path() + QLL("/project.pro");
+    QFile project(projectPath);
+    qExpect(project.open(QIODevice::WriteOnly))->toBeTruthy();
+    project.close();
+    const QString qmakePath = directory.path() + QLL("/qmake");
+    const QStringList specs = QStringList() << QString(QLL("test-spec"));
+    const QStringList first = FormatProjectPaths::includePaths(
+        projectPath, projectPath, specs, qmakePath);
+    qExpect(first.isEmpty())->toBeTruthy();
+    QFile qmake(qmakePath);
+    qExpect(qmake.open(QIODevice::WriteOnly))->toBeTruthy();
+    qmake.write("#!/bin/sh\nprintf 'INCLUDEPATH = .\\n'\n");
+    qmake.close();
+    qExpect(qmake.setPermissions(QFile::ReadOwner | QFile::WriteOwner
+                                 | QFile::ExeOwner))->toBeTruthy();
+    const QStringList second = FormatProjectPaths::includePaths(
+        projectPath, projectPath, specs, qmakePath);
+    qExpect(second.contains(directory.path()))->toBeTruthy();
+#else
+    QSKIP("This fixture uses a shell executable.");
+#endif
+}
+
 void tst_FormatRules::testLineJoin_shouldLeaveControlSpacingToItsOwnSelection()
 {
     const QByteArray input = "void f() { if(x) work(); }\n";
@@ -7957,6 +8346,170 @@ void tst_FormatRules::testLineJoin_shouldPreserveCaseComments()
     const FormatResult result = this->formatWith(QString(QLL("line-join")), input);
     qExpect(result.error)->toBeEmpty();
     qExpect(QString::fromUtf8(result.text))->toContain(QString(QLL("/* important */")));
+}
+
+void tst_FormatRules::testPreprocessor_shouldReadSnapshot()
+{
+    QTemporaryDir directory;
+    qExpect(directory.isValid())->toBeTruthy();
+    const QString headerPath = directory.path() + QLL("/source.h");
+    const QString snapshotPath = directory.path() + QLL("/snapshot.h");
+    QFile header(headerPath);
+    qExpect(header.open(QIODevice::WriteOnly))->toBeTruthy();
+    header.write("#define LOOP(x) ((x) + 1)\n");
+    header.close();
+    QFile snapshot(snapshotPath);
+    qExpect(snapshot.open(QIODevice::WriteOnly))->toBeTruthy();
+    snapshot.write("#define LOOP(x) for (;;)\n");
+    snapshot.close();
+    QHash<QString, QString > snapshots;
+    snapshots.insert(headerPath, snapshotPath);
+    FormatPreprocessor preprocessor(directory.path() + QLL("/main.cpp"),
+                                    QStringList(), snapshots);
+    preprocessor.reset(
+        "#if EXTERNAL_FLAG\n"
+        "#include \"source.h\"\n"
+        "#endif\n"
+        "#include \"source.h\"\n"
+        "#ifdef LOOP\n"
+        "#define CHECK for (;;)\n"
+        "#else\n"
+        "#define CHECK value\n"
+        "#endif\n", QStringList(), true);
+    qExpect(preprocessor.isBlock("LOOP"))->toBeTruthy();
+    qExpect(preprocessor.isBlock("CHECK"))->toBeTruthy();
+}
+
+void tst_FormatRules::testPreprocessor_shouldRespectMacroExpandSetting()
+{
+    const QByteArray text =
+        "#if 0\n"
+        "#define CONTROL for (;;)\n"
+        "#else\n"
+        "#define CONTROL value\n"
+        "#endif\n"
+        "#undef CONTROL\n"
+        "void run() { CONTROL { work(); } }\n";
+    FormatPreprocessor preprocessor(QString(QLL("source.cpp")), QStringList());
+    preprocessor.reset(text, QStringList());
+    qExpect(preprocessor.isBlock("CONTROL"))->toBeTruthy();
+    preprocessor.reset(text, QStringList(), true);
+    qExpect(preprocessor.isBlock("CONTROL"))->toBeFalsy();
+
+    Config::Parser parser(FormatFileConfig::schema());
+    QString error;
+    qExpect(parser.readData("[Code]\nmacroExpand = true\n",
+                            QLL("inline"), &error))->toBeTruthy();
+    FormatFileConfig config;
+    qExpect(FormatFileConfig::fromParser(parser, &config, &error))->toBeTruthy();
+    qExpect(int(config.macroExpand))->toEqual(int(FormatFileConfig::MacroOn));
+    FormatDocument document(text, QString(QLL("source.cpp")));
+    int nameIndex = -1;
+    for (int i = 0; i < document.symbols().size(); ++i) {
+        if (document.lexem(i) == "CONTROL") {
+            nameIndex = i;
+        }
+    }
+    qExpect(nameIndex >= 0)->toBeTruthy();
+    qExpect(document.isMacroBlock(nameIndex + 1, IDENTIFIER))->toBeFalsy();
+    qExpect(parser.assign(QString(QLL("code.macroExpand=partial")), &error))
+        ->toBeTruthy();
+    qExpect(FormatFileConfig::fromParser(parser, &config, &error))->toBeTruthy();
+    document.setConfig(config);
+    qExpect(document.isMacroBlock(nameIndex + 1, IDENTIFIER))->toBeTruthy();
+    qExpect(parser.assign(QString(QLL("code.macroExpand=on")), &error))
+        ->toBeTruthy();
+    qExpect(FormatFileConfig::fromParser(parser, &config, &error))->toBeTruthy();
+    document.setConfig(config);
+    qExpect(document.isMacroBlock(nameIndex + 1, IDENTIFIER))->toBeFalsy();
+    qExpect(parser.assign(QString(QLL("code.macroExpand=false")), &error))
+        ->toBeTruthy();
+    qExpect(FormatFileConfig::fromParser(parser, &config, &error))->toBeTruthy();
+    qExpect(int(config.macroExpand))->toEqual(int(FormatFileConfig::MacroOff));
+}
+
+void tst_FormatRules::testPreprocessor_shouldRespectLiteralBranches()
+{
+    const QString path;
+    FormatPreprocessor preprocessor(path, QStringList());
+    preprocessor.reset(
+        "#define REMOVED if (x)\n"
+        "#undef REMOVED\n"
+        "#if defined(REMOVED)\n"
+        "#define UNDEFINED_WRONG for (;;)\n"
+        "#else\n"
+        "#define UNDEFINED_RIGHT for (;;)\n"
+        "#endif\n"
+        "#ifndef REMOVED\n"
+        "#define IFNDEF_RIGHT for (;;)\n"
+        "#endif\n"
+        "#if 0\n"
+        "#define INACTIVE if (x)\n"
+        "#if 1\n"
+        "#define NESTED if (x)\n"
+        "#endif\n"
+        "#elif 0\n"
+        "#define ALTERNATIVE if (x)\n"
+        "#else\n"
+        "#define ACTIVE if (x)\n"
+        "#endif\n"
+        "#if 1\n"
+        "#define FIRST while (x)\n"
+        "#else\n"
+        "#define SKIPPED while (x)\n"
+        "#endif\n"
+        "#ifdef FIRST\n"
+        "#define KNOWN for (;;)\n"
+        "#else\n"
+        "#define WRONG for (;;)\n"
+        "#endif\n"
+        "#if defined(FIRST)\n"
+        "#define DEFINED_BLOCK for (;;)\n"
+        "#else\n"
+        "#define DEFINED_WRONG for (;;)\n"
+        "#endif\n"
+        "#if !defined(FIRST)\n"
+        "#define NOT_DEFINED_WRONG for (;;)\n"
+        "#endif\n"
+        "#if defined(FIRST) && !defined(REMOVED)\n"
+        "#define COMPOUND for (;;)\n"
+        "#endif\n"
+        "#if 0 && EXTERNAL_FLAG\n"
+        "#define SHORT_CIRCUIT_WRONG for (;;)\n"
+        "#endif\n"
+        "#if 1 || EXTERNAL_FLAG\n"
+        "#define SHORT_CIRCUIT_RIGHT for (;;)\n"
+        "#endif\n"
+        "#if EXTERNAL_FLAG\n"
+        "#define CONFLICT for (;;)\n"
+        "#else\n"
+        "#define CONFLICT value\n"
+        "#endif\n"
+        "#define MAYBE for (;;)\n"
+        "#if EXTERNAL_FLAG\n"
+        "#undef MAYBE\n"
+        "#endif\n",
+        QStringList(), true);
+    qExpect(preprocessor.isBlock("REMOVED"))->toEqual(false);
+    qExpect(preprocessor.isBlock("UNDEFINED_WRONG"))->toEqual(false);
+    qExpect(preprocessor.isBlock("UNDEFINED_RIGHT"))->toEqual(true);
+    qExpect(preprocessor.isBlock("IFNDEF_RIGHT"))->toEqual(true);
+    qExpect(preprocessor.isBlock("INACTIVE"))->toEqual(false);
+    qExpect(preprocessor.isBlock("NESTED"))->toEqual(false);
+    qExpect(preprocessor.isBlock("ALTERNATIVE"))->toEqual(false);
+    qExpect(preprocessor.isBlock("ACTIVE"))->toEqual(true);
+    qExpect(preprocessor.isBlock("FIRST"))->toEqual(true);
+    qExpect(preprocessor.isBlock("SKIPPED"))->toEqual(false);
+    qExpect(preprocessor.isBlock("KNOWN"))->toEqual(true);
+    qExpect(preprocessor.isBlock("WRONG"))->toEqual(false);
+    qExpect(preprocessor.isBlock("DEFINED_BLOCK"))->toEqual(true);
+    qExpect(preprocessor.isBlock("DEFINED_WRONG"))->toEqual(false);
+    qExpect(preprocessor.isBlock("NOT_DEFINED_WRONG"))->toEqual(false);
+    qExpect(preprocessor.isBlock("COMPOUND"))->toEqual(true);
+    qExpect(preprocessor.isBlock("SHORT_CIRCUIT_WRONG"))->toEqual(false);
+    qExpect(preprocessor.isBlock("SHORT_CIRCUIT_RIGHT"))->toEqual(true);
+    qExpect(preprocessor.isBlock("CONFLICT"))->toEqual(false);
+    qExpect(preprocessor.isBlock("MAYBE"))->toEqual(false);
 }
 
 void tst_FormatRules::testRules_shouldRewriteFile_data()
@@ -12141,7 +12694,7 @@ void tst_FormatRules::testScopeConditions_shouldReadSnapshot()
     config.snapshots.insert(headerPath, snapshotPath);
     FormatDocument document(
         "#include \"base.h\"\nclass W : public B { void run() { wanted = 1; } };\n",
-        directory.path() + QLL("/main.cpp"));
+        directory.path() + QLL("/main.cpp"), QStringList(), config.snapshots);
     document.setFormatConfig(config);
     FormatScopeConditions conditions(&document);
     qExpect(conditions.holding(symbolIndex(document, "wanted"))

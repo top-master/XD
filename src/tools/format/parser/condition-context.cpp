@@ -12,6 +12,8 @@
 #include "../rules/template-object.h"
 #include "config-cache.h"
 
+#include <QtCore/QDir>
+#include <QtCore/QFileInfo>
 #include <QtCore/QMetaType>
 
 FormatOffsetContext::FormatOffsetContext(
@@ -405,6 +407,36 @@ bool FormatConditionContext::isOperator(
     ) const
 {
     return false;
+}
+
+/*!
+    Builds in @a path the folder of the `.formatrc` that set the setting in
+    question, or that set `[Code] includePaths` when `[Code] includePrefix`
+    still has its default; returns false when no file set it.
+*/
+bool FormatConditionContext::configDir(QString *path) const
+{
+    const FormatFileConfig *config = this->fileConfig();
+    if ( ! config) {
+        return false;
+    }
+    const QString key = this->setting().toLower();
+    QString origin = config->settings.origin(key);
+    // Uses the file of `includePaths` for the default `includePrefix`.
+    if (origin.isEmpty()
+        && key == QString(QLL("code.includeprefix"))
+    ) {
+        origin = config->settings.origin(QString(QLL("code.includepaths")));
+    }
+    if (origin.isEmpty()) {
+        return false;
+    }
+    const QFileInfo info(origin);
+    if ( ! info.isFile()) {
+        return false;
+    }
+    *path = QDir::cleanPath(info.absolutePath());
+    return true;
 }
 
 /*!

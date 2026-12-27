@@ -4,6 +4,7 @@
 #include "./format-agent-guides.h"
 #include "./format-process-runner.h"
 #include "./format-project-files.h"
+#include "./format-project-paths.h"
 #include "./format-project-reader.h"
 #include "./format-runner.h"
 #include "./format-file-config.h"
@@ -314,20 +315,6 @@ static bool matchesSource(
     }
     *matches = fileConfig.acceptsFile(path);
     return true;
-}
-
-/*!
-    Builds the path of the qmake that runs a project: the one beside the tool
-    when it is there, else the first `qmake` on the `PATH`.
-*/
-static QString defaultQmake()
-{
-#if defined(Q_OS_WIN)
-    const QString beside = QCoreApplication::applicationDirPath() + QLL("/qmake.exe");
-#else
-    const QString beside = QCoreApplication::applicationDirPath() + QLL("/qmake");
-#endif
-    return QFileInfo(beside).isFile() ? beside : QString(QLL("qmake"));
 }
 
 /*!
@@ -1157,7 +1144,9 @@ int main(
     // Learns the files and include folders of each project from qmake.
     const QStringList projects = logicalPaths(parser.values(projectOption));
     const QString qmake = parser.isSet(qmakeOption)
-        ? logicalPath(parser.value(qmakeOption)) : defaultQmake();
+        ? logicalPath(parser.value(qmakeOption))
+        : FormatProjectPaths::defaultQmake();
+    config.qmake = qmake;
     QStringList specs;
     const QStringList specLists = parser.values(specsOption);
     // Collects comma-separated `--specs` names in order without duplicates.

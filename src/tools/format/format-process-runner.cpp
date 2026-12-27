@@ -228,6 +228,10 @@ QStringList FormatProcessRunner::workerArguments() const
         arguments << QString(QLL("--verbose"));
     }
     const FormatConfig & config = this->m_options.config;
+    // Forwards the qmake path when the parent resolved one.
+    if ( ! config.qmake.isEmpty()) {
+        arguments << QString(QLL("--qmake")) << config.qmake;
+    }
     // Forwards shared snapshot manifest path when prepared by parent.
     if ( ! config.snapshotManifest.isEmpty()) {
         arguments << QString(QLL("--snapshot-manifest"))

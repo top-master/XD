@@ -41,6 +41,7 @@ public:
     enum CodeTarget { CodeTargetLong, CodeTargetAny };
     enum Compact { CompactNever, CompactAlways };
     enum LintLevel { LintIgnore, LintWarn, LintError };
+    enum MacroExpansion { MacroOff, MacroPartial, MacroOn };
 
     inline FormatFileConfig()
         : refSuffix(" "), moveSuffix(FormatSpacing::keep())
@@ -51,10 +52,11 @@ public:
         , joinChain(CompactNever)
         , docTagSign('@'), markNamespaceEnd(MarkNamespaceStyleText), markNamespaceEndFallback(MarkNamespaceStyleText)
         , nameMismatch(Config::NameMismatchWarn)
-        , byRefVariable(LintWarn)
+        , byRefVariable(LintWarn), macroExpand(MacroOff)
     {
         wrapBegin << 75;
         commentWrapBegin << 75;
+        macroBlocks = defaultMacroBlocks();
         thisMode = FormatFileConfig::schema()
             ->programFor(QString::fromLatin1("relations.thisMode"));
         wrapChainAt = FormatFileConfig::schema()
@@ -96,6 +98,7 @@ public:
 
     static QString fileName();
     static QString defaultExtensions();
+    static QStringList defaultMacroBlocks();
     static QStringList listItems(const QString & text);
     static QStringList superConditionNames();
     static QStringList superChoices();
@@ -130,6 +133,7 @@ public:
             const Config::Evaluator::Context *context
         ) const;
     bool hasExpression(const QString & key) const;
+    QStringList resolvedIncludePaths() const;
     static QString defaultTypedefSuper();
     static QString defaultReplaceSuperSites();
     static bool readConfig(
@@ -212,8 +216,14 @@ public:
     QString replaceTypesAction;
     Config::NameMismatch nameMismatch;
     LintLevel byRefVariable;
+    MacroExpansion macroExpand;
+    QStringList macroBlocks;
     QStringList standards;
     QStringList compilers;
+    QString root;
+    QString includePrefix;
+    QStringList includePaths;
+    QStringList projectIncludePaths;
     QString inlineOverride;
 
 private:

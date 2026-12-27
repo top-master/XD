@@ -543,11 +543,35 @@ wrapSpecifiers = {
   warning and uses the name meant; `error` logs it as an error, and the key
   keeps its default; `critical` does the same, then stops before it changes
   the files the setting applies to.
+- `macroBlocks` (in `[Code]`): macros treated as block openers without
+  looking up their definitions. The default is `[foreach, Q_FOREACH, forever,
+  Q_FOREVER, Q_IF, Q_IF_X, defer, Q_DEFER]`.
+  Use `macroBlocks += [MY_BLOCK]` to extend the list. The same operator
+  works for `compilers`, `includePaths`, and `standards` in files, inline
+  settings, and command-line assignments.
+- `macroExpand` (in `[Code]`): `off` or `false` (the default) avoids
+  scanning macro definitions and includes. `partial` ignores conditions and
+  treats a macro as a block when any definition opens one. `on` or `true`
+  applies `#undef` and known conditions; compiler-dependent conditions may
+  remain unresolved. `macroBlocks` applies in every mode.
 - `compilers` (in `[Code]`): the compilers the project builds with, named
   by their qmake spec, as a list such as `win32-msvc2010` or
   `[win32-msvc2010, linux-g++]`; empty by default. A condition asks about
   one with `hasCompiler("<spec>")`, in any case, for the limits of a
   compiler rather than of a standard.
+- `root` (in `[Code]`): the qmake project file whose include folders the
+  preprocessor reads for each compiler of `compilers`, such as
+  `"/path/to/project.pro"`. A relative path is relative to the formatted
+  file's folder; empty by default, which uses the closest `.pro` file at or
+  above each formatted file.
+- `includePrefix` (in `[Code]`): the folder that the paths of `includePaths`
+  are relative to, as a path or a condition. It defaults to `CONFIG_DIR`, a
+  function that gives the folder of the `.formatrc` that set the setting;
+  for the default `includePrefix`, it uses the `.formatrc` that set
+  `includePaths`.
+- `includePaths` (in `[Code]`): the folders, relative to `includePrefix`,
+  that hold the headers the preprocessor reads for `#include`, as a list
+  such as `["src", "include"]`; empty by default.
 - `standards` (in `[Lint]`): the C++ standards the project may target, as a
   list such as `c++11` (the default) or `[c++11, c++17]`; a `[Lint]` key's
   condition asks about one with `hasStd("<standard>")`, in any case.

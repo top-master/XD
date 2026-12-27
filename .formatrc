@@ -23,6 +23,9 @@ wrapStringLines = 0
 wrapDot = always
 
 [Code]
+# macroBlocks = [foreach, Q_FOREACH, forever, Q_FOREVER, Q_IF, Q_IF_X, defer, Q_DEFER]
+# macroBlocks += [MY_BLOCK]
+# macroExpand = off
 # The compilers XD builds with, which conditions ask about through
 # hasCompiler("<spec>").
 compilers = win32-msvc2010

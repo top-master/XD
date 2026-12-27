@@ -1145,7 +1145,9 @@ FormatClassMembers FormatScopeConditions::membersOf(
             }
             const FormatDocument other(
                 header.readAll(),
-                path
+                path,
+                document->includePaths(),
+                config.snapshots
             );
             const int found = findClassBody(&other, className);
             // Extracts members from the first matching class definition found.

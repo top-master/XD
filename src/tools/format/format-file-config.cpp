@@ -3,6 +3,8 @@
 
 #include "./format-file-config.h"
 
+#include "./format-project-paths.h"
+
 #include "config-flags.h"
 
 #include "./parser/condition-context.h"
@@ -440,6 +442,13 @@ static bool extensionPattern(
     return true;
 }
 
+QStringList FormatFileConfig::defaultMacroBlocks()
+{
+    return listItems(QString(QLL(
+        "[foreach, Q_FOREACH, forever, Q_FOREVER, Q_IF, Q_IF_X, defer, Q_DEFER]"
+    )));
+}
+
 /*!
     Builds the items of the list @a text: separated by commas, with or
     without brackets around them (`[a, b]`), each trimmed, and without the
@@ -545,6 +554,33 @@ public:
     QString describe() const Q_DECL_OVERRIDE
     {
         return QString(QLL("a list of extensions or a /regular expression/"));
+    }
+};
+
+/*!
+    Matches a file path as it reads, quoted or empty, such as `[Code] root`
+    or `[Code] includePrefix`.
+*/
+class FormatPathMatcher : public Config::ValueMatcher
+{
+public:
+
+    inline Config::Match match(
+            const QString & value,
+            const Config::Evaluator::CompileContext *context
+        ) const Q_DECL_OVERRIDE_IL
+    {
+        Q_ASSERT(context != Q_NULLPTR);
+        Q_UNUSED(context);
+        Config::Match out;
+        out.result = value;
+        out.isValid = true;
+        return out;
+    }
+
+    inline QString describe() const Q_DECL_OVERRIDE_IL
+    {
+        return QString(QLL("a file path"));
     }
 };
 
@@ -1064,12 +1100,59 @@ FormatSchema::FormatSchema()
             << QString(QLL("critical")),
         QString(QLL("warn"))
     );
+    QHash<QString, QString > macroAliases;
+    macroAliases.insert(QString(QLL("false")), QString(QLL("off")));
+    macroAliases.insert(QString(QLL("no")), QString(QLL("off")));
+    macroAliases.insert(QString(QLL("true")), QString(QLL("on")));
+    macroAliases.insert(QString(QLL("yes")), QString(QLL("on")));
+    code.addKey(
+        QString(QLL("macroExpand")),
+        QStringList() << QLL("off") << QLL("partial") << QLL("on"),
+        QString(QLL("off")),
+        macroAliases
+    );
+    code.addKey(
+        QString(QLL("macroBlocks")),
+        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
+            new FormatNameListMatcher(
+                QString(QLL("^[A-Za-z_][A-Za-z0-9_]*$")),
+                QString(QLL("a list of macro names")),
+                true
+            )
+        ),
+        FormatFileConfig::defaultMacroBlocks().join(QString(QLL(", ")))
+    );
     code.addKey(
         QString(QLL("compilers")),
         Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
             new FormatNameListMatcher(
                 QString(QLL("^[A-Za-z0-9+._-]+$")),
                 QString(QLL("a list of qmake specs, such as win32-msvc2010, or nothing")),
+                true
+            )
+        ),
+        QString()
+    );
+    code.addKey(
+        QString(QLL("root")),
+        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
+            new FormatPathMatcher
+        ),
+        QString()
+    );
+    code.addKey(
+        QString(QLL("includePrefix")),
+        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
+            new FormatPathMatcher
+        ),
+        Config::Code("CONFIG_DIR")
+    );
+    code.addKey(
+        QString(QLL("includePaths")),
+        Config::Matchers() << QSharedPointer<const Config::ValueMatcher >(
+            new FormatNameListMatcher(
+                QString(QLL("^.+$")),
+                QString(QLL("a list of folders relative to includePrefix, such as [src, include], or nothing")),
                 true
             )
         ),
@@ -1539,6 +1622,15 @@ bool FormatFileConfig::load(
             .arg(path, reason);
         return false;
     }
+    fileConfig->projectIncludePaths.clear();
+    if (fileConfig->macroExpand != MacroOff) {
+        fileConfig->projectIncludePaths = FormatProjectPaths::includePaths(
+            path,
+            fileConfig->root,
+            fileConfig->compilers,
+            config.qmake
+        );
+    }
     return true;
 }
 
@@ -1840,8 +1932,27 @@ bool FormatFileConfig::fromParser(
     fileConfig->standards = listItems(
         parser.code(QString(QLL("lint.standards")))
     );
+    const QString macroMode = parser.value(
+        QString(QLL("code.macroExpand"))
+    ).toString();
+    fileConfig->macroExpand = macroMode == QLL("on") ? MacroOn
+        : macroMode == QLL("partial") ? MacroPartial : MacroOff;
+    fileConfig->macroBlocks = listItems(
+        parser.code(QString(QLL("code.macroBlocks")))
+    );
     fileConfig->compilers = listItems(
         parser.code(QString(QLL("code.compilers")))
+    );
+    fileConfig->root = parser.code(QString(QLL("code.root")));
+    fileConfig->includePrefix = parser.code(
+        QString(QLL("code.includePrefix"))
+    ).trimmed();
+    // Uses no prefix where even the default `CONFIG_DIR` has no file.
+    if (fileConfig->includePrefix == QLL("CONFIG_DIR")) {
+        fileConfig->includePrefix.clear();
+    }
+    fileConfig->includePaths = listItems(
+        parser.code(QString(QLL("code.includePaths")))
     );
     fileConfig->inlineOverride = FormatFileConfig::inlineMarker(
         parser.rawCode(QString(QLL("lint.inlineOverride"))),
@@ -2232,6 +2343,36 @@ static bool resolveLintChoice(
 }
 
 } // namespace
+
+/*!
+    Builds the include folders that `[Code] includePaths` lists, each
+    relative to `[Code] includePrefix` unless it is absolute; each folder
+    appears once, in order.
+*/
+QStringList FormatFileConfig::resolvedIncludePaths() const
+{
+    QStringList resolved;
+    const QString prefix = QDir::fromNativeSeparators(
+        this->includePrefix.trimmed()
+    );
+    const int pathsCount = this->includePaths.size();
+    for (int i = 0; i < pathsCount; ++i) {
+        QString path = QDir::fromNativeSeparators(
+            this->includePaths.at(i).trimmed()
+        );
+        if (path.isEmpty()) {
+            continue;
+        }
+        if ( ! prefix.isEmpty() && QFileInfo(path).isRelative()) {
+            path = QDir(prefix).filePath(path);
+        }
+        path = QDir::cleanPath(path);
+        if ( ! resolved.contains(path)) {
+            resolved << path;
+        }
+    }
+    return resolved;
+}
 
 /*!
     Builds the marker that the `[Lint] inlineOverride` value @a value names:

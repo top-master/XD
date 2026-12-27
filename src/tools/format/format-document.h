@@ -11,6 +11,7 @@
 #include "./ast/ast-parser.h"
 #include "./lexer/format-language.h"
 #include "./lexer/format-token.h"
+#include "./parser/preprocessor.h"
 
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
@@ -40,7 +41,9 @@ public:
 
     explicit FormatDocument(
             const QByteArray & text,
-            const QString & path = QString());
+            const QString & path = QString(),
+            const QStringList & includePaths = QStringList(),
+            const QHash<QString, QString > & snapshots = QHash<QString, QString >());
 
     inline FormatLanguage::Id language() const { return m_language; }
     inline const QVector<int > &lineStarts() const { return m_lineStarts; }
@@ -77,6 +80,9 @@ public:
     QList<FormatIssue > inlineWarnings(bool verbose) const;
     inline void setConfig(const FormatFileConfig & fileConfig)
     {
+        const bool macroModeChanged = ! m_fileConfigRegions.isEmpty()
+            || m_fileConfig.macroExpand != fileConfig.macroExpand
+            || m_fileConfig.macroBlocks != fileConfig.macroBlocks;
         m_fileConfig = fileConfig;
         m_fileConfigRegions.clear();
         m_inlineRanges.clear();
@@ -84,6 +90,9 @@ public:
         m_inlineConfigured = false;
         m_inlineError.clear();
         m_ruleCaches.clear();
+        if (macroModeChanged) {
+            this->analyzeScopes();
+        }
     }
     inline QVariant ruleCache(
             const FormatRule *rule,
@@ -105,7 +114,7 @@ public:
     inline const FormatConfig &formatConfig() const { return m_config; }
     inline void setFormatConfig(const FormatConfig &config) { m_config = config; }
     inline bool hasSelectedRanges() const { return ! m_ranges.isEmpty(); }
-    inline void setIncludePaths(const QStringList & paths) { m_includePaths = paths; }
+    void setIncludePaths(const QStringList & paths);
     QString findInclude(const QString & name) const;
     bool isHeader() const;
     QStringList quotedIncludes() const;
@@ -131,6 +140,8 @@ public:
     int symbolAfter(int offset) const;
     int headStart(int index) const;
     bool isAccessLabel(int colon) const;
+    bool isMacroKnown(int index, Token previous) const;
+    bool isMacroBlock(int index, Token previous) const;
     Scope scopeOf(int index) const;
     Scope braceScope(int index) const;
     int enclosingFunctionBody(int index) const;
@@ -261,6 +272,8 @@ private:
     bool m_agentMode;
     bool m_commentChanged;
     QStringList m_includePaths;
+    FormatPreprocessor m_knownMacros;
+    FormatPreprocessor m_knownMacrosFull;
     FormatConfig m_config;
     QList<FormatIssue > m_requests;
     QSet<int > m_replacedLines;

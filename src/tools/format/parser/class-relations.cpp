@@ -213,10 +213,11 @@ FormatDocument *readRelated(
     }
     QScopedPointer<FormatDocument > document(new FormatDocument(
         text,
-        path
+        path,
+        config.includePaths,
+        config.snapshots
     ));
     document->setFormatConfig(config);
-    document->setIncludePaths(config.includePaths);
     // Returns immediately when only raw symbol and class structure is needed.
     if ( ! withSelection) {
         return document.take();
@@ -228,6 +229,21 @@ FormatDocument *readRelated(
         return Q_NULLPTR;
     }
     document->setConfig(fileConfig);
+    QStringList includePaths = config.includePaths;
+    const QStringList configuredPaths = fileConfig.resolvedIncludePaths();
+    const int configuredPathsCount = configuredPaths.size();
+    for (int i = 0; i < configuredPathsCount; ++i) {
+        if ( ! includePaths.contains(configuredPaths.at(i))) {
+            includePaths << configuredPaths.at(i);
+        }
+    }
+    const int projectPathsCount = fileConfig.projectIncludePaths.size();
+    for (int i = 0; i < projectPathsCount; ++i) {
+        if ( ! includePaths.contains(fileConfig.projectIncludePaths.at(i))) {
+            includePaths << fileConfig.projectIncludePaths.at(i);
+        }
+    }
+    document->setIncludePaths(includePaths);
     // Evaluates inline `@Format rule` blocks when present in `text`.
     if ((text.contains("Format rule")
             || text.contains('@')

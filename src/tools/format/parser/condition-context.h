@@ -52,6 +52,7 @@ public:
             const QString & operatorText,
             bool *value
         ) const;
+    virtual bool configDir(QString *path) const;
     virtual const FormatFileConfig *fileConfig() const;
     const Config::Settings *settings() const Q_DECL_OVERRIDE;
     QVariant resolveAtPercent(

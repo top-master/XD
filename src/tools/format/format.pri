@@ -21,6 +21,7 @@ HEADERS += \
     $$PWD/format-options.h \
     $$PWD/format-process-runner.h \
     $$PWD/format-project-files.h \
+    $$PWD/format-project-paths.h \
     $$PWD/format-project-reader.h \
     $$PWD/format-result.h \
     $$PWD/format-rule.h \
@@ -56,6 +57,7 @@ HEADERS += \
     $$PWD/parser/comment-layout.h \
     $$PWD/parser/expression-layout.h \
     $$PWD/parser/layout-helpers.h \
+    $$PWD/parser/preprocessor.h \
     $$PWD/parser/type-mapping.h \
     $$PWD/parser/scope-conditions.h \
     $$PWD/rules/args-array.h \
@@ -83,6 +85,7 @@ SOURCES += \
     $$PWD/format-named-rule.cpp \
     $$PWD/format-process-runner.cpp \
     $$PWD/format-project-files.cpp \
+    $$PWD/format-project-paths.cpp \
     $$PWD/format-project-reader.cpp \
     $$PWD/format-rule.cpp \
     $$PWD/format-rules.cpp \
@@ -121,6 +124,7 @@ SOURCES += \
     $$PWD/parser/comment-layout.cpp \
     $$PWD/parser/expression-layout.cpp \
     $$PWD/parser/layout-helpers.cpp \
+    $$PWD/parser/preprocessor.cpp \
     $$PWD/parser/type-mapping.cpp \
     $$PWD/parser/scope-conditions.cpp \
     $$PWD/rules/args-array.cpp \

@@ -410,11 +410,12 @@ bool TransformContext::commitPhase(
     QSharedPointer<FormatDocument > nextDoc(
             new FormatDocument(
                 nextText,
-                doc->path()
+                doc->path(),
+                doc->includePaths(),
+                doc->formatConfig().snapshots
             ));
     nextDoc->setFormatConfig(doc->formatConfig());
     nextDoc->setAgentMode(doc->agentMode());
-    nextDoc->setIncludePaths(doc->includePaths());
     nextDoc->setConfig(doc->config());
     // Re-evaluates the inline `@Format rule` blocks of a file that has
     // them; a splice neither adds a comment nor edits one.

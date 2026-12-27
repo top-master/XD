@@ -395,6 +395,34 @@ private:
                 this->build(node->body)
             );
         }
+        case AstNode::MacroBlock: {
+            QVector<const DocNode * > parts;
+            int previousEnd = node->startOffset;
+            // Prints the macro prefix and each block it holds.
+            if (node->body) {
+                parts.append(m_arena->text(
+                    m_source.mid(
+                        previousEnd,
+                        node->body->startOffset - previousEnd
+                    )
+                ));
+                parts.append(this->build(node->body));
+                previousEnd = node->body->endOffset;
+            }
+            const int itemsCount = node->items.size();
+            for (int index = 0; index < itemsCount; ++index) {
+                const AstNode * handler = node->items.at(index);
+                parts.append(m_arena->text(
+                    m_source.mid(
+                        previousEnd,
+                        handler->startOffset - previousEnd
+                    )
+                ));
+                parts.append(this->build(handler));
+                previousEnd = handler->endOffset;
+            }
+            return m_arena->concat(parts);
+        }
         case AstNode::IfStmt: {
             const DocNode *condDoc = node->cond ? this->build(node->cond)
                                                 : m_arena->text(QByteArray());

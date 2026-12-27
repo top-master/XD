@@ -11,6 +11,8 @@
 #include <QtCore/QList>
 #include <QtCore/QVector>
 
+class FormatDocument;
+
 struct AstParseResult
 {
     inline AstParseResult() : root(Q_NULLPTR) {}
@@ -31,7 +33,8 @@ public:
             const QVector<bool > & directiveLines,
             const QVector<int > & matches,
             FormatLanguage::Id language,
-            AstArena *arena);
+            AstArena *arena,
+            const FormatDocument *document);
 };
 
 #endif // AST_AST_PARSER_H

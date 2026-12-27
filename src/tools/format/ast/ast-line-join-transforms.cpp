@@ -267,6 +267,48 @@ static int conditionOperands(
 }
 
 /*!
+    Tells whether any open parenthesized group in @a brackets of @a source
+    is a macro-like call holding a top-level `;`, such as `QT_CATCHES`.
+*/
+static bool insideStatementMacro(
+        const FormatDocument *source,
+        const QList<int > & brackets)
+{
+    const int bracketsCount = brackets.size();
+    for (int b = bracketsCount - 1; b >= 0; --b) {
+        const int open = brackets.at(b);
+        if (source->token(open) != LPAREN) {
+            continue;
+        }
+        const int close = source->match(open);
+        const Token beforeOpen = open > 0 ? source->token(open - 1) : NOTOKEN;
+        if (close <= open
+            || (beforeOpen != IDENTIFIER
+                && beforeOpen != RPAREN
+                && beforeOpen != RANGLE
+                && beforeOpen != GTGT
+            )
+        ) {
+            continue;
+        }
+        int depth = 0;
+        for (int k = open + 1; k < close; ++k) {
+            const Token token = source->token(k);
+            if (token == LPAREN || token == LBRACK || token == LBRACE) {
+                ++depth;
+            } else if (isClosingBracket(token)) {
+                if (depth > 0) {
+                    --depth;
+                }
+            } else if (depth == 0 && token == SEMIC) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/*!
     Finds the index of the `?` at its own level in the statement from
     @a first up to @a last of @a document, or -1 when the statement holds
     no ternary. A ternary wraps each of its parts when the statement cannot
@@ -591,6 +633,10 @@ void collectLineJoin(
                     && isCaseLabelColon(source, cursor)
                     && ! caseBodyJoin
                 ) {
+                    break;
+                }
+                // Keeps the line breaks of a macro-like call that holds `;`.
+                if (insideStatementMacro(source, brackets)) {
                     break;
                 }
                 // Guards target state, templates, directives,

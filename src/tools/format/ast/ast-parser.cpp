@@ -3,6 +3,7 @@
 
 #include "./ast-parser.h"
 #include "./comment-attacher.h"
+#include "../format-document.h"
 
 namespace {
 
@@ -110,7 +111,8 @@ public:
             const QVector<bool > & directiveLines,
             const QVector<int > & matches,
             FormatLanguage::Id language,
-            AstArena *arena)
+            AstArena *arena,
+            const FormatDocument *document)
         : m_text(text)
         , m_symbols(symbols)
         , m_lineStarts(lineStarts)
@@ -118,6 +120,7 @@ public:
         , m_matches(matches)
         , m_language(language)
         , m_arena(arena)
+        , m_document(document)
     {
     }
 
@@ -759,6 +762,13 @@ private:
             if (tok == TRY) {
                 return this->parseTryStmt(startTok, limitTok, nextTok);
             }
+            // Parses a macro-prefixed block such as `QT_TRY { ... }`.
+            if (tok == IDENTIFIER
+                && this->isMacroBlock(startTok)
+                && this->macroBlockBrace(startTok, limitTok) > startTok
+            ) {
+                return this->parseMacroBlockStmt(startTok, limitTok, nextTok);
+            }
             // Parses `return [expr];`.
             if (tok == RETURN) {
                 return this->parseReturnStmt(startTok, limitTok, nextTok);
@@ -1300,6 +1310,91 @@ private:
         }
         this->setTokenSpan(stmt, startTok, qMax(startTok, cursor - 1));
         *nextTok = cursor;
+        return stmt;
+    }
+
+    inline bool isMacroBlock(int index) const
+    {
+        if ( ! m_document || this->tokenAt(index) != IDENTIFIER) {
+            return false;
+        }
+        if (m_document->isMacroKnown(index + 1, IDENTIFIER)) {
+            return m_document->isMacroBlock(index + 1, IDENTIFIER);
+        }
+        // Qt control macros retain their block role without visible headers.
+        const QByteArray name = m_symbols.at(index).lexem();
+        return name == "QT_TRY" || name == "QT_CATCH";
+    }
+
+    inline int macroBlockBrace(
+            int startTok,
+            int limitTok) const
+    {
+        int cursor = startTok;
+        // Finds the `{` that opens a macro-prefixed block.
+        while (cursor <= limitTok) {
+            const Token token = this->tokenAt(cursor);
+            if (token == LBRACE) {
+                const int close = this->matchToken(cursor, limitTok);
+                return close > cursor ? cursor : -1;
+            }
+            if (token == LPAREN) {
+                const int close = this->matchToken(cursor, limitTok);
+                if (close <= cursor) {
+                    return -1;
+                }
+                cursor = close + 1;
+                continue;
+            }
+            if (token == IDENTIFIER
+                || token == CONST
+                || token == VOLATILE
+            ) {
+                ++cursor;
+                continue;
+            }
+            return -1;
+        }
+        return -1;
+    }
+
+    inline AstNode *parseMacroBlockStmt(
+            int startTok,
+            int limitTok,
+            int *nextTok)
+    {
+        AstNode *stmt = m_arena->createNode(AstNode::MacroBlock);
+        int open = this->macroBlockBrace(startTok, limitTok);
+        int close = this->matchToken(open, limitTok);
+        AstNode *body = this->parseCompound(open, close);
+        stmt->body = body;
+        stmt->addChild(body);
+        int endTok = close;
+        int cursor = close + 1;
+        // Parses trailing macro blocks such as `QT_CATCH(...) { ... }`.
+        while (cursor <= limitTok
+            && this->tokenAt(cursor) == IDENTIFIER
+            && this->isMacroBlock(cursor)
+        ) {
+            const int handlerOpen = this->macroBlockBrace(cursor, limitTok);
+            if (handlerOpen <= cursor) {
+                break;
+            }
+            const int handlerClose = this->matchToken(handlerOpen, limitTok);
+            if (handlerClose <= handlerOpen) {
+                break;
+            }
+            AstNode *handler = this->parseCompound(
+                handlerOpen,
+                handlerClose
+            );
+            stmt->items.append(handler);
+            stmt->addChild(handler);
+            endTok = handlerClose;
+            cursor = handlerClose + 1;
+        }
+        this->setTokenSpan(stmt, startTok, endTok);
+        *nextTok = endTok + 1;
         return stmt;
     }
 
@@ -1954,6 +2049,7 @@ private:
     const QVector<int > & m_matches;
     FormatLanguage::Id m_language;
     AstArena *m_arena;
+    const FormatDocument *m_document;
 };
 
 } // namespace
@@ -1983,7 +2079,8 @@ AstParseResult AstParser::parse(
         const QVector<bool > & directiveLines,
         const QVector<int > & matches,
         FormatLanguage::Id language,
-        AstArena *arena)
+        AstArena *arena,
+        const FormatDocument *document)
 {
     AstParseResult result;
     // Aborts safely when no AST arena allocator was provided.
@@ -2027,7 +2124,8 @@ AstParseResult AstParser::parse(
             directiveLines,
             matches,
             language,
-            arena
+            arena,
+            document
         );
         result.root = ctx.parseTranslationUnit(
             0,

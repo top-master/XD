@@ -178,18 +178,11 @@ FormatResult Formatter::format(
     ) const
 {
     FormatResult result;
-    FormatDocument document(
-        text,
-        path
-    );
     FormatConfig activeConfig = config;
     // Ensures single-file runs still populate `scheduledFiles` with `path`.
     if (activeConfig.scheduledFiles.isEmpty() && ! path.isEmpty()) {
         activeConfig.scheduledFiles << path;
     }
-    document.setFormatConfig(activeConfig);
-    document.setAgentMode(agentMode);
-    document.setIncludePaths(config.includePaths);
 
     QList<const FormatRule * > activeChecks = m_selected;
     // Overrides rule selection per file when `[General] checks` is configured.
@@ -238,6 +231,30 @@ FormatResult Formatter::format(
     )) {
         return result;
     }
+    QStringList includePaths = activeConfig.includePaths;
+    const QStringList configuredPaths = fileConfig.resolvedIncludePaths();
+    const int configuredPathsCount = configuredPaths.size();
+    for (int i = 0; i < configuredPathsCount; ++i) {
+        const QString & configuredPath = configuredPaths.at(i);
+        if ( ! includePaths.contains(configuredPath)) {
+            includePaths << configuredPath;
+        }
+    }
+    const int projectPathsCount = fileConfig.projectIncludePaths.size();
+    for (int i = 0; i < projectPathsCount; ++i) {
+        const QString & projectPath = fileConfig.projectIncludePaths.at(i);
+        if ( ! includePaths.contains(projectPath)) {
+            includePaths << projectPath;
+        }
+    }
+    FormatDocument document(
+        text,
+        path,
+        includePaths,
+        activeConfig.snapshots
+    );
+    document.setFormatConfig(activeConfig);
+    document.setAgentMode(agentMode);
     document.setConfig(fileConfig);
     // Applies comment-embedded inline configuration directives if present.
     if ((text.contains("Format rule")
@@ -356,7 +373,8 @@ FormatResult Formatter::format(
         QStringList changedRules;
         {
             DiagnosticSilencer silence;
-            FormatDocument diagnostic(result.text, path);
+            FormatDocument diagnostic(result.text, path, includePaths,
+                                      activeConfig.snapshots);
             diagnostic.setFormatConfig(activeConfig);
             diagnostic.setAgentMode(agentMode);
             diagnostic.setConfig(fileConfig);
