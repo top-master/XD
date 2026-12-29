@@ -142,8 +142,12 @@ int QElfParser::parse(const char *dataStart, ulong fdlen, const QString &library
     qelfhalf_t e_shtrndx   = read<qelfhalf_t> (data);
     data += sizeof(qelfhalf_t); // e_shtrndx
 
-    if ((quint32)(e_shnum * e_shentsize) > fdlen
-        || e_shoff > fdlen - (quint32)(e_shnum * e_shentsize)
+    // Multiply as unsigned to avoid signed overflow on malformed headers.
+    const quint32 sectionBytes = quint32(e_shnum) * e_shentsize;
+    if (sectionBytes > fdlen
+        || e_shoff > fdlen - sectionBytes
+        // The string table index must identify an entry in the bounded table.
+        || e_shtrndx >= e_shnum
     ) {
         if (lib)
             lib->errorString = QLibrary::tr("'%1' is an invalid ELF object (%2)").arg(library)
@@ -159,7 +163,7 @@ int QElfParser::parse(const char *dataStart, ulong fdlen, const QString &library
     ElfSectionHeader strtab;
     qulonglong soff = e_shoff + qelfword_t(e_shentsize) * qelfword_t(e_shtrndx);
 
-    if ((soff + e_shentsize) > fdlen || soff % 4 || soff == 0) {
+    if (soff % 4 || soff == 0) {
         if (lib)
             lib->errorString = QLibrary::tr("'%1' is an invalid ELF object (%2)").arg(library)
                                .arg(QLatin1String("shstrtab section header seems to be at %1"))
@@ -170,7 +174,12 @@ int QElfParser::parse(const char *dataStart, ulong fdlen, const QString &library
     parseSectionHeader(dataStart + soff, &strtab);
     m_stringTableFileOffset = strtab.offset;
 
-    if ((quint32)(m_stringTableFileOffset + e_shentsize) >= fdlen || m_stringTableFileOffset == 0) {
+    // Bound the complete string table before reading section names from it.
+    if (m_stringTableFileOffset == 0
+        || m_stringTableFileOffset > fdlen
+        || strtab.size == 0
+        || strtab.size > fdlen - m_stringTableFileOffset
+    ) {
         if (lib)
             lib->errorString = QLibrary::tr("'%1' is an invalid ELF object (%2)").arg(library)
                                .arg(QLatin1String("string table seems to be at %1"))
@@ -190,17 +199,18 @@ int QElfParser::parse(const char *dataStart, ulong fdlen, const QString &library
             s += e_shentsize;
             continue;
         }
+        // A name outside the table cannot form a valid pointer.
+        if (sh.name >= strtab.size) {
+            if (lib) {
+                lib->errorString = QLibrary::tr("'%1' is an invalid ELF object (%2)").arg(library)
+                                  .arg(QLL("section name outside string table"));
+            }
+            return Corrupt;
+        }
         const char *shnam = dataStart + m_stringTableFileOffset + sh.name;
 
-        // The name is compared up to its terminator, hence the name and
-        // its terminator must end inside the file.
-        if (m_stringTableFileOffset + sh.name >= fdlen
-            || ! memchr(
-                shnam,
-                0,
-                fdlen - (m_stringTableFileOffset + sh.name)
-            )
-        ) {
+        // A name must terminate inside the table before it is compared.
+        if ( ! memchr(shnam, 0, strtab.size - sh.name)) {
             if (lib)
                 lib->errorString = QLibrary::tr("'%1' is an invalid ELF object (%2)").arg(library)
                                   .arg(QLatin1String("section name %2 of %3 behind end of file"))
@@ -215,7 +225,8 @@ int QElfParser::parse(const char *dataStart, ulong fdlen, const QString &library
         if (qstrcmp(shnam, ".qtmetadata") == 0 || qstrcmp(shnam, ".rodata") == 0
             || qstrcmp(shnam, ".data.rel.ro") == 0
         ) {
-            if (!(sh.type & 0x1)) {
+            // Section types are values, so accept only program data.
+            if (sh.type != 1) {
                 if (shnam[1] == 'r') {
                     if (lib)
                         lib->errorString = QLibrary::tr("'%1' is an invalid ELF object (%2)").arg(library)
