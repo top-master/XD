@@ -226,7 +226,7 @@ QSet<int > FormatConditionLayout::forcedOperators(
         } else if (token == COMMA && ! brackets.isEmpty()) {
             // Advances the argument slot inside the innermost open bracket.
             ++arguments.last();
-        } else if (isLogicalOperator(token)) {
+        } else if (isLogicalOperator(token, m_document->language())) {
             // Maps each logical operator to its configured counting range.
             ConditionRange range(
                 open,
@@ -527,7 +527,7 @@ QList<int > FormatConditionLayout::operators(
             && m_document->match(k) > k
         ) {
             k = m_document->match(k);
-        } else if (isLogicalOperator(token)) {
+        } else if (isLogicalOperator(token, m_document->language())) {
             // Records a top-level `&&` or `||` at this group nesting depth.
             found << k;
         }
@@ -961,13 +961,26 @@ static int headRank(Token token)
     }
 }
 
+static int qmakeHeadRank(Token token)
+{
+    const Token logicAnd = COLON;
+    const Token logicOr = OR;
+    if (token == logicOr) {
+        return headRank(OROR);
+    }
+    if (token == logicAnd) {
+        return headRank(ANDAND);
+    }
+    return token == EQ ? headRank(token) : -1;
+}
+
 static bool hasLogicalOperator(
         const FormatDocument *document,
         int first,
         int last)
 {
     for (int k = first; k <= last; ++k) {
-        if (isLogicalOperator(document->token(k))) {
+        if (isLogicalOperator(document->token(k), document->language())) {
             return true;
         }
     }
@@ -1025,7 +1038,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
             && m_document->match(token) > token
         ) {
             token = m_document->match(token);
-        } else if (isLogicalOperator(kind)) {
+        } else if (isLogicalOperator(kind, m_document->language())) {
             ++operands;
         }
     }
@@ -1072,11 +1085,13 @@ QList<QByteArray > FormatConditionLayout::headLines(
     // head's single one, and stands at or past `wrapArgsAt`, or when the
     // comparison cannot break without it.
     int found = -1;
+    int (*rankOf)(Token) = m_document->language() == FormatLanguage::Qmake
+        ? &qmakeHeadRank : &headRank;
     QList<int > operators = loosestOperators(
         m_document,
         first,
         last,
-        &headRank,
+        rankOf,
         tier,
         &found
     );
@@ -1153,7 +1168,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
             m_document,
             first,
             last,
-            &headRank,
+            rankOf,
             found + 1,
             &found
         );
@@ -1214,7 +1229,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
     QList<QByteArray > lines;
     int grouped = 0;
     const bool logicalSplit = isLogicalOperator(
-        m_document->token(operators.first())
+        m_document->token(operators.first()), m_document->language()
     );
     // Formats each slice recursively and joins short logical slices when valid.
     const int partsCount = parts.size();
@@ -1256,7 +1271,7 @@ QList<QByteArray > FormatConditionLayout::headLines(
             partLines.first().prepend(pad);
         }
         const Token kind = m_document->token(partFirst);
-        const bool logical = isLogicalOperator(kind);
+        const bool logical = isLogicalOperator(kind, m_document->language());
         // Re-joins a short trailing `&&`/`||` operand when
         // width and limit allow.
         if ( ! isFirst

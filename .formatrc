@@ -43,7 +43,7 @@ inlineOverride = hasCompiler("win32-msvc2010") ? "Q_DECL_OVERRIDE_IL" : "overrid
 # MARK: defaults.
 # ```
 # [General]
-# extensions = h,hh,hpp,hxx,h++,c,cc,cpp,cxx,c++,m,mm
+# Extensions include C and C++, qmake, shell, Rust, PHP, and Python files.
 #
 # [Types]
 # refSuffix = " "

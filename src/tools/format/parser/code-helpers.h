@@ -37,6 +37,7 @@ int lambdaBody(
         int bracket);
 bool isLeadingOperator(Token token);
 bool isLogicalOperator(Token token);
+bool isLogicalOperator(Token token, FormatLanguage::Id language);
 bool isClosingBracket(Token token);
 bool isControlKeyword(Token token);
 bool isAssignmentOperator(Token token);

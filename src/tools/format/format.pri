@@ -58,6 +58,7 @@ HEADERS += \
     $$PWD/parser/expression-layout.h \
     $$PWD/parser/layout-helpers.h \
     $$PWD/parser/preprocessor.h \
+    $$PWD/parser/qmake-conditions.h \
     $$PWD/parser/type-mapping.h \
     $$PWD/parser/scope-conditions.h \
     $$PWD/rules/args-array.h \
@@ -125,6 +126,7 @@ SOURCES += \
     $$PWD/parser/expression-layout.cpp \
     $$PWD/parser/layout-helpers.cpp \
     $$PWD/parser/preprocessor.cpp \
+    $$PWD/parser/qmake-conditions.cpp \
     $$PWD/parser/type-mapping.cpp \
     $$PWD/parser/scope-conditions.cpp \
     $$PWD/rules/args-array.cpp \

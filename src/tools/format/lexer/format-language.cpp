@@ -31,6 +31,15 @@ FormatLanguage::Id languageFromExtension(const QString & suffix)
     if (lower == QLL("m") || lower == QLL("mm")) {
         return FormatLanguage::ObjectiveC;
     }
+    if (lower == QLL("php")) {
+        return FormatLanguage::Php;
+    }
+    if (lower == QLL("pro") || lower == QLL("pri")) {
+        return FormatLanguage::Qmake;
+    }
+    if (lower == QLL("rs")) {
+        return FormatLanguage::Rust;
+    }
     // Recognizes Python source, stub, and GUI script suffixes.
     if (lower == QLL("py") || lower == QLL("pyi") || lower == QLL("pyw")) {
         return FormatLanguage::Python;
@@ -122,8 +131,14 @@ QString FormatLanguageInfo::name(FormatLanguage::Id language)
         return QString(QLL("Objective-C"));
     case FormatLanguage::Python:
         return QString(QLL("Python"));
+    case FormatLanguage::Rust:
+        return QString(QLL("Rust"));
     case FormatLanguage::Shell:
         return QString(QLL("Shell"));
+    case FormatLanguage::Php:
+        return QString(QLL("PHP"));
+    case FormatLanguage::Qmake:
+        return QString(QLL("QMake"));
     case FormatLanguage::Generic:
         return QString(QLL("Generic"));
     case FormatLanguage::Unknown:
@@ -147,6 +162,7 @@ FormatCommentStyle FormatLanguageInfo::commentStyle(FormatLanguage::Id language)
     switch (language) {
     case FormatLanguage::Cpp:
     case FormatLanguage::ObjectiveC:
+    case FormatLanguage::Rust:
         style.supportsSlashLine = true;
         style.supportsSlashBlock = true;
         break;
@@ -155,6 +171,12 @@ FormatCommentStyle FormatLanguageInfo::commentStyle(FormatLanguage::Id language)
         style.supportsTripleDocstring = true;
         break;
     case FormatLanguage::Shell:
+    case FormatLanguage::Qmake:
+        style.supportsHashLine = true;
+        break;
+    case FormatLanguage::Php:
+        style.supportsSlashLine = true;
+        style.supportsSlashBlock = true;
         style.supportsHashLine = true;
         break;
     case FormatLanguage::Generic:

@@ -260,6 +260,7 @@ const char *scanQuotedString(
     // Advances until the matching closing quote while honoring escapes.
     while (cur < end) {
         const char ch = *cur;
+
         // Stops immediately after the unescaped closing quote.
         if (ch == quote) {
             return cur + 1;
@@ -280,6 +281,352 @@ const char *scanQuotedString(
             continue;
         }
         ++cur;
+    }
+    return cur;
+}
+
+/*!
+    Finds the end of a qmake line before its comment, up to @a end.
+*/
+const char *qmakeQuotedLimit(const char *cur, const char *end)
+{
+    while (cur < end && *cur != '#' && *cur != '\r' && *cur != '\n') {
+        ++cur;
+    }
+    return cur;
+}
+
+/*!
+    Scans a Rust raw string and its matching hash-delimited terminator.
+*/
+const char *scanRustRawString(const char *cur, const char *end)
+{
+    const char *p = cur;
+    if (p < end && (*p == 'b' || *p == 'c')) {
+        ++p;
+    }
+    if (p == end || *p++ != 'r') {
+        return Q_NULLPTR;
+    }
+    const char *hashes = p;
+    while (p < end && *p == '#') {
+        ++p;
+    }
+    const int count = int(p - hashes);
+    if (p == end || *p++ != '"') {
+        return Q_NULLPTR;
+    }
+    while (p < end) {
+        if (*p++ != '"') {
+            continue;
+        }
+        const char *suffix = p;
+        while (p < end && *p == '#' && p - suffix < count) {
+            ++p;
+        }
+        if (p - suffix == count) {
+            return p;
+        }
+    }
+    return end;
+}
+
+/*!
+    Scans a Rust character literal, leaving lifetime names to the lexer.
+*/
+const char *scanRustCharacter(const char *cur, const char *end)
+{
+    const char *p = cur + 1;
+    if (p >= end || *p == '\r' || *p == '\n') {
+        return Q_NULLPTR;
+    }
+    if (*p == '\\') {
+        const char *after = scanQuotedString(cur, end, '\'');
+        return after > p && after[-1] == '\'' ? after : Q_NULLPTR;
+    }
+    const unsigned char first = static_cast<unsigned char >(*p);
+    const int length = first < 0x80 ? 1 : first < 0xe0 ? 2
+        : first < 0xf0 ? 3 : 4;
+    if (end - p > length && p[length] == '\'') {
+        return p + length + 1;
+    }
+    return Q_NULLPTR;
+}
+
+const char *scanPhpString(const char *cur, const char *end);
+
+/*!
+    Scans an interpolated PHP expression beginning after its opening brace.
+*/
+const char *scanPhpInterpolation(const char *cur, const char *end)
+{
+    int depth = 1;
+    while (cur < end && depth > 0) {
+        if (*cur == '\'' || *cur == '"' || *cur == '`') {
+            cur = scanPhpString(cur, end);
+        } else if (*cur == '/' && cur + 1 < end && cur[1] == '*') {
+            cur += 2;
+            while (cur < end && ! (*cur == '*' && cur + 1 < end
+                                  && cur[1] == '/')) {
+                ++cur;
+            }
+            if (cur < end) {
+                cur += 2;
+            }
+        } else if ((*cur == '/' && cur + 1 < end && cur[1] == '/')
+                   || *cur == '#') {
+            while (cur < end && *cur != '\r' && *cur != '\n') {
+                ++cur;
+            }
+        } else {
+            if (*cur == '{') {
+                ++depth;
+            } else if (*cur == '}') {
+                --depth;
+            }
+            ++cur;
+        }
+    }
+    return cur;
+}
+
+/*!
+    Scans a PHP quoted string, including its interpolated expressions.
+*/
+const char *scanPhpString(const char *cur, const char *end)
+{
+    const char quote = *cur++;
+    while (cur < end) {
+        if (*cur == '\\') {
+            ++cur;
+            if (cur < end) {
+                ++cur;
+            }
+        } else if (*cur == quote) {
+            return cur + 1;
+        } else if (quote != '\'' && cur + 1 < end
+                   && ((*cur == '{' && cur[1] == '$')
+                       || (*cur == '$' && cur[1] == '{'))) {
+            cur = scanPhpInterpolation(cur + 2, end);
+        } else {
+            ++cur;
+        }
+    }
+    return cur;
+}
+
+/*!
+    Scans a PHP heredoc or nowdoc, or returns null when @a cur has no opener.
+*/
+const char *scanPhpHeredoc(const char *cur, const char *end)
+{
+    if (end - cur < 3 || qstrncmp(cur, "<<<", 3) != 0) {
+        return Q_NULLPTR;
+    }
+    const char *p = cur + 3;
+    while (p < end && isAsciiSpace(*p)) {
+        ++p;
+    }
+    const char quote = p < end && (*p == '\'' || *p == '"') ? *p++ : 0;
+    if (p == end || ! isIdentStart(*p) || *p == '$') {
+        return Q_NULLPTR;
+    }
+    const char *name = p++;
+    while (p < end && isIdentChar(*p) && *p != '$') {
+        ++p;
+    }
+    const int length = int(p - name);
+    if (quote && (p == end || *p++ != quote)) {
+        return Q_NULLPTR;
+    }
+    while (p < end && isAsciiSpace(*p)) {
+        ++p;
+    }
+    if (p == end || (*p != '\r' && *p != '\n')) {
+        return Q_NULLPTR;
+    }
+    p = scanLineEnding(p, end);
+    while (p < end) {
+        const char *candidate = p;
+        while (candidate < end && isAsciiSpace(*candidate)) {
+            ++candidate;
+        }
+        if (end - candidate >= length
+            && qstrncmp(candidate, name, uint(length)) == 0
+            && (candidate + length == end
+                || ! isIdentChar(candidate[length]))
+        ) {
+            return candidate + length;
+        }
+        while (p < end && *p != '\r' && *p != '\n') {
+            ++p;
+        }
+        p = scanLineEnding(p, end);
+    }
+    return end;
+}
+
+/*!
+    Finds a PHP opening tag, or @a end when the rest is markup.
+*/
+const char *findPhpOpening(const char *cur, const char *end, int *length)
+{
+    for (const char *p = cur; end - p >= 3; ++p) {
+        if (p[0] != '<' || p[1] != '?') {
+            continue;
+        }
+        if (p[2] == '=') {
+            *length = 3;
+            return p;
+        }
+        if (end - p >= 5 && qstrnicmp(p + 2, "php", 3) == 0
+            && (end - p == 5 || p[5] == ' ' || p[5] == '\t'
+                || p[5] == '\r' || p[5] == '\n')
+        ) {
+            *length = 5;
+            return p;
+        }
+    }
+    *length = 0;
+    return end;
+}
+
+const char *scanShellExpansion(const char *cur, const char *end);
+
+/*!
+    Scans a shell quote, keeping substitutions inside it intact.
+*/
+const char *scanShellQuote(const char *cur, const char *end)
+{
+    const char quote = *cur++;
+    while (cur < end) {
+        if (*cur == quote) {
+            return cur + 1;
+        }
+        if (quote != '\'' && *cur == '\\' && cur + 1 < end) {
+            cur += 2;
+        } else if (quote != '\'' && *cur == '$' && cur + 1 < end
+                   && (cur[1] == '(' || cur[1] == '{')) {
+            cur = scanShellExpansion(cur, end);
+        } else {
+            ++cur;
+        }
+    }
+    return cur;
+}
+
+/*!
+    Scans a shell parameter, command, or arithmetic expansion.
+*/
+const char *scanShellExpansion(const char *cur, const char *end)
+{
+    const char opening = cur[1];
+    const char closing = opening == '(' ? ')' : '}';
+    int depth = 1;
+    cur += 2;
+    while (cur < end && depth > 0) {
+        if (*cur == '\'' || *cur == '"' || *cur == '`') {
+            cur = scanShellQuote(cur, end);
+        } else if (*cur == '\\' && cur + 1 < end) {
+            cur += 2;
+        } else if (*cur == '$' && cur + 1 < end
+                   && (cur[1] == '(' || cur[1] == '{')) {
+            cur = scanShellExpansion(cur, end);
+        } else {
+            if (*cur == opening) {
+                ++depth;
+            } else if (*cur == closing) {
+                --depth;
+            }
+            ++cur;
+        }
+    }
+    return cur;
+}
+
+struct ShellHeredoc
+{
+    QByteArray delimiter;
+    bool stripTabs;
+};
+
+/*!
+    Reads a shell heredoc delimiter without consuming the caller's tokens.
+*/
+bool shellHeredoc(const char *cur, const char *end, ShellHeredoc *heredoc)
+{
+    if (end - cur < 2 || cur[0] != '<' || cur[1] != '<'
+        || (end - cur >= 3 && cur[2] == '<')
+    ) {
+        return false;
+    }
+    cur += 2;
+    heredoc->stripTabs = cur < end && *cur == '-';
+    if (heredoc->stripTabs) {
+        ++cur;
+    }
+    while (cur < end && isAsciiSpace(*cur)) {
+        ++cur;
+    }
+    bool present = false;
+    char quote = 0;
+    while (cur < end) {
+        const char ch = *cur;
+        if (quote) {
+            if (ch == quote) {
+                quote = 0;
+            } else if (ch == '\\' && quote == '"' && cur + 1 < end) {
+                heredoc->delimiter += *++cur;
+            } else if (ch == '\r' || ch == '\n') {
+                return false;
+            } else {
+                heredoc->delimiter += ch;
+            }
+            present = true;
+        } else if (ch == '\'' || ch == '"') {
+            quote = ch;
+            present = true;
+        } else if (ch == '\\' && cur + 1 < end) {
+            heredoc->delimiter += *++cur;
+            present = true;
+        } else if (isAsciiSpace(ch) || ch == '\r' || ch == '\n'
+                   || ch == ';' || ch == '|' || ch == '&'
+                   || ch == '<' || ch == '>' || ch == '(' || ch == ')'
+                   || (ch == '#' && ! present)) {
+            break;
+        } else {
+            heredoc->delimiter += ch;
+            present = true;
+        }
+        ++cur;
+    }
+    return present && ! quote;
+}
+
+/*!
+    Scans the body and terminator of one shell heredoc.
+*/
+const char *scanShellHeredoc(const char *cur, const char *end,
+                             const ShellHeredoc &heredoc)
+{
+    while (cur < end) {
+        const char *line = cur;
+        const char *content = line;
+        if (heredoc.stripTabs) {
+            while (content < end && *content == '\t') {
+                ++content;
+            }
+        }
+        while (cur < end && *cur != '\r' && *cur != '\n') {
+            ++cur;
+        }
+        const bool terminator = cur - content == heredoc.delimiter.size()
+            && qstrncmp(content, heredoc.delimiter.constData(),
+                        uint(heredoc.delimiter.size())) == 0;
+        cur = scanLineEnding(cur, end);
+        if (terminator) {
+            break;
+        }
     }
     return cur;
 }
@@ -788,10 +1135,113 @@ Symbols FormatLexer::tokenize(
     bool inDirective = false;
     bool expectIncludeHeader = false;
     bool lineHasDirectiveToken = false;
+    bool insidePhp = false;
+    QList<ShellHeredoc > shellHeredocs;
 
     // Scans `input` byte by byte into tokens, comments, and directives.
     while (cur < end) {
+        if (options.language == FormatLanguage::Php && ! insidePhp) {
+            int tagLength = 0;
+            const char *tag = findPhpOpening(cur, end, &tagLength);
+            const char *after = tag == cur ? cur + tagLength : tag;
+            const char *start = cur;
+            const int startLine = lineNum;
+            lineNum += countNewlines(start, after);
+            cur = after;
+            symbols.append(FormatSymbol(
+                startLine, STRING_LITERAL, input,
+                int(start - begin), int(after - start)));
+            insidePhp = tag == start;
+            atLineStart = false;
+            continue;
+        }
+        if (options.language == FormatLanguage::Php && end - cur >= 2
+            && cur[0] == '?' && cur[1] == '>'
+        ) {
+            symbols.append(FormatSymbol(
+                lineNum, STRING_LITERAL, input, int(cur - begin), 2));
+            cur += 2;
+            insidePhp = false;
+            atLineStart = false;
+            continue;
+        }
         const char ch = *cur;
+
+        if (options.language == FormatLanguage::Rust
+            && (ch == 'r' || ch == 'b' || ch == 'c')
+        ) {
+            const char *after = scanRustRawString(cur, end);
+            if (after) {
+                const int startLine = lineNum;
+                lineNum += countNewlines(cur, after);
+                symbols.append(FormatSymbol(
+                    startLine, STRING_LITERAL, input,
+                    int(cur - begin), int(after - cur)));
+                cur = after;
+                atLineStart = false;
+                continue;
+            }
+        }
+        if (options.language == FormatLanguage::Rust && ch == '\'') {
+            const char *after = scanRustCharacter(cur, end);
+            if (after) {
+                symbols.append(FormatSymbol(
+                    lineNum, CHARACTER_LITERAL, input,
+                    int(cur - begin), int(after - cur)));
+                cur = after;
+            } else {
+                ++cur;
+            }
+            atLineStart = false;
+            continue;
+        }
+
+        if (options.language == FormatLanguage::Php && ch == '<') {
+            const char *after = scanPhpHeredoc(cur, end);
+            if (after) {
+                const int startLine = lineNum;
+                lineNum += countNewlines(cur, after);
+                symbols.append(FormatSymbol(
+                    startLine, STRING_LITERAL, input,
+                    int(cur - begin), int(after - cur)));
+                cur = after;
+                atLineStart = false;
+                continue;
+            }
+        }
+
+        if (options.language == FormatLanguage::Shell && ch == '<') {
+            ShellHeredoc heredoc;
+            if (shellHeredoc(cur, end, &heredoc)) {
+                shellHeredocs.append(heredoc);
+            }
+        }
+
+        if (options.language == FormatLanguage::Shell
+            && (ch == '\'' || ch == '"' || ch == '`'
+                || (ch == '$' && end - cur >= 2
+                    && (cur[1] == '(' || cur[1] == '{'))
+                || (ch == '\\' && end - cur >= 2))
+        ) {
+            const char *start = cur;
+            const int startLine = lineNum;
+            if (ch == '$') {
+                cur = scanShellExpansion(cur, end);
+            } else if (ch == '\\') {
+                cur += 2;
+                if (cur[-1] == '\r' && cur < end && *cur == '\n') {
+                    ++cur;
+                }
+            } else {
+                cur = scanShellQuote(cur, end);
+            }
+            lineNum += countNewlines(start, cur);
+            symbols.append(FormatSymbol(
+                startLine, STRING_LITERAL, input,
+                int(start - begin), int(cur - start)));
+            atLineStart = false;
+            continue;
+        }
 
         // Horizontal whitespace. Emits or skips contiguous spaces and
         // tabs on the current line.
@@ -838,6 +1288,20 @@ Symbols FormatLexer::tokenize(
             inDirective = false;
             expectIncludeHeader = false;
             lineHasDirectiveToken = false;
+            if ( ! shellHeredocs.isEmpty()) {
+                const char *body = cur;
+                const int startLine = lineNum;
+                for (int i = 0; i < shellHeredocs.size(); ++i) {
+                    cur = scanShellHeredoc(cur, end, shellHeredocs.at(i));
+                }
+                shellHeredocs.clear();
+                lineNum += countNewlines(body, cur);
+                if (cur > body) {
+                    symbols.append(FormatSymbol(
+                        startLine, STRING_LITERAL, input,
+                        int(body - begin), int(cur - body)));
+                }
+            }
             continue;
         }
 
@@ -868,7 +1332,10 @@ Symbols FormatLexer::tokenize(
             const char *start = cur;
             cur += 2;
             // Advances until CR or LF ends the line comment.
-            while (cur < end && *cur != '\r' && *cur != '\n') {
+            while (cur < end && *cur != '\r' && *cur != '\n'
+                && ! (options.language == FormatLanguage::Php
+                      && end - cur >= 2 && cur[0] == '?' && cur[1] == '>')
+            ) {
                 ++cur;
             }
             // Keeps `CPP_COMMENT` tokens when `options.keepComments` is set.
@@ -895,12 +1362,23 @@ Symbols FormatLexer::tokenize(
             const char *start = cur;
             const int startLine = lineNum;
             cur += 2;
+            int depth = 1;
             // Advances until matching `*/` while updating line counter.
             while (cur < end) {
-                // Exits block comment immediately past closing `*/`.
+                if (options.language == FormatLanguage::Rust
+                    && *cur == '/' && cur + 1 < end && cur[1] == '*'
+                ) {
+                    ++depth;
+                    cur += 2;
+                    continue;
+                }
+                // Closes the outermost block comment after its final `*/`.
                 if (*cur == '*' && cur + 1 < end && cur[1] == '/') {
                     cur += 2;
-                    break;
+                    if (--depth == 0) {
+                        break;
+                    }
+                    continue;
                 }
                 // Counts CRLF, CR, and LF line breaks inside block comments.
                 if (*cur == '\r') {
@@ -930,11 +1408,22 @@ Symbols FormatLexer::tokenize(
             continue;
         }
         // Scans `#...` line comments for Python and shell languages.
-        if (style.supportsHashLine && ch == '#') {
+        if (style.supportsHashLine && ch == '#'
+            && ! (options.language == FormatLanguage::Php
+                  && cur + 1 < end && cur[1] == '[')
+            && ! (options.language == FormatLanguage::Shell && cur > begin
+                  && ! isAsciiSpace(cur[-1]) && cur[-1] != '\r'
+                  && cur[-1] != '\n' && cur[-1] != ';'
+                  && cur[-1] != '|' && cur[-1] != '&'
+                  && cur[-1] != '(' && cur[-1] != '<' && cur[-1] != '>')
+        ) {
             const char *start = cur;
             ++cur;
             // Reads up to the end of the line for hash comments.
-            while (cur < end && *cur != '\r' && *cur != '\n') {
+            while (cur < end && *cur != '\r' && *cur != '\n'
+                && ! (options.language == FormatLanguage::Php
+                      && end - cur >= 2 && cur[0] == '?' && cur[1] == '>')
+            ) {
                 ++cur;
             }
             // Stores script hash comments as `CPP_COMMENT` when requested.
@@ -1097,12 +1586,28 @@ Symbols FormatLexer::tokenize(
             }
         }
 
+        if (options.language == FormatLanguage::Php
+            && (ch == '\'' || ch == '"' || ch == '`')
+        ) {
+            const char *start = cur;
+            const int startLine = lineNum;
+            cur = scanPhpString(cur, end);
+            lineNum += countNewlines(start, cur);
+            symbols.append(FormatSymbol(
+                startLine, STRING_LITERAL, input,
+                int(start - begin), int(cur - start)));
+            atLineStart = false;
+            continue;
+        }
+
         // Regular double- and single-quoted literals.
         // Scans double-quoted `"..."` string literals.
         if (ch == '"') {
             const char *start = cur;
             const int startLine = lineNum;
-            cur = scanQuotedString(cur, end, '"');
+            const char *limit = options.language == FormatLanguage::Qmake
+                ? qmakeQuotedLimit(cur, end) : end;
+            cur = scanQuotedString(cur, limit, '"');
             lineNum += countNewlines(start, cur);
             symbols.append(
                 FormatSymbol(
@@ -1120,7 +1625,9 @@ Symbols FormatLexer::tokenize(
         if (ch == '\'') {
             const char *start = cur;
             const int startLine = lineNum;
-            cur = scanQuotedString(cur, end, '\'');
+            const char *limit = options.language == FormatLanguage::Qmake
+                ? qmakeQuotedLimit(cur, end) : end;
+            cur = scanQuotedString(cur, limit, '\'');
             lineNum += countNewlines(start, cur);
             symbols.append(
                 FormatSymbol(

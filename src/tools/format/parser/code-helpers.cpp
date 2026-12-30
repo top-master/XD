@@ -231,6 +231,16 @@ bool isLogicalOperator(Token token)
     return token == ANDAND || token == OROR;
 }
 
+bool isLogicalOperator(Token token, FormatLanguage::Id language)
+{
+    if (language == FormatLanguage::Qmake) {
+        const Token logicAnd = COLON;
+        const Token logicOr = OR;
+        return token == logicAnd || token == logicOr;
+    }
+    return isLogicalOperator(token);
+}
+
 bool isClosingBracket(Token token)
 {
     return token == RPAREN || token == RBRACK || token == RBRACE;

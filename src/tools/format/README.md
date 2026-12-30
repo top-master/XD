@@ -1,7 +1,8 @@
 # format
 
-Applies the formatting rules to C and C++ files, all at once: it fixes each
-break a rule can fix safely, and lists the ones a person has to fix.
+Applies the formatting rules to source files: it fixes each break a rule can
+fix safely, and lists the ones a person has to fix. It formats comments in
+qmake, shell, Rust, PHP, and Python files, and qmake scope operators.
 
 Run it on the code you added or changed: on a file you wrote, or with `-L` on
 the lines you edited in an existing file, so that the rest of the file keeps
@@ -29,7 +30,7 @@ format --list-rules
 ```
 
 - `paths`: the files to format. A path that ends with `/` or `\` is a
-  directory instead, searched for C and C++ files (see "Directories" below).
+  directory instead, searched for supported files (see "Directories" below).
 - `-L <range>`, `--range <range>`: formats only the lines of `<range>`, in any
   form that `git blame -L` takes (see "Line ranges" below). Give it more than
   once for more ranges; without it, the whole file is formatted.
@@ -46,7 +47,7 @@ format --list-rules
   its diff options (`--unified=0` and the like) right after the command's
   name. A file that the ignore files leave out is skipped without a word;
   `--git` cannot run with `-L`.
-- `--dir <path>`: formats the C and C++ files under the directory `<path>`,
+- `--dir <path>`: formats supported files under the directory `<path>`,
   with or without a trailing slash. Give it more than once for more
   directories.
 - `--check`: writes nothing; only tells which files need formatting.
@@ -196,7 +197,8 @@ wrapSpecifiers = {
   the file name and its extension; double a backslash in a `.formatrc` value
   for the `.ini` reader. An explicitly named file is still
   formatted. Without this setting the tool accepts `h`, `hh`, `hpp`, `hxx`,
-  `h++`, `c`, `cc`, `cpp`, `cxx`, `c++`, `m`, and `mm`.
+  `h++`, `c`, `cc`, `cpp`, `cxx`, `c++`, `m`, `mm`, `pro`, `pri`, `sh`,
+  `bash`, `zsh`, `ksh`, `rs`, `php`, `py`, `pyi`, and `pyw`.
 - `typedefSuper` (in `[Structure]`): when `super-typedef` adds a private
   `typedef <Base> super;`, select `always`, `never`, `keep-as-is`, or
   `if-needed`. The last adds the typedef when the class uses a qualified

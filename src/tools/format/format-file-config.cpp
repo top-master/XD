@@ -373,7 +373,8 @@ QString FormatFileConfig::fileName()
 
 QString FormatFileConfig::defaultExtensions()
 {
-    return QString(QLL("h,hh,hpp,hxx,h++,c,cc,cpp,cxx,c++,m,mm"));
+    return QString(QLL("h,hh,hpp,hxx,h++,c,cc,cpp,cxx,c++,m,mm,"
+                       "pro,pri,sh,bash,zsh,ksh,rs,php,py,pyi,pyw"));
 }
 
 QStringList FormatFileConfig::superConditionNames()

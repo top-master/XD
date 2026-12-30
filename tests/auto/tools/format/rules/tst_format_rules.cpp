@@ -17,6 +17,7 @@
 #include "format-file-config.h"
 #include "formatter.h"
 #include "parser/condition-context.h"
+#include "parser/condition-layout.h"
 #include "parser/preprocessor.h"
 #include "parser/scope-conditions.h"
 #include "parser/comment-helpers.h"
@@ -169,6 +170,8 @@ private slots:
     void testAstParser_shouldBuildSyntaxTreeAndAttachComments();
     void testAstPrinter_shouldFormatAstAndPreserveCommentsAndRanges();
     void testAst_shouldScanMultiLanguageComments();
+    void testLanguage_shouldIdentifyPhpAndQmake();
+    void testConditionLayout_shouldUseLanguageOperators();
 
     /// Document.
     void testTemplateClosers_shouldFollowSetting();
@@ -1823,6 +1826,112 @@ void tst_FormatRules::testAst_shouldScanMultiLanguageComments()
     );
     qExpect(shComments.size())->toEqual(2);
     qExpect(shComments.at(1).kind)->toEqual(FormatComment::Line);
+
+    const QByteArray shell = "printf '%s' \"${value#prefix}\"\n"
+        "echo word#suffix\n"
+        "echo \"$(printf '#')\"\n"
+        "cat <<A <<-'B'\n# First body.\nA\n\t# Second body.\n\tB\n"
+        "# Real comment.\n";
+    const QList<FormatComment > shellComments = FormatLexer::scanComments(
+        shell, FormatLanguage::Shell
+    );
+    qExpect(shellComments.size())->toEqual(1);
+    qExpect(shell.mid(shellComments.at(0).offset, shellComments.at(0).length))
+        ->toEqual(QByteArray("# Real comment."));
+
+    const QByteArray qmake = "VALUE = item # explanation\n"
+        "# Another comment.\n";
+    const QList<FormatComment > qmakeComments = FormatLexer::scanComments(
+        qmake, FormatLanguage::Qmake
+    );
+    qExpect(qmakeComments.size())->toEqual(2);
+    qExpect(qmakeComments.at(0).trailing)->toBeTruthy();
+    qExpect(qmakeComments.at(1).trailing)->toBeFalsy();
+
+    const QByteArray php = "<p># markup</p>\n<?php\n"
+        "#[Route('/')] // Actual comment.\n"
+        "$s = \"{$row[\"#\"]}\";\n"
+        "$v = <<<'END'\n// Heredoc text.\nEND;\n"
+        "# Another comment. ?> # markup\n";
+    const QList<FormatComment > phpComments = FormatLexer::scanComments(
+        php, FormatLanguage::Php
+    );
+    qExpect(phpComments.size())->toEqual(2);
+    qExpect(php.mid(phpComments.at(0).offset, phpComments.at(0).length))
+        ->toEqual(QByteArray("// Actual comment."));
+    qExpect(php.mid(phpComments.at(1).offset, phpComments.at(1).length))
+        ->toEqual(QByteArray("# Another comment. "));
+
+    const QByteArray rust = "fn find<'a>(s: &'a str) {\n"
+        "let raw = r##\"// literal /* text */\"##;\n"
+        "/* outer /* nested */ remaining */\n"
+        "// Real comment.\n}\n";
+    const QList<FormatComment > rustComments = FormatLexer::scanComments(
+        rust, FormatLanguage::Rust
+    );
+    qExpect(rustComments.size())->toEqual(2);
+    qExpect(rust.mid(rustComments.at(0).offset, rustComments.at(0).length))
+        ->toEqual(QByteArray("/* outer /* nested */ remaining */"));
+    qExpect(rust.mid(rustComments.at(1).offset, rustComments.at(1).length))
+        ->toEqual(QByteArray("// Real comment."));
+}
+
+void tst_FormatRules::testLanguage_shouldIdentifyPhpAndQmake()
+{
+    qExpect(FormatLanguageInfo::detect(QString(QLL("index.php"))))
+        ->toEqual(FormatLanguage::Php);
+    qExpect(FormatLanguageInfo::detect(QString(QLL("project.pro"))))
+        ->toEqual(FormatLanguage::Qmake);
+    qExpect(FormatLanguageInfo::detect(QString(QLL("project.pri"))))
+        ->toEqual(FormatLanguage::Qmake);
+    qExpect(FormatLanguageInfo::detect(QString(QLL("script.sh"))))
+        ->toEqual(FormatLanguage::Shell);
+    qExpect(FormatLanguageInfo::detect(QString(QLL("source.rs"))))
+        ->toEqual(FormatLanguage::Rust);
+    qExpect(FormatLanguageInfo::detect(QString(QLL("script.py"))))
+        ->toEqual(FormatLanguage::Python);
+    const FormatFileConfig fileConfig;
+    qExpect(fileConfig.acceptsFile(QString(QLL("index.php"))))->toBeTruthy();
+    qExpect(fileConfig.acceptsFile(QString(QLL("source.rs"))))->toBeTruthy();
+    qExpect(fileConfig.acceptsFile(QString(QLL("script.py"))))->toBeTruthy();
+    qExpect(fileConfig.acceptsFile(QString(QLL("script.sh"))))->toBeTruthy();
+    qExpect(fileConfig.acceptsFile(QString(QLL("project.pri"))))->toBeTruthy();
+    qExpect(fileConfig.acceptsFile(QString(QLL("project.pro"))))->toBeTruthy();
+
+    Formatter formatter;
+    const QByteArray php = "<?php\n$url='https://example.com';\n?>\n";
+    const FormatResult phpResult = formatter.format(
+        php, QString(QLL("index.php")), QStringList());
+    qExpect(phpResult.error.isEmpty())->toBeTruthy();
+    qExpect(phpResult.text)->toEqual(php);
+    const QByteArray qmake = "SOURCES += $$PWD/main.cpp\n";
+    const FormatResult qmakeResult = formatter.format(
+        qmake, QString(QLL("project.pro")), QStringList());
+    qExpect(qmakeResult.error.isEmpty())->toBeTruthy();
+    qExpect(qmakeResult.text)->toEqual(qmake);
+}
+
+void tst_FormatRules::testConditionLayout_shouldUseLanguageOperators()
+{
+    const FormatDocument qmake("(unix:debug|release)",
+                               QString(QLL("project.pri")));
+    FormatScopeConditions qmakeConditions(&qmake);
+    const FormatConditionLayout qmakeLayout(&qmake, &qmakeConditions);
+    const QList<int > qmakeOperators = qmakeLayout.operators(
+        0, qmake.symbols().size() - 1);
+    qExpect(qmakeOperators.size())->toEqual(2);
+    qExpect(qmake.lexem(qmakeOperators.at(0)))->toEqual(QByteArray(":"));
+    qExpect(qmake.lexem(qmakeOperators.at(1)))->toEqual(QByteArray("|"));
+
+    const FormatDocument cpp("(unix && debug || release)",
+                             QString(QLL("main.cpp")));
+    FormatScopeConditions cppConditions(&cpp);
+    const FormatConditionLayout cppLayout(&cpp, &cppConditions);
+    const QList<int > cppOperators = cppLayout.operators(
+        0, cpp.symbols().size() - 1);
+    qExpect(cppOperators.size())->toEqual(2);
+    qExpect(cpp.lexem(cppOperators.at(0)))->toEqual(QByteArray("&&"));
+    qExpect(cpp.lexem(cppOperators.at(1)))->toEqual(QByteArray("||"));
 }
 
 void tst_FormatRules::testComments_shouldTellEachKind_data()
@@ -14654,13 +14763,14 @@ static bool readFixtureBlock(
 /// Reads a case up to the next case or end of file.
 static bool readFixturePart(
         QFile *file,
+        const QByteArray &marker,
         QByteArray *part)
 {
     part->clear();
     while ( ! file->atEnd()) {
         const qint64 position = file->pos();
         const QByteArray line = file->readLine();
-        if (line.startsWith("// CASE\t")) {
+        if (line.startsWith(marker + " CASE\t")) {
             if ( ! file->seek(position)) {
                 return false;
             }
@@ -14675,20 +14785,16 @@ static bool readFixturePart(
     return true;
 }
 
-/// Pairs the cases in the input and expected-output fixture files.
-void tst_FormatRules::testFixtures_shouldMatchAfter_data()
+/// Adds the cases from one pair of input and expected-output fixture files.
+static void addFixtureRows(const QString &directory, const QString &suffix,
+                           const QByteArray &marker)
 {
-    QTest::addColumn<QString >("name");
-    QTest::addColumn<QByteArray >("text");
-    QTest::addColumn<QByteArray >("expected");
-    QTest::addColumn<QString >("rules");
-    QTest::addColumn<QStringList >("lineSpecs");
-    const QString path = QFINDTESTDATA("testFixtures/before.cpp");
-    const QString afterPath = QFINDTESTDATA("testFixtures/after.cpp");
+    const QString path = directory + QLL("/before.") + suffix;
+    const QString afterPath = directory + QLL("/after.") + suffix;
     qExpect( ! path.isEmpty())->toBeTruthy()
-        ->withContext("before.cpp is missing");
+        ->withContext(qPrintable(path));
     qExpect( ! afterPath.isEmpty())->toBeTruthy()
-        ->withContext("after.cpp is missing");
+        ->withContext(qPrintable(afterPath));
     QFile file(path);
     QFile afterFile(afterPath);
     qExpect(file.open(QIODevice::ReadOnly))->toBeTruthy()
@@ -14696,37 +14802,38 @@ void tst_FormatRules::testFixtures_shouldMatchAfter_data()
     qExpect(afterFile.open(QIODevice::ReadOnly))
         ->toBeTruthy()
         ->withContext(qPrintable(afterPath));
-    const QByteArray header("// Copyright (C) 2015 The XD Company Ltd.\n"
-        "// SPDX-License-Identifier: Apache-2.0\n\n");
+    const QByteArray header = marker
+        + " Copyright (C) 2015 The XD Company Ltd.\n"
+        + marker + " SPDX-License-Identifier: Apache-2.0\n\n";
     qExpect(file.read(header.size()))->toEqual(header);
     qExpect(afterFile.read(header.size()))->toEqual(header);
     QByteArray configuration;
     while ( ! file.atEnd()) {
         const QList<QByteArray > fields = file.readLine().trimmed().split('\t');
         qExpect(fields.size())->toEqual(5);
-        qExpect(fields.at(0))->toEqual(QByteArray("// CASE"));
+        qExpect(fields.at(0))->toEqual(marker + " CASE");
         // Keeps a case's settings from reaching the case that follows it.
         configuration.clear();
         const qint64 position = file.pos();
-        if (file.readLine() == "// @formatter:\n") {
-            qExpect(file.readLine())->toEqual(QByteArray("// ```\n"));
+        if (file.readLine() == marker + " @formatter:\n") {
+            qExpect(file.readLine())->toEqual(marker + " ```\n");
             QByteArray block;
-            qExpect(readFixtureBlock(&file, "// ```\n", &block))->toBeTruthy();
-            configuration = "// @formatter:\n"
-                "// ```\n" + block + "\n"
-                "// ```";
+            qExpect(readFixtureBlock(&file, marker + " ```\n", &block))
+                ->toBeTruthy();
+            configuration = marker + " @formatter:\n"
+                + marker + " ```\n" + block + "\n" + marker + " ```";
         } else {
             qExpect(file.seek(position))->toBeTruthy();
         }
         qExpect(
             afterFile.readLine()
         )->toEqual(
-            QByteArray("// CASE\t") + fields.at(1) + '\n'
+            marker + " CASE\t" + fields.at(1) + '\n'
         );
         QByteArray input;
         QByteArray output;
-        qExpect(readFixturePart(&file, &input))->toBeTruthy();
-        qExpect(readFixturePart(&afterFile, &output))->toBeTruthy();
+        qExpect(readFixturePart(&file, marker, &input))->toBeTruthy();
+        qExpect(readFixturePart(&afterFile, marker, &output))->toBeTruthy();
         if ( ! configuration.isEmpty()) {
             input.prepend(configuration + '\n');
             output.prepend(configuration + '\n');
@@ -14748,6 +14855,27 @@ void tst_FormatRules::testFixtures_shouldMatchAfter_data()
             << lineSpecs;
     }
     qExpect(afterFile.atEnd())->toBeTruthy();
+}
+
+/// Pairs the cases in the input and expected-output fixture files.
+void tst_FormatRules::testFixtures_shouldMatchAfter_data()
+{
+    QTest::addColumn<QString >("name");
+    QTest::addColumn<QByteArray >("text");
+    QTest::addColumn<QByteArray >("expected");
+    QTest::addColumn<QString >("rules");
+    QTest::addColumn<QStringList >("lineSpecs");
+    const QString fixture = QFINDTESTDATA("testFixtures/before.cpp");
+    qExpect( ! fixture.isEmpty())->toBeTruthy()
+        ->withContext("before.cpp is missing");
+    const QString directory = QFileInfo(fixture).absolutePath();
+    addFixtureRows(directory, QString(QLL("cpp")), "//");
+    addFixtureRows(directory, QString(QLL("php")), "#");
+    addFixtureRows(directory, QString(QLL("sh")), "#");
+    addFixtureRows(directory, QString(QLL("pri")), "#");
+    addFixtureRows(directory, QString(QLL("pro")), "#");
+    addFixtureRows(directory, QString(QLL("rs")), "//");
+    addFixtureRows(directory, QString(QLL("py")), "#");
 }
 
 /// Formats each consolidated case with its selected rules and lines.
@@ -14782,7 +14910,13 @@ void tst_FormatRules::testFixtures_shouldMatchAfter()
         ->withContext(qPrintable(result.error));
     qExpect(QString::fromUtf8(result.text))
         ->toEqual(QString::fromUtf8(expected));
-    if (name == QLL("member-chain-long-literal.cpp")
+    if (name.endsWith(QLL(".php"))
+        || name.endsWith(QLL(".sh"))
+        || name.endsWith(QLL(".pri"))
+        || name.endsWith(QLL(".pro"))
+        || name.endsWith(QLL(".rs"))
+        || name.endsWith(QLL(".py"))
+        || name == QLL("member-chain-long-literal.cpp")
         || name.startsWith(QLL("nested-ternary-condition"))
         || name == QLL("ternary-call-closing.cpp")
         || name.startsWith(QLL("call-"))

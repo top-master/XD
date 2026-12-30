@@ -9,6 +9,7 @@
 #include "./format-line-spec.h"
 #include "./format-rules.h"
 #include "./lexer/format-language.h"
+#include "./parser/qmake-conditions.h"
 
 #include <QtCore/QDebug>
 #include <QtCore/QGlobalStatic>
@@ -333,6 +334,11 @@ FormatResult Formatter::format(
         document.resetTextAndAnalyze(printed, hasCommentChecks);
     }
 
+    if (options.wrapConditions && document.language() == FormatLanguage::Qmake) {
+        const QByteArray printed = formatQmakeConditions(document);
+        document.resetTextAndAnalyze(printed, hasCommentChecks);
+    }
+
     // Executes active comment checks up to fixpoint across up to 8 passes.
     const int activeChecksSize = activeChecks.size();
     for (int index = 0; index < activeChecksSize; ++index) {
@@ -413,6 +419,11 @@ FormatResult Formatter::format(
                         const QByteArray printed = AstPrinter::print(
                             root, state, printDoc, printerOptions);
                         diagnostic.resetTextAndAnalyze(printed, true);
+                    } else if (check.wrapConditions
+                        && diagnostic.language() == FormatLanguage::Qmake
+                    ) {
+                        diagnostic.resetTextAndAnalyze(
+                            formatQmakeConditions(diagnostic), true);
                     }
                 }
                 if (diagnostic.text() != before) {

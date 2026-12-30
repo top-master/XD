@@ -14,7 +14,10 @@ struct FormatLanguage
         Cpp,
         ObjectiveC,
         Python,
+        Rust,
         Shell,
+        Php,
+        Qmake,
         Generic
     };
 };
