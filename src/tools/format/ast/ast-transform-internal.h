@@ -85,6 +85,11 @@ void collectQualifyMembers(
 void collectNotSpace(
         const FormatDocument *source,
         SpanList *out);
+void collectNotSpaceAt(
+        const FormatDocument *source,
+        int index,
+        SpanList *out,
+        bool leading = true);
 void collectControlKeywordSpaces(
         const FormatDocument *source,
         SpanList *out);

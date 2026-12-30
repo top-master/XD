@@ -520,7 +520,9 @@ const char *scanShellQuote(const char *cur, const char *end)
 */
 const char *scanShellExpansion(const char *cur, const char *end)
 {
+    const char *begin = cur;
     const char opening = cur[1];
+    const bool arithmetic = opening == '(' && end - cur >= 3 && cur[2] == '(';
     const char closing = opening == '(' ? ')' : '}';
     int depth = 1;
     cur += 2;
@@ -532,6 +534,17 @@ const char *scanShellExpansion(const char *cur, const char *end)
         } else if (*cur == '$' && cur + 1 < end
                    && (cur[1] == '(' || cur[1] == '{')) {
             cur = scanShellExpansion(cur, end);
+        } else if (opening == '(' && ! arithmetic && *cur == '<'
+                   && cur + 1 < end
+                   && cur[1] == '<') {
+            return end;
+        } else if (opening == '(' && *cur == '#' && cur > begin
+                   && (isAsciiSpace(cur[-1]) || cur[-1] == '\n'
+                       || cur[-1] == '\r' || cur[-1] == ';'
+                       || cur[-1] == '|' || cur[-1] == '&')) {
+            while (cur < end && *cur != '\r' && *cur != '\n') {
+                ++cur;
+            }
         } else {
             if (*cur == opening) {
                 ++depth;
@@ -1672,7 +1685,10 @@ Symbols FormatLexer::tokenize(
             const char *start = cur;
             ++cur;
             // Consumes all continuing identifier characters.
-            while (cur < end && isIdentChar(*cur)) {
+            while (cur < end && isIdentChar(*cur)
+                && ! (options.language == FormatLanguage::Shell && *cur == '$'
+                      && end - cur >= 2 && (cur[1] == '(' || cur[1] == '{'))
+            ) {
                 ++cur;
             }
             const int len = int(cur - start);

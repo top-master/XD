@@ -197,3 +197,14 @@ bool FormatLanguageInfo::supportsCodeFormatting(FormatLanguage::Id language)
     return language == FormatLanguage::Cpp
         || language == FormatLanguage::ObjectiveC;
 }
+
+/*!
+    Tells whether @a path or its shebang in @a text identifies a shell script.
+*/
+bool FormatLanguageInfo::isShellScript(const QString &path,
+                                       const QByteArray &text)
+{
+    return languageFromExtension(QFileInfo(path).suffix())
+            == FormatLanguage::Shell
+        || languageFromShebang(text) == FormatLanguage::Shell;
+}

@@ -15,3 +15,19 @@ unix:debug {
 # @formatter: on
 formatCheck : debug {
 }
+
+# CASE	qmake-expanded-condition.pri
+contains(CONFIG, "debug") : unix : SOURCES += $$PWD/main.cpp # Keep the source.
+
+# CASE	qmake-commented-continuation.pri
+SOURCES += first \
+# A comment does not end the continuation.
+unix:debug
+
+# CASE	qmake-negated-condition.pri
+isXD : ! if(qt_static : qt_static_openssl) {
+}
+
+# CASE	qmake-negation-only.pri
+unix: ! debug {
+}

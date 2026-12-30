@@ -40,6 +40,7 @@ public:
     static QString name(FormatLanguage::Id language);
     static FormatCommentStyle commentStyle(FormatLanguage::Id language);
     static bool supportsCodeFormatting(FormatLanguage::Id language);
+    static bool isShellScript(const QString &path, const QByteArray &text);
 };
 
 #endif // LEXER_FORMAT_LANGUAGE_H

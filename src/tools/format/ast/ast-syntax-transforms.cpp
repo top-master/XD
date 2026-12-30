@@ -1265,28 +1265,35 @@ void collectNotSpace(
         ) {
             continue;
         }
-        const int notStart = source->symbols().at(index).from;
-        const int notEnd = source->symbolEnd(index);
-        const int before = index > 0 ? source->symbolEnd(index - 1) : 0;
-        const int after = index + 1 < symbolEnd
-            ? source->symbols().at(index + 1).from : notEnd;
-        // Ensures a space before the first `!` in a unary `!` sequence.
-        if (index == 0 || source->token(index - 1) != NOT) {
-            // Adds a leading space when no whitespace precedes `notStart`.
-            if (notStart > 0
-                && source->codeSlice(before, notStart).isEmpty()
-            ) {
-                addSingleSpan(source, before, notStart, " ", out, true);
-            }
+        collectNotSpaceAt(source, index, out);
+    }
+}
+
+/*!
+    Adds spacing edits for the logical negation at @a index in @a source.
+    Omits the leading edit when @a leading is false.
+*/
+void collectNotSpaceAt(const FormatDocument *source, int index, SpanList *out,
+                       bool leading)
+{
+    const int symbolEnd = source->symbols().size();
+    const int notStart = source->symbols().at(index).from;
+    const int notEnd = source->symbolEnd(index);
+    const int before = index > 0 ? source->symbolEnd(index - 1) : 0;
+    const int after = index + 1 < symbolEnd
+        ? source->symbols().at(index + 1).from : notEnd;
+    // Ensures a space before the first `!` in a unary `!` sequence.
+    if (leading && (index == 0 || source->token(index - 1) != NOT)) {
+        // Adds a leading space when no whitespace precedes `notStart`.
+        if (notStart > 0 && source->codeSlice(before, notStart).isEmpty()) {
+            addSingleSpan(source, before, notStart, " ", out, true);
         }
-        // Ensures a space after `!` unless immediately followed by another `!`.
-        if (index + 1 < symbolEnd
-            && source->token(index + 1) != NOT
-        ) {
-            // Inserts a trailing space when `after` directly abuts `notEnd`.
-            if (source->codeSlice(notEnd, after).isEmpty()) {
-                addSingleSpan(source, notEnd, after, " ", out, true);
-            }
+    }
+    // Ensures a space after `!` unless immediately followed by another `!`.
+    if (index + 1 < symbolEnd && source->token(index + 1) != NOT) {
+        // Inserts a trailing space when `after` directly abuts `notEnd`.
+        if (source->codeSlice(notEnd, after).isEmpty()) {
+            addSingleSpan(source, notEnd, after, " ", out, true);
         }
     }
 }

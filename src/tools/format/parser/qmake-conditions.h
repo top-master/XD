@@ -8,6 +8,8 @@
 
 class FormatDocument;
 
-QByteArray formatQmakeConditions(const FormatDocument &document);
+QByteArray formatQmakeConditions(const FormatDocument &document,
+                                 bool operators, bool negation,
+                                 bool indentation);
 
 #endif // PARSER_QMAKE_CONDITIONS_H

@@ -440,6 +440,16 @@ bool TransformContext::commitPhase(
 } // namespace
 
 /*!
+    Orders @a edits and keeps the non-overlapping changes to @a document.
+*/
+QVector<AstTransformState::SpanRewrite > AstTransforms::filterSourceEdits(
+        const FormatDocument *document,
+        const QVector<AstTransformState::SpanRewrite > &edits)
+{
+    return filterNonOverlapping(document, edits);
+}
+
+/*!
     @class AstTransforms
     @internal
 

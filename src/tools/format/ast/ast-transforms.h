@@ -178,6 +178,10 @@ public:
 
     typedef AstRuleOptions Options;
 
+    static QVector<AstTransformState::SpanRewrite > filterSourceEdits(
+            const FormatDocument *document,
+            const QVector<AstTransformState::SpanRewrite > &edits);
+
     static void apply(
             AstNode *root,
             QVector<AstComment * > *comments,

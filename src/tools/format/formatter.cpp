@@ -10,6 +10,7 @@
 #include "./format-rules.h"
 #include "./lexer/format-language.h"
 #include "./parser/qmake-conditions.h"
+#include "./parser/shell-layout.h"
 
 #include <QtCore/QDebug>
 #include <QtCore/QGlobalStatic>
@@ -334,8 +335,20 @@ FormatResult Formatter::format(
         document.resetTextAndAnalyze(printed, hasCommentChecks);
     }
 
-    if (options.wrapConditions && document.language() == FormatLanguage::Qmake) {
-        const QByteArray printed = formatQmakeConditions(document);
+    if ((options.wrapConditions || options.spaceLogicalNot
+         || options.indentContinuations)
+        && document.language() == FormatLanguage::Qmake
+    ) {
+        const QByteArray printed = formatQmakeConditions(
+            document, options.wrapConditions, options.spaceLogicalNot,
+            options.indentContinuations);
+        document.resetTextAndAnalyze(printed, hasCommentChecks);
+    }
+    if (options.indentContinuations
+        && document.language() == FormatLanguage::Shell
+        && FormatLanguageInfo::isShellScript(path, document.text())
+    ) {
+        const QByteArray printed = formatShellLayout(document);
         document.resetTextAndAnalyze(printed, hasCommentChecks);
     }
 
@@ -419,11 +432,22 @@ FormatResult Formatter::format(
                         const QByteArray printed = AstPrinter::print(
                             root, state, printDoc, printerOptions);
                         diagnostic.resetTextAndAnalyze(printed, true);
-                    } else if (check.wrapConditions
+                    } else if ((check.wrapConditions || check.spaceLogicalNot
+                                || check.indentContinuations)
                         && diagnostic.language() == FormatLanguage::Qmake
                     ) {
                         diagnostic.resetTextAndAnalyze(
-                            formatQmakeConditions(diagnostic), true);
+                            formatQmakeConditions(diagnostic,
+                                check.wrapConditions, check.spaceLogicalNot,
+                                check.indentContinuations),
+                            true);
+                    } else if (check.indentContinuations
+                        && diagnostic.language() == FormatLanguage::Shell
+                        && FormatLanguageInfo::isShellScript(path,
+                                                             diagnostic.text())
+                    ) {
+                        diagnostic.resetTextAndAnalyze(
+                            formatShellLayout(diagnostic), true);
                     }
                 }
                 if (diagnostic.text() != before) {
